@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { lineupUrl,parseLineups } from './lineups.mjs';
 import { quarterbackHistory } from '../site/nfl-quarterbacks.mjs';
+import { nflTeammateArchive } from './nfl-teammate-archive.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const cache=join(root,'.cache'), out=join(root,'site','data');
@@ -68,10 +69,14 @@ const archives=async()=>{
     [`nba-pbp-${hoops}.csv`,`${nbaBase}/espn_nba_pbp/play_by_play_${hoops}.csv`]
   ];
   const seasons=[year-2,year-1], history='nfl-qb-history-v2-'+(year-1);
+  const teammateHistory='nfl-teammate-history-'+(year-1);
   const needsHistory=!await exists(join(out,history+'.json'));
-  if(needsHistory)for(const season of seasons)files.push(
+  const needsTeammates=!await exists(join(out,teammateHistory+'.json'));
+  const archiveSeasons=needsHistory?seasons:needsTeammates?[year-1]:[];
+  for(const season of archiveSeasons)files.push(
     [`nfl-${season}.csv.gz`,`${nflBase}/pbp/play_by_play_${season}.csv.gz`],
     [`nfl-roster-${season}.csv`,`${nflBase}/rosters/roster_${season}.csv`]);
+  if(needsTeammates)files.push([`nfl-snaps-${year-1}.csv`,`${nflBase}/snap_counts/snap_counts_${year-1}.csv`]);
   await Promise.all(files.map(x=>download(...x)));
   await new Promise((resolve,reject)=>{
     const p=spawn(process.env.PYTHON || 'python',[join(root,'scripts','normalize.py'),year,hoops],{stdio:'inherit',windowsHide:true});
@@ -89,6 +94,15 @@ const archives=async()=>{
         }
       }
       if(Object.keys(archive).length)await save(history,archive);
+    }
+  }
+  if(needsTeammates){
+    const read=name=>readFile(join(cache,name),'utf8').then(JSON.parse).catch(()=>null);
+    const [prior,snaps]=await Promise.all([read('qb-pbp-'+(year-1)+'.json'),read('teammate-snaps-'+(year-1)+'.json')]);
+    if(prior&&snaps){
+      const schedule=JSON.parse(await readFile(join(out,'nfl-schedule.json'),'utf8'));
+      const archive=nflTeammateArchive(schedule,prior.events,prior.players,snaps);
+      if(Object.keys(archive).length)await save(teammateHistory,archive);
     }
   }
   console.log('NFL and NBA archives refreshed.');

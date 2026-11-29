@@ -4,7 +4,7 @@ import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {homeLoad,homePage,tickHomeClocks} from './home.mjs';
 import {isCollege} from './college-core.mjs';
 import {refreshScores} from './live-scores.mjs';
-import {refreshNflAvailability,upcomingNflGames} from './nfl-availability.mjs';
+import {kickoff,refreshNflAvailability,upcomingNflGames} from './nfl-availability.mjs';
 import {fetchSleeperNfl,mergeSleeperNfl} from './nfl-workload.mjs';
 import {archiveCache,different,mergeNbaSlate,modelFeed,newerModel,nflDeadlineChanged,object,quoteAgeChanged,readJson,readSnapshot} from './pro-refresh.mjs';
 
@@ -69,10 +69,12 @@ function render(options={}){
     new Set([...main.querySelectorAll('details[data-cbb-forecast][open]')].map(x=>x.dataset.cbbForecast)):null;
   const injuryDetails=main.querySelector('details[data-nfl-injuries]');
   if(injuryDetails&&S.route.id==='nfl-parlays')S.f.nflInjuriesOpen=injuryDetails.open;
+  const targetDetails=S.route.id==='nfl-target-odds'?new Set(
+    [...main.querySelectorAll('details[data-nfl-target-detail][open]')].map(panel=>panel.dataset.nflTargetDetail)):null;
   const active=document.activeElement;
   const field=main.contains(active)?['field','parlay'].find(key=>active.dataset[key]):null;
   const focus=field?{selector:`[data-${field}="${CSS.escape(active.dataset[field])}"]`,
-    selection:active.dataset.field==='search'?[active.selectionStart,active.selectionEnd]:null,value:active.value}:null;
+    selection:['search','nflTargetInput'].includes(active.dataset.field)?[active.selectionStart,active.selectionEnd]:null,value:active.value}:null;
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML=box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
@@ -81,6 +83,9 @@ function render(options={}){
   }
   if(opened)for(const panel of main.querySelectorAll(nbaDetails))panel.open=opened.has(panel.dataset.parlayTicket??'');
   if(cbbDetails?.size)for(const panel of main.querySelectorAll('details[data-cbb-forecast]'))panel.open=cbbDetails.has(panel.dataset.cbbForecast);
+  if(targetDetails?.size)for(const panel of main.querySelectorAll('details[data-nfl-target-detail]')){
+    panel.open=targetDetails.has(panel.dataset.nflTargetDetail);
+  }
   const next=main.querySelector('.matchup-row');
   if(next){next.scrollLeft=scroll;if(options.scrollGame)next.querySelector('.game.on')?.scrollIntoView({block:'nearest',inline:'nearest'});}
   if(focus){
@@ -159,8 +164,10 @@ const nflParlayInputs=(year,id)=>Promise.all([nflModelViews.has(id)?readSnapshot
     id==='nfl-tdboard'?get(dataURL('tracker/td-board-backtest.json'),null).then(x=>x?.games||[]):[]])
     .then(([live,backtest])=>({live,backtest})):null,
   nflParlayViews.has(id)?readSnapshot('nfl-qb-history-v2-'+(year-1)+'.json').then(x=>x??readSnapshot('nfl-qb-history-'+(year-1)+'.json')):null,
-  id==='nfl-target-odds'?readSnapshot('live/nfl-alternate-lines.json'):null])
-  .then(([models,extra,weather,availability,projections,tdLog,qbHistory,nflAlternates])=>({models,extra,weather,tdLog,injuries:availability?.teams,availability,projections,qbHistory,nflAlternates}));
+  id==='nfl-target-odds'?readSnapshot('live/nfl-alternate-lines.json'):null,
+  nflParlayViews.has(id)?readSnapshot('nfl-teammate-history-'+(year-1)+'.json'):null])
+  .then(([models,extra,weather,availability,projections,tdLog,qbHistory,nflAlternates,teammateHistory])=>
+    ({models,extra,weather,tdLog,injuries:availability?.teams,availability,projections,qbHistory,nflAlternates,teammateHistory}));
 const injuriesFor=s=>readSnapshot('live/injuries-'+s+'.json').then(x=>object(x)?x:
   readJson(`${ESPN}/${sportPath[s]}/injuries`).then(j=>Array.isArray(j?.injuries)?compactInjuries(j):{}));
 const oddsFile=(s,d,id)=>nbaDraftPricing(id)?'nba-main-lines-'+d+'.json':'odds-'+s+(s==='nfl'?'':'-'+d)+'.json';
@@ -331,6 +338,7 @@ async function load(){
     S.nflProjections=models?.projections||null;
     S.nflQbHistory=models?.qbHistory||null;
     S.nflAlternates=models?.nflAlternates||null;
+    S.nflTeammateHistory=models?.teammateHistory||null;
     if(Object.keys(models?.injuries||{}).length)S.injuries=models.injuries;
     if(id==='nba-roles'){S.f.nbaRoleInjuryChecked=models?.checked||null;S.f.nbaTrackingStats=models?.tracking||null;}
     S.fbLog=models?.fbLog||null;S.tdLog=models?.tdLog||null;
@@ -548,6 +556,7 @@ document.addEventListener('click',e=>{
   if(act==='retry'){S.error=null;load();return;}
   if(act==='gtaMore'&&S.route.id==='gta-special'){S.f.gtaLimit=(S.f.gtaLimit||30)+30;render();return;}
   if(act==='nflParlayCheck'){if(S.loaded&&nflLiveViews.has(S.route.id))tickNflInputs(true);return;}
+  if(act==='parlayTargetRefill'&&S.route.id==='nfl-target-odds'){runTargetBuild(act,v);return;}
   if(act==='nbaParlayCheck'){if(S.loaded&&nbaDraftPricing(S.route.id))tickNbaInputs(true);return;}
   if(act==='nbaCourtCheck'){if(S.loaded&&S.route.id==='court'&&S.day===dateKey())tickNbaInputs(true);return;}
   if(isModel(S.route.id)&&M.models?.modelAction(act,v)){render();return;}
@@ -626,8 +635,20 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{
   if(S.route.id!=='nfl-target-odds'||!e.target.matches('[data-nfl-target-form]'))return;
   e.preventDefault();
-  if(M.nfl.action('parlayTargetBuild',e.target.elements.odds.value))render({keepPosition:true});
+  runTargetBuild('parlayTargetBuild',e.target.elements.odds.value);
 });
+async function runTargetBuild(act,value){
+  const token=req,state=S.f;
+  if(!S.loaded||state.nflTargetBuilding)return;
+  const age=Date.now()-Date.parse(S.nflAvailability?.checkedAt);
+  if(!(age>=0&&age<45000)&&upcomingNflGames(S.games,Date.now()).length){
+    state.nflTargetBuilding=true;
+    render({keepPosition:true});
+    try{await tickNflInputs(true,true);}
+    finally{state.nflTargetBuilding=false;}
+  }
+  if(token===req&&M.nfl.action(act,value))render({keepPosition:true});
+}
 document.addEventListener('input',e=>{
   const t=e.target,k=t.dataset.field;
   if(k==='nflTargetInput'){S.f.nflTargetInput=t.value;return;}
@@ -742,16 +763,29 @@ async function tickNbaInputs(force=false){
   }catch(e){console.error(e);if(force&&token===req)toast('Could not check for updates');}
   finally{state.nbaChecking=false;}
 }
-async function tickNflInputs(force=false){
+function tickNflInputs(force=false,quiet=false){
+  const state=S.f;
+  if(state.nflParlayRequest){
+    if(force)state.nflParlayApply=true;
+    return state.nflParlayRequest;
+  }
+  state.nflParlayApply=force;
+  state.nflParlayRequest=refreshNflInputs(force,quiet).finally(()=>{
+    state.nflParlayRequest=null;
+    state.nflParlayApply=false;
+  });
+  return state.nflParlayRequest;
+}
+async function refreshNflInputs(force,quiet){
   const token=req,now=Date.now(),state=S.f,id=S.route.id;
   const draft=nflDraftViews.has(id);
-  if(state.nflParlayChecking||!force&&isEditing())return;
+  const target=id==='nfl-target-odds';
+  if(!force&&!target&&isEditing())return;
   const games=upcomingNflGames(S.games,now);
   const remaining=games.map(g=>g.id).join('|'),kickoffChanged=state.nflParlayRemaining!==remaining;
   const since=state.nflParlayChecked??now;
   const jackpot=id==='nfl-td-jackpot';
   const sweepstakes=id==='nfl-td-sweepstakes';
-  const target=id==='nfl-target-odds';
   const deadlineChanged=(nflParlayViews.has(id)||jackpot)&&(nflDeadlineChanged(S.odds,games,since,now)||
     target&&nflDeadlineChanged(S.nflAlternates||[],games,since,now));
   state.nflParlayChecked=now;
@@ -761,8 +795,8 @@ async function tickNflInputs(force=false){
     if((jackpot||sweepstakes||target)&&(kickoffChanged||deadlineChanged))render({keepPosition:true});
     return;
   }
-  state.nflParlayChecking=true;
-  state.nflParlayNext=now+(games.some(g=>g.date===dateKey(new Date(now)))?3:10)*60000;
+  const nearKickoff=target&&games.some(g=>Date.parse(kickoff(g.date,g.time))-now<=110*60000);
+  state.nflParlayNext=now+(nearKickoff?1:games.some(g=>g.date===dateKey(new Date(now)))?3:10)*60000;
   try{
     const fetchProjections=nflProjectionViews.has(id)&&games.length&&(force||!state.nflProjectionNext||state.nflProjectionNext<=now);
     if(fetchProjections)state.nflProjectionNext=now+8*60000;
@@ -775,7 +809,7 @@ async function tickNflInputs(force=false){
       target?readLive('nfl-alternate-lines.json'):null
     ]);
     if(token!==req)return;
-    if(!force&&(document.visibilityState!=='visible'||isEditing())){
+    if(!state.nflParlayApply&&(document.visibilityState!=='visible'||!target&&isEditing())){
       state.nflParlayNext=0;
       state.nflParlayRemaining=null;
       state.nflParlayChecked=since;
@@ -799,9 +833,14 @@ async function tickNflInputs(force=false){
     }
     if(draft&&(force||changed))M.nfl.action('parlayRefreshDraft','');
     if(changed||force)render({keepPosition:true});
-    if(force)toast(availability?.checkedAt===new Date(now).toISOString()?'Injury reports checked':'Live injury report unavailable');
-  }catch(e){console.error(e);if(force&&token===req)toast('Could not check for updates');}
-  finally{state.nflParlayChecking=false;}
+    const checked=availability?.checkedAt===new Date(now).toISOString();
+    if(target&&!changed&&!force&&checked){
+      const label=$('[data-nfl-target-checked]');
+      if(label)label.textContent=' · Last checked '+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',
+        day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(now));
+    }
+    if(force&&(!quiet||!checked))toast(checked?'Injury reports checked':'Live injury report unavailable');
+  }catch(e){console.error(e);if(force&&!quiet&&token===req)toast('Could not check for updates');}
 }
 async function tickModels(s,token){
   M.models.updateModelClock();

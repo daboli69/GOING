@@ -5,6 +5,29 @@ import {nflName} from './nfl-availability.mjs';
 
 const tolerance=1e-10;
 const screening={...defaults,skipTickets:false,requireValue:false,minOdds:1.01};
+const weekday=new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'UTC'});
+
+export function targetSlateKey(game){
+  const time=/^(\d{1,2}):([0-5]\d)$/.exec(game.time??'');
+  return /^\d{4}-\d{2}-\d{2}$/.test(game.date??'')&&time&&Number(time[1])<24?
+    game.date+'|'+time[1].padStart(2,'0'):null;
+}
+
+export function targetSlates(games){
+  const windows=new Map();
+  for(const game of games){
+    const key=targetSlateKey(game);
+    if(!key)continue;
+    if(!windows.has(key))windows.set(key,[]);
+    windows.get(key).push(game);
+  }
+  return [...windows.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([key,games])=>{
+    const [date,hour]=key.split('|'), h=Number(hour);
+    const minutes=[...new Set(games.map(g=>g.time.split(':')[1]))];
+    const time=(h%12||12)+(minutes.length===1&&minutes[0]!=='00'?':'+minutes[0]:'')+' '+(h<12?'AM':'PM')+' ET';
+    return {key,games,label:weekday.format(new Date(date+'T12:00:00Z'))+' '+time};
+  });
+}
 
 export function targetAmerican(value){
   const text=String(value??'').trim();
@@ -24,9 +47,8 @@ export function targetQuotes(main,alternates){
 }
 
 export function targetProps(rows,now=Date.now(),{includeAlternates=true}={}){
-  const input=rows.filter(row=>row.quote.line%1===.5&&
-    (includeAlternates||!row.quote.alternate)&&
-    !/doubtful/i.test(row.status||'')&&(!row.status||row.inactivesPosted));
+  // A gamecast can publish only a subset of inactives. Require explicit resolution of a questionable player.
+  const input=rows.filter(row=>row.quote.line%1===.5&&(includeAlternates||!row.quote.alternate)&&!row.status);
   const {eligible}=evaluate(input,screening,{now});
   const byKey=new Map();
   for(const leg of eligible){
