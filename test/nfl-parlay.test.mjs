@@ -6,8 +6,10 @@ import {buildSameGame,defenseProfiles,evaluateSameGame,sgpDefaults,similarDefens
 import {kickoff,playerRole} from '../site/nfl.mjs';
 import {nflInjuryContext,refreshNflAvailability} from '../site/nfl-availability.mjs';
 import {mergeSleeperNfl,nflReplacementGames,nflWorkload,parseSleeperNfl} from '../site/nfl-workload.mjs';
-import {findTargetTicket,reachesTarget,targetAmerican,targetProps,targetReplacements,targetTicket} from '../site/nfl-target-odds.mjs';
-import {expectedQuarterback,quarterbackHistory,quarterbackProjection,receiverWithQuarterback} from '../site/nfl-quarterbacks.mjs';
+import {findTargetTicket,reachesTarget,targetAmerican,targetProps,targetQuotes,targetReplacements,targetTicket} from '../site/nfl-target-odds.mjs';
+import {expectedQuarterback,quarterbackHistory,quarterbackProjection,receiverWithQuarterback,starterRushing} from '../site/nfl-quarterbacks.mjs';
+import {neutralEarlyDowns,rainCarryBudget,rainRushingProjection} from '../site/nfl-rushing.mjs';
+import {compactNflParlays} from '../scripts/nfl-parlay-archive.mjs';
 
 const now=Date.parse('2026-11-14T12:00:00Z');
 const rank=(r,total=32)=>({rank:r,end:r,total});
@@ -22,6 +24,65 @@ const row=(over={})=>({date:'2026-11-15',stat:'Receiving',opp:'DAL',home:false,a
   proe:.03,pace:64,leaguePace:62,share:.24,recentShare:.28,shareLabel:'Target share',snaps:.88,rzShare:.2,firstRate:.4,ryoe:null,
   cbRoom:8.4,cbLeague:7.2,cbOut:[],qbOut:null,olOut:[],rest:7,out:false,status:null,injuryReport:true,absences:[],...over});
 const run=(o,side='Over',cfg=defaults)=>assess(row(o),side,cfg,{now,taken:new Set()});
+
+test('a returning QB uses early starter workloads, excludes relief appearances and needs enough prior starts',()=>{
+  const archivePlayers={qb:['Starter','QB'],backup:['Relief','QB']};
+  const play=(type,id,yards)=>Object.assign(['SF',type,yards],{10:type==='pass'?id:null,12:type==='run'?id:null});
+  const slate=['2024_01','2024_02','2024_03','2024_04','2025_05','2026_01','2026_02'].map((id,i)=>({
+    id,date:id.slice(0,4)+'-09-'+String(i+10),a:'SF',h:'DAL',aqb:['backup','Incorrect archive label']
+  }));
+  const work=[...Array.from({length:14},()=>play('pass','qb',0)),...Array.from({length:5},()=>play('run','qb',7))];
+  const relief=[play('pass','backup',0),...work];
+  const events=Object.fromEntries(slate.map(g=>[g.id,work]));
+  events['2025_05']=relief;
+  const history=quarterbackHistory(slate,events,archivePlayers);
+  const qb={id:'qb',team:'SF',before:'2026-09-15',changed:true,uncertain:false};
+  const starter=starterRushing(qb,['2026_recent'],{},history);
+  assert.deepEqual(starter.games.map(g=>g.id),slate.slice(0,4).map(g=>g.id));
+  assert.equal(starter.attempts,5);
+  assert.equal(starter.yards,35);
+  const prop={player:{id:'qb',name:'Starter',team:'SF',pos:'QB'},quarterback:qb,stat:'Rushing',qbRush:starter,
+    projection:35,quote:{...row().quote,line:22.5}};
+  const leg=run(prop);
+  assert.equal(leg.cut,null);
+  assert.equal(leg.context.formSource,'qb-starts');
+  assert.equal(leg.form.season.hits,4);
+  assert.equal(run({...prop,qbRush:{...starter,games:starter.games.slice(0,3)}}).cut,'Too few prior starts with a starting workload');
+});
+
+test('rain adds only the player share of a small neutral-play carry estimate with a fresh outdoor forecast',()=>{
+  const early=Object.assign(['SF','run',4],{24:1,27:.5});
+  assert.equal(neutralEarlyDowns(Array.from({length:4},()=>[early,{...early,27:.99}])),1);
+  const compact=compactNflParlays({players:{},events:{prior:[early]}});
+  assert.equal(neutralEarlyDowns(Array.from({length:4},()=>compact.events.prior)),1);
+  const weather={roof:'outdoors',rain:.31,rainChance:90,temp:47,checked:new Date(now-1000).toISOString()};
+  const budget=rainCarryBudget(weather,32,3,now);
+  assert.ok(budget>0&&budget<.5);
+  for(const changes of [{roof:'retractable'},{roof:'dome'},{rain:.02},{rainChance:null},{checked:new Date(now+1).toISOString()}]){
+    assert.equal(rainCarryBudget({...weather,...changes},32,3,now),0);
+  }
+  assert.equal(rainCarryBudget(weather,32,-14,now),0);
+  const carry=rainRushingProjection('Rush Attempts',15,budget,.6,4);
+  const yards=rainRushingProjection('Rushing',60,budget,.6,4,.75);
+  assert.equal(carry.value,15+budget*.6);
+  assert.equal(yards.value,60+budget*.6*.75*4);
+  assert.equal(rainRushingProjection('Rushing',60,budget,.6,null).value,60);
+  assert.equal(run({rain:carry}).reasons.some(r=>r.includes('Rain scenario')&&r.includes('before adjustment')),true);
+});
+
+test('target odds can use easier real alternate overs and leaves reference lines available separately',()=>{
+  const base={...row().quote,player:'Test Receiver',date:'2026-11-15',a:'SF',h:'DAL',market:'Receiving'};
+  const [regular,easier]=targetQuotes([base],[
+    {...base,line:39.5,over:-225,under:190},{...base,line:70.5,over:140},{...base,line:29.5,over:null},
+    {...base,line:41.5,a:'NYG'}
+  ]);
+  assert.equal(regular.line,60.5);
+  assert.deepEqual([easier.line,easier.referenceLine,easier.under],[39.5,60.5,null]);
+  const pool=targetProps([row({quote:regular}),row({quote:easier})],now);
+  assert.deepEqual(pool.map(l=>[l.line,l.price,l.alternate]),[[60.5,-115,false],[39.5,-225,true]]);
+  assert.ok(pool[1].chance>pool[0].chance);
+  assert.equal(targetProps([row({quote:regular}),row({quote:easier})],now,{includeAlternates:false}).length,1);
+});
 
 test('replacement quarterback uses current pregame evidence and refuses an ambiguous or inactive starter',()=>{
   const game={...row().game,date:'2026-11-15',week:10};

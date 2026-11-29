@@ -28,9 +28,10 @@ def write(name, obj):
     temp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     temp.replace(path)
 
-def games():
+def games(seasons=None):
+    seasons = seasons or (year,year-1)
     for r in rows("nfl-schedule.csv"):
-        if num(r["season"],0) not in (year,year-1) or r["game_type"] != "REG":
+        if num(r["season"],0) not in seasons or r["game_type"] != "REG":
             continue
         yield dict(id=r["game_id"],date=r["gameday"],time=r["gametime"],week=num(r["week"]),
                    a=r["away_team"],h=r["home_team"],sa=num(r["away_score"]),sh=num(r["home_score"]),
@@ -215,8 +216,11 @@ for mode, target in (("nfl", year), ("nba", hoops_year)):
         if mode == "nfl": nfl_extra(target)
     except FileNotFoundError as e:
         print(f"{mode.upper()} archive not published: {e.filename}",file=sys.stderr)
-if not (public / f"nfl-qb-history-{year-1}.json").exists():
-    try:
-        nfl(year-1, quarterback_archive=True)
-    except FileNotFoundError as e:
-        print(f"Previous NFL quarterback archive not published: {e.filename}",file=sys.stderr)
+if not (public / f"nfl-qb-history-v2-{year-1}.json").exists():
+    previous = (year-2,year-1)
+    (cache / "qb-history-schedule.json").write_text(json.dumps(list(games(previous))),encoding="utf-8")
+    for season in previous:
+        try:
+            nfl(season, quarterback_archive=True)
+        except FileNotFoundError as e:
+            print(f"Previous NFL quarterback archive not published: {e.filename}",file=sys.stderr)

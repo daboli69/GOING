@@ -144,7 +144,8 @@ export function nflWorkload(game,team,players,teamGames,report,sleeper,now=Date.
     const local=baseline==null?null:baseline+(hasWorkload?role.add*role.multiplier:historicalSplit);
     const weight=role?0.65:0.25;
     const value=sleeperValue==null?local:local==null?sleeperValue:(1-weight)*local+weight*sleeperValue;
-    return {value,baseline,local,sleeper:sleeperValue,sleeperAt:sleeperValue!=null?new Date(entry.updated).toISOString():null,
+    return {value,baseline,local,localWeight:sleeperValue==null?1:local==null?0:1-weight,
+      sleeper:sleeperValue,sleeperAt:sleeperValue!=null?new Date(entry.updated).toISOString():null,
       absences:role?.absences??[],extraOpportunities:role?.add??null,usageShift:hasWorkload,
       materialShift:role?.materialShift??false,opportunityKey:role?.opportunityKey??null,
       splitApplied:!hasWorkload&&baseline!=null?historicalSplit:0};

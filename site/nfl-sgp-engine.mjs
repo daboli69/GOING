@@ -71,7 +71,8 @@ export function similarDefenseGames(profiles,row,statKey){
   const scale=scales[kind]||scales.receiving, target=profiles.before(row.opp,row.date,kind);
   if(!target)return [];
   const roleGames=row.workload?.materialShift?new Set(row.replacement?.games.map(game=>game.game)):null;
-  return row.player.logs.flatMap(log=>{
+  const logs=row.qbRush?.returning?row.qbRush.games.map(g=>({game:g.id,[statKey]:g.rush[row.stat==='Rushing'?1:0]})):row.player.logs;
+  return logs.flatMap(log=>{
     if(roleGames&&!roleGames.has(log.game))return [];
     const game=profiles.schedule.get(log.game);
     if(!game||game.date>=row.date||!Number.isFinite(log[statKey]))return [];

@@ -1,6 +1,7 @@
 import {implied} from './math.mjs';
 import {defaults,evaluate,tdMarkets} from './nfl-parlay-engine.mjs';
 import {legKey} from './parlay-core.mjs';
+import {nflName} from './nfl-availability.mjs';
 
 const tolerance=1e-10;
 const screening={...defaults,skipTickets:false,requireValue:false,minOdds:1.01};
@@ -11,8 +12,20 @@ export function targetAmerican(value){
   return /^[+-]?\d+$/.test(text)&&Number.isSafeInteger(amount)&&Math.abs(amount)>=100?amount:null;
 }
 
-export function targetProps(rows,now=Date.now()){
+const quoteGroup=q=>[q.date,q.a,q.h,nflName(q.player),q.market,q.provider].join('|');
+export function targetQuotes(main,alternates){
+  const reference=new Map(main.filter(q=>Number.isFinite(q.line)).map(q=>[quoteGroup(q),q.line]));
+  const easier=(alternates||[]).flatMap(q=>{
+    const mainLine=reference.get(quoteGroup(q));
+    if(!(q.line<mainLine)||q.over==null)return [];
+    return [{...q,under:null,alternate:true,referenceLine:mainLine}];
+  });
+  return [...main,...easier];
+}
+
+export function targetProps(rows,now=Date.now(),{includeAlternates=true}={}){
   const input=rows.filter(row=>row.quote.line%1===.5&&
+    (includeAlternates||!row.quote.alternate)&&
     !/doubtful/i.test(row.status||'')&&(!row.status||row.inactivesPosted));
   const {eligible}=evaluate(input,screening,{now});
   const byKey=new Map();

@@ -158,8 +158,9 @@ const nflParlayInputs=(year,id)=>Promise.all([nflModelViews.has(id)?readSnapshot
   }).then(x=>x.flat()).catch(()=>[]),
     id==='nfl-tdboard'?get(dataURL('tracker/td-board-backtest.json'),null).then(x=>x?.games||[]):[]])
     .then(([live,backtest])=>({live,backtest})):null,
-  nflParlayViews.has(id)?readSnapshot('nfl-qb-history-'+(year-1)+'.json'):null])
-  .then(([models,extra,weather,availability,projections,tdLog,qbHistory])=>({models,extra,weather,tdLog,injuries:availability?.teams,availability,projections,qbHistory}));
+  nflParlayViews.has(id)?readSnapshot('nfl-qb-history-v2-'+(year-1)+'.json').then(x=>x??readSnapshot('nfl-qb-history-'+(year-1)+'.json')):null,
+  id==='nfl-target-odds'?readSnapshot('live/nfl-alternate-lines.json'):null])
+  .then(([models,extra,weather,availability,projections,tdLog,qbHistory,nflAlternates])=>({models,extra,weather,tdLog,injuries:availability?.teams,availability,projections,qbHistory,nflAlternates}));
 const injuriesFor=s=>readSnapshot('live/injuries-'+s+'.json').then(x=>object(x)?x:
   readJson(`${ESPN}/${sportPath[s]}/injuries`).then(j=>Array.isArray(j?.injuries)?compactInjuries(j):{}));
 const oddsFile=(s,d,id)=>nbaDraftPricing(id)?'nba-main-lines-'+d+'.json':'odds-'+s+(s==='nfl'?'':'-'+d)+'.json';
@@ -329,6 +330,7 @@ async function load(){
     S.nflAvailability=models?.availability||null;
     S.nflProjections=models?.projections||null;
     S.nflQbHistory=models?.qbHistory||null;
+    S.nflAlternates=models?.nflAlternates||null;
     if(Object.keys(models?.injuries||{}).length)S.injuries=models.injuries;
     if(id==='nba-roles'){S.f.nbaRoleInjuryChecked=models?.checked||null;S.f.nbaTrackingStats=models?.tracking||null;}
     S.fbLog=models?.fbLog||null;S.tdLog=models?.tdLog||null;
@@ -750,7 +752,8 @@ async function tickNflInputs(force=false){
   const jackpot=id==='nfl-td-jackpot';
   const sweepstakes=id==='nfl-td-sweepstakes';
   const target=id==='nfl-target-odds';
-  const deadlineChanged=(nflParlayViews.has(id)||jackpot)&&nflDeadlineChanged(S.odds,games,since,now);
+  const deadlineChanged=(nflParlayViews.has(id)||jackpot)&&(nflDeadlineChanged(S.odds,games,since,now)||
+    target&&nflDeadlineChanged(S.nflAlternates||[],games,since,now));
   state.nflParlayChecked=now;
   state.nflParlayRemaining=remaining;
   if(!force&&(!games.length||state.nflParlayNext>now)){
@@ -763,12 +766,13 @@ async function tickNflInputs(force=false){
   try{
     const fetchProjections=nflProjectionViews.has(id)&&games.length&&(force||!state.nflProjectionNext||state.nflProjectionNext<=now);
     if(fetchProjections)state.nflProjectionNext=now+8*60000;
-    const [availability,odds,projections,weather,model]=await Promise.all([
+    const [availability,odds,projections,weather,model,alternates]=await Promise.all([
       refreshNflAvailability(games,{...S.nflAvailability,teams:S.injuries},{now}),
       readLive('odds-nfl.json'),
       fetchProjections?fetchSleeperNfl(S.year,S.week):null,
       nflModelViews.has(id)?readLive('weather-nfl.json'):null,
-      nflModelViews.has(id)?newerModel('nfl',S.models):null
+      nflModelViews.has(id)?newerModel('nfl',S.models):null,
+      target?readLive('nfl-alternate-lines.json'):null
     ]);
     if(token!==req)return;
     if(!force&&(document.visibilityState!=='visible'||isEditing())){
@@ -784,6 +788,7 @@ async function tickNflInputs(force=false){
     const latestProjections=mergeSleeperNfl(S.nflProjections,projections);
     if(latestProjections!==S.nflProjections){S.nflProjections=latestProjections;changed=true;}
     if(Array.isArray(odds)&&JSON.stringify(odds)!==JSON.stringify(S.odds)){S.odds=odds;changed=true;}
+    if(Array.isArray(alternates)&&different(alternates,S.nflAlternates)){S.nflAlternates=alternates;changed=true;}
     if(availability){
       if((jackpot||sweepstakes||target)&&availability.reportAt!==S.nflAvailability?.reportAt)changed=true;
       if(JSON.stringify(availability.teams)===JSON.stringify(S.injuries))availability.teams=S.injuries;
