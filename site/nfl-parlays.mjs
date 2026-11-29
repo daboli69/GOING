@@ -12,7 +12,7 @@ const legText=leg=>tdMarkets.has(leg.stat)?leg.stat+' · '+(leg.side==='Over'?'Y
   leg.side+' '+leg.line+' '+leg.stat+(yardMarkets.has(leg.stat)?' yds':'');
 const fullList=(report,ticket)=>parlayPool(report,ticket,{
   chance:leg=>leg.chance,legText,tag:leg=>leg.context.role,
-  form:({form:{season,last8},context})=>`${context.formSource==='same-quarterback'?'Same QB':context.formSource==='qb-starts'?'Prior starts':context.formSource==='comparable-role'?'Comparable role':'Season'} ${season.hits}/${season.n} · Last 8 ${last8.hits}/${last8.n}`,
+  form:({form:{season,last8},context})=>`${context.formSource==='same-quarterback'?'Same QB':context.formSource==='qb-starts'?'Prior starts':context.formSource==='comparable-role'?'Comparable role':context.formSource==='teammate-out'?'Teammate out':'Season'} ${season.hits}/${season.n} · Last 8 ${last8.hits}/${last8.n}`,
   note:'Every qualifying leg appears here, including legs left off the ticket. Small samples are adjusted toward 50%, or toward the quoted chance for touchdown legs.'
 });
 const workloadUnit={rush:'carries',targets:'targets',pass:'attempts'};

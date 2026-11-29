@@ -89,6 +89,8 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .parlay-pool li{margin:0 0 8px;padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--cell);overflow-wrap:anywhere}
 .parlay-pool-row{display:flex;justify-content:space-between;gap:8px}
 .parlay-pool-row>strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.parlay-slates{min-inline-size:0;border:0;margin:0 0 12px;padding:0}
+.parlay-slates legend{padding:0;margin-bottom:7px;color:var(--sub);font-weight:700;font-size:13px}
 .parlay-pool li p{margin:4px 0 0}
 .board.td-sweepstakes{table-layout:fixed}
 .board.td-sweepstakes th:first-child{width:44%}

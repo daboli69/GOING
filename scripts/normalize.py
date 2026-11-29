@@ -53,7 +53,7 @@ def nfl(y, quarterback_archive=False):
             continue
         a = r["posteam"]
         ty = r["play_type"]
-        if quarterback_archive and ty not in ("pass","run"):
+        if quarterback_archive and ty not in ("pass","run") and r["touchdown"] != "1":
             continue
         yd = num(r["yards_gained"],0)
         istd = r["touchdown"] == "1"
@@ -89,13 +89,6 @@ def nfl_extra(y):
     def optional(name, fn):
         try: fn()
         except FileNotFoundError: print(f"NFL extra source not published: {name}", file=sys.stderr)
-    def snaps():
-        s = out.setdefault("snaps", {})
-        for r in rows(f"nfl-snaps-{y}.csv"):
-            if r["game_type"] != "REG": continue
-            pos, off, de = r["position"], num(r["offense_pct"],0), num(r["defense_pct"],0)
-            if (pos in OFFENSE and off) or (pos in SECONDARY and de):
-                s.setdefault(r["game_id"], {}).setdefault(r["team"], []).append([r["player"], pos, off, de])
     def cover():
         c = out.setdefault("cover", {})
         for r in rows(f"nfl-coverage-{y}.csv"):
@@ -108,11 +101,20 @@ def nfl_extra(y):
         for r in rows(f"nfl-ngs-{kind}.csv.gz"):
             if num(r["season"]) != y or r["season_type"] != "REG" or not num(r["week"],0): continue
             n.setdefault(r["player_gsis_id"], []).append([num(r["week"]), r["team_abbr"], *[num(r[k]) for k in fields]])
-    optional("snap counts", snaps)
+    optional("snap counts", lambda: out.update(snaps=nfl_snaps(y)))
     optional("coverage", cover)
     optional("NGS rushing", lambda: ngs("rushing", ("rush_attempts","rush_yards_over_expected","expected_rush_yards")))
     optional("NGS receiving", lambda: ngs("receiving", ("targets","avg_separation","avg_cushion","percent_share_of_intended_air_yards")))
     write(f"nfl-extra-{y}", out)
+
+def nfl_snaps(y):
+    snaps = {}
+    for r in rows(f"nfl-snaps-{y}.csv"):
+        if r["game_type"] != "REG": continue
+        pos, off, de = r["position"], num(r["offense_pct"],0), num(r["defense_pct"],0)
+        if (pos in OFFENSE and off) or (pos in SECONDARY and de):
+            snaps.setdefault(r["game_id"], {}).setdefault(r["team"], []).append([r["player"], pos, off, de])
+    return snaps
 
 def nba(y):
     teams, players, playerGames, teamGames, shotGames, first, assists, gameDates = {},{},{},{},{},{},{},{}
@@ -216,11 +218,19 @@ for mode, target in (("nfl", year), ("nba", hoops_year)):
         if mode == "nfl": nfl_extra(target)
     except FileNotFoundError as e:
         print(f"{mode.upper()} archive not published: {e.filename}",file=sys.stderr)
-if not (public / f"nfl-qb-history-v2-{year-1}.json").exists():
-    previous = (year-2,year-1)
+previous = (year-2,year-1)
+needs_qb = not (public / f"nfl-qb-history-v2-{year-1}.json").exists()
+needs_teammates = not (public / f"nfl-teammate-history-{year-1}.json").exists()
+if needs_qb:
     (cache / "qb-history-schedule.json").write_text(json.dumps(list(games(previous))),encoding="utf-8")
-    for season in previous:
-        try:
-            nfl(season, quarterback_archive=True)
-        except FileNotFoundError as e:
-            print(f"Previous NFL quarterback archive not published: {e.filename}",file=sys.stderr)
+for season in previous if needs_qb else (year-1,) if needs_teammates else ():
+    try:
+        nfl(season, quarterback_archive=True)
+    except FileNotFoundError as e:
+        print(f"Previous NFL play-by-play archive not published: {e.filename}",file=sys.stderr)
+if needs_teammates:
+    try:
+        snaps = nfl_snaps(year-1)
+        (cache / f"teammate-snaps-{year-1}.json").write_text(json.dumps(snaps,separators=(",", ":")),encoding="utf-8")
+    except FileNotFoundError as e:
+        print(f"Previous NFL teammate archive not published: {e.filename}",file=sys.stderr)

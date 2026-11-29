@@ -22,7 +22,20 @@ export const upcomingNflGames=(games,now)=>games.filter(g=>{
   return start>now&&start<=now+8*day;
 });
 
-export function gameInactives(game,payload,now){
+const gameStatuses={out:'Out',doubtful:'Doubtful',questionable:'Questionable',active:'Active'};
+
+function applyReport(rows){
+  const merged=new Map();
+  for(const row of rows){
+    const key=nflName(row.name), old=merged.get(key);
+    const older=old?.date&&(!row.date||Date.parse(old.date)>Date.parse(row.date));
+    const inactivePriority=old&&(old.status==='Inactive')!==(row.status==='Inactive');
+    if(!old||(inactivePriority?row.status==='Inactive':!older))merged.set(key,row);
+  }
+  return [...merged.values()];
+}
+
+export function gameAvailability(game,payload,now){
   const header=payload?.header?.competitions?.find(c=>String(c.id)===String(game.espn));
   if(!header)return null;
   const start=Date.parse(kickoff(game.date,game.time)),teams={};
@@ -32,24 +45,33 @@ export function gameInactives(game,payload,now){
     if(code!==game.a&&code!==game.h)continue;
     const rows=(entry.injuries||[]).flatMap(i=>{
       const published=Date.parse(i.date);
-      if(i.details?.fantasyStatus?.abbreviation!=='INACTIVE'||published<start-day||!(published<=now)||!i.athlete?.displayName)return [];
-      return [{name:i.athlete.displayName,pos:i.athlete.position?.abbreviation,status:'Inactive',date:i.date}];
+      const status=i.details?.fantasyStatus?.abbreviation==='INACTIVE'?'Inactive':gameStatuses[String(i.status||'').toLowerCase()];
+      if(!status||published<start-day||!(published<=now)||!i.athlete?.displayName)return [];
+      return [{name:i.athlete.displayName,pos:i.athlete.position?.abbreviation,status,date:i.date,detail:i.shortComment}];
     });
     if(rows.length)teams[code]=rows;
   }
   return Object.keys(teams).length?teams:null;
 }
 
+export function gameInactives(game,payload,now){
+  const card=gameAvailability(game,payload,now);
+  if(!card)return null;
+  const inactive=Object.fromEntries(Object.entries(card).flatMap(([team,rows])=>{
+    const confirmed=rows.filter(row=>row.status==='Inactive');
+    return confirmed.length?[[team,confirmed]]:[];
+  }));
+  return Object.keys(inactive).length?inactive:null;
+}
+
 export function nflInjuryContext(availability,injuries,game,team,opponent,teamName){
   const card=availability?.games?.[game.id]||{};
   const reportFor=code=>{
     const general=injuries[teamName(code)]||[];
-    const report=new Map(general.map(x=>[nflName(x.name),x]));
-    for(const row of card[code]||[])report.set(nflName(row.name),row);
-    return [...report.values()];
+    return applyReport([...general,...(card[code]||[])]);
   };
   return {report:reportFor(team),oppReport:reportFor(opponent),
-    inactivesPosted:!!card[team]?.length,hasReport:Object.hasOwn(injuries,teamName(team))||!!card[team]?.length};
+    inactivesPosted:!!card[team]?.some(row=>row.status==='Inactive'),hasReport:Object.hasOwn(injuries,teamName(team))||!!card[team]?.length};
 }
 
 async function readJson(url){
@@ -65,8 +87,11 @@ export async function refreshNflAvailability(games,previous,{now=Date.now(),read
   const [league,...cards]=await Promise.all([read(root+'/injuries').catch(()=>null),
     ...queries.map(g=>read(root+'/summary?event='+g.espn).catch(()=>null))]);
   for(const [i,payload] of cards.entries()){
-    const card=gameInactives(queries[i],payload,now);
-    if(card)applicable[queries[i].id]={...applicable[queries[i].id],...card};
+    const card=gameAvailability(queries[i],payload,now);
+    if(!card)continue;
+    const saved={...applicable[queries[i].id]};
+    for(const [team,rows] of Object.entries(card))saved[team]=applyReport([...(saved[team]||[]),...rows]);
+    applicable[queries[i].id]=saved;
   }
   const reportTime=Date.parse(league?.timestamp),prevTime=Date.parse(previous?.reportAt);
   const hasReport=Array.isArray(league?.injuries)&&league.injuries.some(t=>t.displayName&&Array.isArray(t.injuries));

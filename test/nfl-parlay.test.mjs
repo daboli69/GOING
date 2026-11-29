@@ -4,9 +4,11 @@ import {assess,buildNflTicket,evaluate,defaults,shrunk,correlation,ticketRules,w
 import {buildTicket,ticketMath,legKey} from '../site/parlay-core.mjs';
 import {buildSameGame,defenseProfiles,evaluateSameGame,sgpDefaults,similarDefenseGames} from '../site/nfl-sgp-engine.mjs';
 import {kickoff,playerRole} from '../site/nfl.mjs';
-import {nflInjuryContext,refreshNflAvailability} from '../site/nfl-availability.mjs';
-import {mergeSleeperNfl,nflReplacementGames,nflWorkload,parseSleeperNfl} from '../site/nfl-workload.mjs';
-import {findTargetTicket,reachesTarget,targetAmerican,targetProps,targetQuotes,targetReplacements,targetTicket} from '../site/nfl-target-odds.mjs';
+import {gameInactives,nflInjuryContext,refreshNflAvailability} from '../site/nfl-availability.mjs';
+import {mergeSleeperNfl,nflReplacementGames,nflTeammateGames,nflTeammateSplit,nflWorkload,parseSleeperNfl} from '../site/nfl-workload.mjs';
+import {findTargetTicket,reachesTarget,targetAmerican,targetProps,targetQuotes,targetReplacements,targetSlates,targetTicket} from '../site/nfl-target-odds.mjs';
+import {nflTargetAction,nflTargetPage} from '../site/nfl-target-odds-page.mjs';
+import {current as S} from '../site/ui.mjs';
 import {expectedQuarterback,quarterbackHistory,quarterbackProjection,receiverWithQuarterback,starterRushing} from '../site/nfl-quarterbacks.mjs';
 import {neutralEarlyDowns,rainCarryBudget,rainRushingProjection} from '../site/nfl-rushing.mjs';
 import {compactNflParlays} from '../scripts/nfl-parlay-archive.mjs';
@@ -24,6 +26,75 @@ const row=(over={})=>({date:'2026-11-15',stat:'Receiving',opp:'DAL',home:false,a
   proe:.03,pace:64,leaguePace:62,share:.24,recentShare:.28,shareLabel:'Target share',snaps:.88,rzShare:.2,firstRate:.4,ryoe:null,
   cbRoom:8.4,cbLeague:7.2,cbOut:[],qbOut:null,olOut:[],rest:7,out:false,status:null,injuryReport:true,absences:[],...over});
 const run=(o,side='Over',cfg=defaults)=>assess(row(o),side,cfg,{now,taken:new Set()});
+
+test('target odds can build from one, several, or all Eastern kickoff windows',()=>{
+  const slate=[
+    {id:'early-1',date:'2026-11-15',time:'13:00'}, {id:'early-2',date:'2026-11-15',time:'13:00'},
+    {id:'late-1',date:'2026-11-15',time:'16:05'}, {id:'late-2',date:'2026-11-15',time:'16:25'},
+    {id:'monday',date:'2026-11-16',time:'20:15'}
+  ];
+  const windows=targetSlates(slate);
+  assert.deepEqual(windows.map(w=>[w.label,w.games.length]),[['Sun 1 PM ET',2],['Sun 4 PM ET',2],['Mon 8:15 PM ET',1]]);
+  const data={games:slate,rows:slate.map(g=>row({date:g.date,game:{...g,iso:kickoff(g.date,g.time)},
+    player:{...row().player,id:g.id}}))};
+  const previous={year:S.year,week:S.week,f:S.f,games:S.games,route:S.route};
+  Object.assign(S,{year:2026,week:11,f:{},games:slate,route:{sport:'nfl'}});
+  try{
+    nflTargetAction('parlayTargetSlate',windows[0].key,data,now);
+    nflTargetAction('parlayTargetBuild','+220',data,now);
+    assert.deepEqual(S.f.nflTargetDraft.keys.map(k=>k.split('|')[1]),['early-1','early-2']);
+    nflTargetAction('parlayTargetSlate',windows[1].key,data,now);
+    assert.deepEqual([...S.f.nflTargetDraft.slates],windows.slice(0,2).map(w=>w.key));
+    nflTargetAction('parlayTargetSlate','all',data,now);
+    assert.equal(S.f.nflTargetDraft.slates,null);
+    assert.match(nflTargetPage(data,now),/5 eligible priced props across 5 games/);
+    nflTargetAction('parlayTargetSlate',windows[0].key,data,now);
+    assert.match(nflTargetPage(data,Date.parse('2026-11-15T18:01Z')),/No upcoming games in these windows/);
+  }finally{Object.assign(S,previous);}
+});
+
+test('teammate splits verify participation, leave unknown games out, and use matched samples for leg form',()=>{
+  const player={name:'Test Receiver',logs:[{game:'before'},{game:'together'},{game:'later'},{game:'missing-source'}]};
+  const mate={name:'Missing Starter',logs:[{game:'together'},{game:'later'}]};
+  const offense=Array.from({length:11},(_,i)=>['Linemen '+i,'OL',.75]);
+  const snapshots={together:offense,later:offense,absent:[...offense,['Test Receiver','WR',.9]],
+    'absent-2':[...offense,['Test Receiver','WR',.9]],'did-not-play':offense};
+  const groups=nflTeammateGames(player,[mate],['before','together','later','missing-source','absent','absent-2','did-not-play'],g=>snapshots[g]||[]);
+  assert.deepEqual(groups,{withMate:['together','later'],withoutMate:['absent','absent-2']});
+  const values=new Map([['together',48],['later',32],['absent-2',24]]);
+  const split=nflTeammateSplit(mate.name,groups,values);
+  assert.deepEqual([split.withAvg,split.withoutAvg,split.delta,split.n],[40,12,-28,2]);
+  assert.equal(nflTeammateSplit(mate.name,groups,values,new Set(['absent'])).delta,null);
+  const earlier=new Set(['absent','absent-2']);
+  const fallback=nflTeammateSplit(mate.name,groups,values,null,earlier);
+  assert.equal(fallback.priorWithout,2);
+  assert.ok(fallback.strength<split.strength);
+  assert.equal(nflTeammateSplit(mate.name,groups,values,null,new Set(['unused'])).priorWithout,0);
+  const leg=run({absenceGames:[30,45,42,39].map(value=>({value,home:false}))});
+  assert.equal(leg.context.formSource,'teammate-out');
+  assert.equal(leg.cut,'Last 8 hit rate');
+});
+
+test('a late game status overrides older league news and partial inactives cannot clear a questionable prop',async()=>{
+  const at=Date.parse('2026-11-15T17:03Z');
+  const game={id:'week10',a:'SF',h:'DAL',espn:'123',date:'2026-11-15',time:'13:00'};
+  const item=(name,status,date,fantasy)=>({athlete:{displayName:name},status,date,
+    details:{fantasyStatus:{abbreviation:fantasy}}});
+  const report={timestamp:'2026-11-15T16:50Z',injuries:[{displayName:'SF',injuries:[
+    item('Test Receiver','Questionable','2026-11-15T16:00Z')
+  ]}]};
+  const payload={header:{competitions:[{id:'123'}]},injuries:[{team:{abbreviation:'SF'},injuries:[
+    item('Test Receiver','Out','2026-11-15T16:59Z'),item('Other Player','Out','2026-11-15T17:00Z','INACTIVE')
+  ]}]};
+  const previous={reportAt:report.timestamp,teams:{},games:{}};
+  const latest=await refreshNflAvailability([game],previous,{now:at,read:async url=>url.endsWith('/injuries')?report:payload});
+  assert.deepEqual(previous.games,{});
+  assert.deepEqual(gameInactives(game,payload,at).SF.map(r=>r.name),['Other Player']);
+  const team=nflInjuryContext(latest,latest.teams,game,'SF','DAL',x=>x);
+  assert.equal(team.report.find(r=>r.name==='Test Receiver').status,'Out');
+  assert.equal(team.inactivesPosted,true);
+  assert.equal(targetProps([row({status:'Questionable',inactivesPosted:true})],now).length,0);
+});
 
 test('a returning QB uses early starter workloads, excludes relief appearances and needs enough prior starts',()=>{
   const archivePlayers={qb:['Starter','QB'],backup:['Relief','QB']};
@@ -224,6 +295,11 @@ test('an injured lead back redistributes workload and older fantasy projections 
   const stale=context(old).projection(backup,'Rush Attempts',3);
   assert.equal(stale.sleeper,null);
   assert.ok(stale.value>3);
+  const beforeLateNews=nflWorkload(game,'KC',[starter,backup,other],games,[],current,asOf);
+  assert.equal(beforeLateNews.projection(backup,'Rushing',12,3).sleeper,55);
+  const afterLateNews=beforeLateNews.projection(backup,'Rushing',12,3,asOf-30000);
+  assert.equal(afterLateNews.sleeper,null);
+  assert.equal(afterLateNews.value,15);
   assert.equal(mergeSleeperNfl(current,old),current);
   assert.equal(projections(asOf+1000),null);
   assert.equal(projections(asOf,11),null);

@@ -76,6 +76,41 @@ export function nflReplacementGames(player,absences,players,teamGames,snapsIn){
   });
 }
 
+export function nflTeammateGames(player,mates,teamGames,snapsIn){
+  const result={withMate:[],withoutMate:[]};
+  if(!mates.length)return result;
+  const names=new Set(mates.map(p=>nflName(p.name))), name=nflName(player.name);
+  const appeared=p=>new Set(p.logs.map(log=>log.game));
+  const playerLogs=appeared(player), mateLogs=mates.map(appeared);
+  const games=teamGames.map(game=>{
+    const offense=new Set(snapsIn(game).filter(row=>row[2]>0).map(row=>nflName(row[0])));
+    return {game,offense,played:playerLogs.has(game)||offense.has(name)};
+  });
+  const first=mates.map((p,i)=>games.findIndex(({game,offense})=>mateLogs[i].has(game)||offense.has(nflName(p.name))));
+  if(first.some(i=>i<0))return result;
+  for(const {game,offense,played} of games.slice(Math.max(...first))){
+    if(!played||offense.size<11)continue;
+    const present=mates.filter((p,i)=>offense.has(nflName(p.name))||mateLogs[i].has(game)).length;
+    if(present===names.size)result.withMate.push(game);
+    if(present===0)result.withoutMate.push(game);
+  }
+  return result;
+}
+
+export function nflTeammateSplit(label,groups,values,allowed=null,prior=new Set()){
+  const sample=games=>games.filter(game=>!allowed||allowed.has(game)).map(game=>({game,value:values.get(game)??0}));
+  const allWith=sample(groups.withMate), allWithout=sample(groups.withoutMate);
+  const freshWith=allWith.filter(g=>!prior.has(g.game)), freshWithout=allWithout.filter(g=>!prior.has(g.game));
+  const currentOnly=freshWith.length>=2&&freshWithout.length>=2;
+  const withMate=currentOnly?freshWith:allWith, withoutMate=currentOnly?freshWithout:allWithout;
+  const withAvg=mean(withMate,g=>g.value), withoutAvg=mean(withoutMate,g=>g.value);
+  const n=Math.min(withMate.length,withoutMate.length);
+  const priorWith=withMate.length-freshWith.length, priorWithout=withoutMate.length-freshWithout.length;
+  const effective=Math.min(withMate.length-priorWith/2,withoutMate.length-priorWithout/2);
+  return {name:label,n:withoutMate.length,withN:withMate.length,withAvg,withoutAvg,
+    withoutGames:withoutMate,priorWith,priorWithout,delta:n>=2?withoutAvg-withAvg:null,strength:effective/(effective+5)};
+}
+
 export function nflWorkload(game,team,players,teamGames,report,sleeper,now=Date.now()){
   const statuses=new Map(report.map(r=>[nflName(r.name),r]));
   const status=p=>statuses.get(nflName(p.name));
@@ -130,7 +165,7 @@ export function nflWorkload(game,team,players,teamGames,report,sleeper,now=Date.
       }
     }
   }
-  return {status,projection(p,market,baseline,historicalSplit=0){
+  return {status,projection(p,market,baseline,historicalSplit=0,injuryAsOf=0){
     if(!Object.hasOwn(statFields,market)){
       const role=touchdownShift.get(p.id);
       return role?{value:baseline,baseline,absences:role.absences,extraOpportunities:role.add,usageShift:true,
@@ -139,7 +174,7 @@ export function nflWorkload(game,team,players,teamGames,report,sleeper,now=Date.
     if(start>now-86400000&&start<=now+8*86400000&&nflOut(status(p)?.status))return {value:null,out:true};
     if(!isPregame)return {value:null};
     const role=shift.get(p.id+'|'+market),entry=external(p);
-    const sleeperValue=entry&&(!role||entry.updated>=role.asOf)?entry.stats[statFields[market]]??null:null;
+    const sleeperValue=entry&&entry.updated>=Math.max(injuryAsOf,role?.asOf??0)?entry.stats[statFields[market]]??null:null;
     const hasWorkload=role?.multiplier!=null&&baseline!=null;
     const local=baseline==null?null:baseline+(hasWorkload?role.add*role.multiplier:historicalSplit);
     const weight=role?0.65:0.25;
