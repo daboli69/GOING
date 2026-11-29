@@ -1,13 +1,13 @@
-import {current as S,box,btn,dialog,empty,esc,grid,keep,local,metric,slate,table,tools} from './ui.mjs';
+import {current as S,action,box,btn,dialog,empty,esc,grid,keep,local,metric,slate,table,tools} from './ui.mjs';
 import {pct,round} from './math.mjs';
 import {fromAmerican,timeLabel,toAmerican} from './parlay-ui.mjs';
 import {tdMarkets,yardMarkets} from './nfl-parlay-engine.mjs';
 import {findTargetTicket,reachesTarget,targetAmerican,targetProps,targetReplacements,targetTicket} from './nfl-target-odds.mjs';
-import {quarterbackBoard,quarterbackEvidence} from './nfl-quarterback-ui.mjs';
+import {quarterbackBoard,quarterbackEvidence,quarterbackRushEvidence} from './nfl-quarterback-ui.mjs';
 
 const odds=n=>n>0?'+'+n:String(n);
 const label=leg=>leg.name+' · '+(tdMarkets.has(leg.stat)?leg.stat+' '+(leg.side==='Over'?'Yes':'No'):
-  leg.side+' '+leg.line+' '+leg.stat+(yardMarkets.has(leg.stat)?' yds':''));
+  leg.side+' '+leg.line+' '+leg.stat+(yardMarkets.has(leg.stat)?' yds':'')+(leg.alternate?' · Alt over':''));
 const ticketOdds=ticket=>odds(toAmerican(ticket.decimal));
 const button=(name,act,key,cls='outline')=>btn(name,'parlayTarget'+act,key,cls);
 
@@ -22,7 +22,7 @@ function state(){
 }
 
 function options(data,draft,now){
-  const candidates=targetProps(data.rows,now);
+  const candidates=targetProps(data.rows,now,{includeAlternates:S.f.nflTargetAlternates!==false});
   const available=candidates.filter(leg=>!draft.blocked.has(leg.key)&&!draft.removed.has(leg.key));
   const byKey=new Map(available.map(leg=>[leg.key,leg]));
   const legs=draft.keys.map(key=>byKey.get(key)).filter(Boolean);
@@ -63,6 +63,11 @@ function showSwaps(draft,old,available,legs,notice=''){
 
 export function nflTargetAction(act,value,data,now=Date.now()){
   const draft=state();
+  if(act==='parlayTargetAlternates'){
+    S.f.nflTargetAlternates=S.f.nflTargetAlternates===false;
+    if(draft.target!=null)build(draft,options(data,draft,now).available);
+    return true;
+  }
   if(act==='parlayTargetBuild'){
     const target=targetAmerican(value);
     S.f.nflTargetInput=value;
@@ -115,7 +120,8 @@ export function nflTargetAction(act,value,data,now=Date.now()){
 
 function legCard(leg){
   const {form,context}=leg, w=context.weather;
-  const formName=context.formSource==='same-quarterback'?'Same QB':context.formSource==='comparable-role'?'Comparable role':'Season';
+  const formName=context.formSource==='same-quarterback'?'Same QB':context.formSource==='qb-starts'?'Prior starts':
+    context.formSource==='comparable-role'?'Comparable role':'Season';
   const history=formName+' '+form.season.hits+'/'+form.season.n+
     ' · L8 '+form.last8.hits+'/'+form.last8.n;
   const conditions=[Number.isFinite(context.total)?'Game total '+round(context.total,1):null,
@@ -124,9 +130,10 @@ function legCard(leg){
   const evidence=[...leg.reasons,...leg.flags].filter(Boolean);
   return '<li><div class="parlay-pool-row"><div><strong>'+esc(label(leg))+'</strong><div>'+esc(leg.team+' vs '+leg.opp+
     ' · '+timeLabel(leg.tip)+' · '+odds(Number(leg.price))+' '+leg.provider)+'</div></div><strong>'+pct(leg.chance,1)+'</strong></div>'+
-    '<p class="subtle">'+esc(history+' · Quote '+timeLabel(leg.capturedAt))+'</p>'+
+    '<p class="subtle">'+esc(history+' · Quote '+timeLabel(leg.capturedAt)+(leg.alternate?' · Reference line '+leg.referenceLine:''))+'</p>'+
     '<details><summary>Why this leg</summary><p>'+esc(conditions.filter(Boolean).join(' · '))+'</p>'+
       '<p class="subtle">'+esc(evidence.join(' · '))+'</p></details>'+quarterbackEvidence(context.quarterback)+
+    quarterbackRushEvidence(context.qbRush)+
     tools(button('Swap','Swap',leg.key)+button('Remove','Remove',leg.key)+button('Block leg','Block',leg.key))+'</li>';
 }
 
@@ -136,10 +143,15 @@ export function nflTargetPage(data,now=Date.now()){
   const ticket=targetTicket(legs);
   const hits=minimum!=null&&reachesTarget(ticket,minimum);
   const input=S.f.nflTargetInput??(draft.target==null?'':odds(draft.target));
+  const includeAlt=S.f.nflTargetAlternates!==false;
+  const altControl='<button type="button" class="pill '+(includeAlt?'on':'outline')+'" aria-pressed="'+includeAlt+'" '+
+    action('parlayTargetAlternates','')+'>Include easier alt overs</button>';
   const form='<form class="tools" data-nfl-target-form><label class="field">Target American odds '+
     '<input type="text" name="odds" data-field="nflTargetInput" placeholder="+500" value="'+esc(input)+'" autocomplete="off"></label>'+
-    '<button type="submit" class="pill primary">Build best parlay</button>'+btn('Check for updates','nflParlayCheck','','outline')+'</form>';
-  const scope=available.length+' eligible priced props across '+new Set(available.map(l=>l.game)).size+' games';
+    '<button type="submit" class="pill primary">Build best parlay</button>'+altControl+
+    btn('Check for updates','nflParlayCheck','','outline')+'</form>';
+  const scope=available.length+' eligible priced props across '+new Set(available.map(l=>l.game)).size+' games'+
+    (includeAlt?' · '+available.filter(l=>l.alternate).length+' easier alt overs':'');
   const target=draft.target==null?'':odds(draft.target);
   const extras=[...draft.blocked].map(([key,name])=>button('Unblock '+esc(name),'Unblock',key))
     .concat([...draft.removed].map(([key,name])=>button('Restore '+esc(name),'Undo',key)));
@@ -155,7 +167,7 @@ export function nflTargetPage(data,now=Date.now()){
     '<p class="subtle">'+esc(scope+(report?' · ESPN injury report '+report:''))+
     '. GOING ranks combinations by estimated hit chance using the NFL Suggested Parlays matchup, workload, injury and weather checks.</p>'+
     box('Your draft',status+body+'<p class="subtle">The builder uses one player prop per game and multiplies the available reference prices. '+
-    'Your sportsbook’s lines and combined price can differ.</p>')+
+    'Alt overs use quoted Kalshi thresholds below its reference line. Your sportsbook’s lines and combined price can differ.</p>')+
     quarterbackBoard(data.quarterbacks)+(extras.length?box('Excluded legs',tools(extras.join(''))+
       '<p class="subtle">Blocks are saved for this week in this browser. Removed legs stay out of the current draft until restored.</p>'):'');
 }

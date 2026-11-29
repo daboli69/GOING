@@ -123,6 +123,6 @@ export async function publicQuotes(s,games,{onAlternates,onFailure,read=fetch}={
   }
   if(failed.length)onFailure?.(failed);
   const quotes=chooseQuotes(rows);
-  if(s==='nba'&&onAlternates)onAlternates(chooseQuotes(rows,true).map(q=>({...q,capturedAt})));
+  if((s==='nba'||s==='nfl')&&onAlternates)onAlternates(chooseQuotes(rows,true).map(q=>({...q,capturedAt})));
   return quotes.map(q=>({...q,capturedAt}));
 }

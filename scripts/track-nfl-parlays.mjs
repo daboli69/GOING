@@ -27,7 +27,8 @@ for(const file of await readdir(out))if(/^nfl-parlay-legs-\d{4}-\d\d\.json$/.tes
 const year=+today.slice(0,4)-(today.slice(5,7)<'09');
 const [schedule,archive,extra,weather,injuries,odds,models,availability,projections,qbHistory]=await Promise.all([read('nfl-schedule.json'),read(`nfl-${year}.json`),
   read(`nfl-extra-${year}.json`),read('live/weather-nfl.json'),read('live/injuries-nfl.json'),read('live/odds-nfl.json'),read('models/nfl.json'),
-  read('live/nfl-availability.json'),read('live/nfl-projections.json'),read(`nfl-qb-history-${year-1}.json`)]);
+  read('live/nfl-availability.json'),read('live/nfl-projections.json'),
+  read(`nfl-qb-history-v2-${year-1}.json`).then(x=>x??read(`nfl-qb-history-${year-1}.json`))]);
 const season=(schedule||[]).filter(g=>+g.id.slice(0,4)===year);
 const next=season.filter(g=>g.date>=today&&g.sa==null).sort((a,b)=>a.date.localeCompare(b.date))[0];
 const coverage={};

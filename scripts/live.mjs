@@ -127,7 +127,7 @@ const nflGames=nextWeek?nflUpcoming.filter(g=>g.week===nextWeek.week&&g.id.slice
   .map(g=>({...g,iso:kickoff(g.date,g.time)})):[];
 const previousWeather=await read('live/weather-nfl.json');
 const weatherJob=nflWeather(nflGames,{previous:previousWeather}).catch(e=>{console.warn(e.message);return {};});
-await saveOdds('nfl',nflGames,'odds-nfl.json');
+await saveOdds('nfl',nflGames,'odds-nfl.json','nfl-alternate-lines.json');
 
 // NHL projected lineups and how each projected line has done together over the last five games.
 const html=await fetch(lineupUrl,{signal:AbortSignal.timeout(15000)}).then(r=>r.ok?r.text():'').catch(()=>'');

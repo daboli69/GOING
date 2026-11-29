@@ -13,15 +13,29 @@ export const qbReceiving=stat=>receivingMarkets.has(stat);
 export function quarterbackHistory(schedule,events,players){
   const history={};
   for(const game of schedule){
-    const passers=new Map(),teamAttempts=new Map(),participation=new Map();
+    const passers=new Map(),teamAttempts=new Map(),participation=new Map(),runs=new Map(),qbActions=new Map(),first=new Map();
+    const use=(team,id)=>{
+      if(players[id]?.[1]!=='QB')return;
+      const key=team+'|'+id;
+      qbActions.set(key,(qbActions.get(key)||0)+1);
+      if(!first.has(team))first.set(team,id);
+    };
     for(const p of events[game.id]||[]){
       const [team,type,yards]=p;
       if(team!==game.a&&team!==game.h)continue;
       if(type==='run'&&p[12]){
         if(!participation.has(team))participation.set(team,new Set());
         participation.get(team).add(p[12]);
+        if(players[p[12]]?.[1]==='QB'){
+          const key=team+'|'+p[12], line=runs.get(key)||[0,0];
+          line[0]++;line[1]+=yards;
+          runs.set(key,line);
+          use(team,p[12]);
+        }
       }
-      if(type!=='pass'||!p[10]||p[28])continue;
+      if(type!=='pass'||!p[10])continue;
+      use(team,p[10]);
+      if(p[28])continue;
       teamAttempts.set(team,(teamAttempts.get(team)||0)+1);
       const key=team+'|'+p[10];
       if(!passers.has(key))passers.set(key,{qb:p[10],team,attempts:0,targets:0,buckets:[0,0,0],lines:{}});
@@ -37,10 +51,21 @@ export function quarterbackHistory(schedule,events,players){
       line[0]++;
       if(p[15]){line[1]++;line[2]+=yards;}
     }
-    for(const {qb,team,attempts,targets,buckets,lines} of passers.values()){
-      if(attempts<15||attempts/teamAttempts.get(team)<.7||players[qb]?.[1]!=='QB')continue;
-      (history[qb]??=[]).push({id:game.id,date:game.date,team,opp:game.a===team?game.h:game.a,
-        home:team===game.h,attempts,targets,buckets,lines,touches:[...(participation.get(team)||[])]});
+    const teamActions=new Map();
+    for(const [key,n] of qbActions){
+      const team=key.split('|')[0];
+      teamActions.set(team,(teamActions.get(team)||0)+n);
+    }
+    for(const [key,n] of qbActions){
+      const [team,qb]=key.split('|'), home=team===game.h;
+      const {attempts=0,targets=0,buckets=[0,0,0],lines={}}=passers.get(key)||{};
+      // Find the opening QB in play-by-play. Archived schedule QB labels can disagree with actual participation.
+      const started=first.get(team)===qb;
+      const rush=started&&n>=18&&n/teamActions.get(team)>=.7?runs.get(key)||[0,0]:null;
+      const receiving=attempts>=15&&attempts/teamAttempts.get(team)>=.7;
+      if(!rush&&!receiving)continue;
+      (history[qb]??=[]).push({id:game.id,date:game.date,team,opp:home?game.a:game.h,home,name:players[qb][0],
+        attempts,targets,buckets,lines,touches:[...(participation.get(team)||[])],receiving,rush});
     }
   }
   return history;
@@ -85,8 +110,9 @@ export function expectedQuarterback({game,team,teamGames,players,report,projecti
 }
 
 export function receiverWithQuarterback(qb,player,history,prior,snapsIn,workloadGames=null){
-  const series=(history[qb.id]||[]).filter(g=>g.date<qb.before);
-  const past=(prior?.[qb.id]||[]).filter(g=>g.date<qb.before);
+  const eligible=g=>g.date<qb.before&&g.receiving!==false;
+  const series=(history[qb.id]||[]).filter(eligible);
+  const past=(prior?.[qb.id]||[]).filter(g=>eligible(g)&&+g.id.slice(0,4)===+qb.game.slice(0,4)-1);
   const games=[...past,...series].filter(g=>g.team===qb.team&&(!workloadGames||workloadGames.has(g.id))).flatMap(g=>{
     const line=g.lines[player.id], snap=snapsIn(g.id,qb.team).find(s=>nflName(s[0])===nflName(player.name));
     if(!line&&!g.touches.includes(player.id)&&!(snap?.[2]>0))return [];
@@ -109,4 +135,14 @@ export function quarterbackProjection(context,stat,baseline){
   const n=Math.min(context.form.length,8);
   // Small observed splits pull the existing baseline toward this pairing without treating it as a calibrated forecast.
   return baseline==null?split:(baseline*3+split*n)/(3+n);
+}
+
+export function starterRushing(qb,teamGames,history,prior){
+  if(!qb?.id||qb.uncertain)return null;
+  const games=[...(prior?.[qb.id]||[]),...(history[qb.id]||[])].filter(g=>g.date<qb.before&&g.team===qb.team&&Array.isArray(g.rush))
+    .sort((a,b)=>a.date.localeCompare(b.date)).slice(-8);
+  const lastTeamGames=teamGames.slice(-3);
+  const returning=qb.changed||lastTeamGames.length>=3&&!games.some(g=>lastTeamGames.includes(g.id));
+  if(!returning&&!games.length)return null;
+  return {games,returning,attempts:mean(games,g=>g.rush[0]),yards:mean(games,g=>g.rush[1])};
 }

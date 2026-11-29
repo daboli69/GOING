@@ -67,21 +67,27 @@ const archives=async()=>{
     [`nba-team-${hoops}.csv`,`${nbaBase}/espn_nba_team_boxscores/team_box_${hoops}.csv`],
     [`nba-pbp-${hoops}.csv`,`${nbaBase}/espn_nba_pbp/play_by_play_${hoops}.csv`]
   ];
-  const previous=year-1, history='nfl-qb-history-'+previous;
+  const seasons=[year-2,year-1], history='nfl-qb-history-v2-'+(year-1);
   const needsHistory=!await exists(join(out,history+'.json'));
-  if(needsHistory)files.push(
-    [`nfl-${previous}.csv.gz`,`${nflBase}/pbp/play_by_play_${previous}.csv.gz`],
-    [`nfl-roster-${previous}.csv`,`${nflBase}/rosters/roster_${previous}.csv`]);
+  if(needsHistory)for(const season of seasons)files.push(
+    [`nfl-${season}.csv.gz`,`${nflBase}/pbp/play_by_play_${season}.csv.gz`],
+    [`nfl-roster-${season}.csv`,`${nflBase}/rosters/roster_${season}.csv`]);
   await Promise.all(files.map(x=>download(...x)));
   await new Promise((resolve,reject)=>{
     const p=spawn(process.env.PYTHON || 'python',[join(root,'scripts','normalize.py'),year,hoops],{stdio:'inherit',windowsHide:true});
     p.on('error',reject);p.on('exit',code=>code===0?resolve():reject(new Error('Archive normalization failed.')));
   });
   if(needsHistory){
-    const prior=await readFile(join(cache,'qb-pbp-'+previous+'.json'),'utf8').then(JSON.parse).catch(()=>null);
-    if(prior){
-      const schedule=JSON.parse(await readFile(join(out,'nfl-schedule.json'),'utf8'));
-      const archive=quarterbackHistory(schedule,prior.events,prior.players);
+    const inputs=await Promise.all(seasons.map(season=>
+      readFile(join(cache,'qb-pbp-'+season+'.json'),'utf8').then(JSON.parse).catch(()=>null)));
+    if(inputs.every(Boolean)){
+      const schedule=JSON.parse(await readFile(join(cache,'qb-history-schedule.json'),'utf8'));
+      const archive={};
+      for(const {events,players} of inputs){
+        for(const [id,games] of Object.entries(quarterbackHistory(schedule,events,players))){
+          (archive[id]??=[]).push(...games);
+        }
+      }
       if(Object.keys(archive).length)await save(history,archive);
     }
   }
