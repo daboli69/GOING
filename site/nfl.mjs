@@ -8,6 +8,7 @@ import {tdBoardPage,tdBoardAction} from './nfl-td-board.mjs';
 import {tdJackpotPage,tdJackpotAction} from './nfl-td-jackpot-page.mjs';
 import {tdSweepstakesPage} from './nfl-td-sweepstakes-page.mjs';
 import {nflParlayPage,nflParlayAction} from './nfl-parlays.mjs';
+import {nflTargetPage,nflTargetAction} from './nfl-target-odds-page.mjs';
 import {nflSgpPage,nflSgpAction} from './nfl-sgp.mjs';
 import {defenseProfiles,similarDefenseGames} from './nfl-sgp-engine.mjs';
 import {playerRole} from './nfl-defense-targets.mjs';
@@ -710,6 +711,7 @@ export function nflAction(act,v,target){
     const [a,h]=matchup();dialog(v,grid(2,[a,h].map(t=>card(team(t),table(['Week','Opponent','Results','Plays','Yards'],opening(t,false,S.f.window,S.f.view).map(x=>[x.g.week,team(x.o),esc(x.drives.join(', ')),x.plays,x.yards]))))),true);return true;
   }
   if(S.route.id==='nfl-parlays'&&act.startsWith('parlay'))return nflParlayAction(act,v,nflParlayData(),target);
+  if(S.route.id==='nfl-target-odds'&&act.startsWith('parlayTarget'))return nflTargetAction(act,v,nflParlayData());
   if(S.route.id==='nfl-sgp'&&(act.startsWith('parlay')||act==='similarDefenses'))return nflSgpAction(act,v,nflSameGameData(),target);
   if(S.route.id==='nfl-td-jackpot'&&act.startsWith('tdJackpot'))return tdJackpotAction(act,v,tdBoardData());
   if(S.route.id==='nfl-tdboard'&&act.startsWith('td'))return tdBoardAction(act,v,tdBoardData());
@@ -717,7 +719,8 @@ export function nflAction(act,v,target){
   return false;
 }
 export function nflPage(){return ({'nfl-tdboard':()=>tdBoardPage(tdBoardData()),'nfl-td-jackpot':()=>tdJackpotPage(tdBoardData()),
-  'nfl-td-sweepstakes':()=>tdSweepstakesPage(tdBoardData()),'nfl-parlays':()=>nflParlayPage(nflParlayData()),'nfl-sgp':()=>nflSgpPage(nflSameGameData()),td:tdPage,drives:drivesPage,'nfl-preview':nflPreview,'nfl-props':nflProps,'nfl-best':bestNfl,endzone})[S.route.id]();}
+  'nfl-td-sweepstakes':()=>tdSweepstakesPage(tdBoardData()),'nfl-parlays':()=>nflParlayPage(nflParlayData()),
+  'nfl-target-odds':()=>nflTargetPage(nflParlayData()),'nfl-sgp':()=>nflSgpPage(nflSameGameData()),td:tdPage,drives:drivesPage,'nfl-preview':nflPreview,'nfl-props':nflProps,'nfl-best':bestNfl,endzone})[S.route.id]();}
 export function nflResult(p){
   const g=allGames().find(x=>x.id===p.game);
   if(!g||!final(g))return null;

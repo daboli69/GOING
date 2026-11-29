@@ -6,6 +6,7 @@ import {buildSameGame,defenseProfiles,evaluateSameGame,sgpDefaults,similarDefens
 import {kickoff,playerRole} from '../site/nfl.mjs';
 import {nflInjuryContext,refreshNflAvailability} from '../site/nfl-availability.mjs';
 import {mergeSleeperNfl,nflReplacementGames,nflWorkload,parseSleeperNfl} from '../site/nfl-workload.mjs';
+import {findTargetTicket,reachesTarget,targetAmerican,targetProps,targetReplacements,targetTicket} from '../site/nfl-target-odds.mjs';
 
 const now=Date.parse('2026-11-14T12:00:00Z');
 const rank=(r,total=32)=>({rank:r,end:r,total});
@@ -20,6 +21,46 @@ const row=(over={})=>({date:'2026-11-15',stat:'Receiving',opp:'DAL',home:false,a
   proe:.03,pace:64,leaguePace:62,share:.24,recentShare:.28,shareLabel:'Target share',snaps:.88,rzShare:.2,firstRate:.4,ryoe:null,
   cbRoom:8.4,cbLeague:7.2,cbOut:[],qbOut:null,olOut:[],rest:7,out:false,status:null,injuryReport:true,absences:[],...over});
 const run=(o,side='Over',cfg=defaults)=>assess(row(o),side,cfg,{now,taken:new Set()});
+
+test('target odds use fresh qualifying NFL props and reject availability and role gaps',()=>{
+  const base=row();
+  assert.equal(targetAmerican(' +500 '),500);
+  assert.equal(targetAmerican('-150'),-150);
+  for(const odds of ['99','-99','100.5','2e3','',Infinity])assert.equal(targetAmerican(odds),null);
+  const prop=targetProps([base],now).find(leg=>leg.side==='Over');
+  assert.equal(prop.price,-115);
+  assert.equal(targetProps([row({status:'Questionable'}),row({out:true,inactive:true}),
+    row({workload:{materialShift:true,absences:['Test Starter']}}),row({quote:{...base.quote,capturedAt:'2026-11-14T09:00Z'}})],now).length,0);
+  assert.equal(targetProps([row({weather:{roof:'outdoors',wind:20,rain:.2}})],now).some(leg=>leg.side==='Over'),false);
+  const better={...base.quote,over:-110,capturedAt:'2026-11-14T11:45Z'};
+  assert.deepEqual(targetProps([row({quote:better}),base],now).filter(leg=>leg.side==='Over').map(leg=>leg.price),[-110]);
+});
+
+test('target odds search matches exhaustive ranking and swaps keep other games and the target',()=>{
+  const leg=(key,game,decimal,chance,player=key)=>({key,game,decimal,chance,player,score:1});
+  const [a,b,c,d,e,f]=[
+    leg('a','1',1.55,.81),leg('b','1',2.95,.45),leg('c','2',1.75,.76),
+    leg('d','3',2,.62),leg('e','4',2.5,.5),leg('f','5',3.5,.35,'a')
+  ];
+  const pool=[a,b,c,d,e,f];
+  const all=Array.from({length:2**pool.length},(_,mask)=>targetTicket(pool.filter((_,i)=>mask&(1<<i)))).filter(Boolean);
+  for(const minimum of [1.5,3,5,6,9,12,17,30,150]){
+    const valid=all.filter(ticket=>reachesTarget(ticket,minimum));
+    const {ticket,limited}=findTargetTicket(pool,minimum);
+    assert.equal(limited,false);
+    assert.equal(Boolean(ticket),Boolean(valid.length));
+    if(ticket)assert.ok(Math.abs(ticket.chance-Math.max(...valid.map(t=>t.chance)))<1e-12);
+  }
+  assert.equal(findTargetTicket([f],2).ticket,null);
+  const filled=findTargetTicket(pool,6,{keep:[a]}).ticket;
+  assert.equal(filled.legs[0],a);
+  assert.ok(reachesTarget(filled,6));
+  assert.deepEqual(targetReplacements([a,d,e],a.key,pool,6).map(({leg:replacement,ticket})=>
+    [replacement.key,...ticket.legs.slice(1).map(other=>other.key)]),[['c','d','e'],['b','d','e'],['f','d','e']]);
+  assert.deepEqual(targetReplacements([a,d,e],'missing',pool,6),[]);
+  assert.deepEqual(targetReplacements([a,d,e],a.key,pool,10,{allowBelow:true}).map(({leg,meetsTarget})=>
+    [leg.key,meetsTarget]),[['b',true],['f',true],['c',false]]);
+});
 
 test('game-day inactives override an earlier questionable report and stay scoped to that matchup',async()=>{
   const checkTime=Date.parse('2026-11-15T16:40Z');

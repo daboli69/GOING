@@ -135,7 +135,7 @@ export function assess(row,side,cfg,context){
   // 10: value after shrinking toward 50%.
   const chance=limitedRole?null:shrunk(season,PRIOR,td&&prob!=null?prob:.5), edge=chance==null||prob==null?null:chance-prob;
   if(edge!=null){
-    check('Value',edge<0?'Shrunk hit rate below the price':null);
+    check('Value',cfg.requireValue!==false&&edge<0?'Shrunk hit rate below the price':null);
     if(edge>=0)leg.reasons.push('Shrunk chance '+percent(chance)+' vs '+percent(prob)+' implied');
   }
 

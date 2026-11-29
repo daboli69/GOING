@@ -141,10 +141,11 @@ const basketInputs=()=>Promise.all([nbaInjuryReport(),
   get(dataURL('tracker/first-basket-backtest.json'),null)])
   .then(([injuries,live,backtest])=>({injuries,fbLog:{live,backtest:backtest?.games||[]}}));
 const nflDraftViews=new Set(['nfl-parlays','nfl-sgp']);
+const nflParlayViews=new Set([...nflDraftViews,'nfl-target-odds']);
 const nflTdViews=new Set(['nfl-tdboard','nfl-td-jackpot','nfl-td-sweepstakes']);
-const nflLiveViews=new Set([...nflDraftViews,...nflTdViews,'nfl-props','nfl-best','nfl-preview']);
-const nflProjectionViews=new Set([...nflDraftViews,'nfl-props']);
-const nflModelViews=new Set([...nflDraftViews,...nflTdViews]);
+const nflLiveViews=new Set([...nflParlayViews,...nflTdViews,'nfl-props','nfl-best','nfl-preview']);
+const nflProjectionViews=new Set([...nflParlayViews,'nfl-props']);
+const nflModelViews=new Set([...nflParlayViews,...nflTdViews]);
 const nflParlayInputs=(year,id)=>Promise.all([nflModelViews.has(id)?readSnapshot('models/nfl.json',25000):null,
   nflModelViews.has(id)?readSnapshot('nfl-extra-'+year+'.json',25000):null,
   nflModelViews.has(id)?readSnapshot('live/weather-nfl.json'):null,readSnapshot('live/nfl-availability.json'),
@@ -306,7 +307,7 @@ async function load(){
   }
   try{
     const d=S.day,year=s==='nfl'?S.year:seasonFor(s,d);
-    const [,data,dayGames,injuries,publishedOdds,lineups,models]=await Promise.all([need(s),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflDraftViews.has(id)||id==='nfl-td-sweepstakes'}),
+    const [,data,dayGames,injuries,publishedOdds,lineups,models]=await Promise.all([need(s),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)||id==='nfl-td-sweepstakes'}),
       s==='nfl'?null:slateFor(s,d).catch(()=>null),
       id==='court'&&d===dateKey()?nbaInjuryReport().then(x=>x??injuriesFor(s)):injuriesFor(s),oddsFor(s,d,id),
       s==='nhl'?get(dataURL('live/nhl-lineups-'+d+'.json'),{}):{},
@@ -615,10 +616,17 @@ document.addEventListener('click',e=>{
   if(act==='photoCol'){photoState.columns=v;photo();return;}
   if(S.route.sport==='mlb'&&M.mlb){const r=M.mlb.action(act,v);if(r){if(typeof r==='string')toast(r);render();return;}}
   if(S.route.id==='nba-jackpot'&&act.startsWith('nbaJackpot')&&M.nba?.action(act,v,t)){render({keepPosition:true});return;}
-  if(M[S.route.sport]?.action?.(act,v,t)&&(act.startsWith('parlay')||act.startsWith('fb')||act.startsWith('td')||act.startsWith('nbaProp')))render();
+  if(M[S.route.sport]?.action?.(act,v,t)&&(act.startsWith('parlay')||act.startsWith('fb')||act.startsWith('td')||act.startsWith('nbaProp')))
+    render({keepPosition:act.startsWith('parlayTarget')});
+});
+document.addEventListener('submit',e=>{
+  if(S.route.id!=='nfl-target-odds'||!e.target.matches('[data-nfl-target-form]'))return;
+  e.preventDefault();
+  if(M.nfl.action('parlayTargetBuild',e.target.elements.odds.value))render({keepPosition:true});
 });
 document.addEventListener('input',e=>{
   const t=e.target,k=t.dataset.field;
+  if(k==='nflTargetInput'){S.f.nflTargetInput=t.value;return;}
   if(k==='notes'){keep('note:'+notesKey(),t.value);return;}
   if(k==='search'){
     const state=S.f;
@@ -630,6 +638,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target,k=t.dataset.field;
+  if(k==='nflTargetInput')return;
   if(t.dataset.nbaPropBound&&M.nba?.action('nbaPropBound',t.dataset.nbaPropBound,t)){render();return;}
   if(t.dataset.restore!=null){const f=t.files?.[0];t.value='';if(f)restore(f);return;}
   if(t.dataset.tdPrice!=null&&M.nfl){M.nfl.tdPrice(t.dataset.tdPrice,t.value);render();return;}
@@ -738,12 +747,13 @@ async function tickNflInputs(force=false){
   const since=state.nflParlayChecked??now;
   const jackpot=id==='nfl-td-jackpot';
   const sweepstakes=id==='nfl-td-sweepstakes';
-  const deadlineChanged=(draft||jackpot)&&nflDeadlineChanged(S.odds,games,since,now);
+  const target=id==='nfl-target-odds';
+  const deadlineChanged=(nflParlayViews.has(id)||jackpot)&&nflDeadlineChanged(S.odds,games,since,now);
   state.nflParlayChecked=now;
   state.nflParlayRemaining=remaining;
   if(!force&&(!games.length||state.nflParlayNext>now)){
     if(draft&&(kickoffChanged||deadlineChanged)){M.nfl.action('parlayRefreshDraft','');render({keepPosition:true});}
-    if((jackpot||sweepstakes)&&(kickoffChanged||deadlineChanged))render({keepPosition:true});
+    if((jackpot||sweepstakes||target)&&(kickoffChanged||deadlineChanged))render({keepPosition:true});
     return;
   }
   state.nflParlayChecking=true;
@@ -773,7 +783,7 @@ async function tickNflInputs(force=false){
     if(latestProjections!==S.nflProjections){S.nflProjections=latestProjections;changed=true;}
     if(Array.isArray(odds)&&JSON.stringify(odds)!==JSON.stringify(S.odds)){S.odds=odds;changed=true;}
     if(availability){
-      if((jackpot||sweepstakes)&&availability.reportAt!==S.nflAvailability?.reportAt)changed=true;
+      if((jackpot||sweepstakes||target)&&availability.reportAt!==S.nflAvailability?.reportAt)changed=true;
       if(JSON.stringify(availability.teams)===JSON.stringify(S.injuries))availability.teams=S.injuries;
       else{S.injuries=availability.teams;changed=true;}
       if(JSON.stringify(availability.games||{})===JSON.stringify(S.nflAvailability?.games||{}))availability.games=S.nflAvailability?.games;

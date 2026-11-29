@@ -8,13 +8,14 @@ import {routes} from '../site/config.mjs';
 import {together,lineStats} from '../scripts/lines-data.mjs';
 
 test('every tool has one unique path inside its sport section',()=>{
-  assert.equal(routes.length,96);
+  assert.equal(routes.length,97);
   assert.ok(routes.some(r=>r.id==='nba-roles'&&r.path==='up/role-changes.html'));
   assert.deepEqual(routes.filter(r=>r.id==='market-watch').map(r=>r.path).sort(),[
     'cbb/market-watch.html','cwb/market-watch.html','fbs/market-watch.html','goal/market-watch.html','long/market-watch.html','up/market-watch.html','yard/market-watch.html'
   ]);
   assert.ok(routes.some(r=>r.id==='nba-parlays'&&r.path==='up/suggested-parlays.html'));
   assert.ok(routes.some(r=>r.id==='nfl-parlays'&&r.path==='long/suggested-parlays.html'));
+  assert.ok(routes.some(r=>r.id==='nfl-target-odds'&&r.group==='Parlays'&&r.path==='long/target-odds.html'));
   assert.ok(routes.some(r=>r.id==='nfl-sgp'&&r.path==='long/same-game-parlays.html'));
   assert.ok(routes.some(r=>r.id==='nfl-td-jackpot'&&r.group==='Promos'&&r.path==='long/fanatics-td-jackpot.html'));
   assert.ok(routes.some(r=>r.id==='nfl-td-sweepstakes'&&r.group==='Promos'&&r.path==='long/fanduel-td-sweepstakes.html'));
