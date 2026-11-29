@@ -46,12 +46,20 @@ export function assess(row,side,cfg,context){
   const comparable=row.replacement?.games||[];
   const minRoleGames=Math.max(4,cfg.sample), materialShift=row.workload?.materialShift===true;
   const useComparable=materialShift||comparable.length>=minRoleGames;
-  const form=useComparable?{
+  const qb=row.quarterback, qbSplit=qb?.changed&&catchMarkets.has(stat);
+  const qbGames=qbSplit?qb.form||[]:[];
+  const qbValue=stat==='Receiving'?'yards':'catches';
+  const form=qbSplit?{
+    season:qbGames.map(g=>g[qbValue]),last8:qbGames.slice(-8).map(g=>g[qbValue]),last5:qbGames.slice(-5).map(g=>g[qbValue]),
+    venue:qbGames.filter(g=>g.home===row.home).map(g=>g[qbValue]),
+    home:qbGames.filter(g=>g.home).map(g=>g[qbValue]),away:qbGames.filter(g=>!g.home).map(g=>g[qbValue])
+  }:useComparable?{
     season:comparable.map(g=>g.value),last8:comparable.slice(-8).map(g=>g.value),last5:comparable.slice(-5).map(g=>g.value),
     venue:comparable.filter(g=>g.home===row.home).map(g=>g.value),
     home:comparable.filter(g=>g.home).map(g=>g.value),away:comparable.filter(g=>!g.home).map(g=>g.value)
   }:row.form;
-  const reads=useComparable?[mean(form.last5),mean(form.last8),mean(form.season),mean(form.venue),row.projection,row.replacement?.opponentAverage]
+  const reads=qbSplit?[mean(form.last5),mean(form.last8),mean(form.venue),row.projection]
+    .filter(x=>x!=null):useComparable?[mean(form.last5),mean(form.last8),mean(form.season),mean(form.venue),row.projection,row.replacement?.opponentAverage]
     .filter(x=>x!=null):row.reads;
   const snaps=useComparable?mean(comparable,g=>g.snaps):row.snaps;
   const over=side==='Over', direction=over?1:-1, yards=yardMarkets.has(stat), volume=volumeMarkets.has(stat), td=tdMarkets.has(stat);
@@ -79,6 +87,19 @@ export function assess(row,side,cfg,context){
     if(badWeather(w))leg.flags.push('Forecast '+[w.wind!=null?w.wind+' mph wind':'',w.rain?w.rain+' in rain':''].filter(Boolean).join(', '));
   }
   check('Availability',row.out?(row.inactive?'Confirmed inactive':'Player listed out'):null);
+  if(qbSplit){
+    const minPairGames=materialShift?minRoleGames:2;
+    check('Quarterback',qb.uncertain?'Expected quarterback uncertain':qbGames.length<minPairGames?
+      'Too few comparable games with the expected quarterback':null);
+    if(qb.name)leg.reasons.push(qb.name+' · '+qb.source);
+    const matchup=record((qb.comparisons||[]).map(g=>g.value),leg.line,side);
+    check('Quarterback vs similar defenses',matchup.n>=3&&matchup.rate<=1/3?'Same-QB results vs similar defenses conflict':null);
+    if(matchup.n)leg.reasons.push(matchup.hits+'/'+matchup.n+' with '+qb.name+' vs similar defenses');
+  }
+  if(qb?.changed&&player.pos==='QB'){
+    check('Quarterback',qb.uncertain?'Expected quarterback uncertain':qb.id!==player.id?'Player is not the expected starting QB':null);
+    if(!checks.Quarterback)leg.reasons.push(qb.name+' expected to start · '+qb.source);
+  }
   if(row.status){
     leg.flags.push(row.status+(row.inactivesPosted?' · check final status':': re-check after inactives'));
     if(!row.inactivesPosted&&Number.isFinite(start)&&start-context.now<=90*60000)leg.flags.push('Game-day inactives pending');
@@ -92,7 +113,7 @@ export function assess(row,side,cfg,context){
   const last8=record(form.last8,leg.line,side), season=record(form.season,leg.line,side), venue=record(form.venue,leg.line,side);
   const limitedRole=materialShift&&season.n<minRoleGames;
   check('Comparable workload',limitedRole?'Too few comparable workload games':null);
-  check('Games played',!materialShift&&form.season.length<cfg.sample?'Too few games played':null);
+  check('Games played',!materialShift&&row.form.season.length<cfg.sample?'Too few games played':null);
 
   // 3 and 4: role edge, and the defense must be weak (or strong for an Under) against that role.
   let matchup=0;
@@ -120,7 +141,8 @@ export function assess(row,side,cfg,context){
 
   // 6: hit rates on the last 8, venue, reads, and agreement with the role edge.
   if(!checks['Games played']&&!limitedRole)check('Hit rate',last8.rate==null||last8.rate<cfg.hit/100?'Last 8 hit rate':null);
-  if(last8.n)leg.reasons.push('Cleared '+leg.line+' in '+last8.hits+' of '+last8.n+(useComparable?' (recent comparable games)':' (last 8)'));
+  if(last8.n)leg.reasons.push('Cleared '+leg.line+' in '+last8.hits+' of '+last8.n+(qbSplit?' with '+qb.name:
+    useComparable?' (recent comparable games)':' (last 8)'));
   if(venue.n>=3){
     check('Venue split',venue.rate<.5?'Home or away split':null);
     if(!checks['Venue split'])leg.reasons.push((row.home?'Home':'Away')+' '+percent(venue.rate)+' ('+venue.hits+'/'+venue.n+')');
@@ -133,7 +155,7 @@ export function assess(row,side,cfg,context){
   if(d?.rank&&favorable(d.rank,over))check('Hit rate vs role',last8.rate!=null&&last8.rate<.5?'Hit rate conflicts with role edge':null);
 
   // 10: value after shrinking toward 50%.
-  const chance=limitedRole?null:shrunk(season,PRIOR,td&&prob!=null?prob:.5), edge=chance==null||prob==null?null:chance-prob;
+  const chance=limitedRole||checks.Quarterback?null:shrunk(season,PRIOR,td&&prob!=null?prob:.5), edge=chance==null||prob==null?null:chance-prob;
   if(edge!=null){
     check('Value',cfg.requireValue!==false&&edge<0?'Shrunk hit rate below the price':null);
     if(edge>=0)leg.reasons.push('Shrunk chance '+percent(chance)+' vs '+percent(prob)+' implied');
@@ -187,7 +209,10 @@ export function assess(row,side,cfg,context){
   if(row.cbOut?.length&&catchMarkets.has(stat)&&player.pos==='WR'){
     lift(.2*row.cbOut.length,.4);leg.reasons.push(row.opp+' CB out: '+row.cbOut.join(', '));
   }
-  if(row.qbOut&&player.pos!=='QB'&&passingGame.has(stat)){lift(-.4,.4);leg.flags.push('Starting QB '+row.qbOut+' out');}
+  if(row.qbOut&&player.pos!=='QB'&&passingGame.has(stat)){
+    if(!qbSplit)lift(-.4,.4);
+    leg.flags.push('Starting QB '+row.qbOut+' out');
+  }
   if(row.olOut?.length&&(passingGame.has(stat)||rushingGame.has(stat))){
     lift(-.12*row.olOut.length,.4);leg.flags.push(row.olOut.length+' starting OL out');
   }
@@ -208,14 +233,15 @@ export function assess(row,side,cfg,context){
   if(row.status)impact-=.25;
 
   leg.form={season,last8,venue,last5:record(form.last5,leg.line,side),home:record(form.home,leg.line,side),away:record(form.away,leg.line,side)};
-  leg.avg=useComparable?mean(form.season):row.avg;leg.recentAvg=useComparable?mean(form.last5):row.recentAvg;
+  leg.avg=qbSplit||useComparable?mean(form.season):row.avg;leg.recentAvg=qbSplit||useComparable?mean(form.last5):row.recentAvg;
   leg.projection=row.projection;leg.edge=edge;leg.chance=chance;
   leg.checks=checks;
   leg.context={role:row.role,defense:d?{rank:d.rank,value:d.value,league:d.league,label:d.label}:null,spread:row.spread,script:row.script,total:row.total,
     teamTotal:row.teamTotal,model:row.model,weather:w||null,proe:row.proe,pace:row.pace,snaps,share:row.share,recentShare:row.recentShare,
     rzShare:row.rzShare,ryoe:row.ryoe,cbRoom:row.cbRoom,cbOut:row.cbOut,qbOut:row.qbOut,olOut:row.olOut,rest:row.rest,
     absences:row.absences,absenceAdjustment:row.absenceAdjustment,status:row.status,inactivesPosted:row.inactivesPosted,workload:row.workload,
-    comparableGames:row.replacement?comparable.length:null,formSource:limitedRole?'limited-role':useComparable?'comparable-role':'full-season'};
+    comparableGames:row.replacement?comparable.length:null,quarterback:qb??null,
+    formSource:qbSplit?'same-quarterback':limitedRole?'limited-role':useComparable?'comparable-role':'full-season'};
   leg.cut=Object.values(checks).find(Boolean)||null;
   if(!leg.cut||context.angles){
     const value=clamp((edge||0)*5,0,1)+(gap==null?0:clamp(gap/Math.max(Math.abs(leg.line),1),0,1));

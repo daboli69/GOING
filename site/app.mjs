@@ -157,8 +157,9 @@ const nflParlayInputs=(year,id)=>Promise.all([nflModelViews.has(id)?readSnapshot
     return Promise.all(selected.map(m=>get(dataURL('tracker/td-board-'+m+'.json'),[])));
   }).then(x=>x.flat()).catch(()=>[]),
     id==='nfl-tdboard'?get(dataURL('tracker/td-board-backtest.json'),null).then(x=>x?.games||[]):[]])
-    .then(([live,backtest])=>({live,backtest})):null])
-  .then(([models,extra,weather,availability,projections,tdLog])=>({models,extra,weather,tdLog,injuries:availability?.teams,availability,projections}));
+    .then(([live,backtest])=>({live,backtest})):null,
+  nflParlayViews.has(id)?readSnapshot('nfl-qb-history-'+(year-1)+'.json'):null])
+  .then(([models,extra,weather,availability,projections,tdLog,qbHistory])=>({models,extra,weather,tdLog,injuries:availability?.teams,availability,projections,qbHistory}));
 const injuriesFor=s=>readSnapshot('live/injuries-'+s+'.json').then(x=>object(x)?x:
   readJson(`${ESPN}/${sportPath[s]}/injuries`).then(j=>Array.isArray(j?.injuries)?compactInjuries(j):{}));
 const oddsFile=(s,d,id)=>nbaDraftPricing(id)?'nba-main-lines-'+d+'.json':'odds-'+s+(s==='nfl'?'':'-'+d)+'.json';
@@ -327,6 +328,7 @@ async function load(){
     S.models=models?.models||null;S.extra=models?.extra||null;S.weather=models?.weather||null;
     S.nflAvailability=models?.availability||null;
     S.nflProjections=models?.projections||null;
+    S.nflQbHistory=models?.qbHistory||null;
     if(Object.keys(models?.injuries||{}).length)S.injuries=models.injuries;
     if(id==='nba-roles'){S.f.nbaRoleInjuryChecked=models?.checked||null;S.f.nbaTrackingStats=models?.tracking||null;}
     S.fbLog=models?.fbLog||null;S.tdLog=models?.tdLog||null;

@@ -6,12 +6,13 @@ import {nflOut} from './nfl-workload.mjs';
 import {buildNflTicket,defaults,evaluate,markets,weights,yardMarkets,tdMarkets,ticketRules,warnings,PRIOR} from './nfl-parlay-engine.mjs';
 import {createParlays,parlayPool,parlayPoolSummary} from './parlay-ui.mjs';
 import {legKey} from './parlay-core.mjs';
+import {quarterbackBoard} from './nfl-quarterback-ui.mjs';
 
 const legText=leg=>tdMarkets.has(leg.stat)?leg.stat+' · '+(leg.side==='Over'?'Yes':'No'):
   leg.side+' '+leg.line+' '+leg.stat+(yardMarkets.has(leg.stat)?' yds':'');
 const fullList=(report,ticket)=>parlayPool(report,ticket,{
   chance:leg=>leg.chance,legText,tag:leg=>leg.context.role,
-  form:({form:{season,last8},context})=>`${context.formSource==='comparable-role'?'Comparable role':'Season'} ${season.hits}/${season.n} · Last 8 ${last8.hits}/${last8.n}`,
+  form:({form:{season,last8},context})=>`${context.formSource==='same-quarterback'?'Same QB':context.formSource==='comparable-role'?'Comparable role':'Season'} ${season.hits}/${season.n} · Last 8 ${last8.hits}/${last8.n}`,
   note:'Every qualifying leg appears here, including legs left off the ticket. Small samples are adjusted toward 50%, or toward the quoted chance for touchdown legs.'
 });
 const workloadUnit={rush:'carries',targets:'targets',pass:'attempts'};
@@ -81,7 +82,7 @@ const nfl=createParlays({
     (f.tdMax??1)+' max TD legs',f.stacks?'correlated stacks allowed':'',f.weather===false?'weather cut off':''].filter(Boolean),
   period:()=>S.year+'-'+S.week,periodLabel:()=>S.year+' Week '+S.week,
   nav:()=>slate({navOnly:true}),
-  afterTicket:(data,report,ticket)=>fullList(report,ticket)+workloadChanges(data,report,ticket)+injuryReport(),
+  afterTicket:(data,report,ticket)=>fullList(report,ticket)+quarterbackBoard(data.quarterbacks)+workloadChanges(data,report,ticket)+injuryReport(),
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Kickoff'),
   intro:()=>{
     const availability=S.nflAvailability;
@@ -99,6 +100,7 @@ const nfl=createParlays({
   legText,
   noRows:'No priced NFL player props were published for this week yet. Prices usually post a few days before kickoff.',
   hints:{'Maximum spread':'Raise the maximum spread.','Minimum total':'Lower the minimum game total.',
+    'Too few comparable games with the expected quarterback':'See Quarterback changes for available target history.',
     'Too few comparable workload games':'Check the injury-adjusted projections for players taking on a different role.',
     'Last 8 hit rate':'Try a lower minimum hit rate (TD props rarely clear 60%).','Too few games played':'Lower the minimum games played.',
     'Defense rank vs role':'Fewer defenses rank in the weak third for every role; try more stat types or both sides.',

@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { lineupUrl,parseLineups } from './lineups.mjs';
+import { quarterbackHistory } from '../site/nfl-quarterbacks.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const cache=join(root,'.cache'), out=join(root,'site','data');
@@ -66,11 +67,24 @@ const archives=async()=>{
     [`nba-team-${hoops}.csv`,`${nbaBase}/espn_nba_team_boxscores/team_box_${hoops}.csv`],
     [`nba-pbp-${hoops}.csv`,`${nbaBase}/espn_nba_pbp/play_by_play_${hoops}.csv`]
   ];
+  const previous=year-1, history='nfl-qb-history-'+previous;
+  const needsHistory=!await exists(join(out,history+'.json'));
+  if(needsHistory)files.push(
+    [`nfl-${previous}.csv.gz`,`${nflBase}/pbp/play_by_play_${previous}.csv.gz`],
+    [`nfl-roster-${previous}.csv`,`${nflBase}/rosters/roster_${previous}.csv`]);
   await Promise.all(files.map(x=>download(...x)));
   await new Promise((resolve,reject)=>{
     const p=spawn(process.env.PYTHON || 'python',[join(root,'scripts','normalize.py'),year,hoops],{stdio:'inherit',windowsHide:true});
     p.on('error',reject);p.on('exit',code=>code===0?resolve():reject(new Error('Archive normalization failed.')));
   });
+  if(needsHistory){
+    const prior=await readFile(join(cache,'qb-pbp-'+previous+'.json'),'utf8').then(JSON.parse).catch(()=>null);
+    if(prior){
+      const schedule=JSON.parse(await readFile(join(out,'nfl-schedule.json'),'utf8'));
+      const archive=quarterbackHistory(schedule,prior.events,prior.players);
+      if(Object.keys(archive).length)await save(history,archive);
+    }
+  }
   console.log('NFL and NBA archives refreshed.');
 };
 const seasonPath=(part)=>`${nhlStats}/${part}?limit=100&cayenneExp=${encodeURIComponent('seasonId='+hockey+' and gameTypeId=2')}`;
