@@ -31,7 +31,7 @@ export function parseSleeperNfl(rows,season,week,now=Date.now()){
     const values=Object.fromEntries(stats.filter(k=>validStat(r.stats?.[k])).map(k=>[k,r.stats[k]]));
     if(!Object.keys(values).length)continue;
     const id=key(r.date,team,opponent,name);
-    if(!players[id]||players[id].updated<updated)players[id]={updated,position:p.position,stats:values};
+    if(!players[id]||players[id].updated<updated)players[id]={updated,name,position:p.position,stats:values};
   }
   return Object.keys(players).length?{season,week,players}:null;
 }

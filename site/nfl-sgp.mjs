@@ -5,6 +5,7 @@ import {buildSameGame,comparableLimit,defenseMatchMetrics,evaluateSameGame,sgpDe
 import {legKey} from './parlay-core.mjs';
 import {outcome} from './track-core.mjs';
 import {createParlays} from './parlay-ui.mjs';
+import {quarterbackBoard} from './nfl-quarterback-ui.mjs';
 
 const name=game=>game.a+' @ '+game.h;
 const legText=leg=>tdMarkets.has(leg.stat)?leg.stat+': '+(leg.side==='Over'?'Yes':'No'):
@@ -20,13 +21,14 @@ function comparisonSummary(leg){
     <strong>${result}</strong><span>View ${games.length} ${games.length===1?'game':'games'}</span></button>`,'sgp-comparison'),value:comparable.rate??-1};
 }
 
-function evidence(_data,report,ticket){
+function evidence(data,report,ticket){
   S.f.sgpEvidence=new Map(report.screened.map(leg=>[legKey(leg),leg]));
-  if(!report.screened.length)return '';
+  const quarterbacks=quarterbackBoard(data.quarterbacks);
+  if(!report.screened.length)return quarterbacks;
   const selected=new Set(ticket.map(legKey));
   const rows=[...report.screened].sort((a,b)=>Number(!!a.cut)-Number(!!b.cut)||b.score-a.score||a.name.localeCompare(b.name));
   const intro='<p class="subtle">Select the similar-defense record to see each game and compare its defensive stats with this matchup. Games need enough prior defensive data to qualify.</p>';
-  return box('Matchup evidence',intro+table(['Player','Leg','Similar defenses','Quote','Projection','Opponent rank','Decision'],rows.map(l=>{
+  return quarterbacks+box('Matchup evidence',intro+table(['Player','Leg','Similar defenses','Quote','Projection','Opponent rank','Decision'],rows.map(l=>{
     const rank=l.context.defense?.rank;
     return [esc(l.name+' · '+l.team),esc(legText(l)),comparisonSummary(l),esc(quoteText(l)),round(l.projection,1),
       rank?esc(l.opp+' '+rank.rank+'/'+rank.total+' · '+l.context.role):'—',

@@ -120,6 +120,10 @@ jobs:
           done
           deep=""
           if [ -z "${{ steps.archive.outputs.cache-matched-key }}" ]; then mode=full; deep="--deep"; fi
+          # Backfill the prior-season QB splits on the first deploy after their introduction.
+          nfl_year=$(TZ=America/New_York date +%Y)
+          if [ "$(TZ=America/New_York date +%m)" -lt 9 ]; then nfl_year=$((nfl_year-1)); fi
+          if [ "${{ github.event_name }}" = push ] && [ ! -s "site/data/nfl-qb-history-$((nfl_year-1)).json" ]; then mode=full; fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "deep=$deep" >> "$GITHUB_OUTPUT"
           echo "Mode: $mode $deep"

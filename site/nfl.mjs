@@ -1,6 +1,6 @@
 import {href,nflTeams} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,american,implied,signed,seasonLimit,poissonTail} from './math.mjs';
-import {current as S,esc,box,grid,card,metric,logo,color,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,notes,person,market,basePlay,propOdds,gameDay,final,local,dialog,badge,playCheck,propQuotes,keep} from './ui.mjs';
+import {current as S,dateKey,esc,box,grid,card,metric,logo,color,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,notes,person,market,basePlay,propOdds,gameDay,final,local,dialog,badge,playCheck,propQuotes,keep} from './ui.mjs';
 import {allowedRanks,clamp,format as fmt} from './parlay-core.mjs';
 import {markets as parlayMarkets,tdMarkets,badWeather} from './nfl-parlay-engine.mjs';
 import {bucket,isRush,offenseTd,bucketRates,impliedPoints,impliedTds,rushShare,anytime,firstTdChance,shrink,log5,tdRegression,tdSettings} from './nfl-td.mjs';
@@ -15,6 +15,7 @@ import {playerRole} from './nfl-defense-targets.mjs';
 import {defenseTargetsPanel} from './nfl-defense-targets-ui.mjs';
 import {kickoff,nflInjuryContext,nflName} from './nfl-availability.mjs';
 import {nflOut as outNow,nflReplacementGames,nflWorkload} from './nfl-workload.mjs';
+import {expectedQuarterback,qbReceiving,quarterbackHistory,quarterbackProjection,receiverWithQuarterback} from './nfl-quarterbacks.mjs';
 export {kickoff} from './nfl-availability.mjs';
 export {playerRole} from './nfl-defense-targets.mjs';
 
@@ -429,11 +430,24 @@ function league(){
   parlayMemo={archive:S.data,extra:X,week:S.week,year:S.year,league:value};
   return value;
 }
+let qbArchive,qbHistory,sgpArchive,sgpProfiles,sgpMemo={};
+function nflDefenseProfiles(){
+  if(sgpArchive!==S.data){
+    sgpArchive=S.data;
+    sgpProfiles=defenseProfiles(allGames().filter(g=>g.id.startsWith(S.year+'_')),S.data.events||{},S.data.players||{});
+  }
+  return sgpProfiles;
+}
 export function nflParlayData(quotes=S.odds){
-  const key=[S.data,S.extra,S.week,S.year,quotes,S.injuries,S.nflAvailability?.games,S.nflProjections,S.games,S.models,S.weather];
+  const key=[S.data,S.extra,S.week,S.year,quotes,S.injuries,S.nflAvailability?.games,S.nflProjections,S.nflQbHistory,S.games,S.models,S.weather,S.nflAsOf];
   if(parlayMemo.dataKey&&parlayMemo.dataKey.length===key.length&&parlayMemo.dataKey.every((x,i)=>x===key[i]))return parlayMemo.data;
-  const L=league(), schedule=new Map(allGames().map(g=>[g.id,g])), rows=[], changes=[], roster=new Map();
+  const L=league(), schedule=new Map(allGames().map(g=>[g.id,g])), rows=[], changes=[], roster=new Map(), quarterbacks=[];
   const now=S.nflAsOf??Date.now();
+  const today=dateKey(new Date(now));
+  if(qbArchive!==S.data){
+    qbArchive=S.data;
+    qbHistory=quarterbackHistory(allGames(),S.data.events||{},S.data.players||{});
+  }
   const forecasts=new Map((S.models?.games||[]).map(x=>[x.game_id,x.forecast?.champion]));
   for(const g of S.games){
     const iso=kickoff(g.date,g.time), game={...g,iso};
@@ -457,15 +471,25 @@ export function nflParlayData(quotes=S.odds){
       });
       const lastGame=teamGames.at(-1), qb=players.filter(p=>p.pos==='QB').map(p=>[p,p.logs.find(x=>x.game===lastGame)?.pass||0]).sort((a,b)=>b[1]-a[1])[0]?.[0];
       const qbOut=qb&&outNow(statusOf(qb))?qb.name:null;
+      const qbGames=teamGames.filter(id=>schedule.get(id)?.date<today);
+      const expected=expectedQuarterback({game,team:t,teamGames:qbGames,players,report,projections:S.nflProjections,roster:S.data.players||{},now});
       const olOut=L.olStarters[t].filter(n=>listedOut(report,n));
       const cbOut=L.cbStarters[opp].filter(n=>listedOut(oppReport,n));
       const teamTotals=k=>new Map(teamGames.map(id=>[id,total(players,p=>p.logs.find(r=>r.game===id)?.[k]||0)]));
       const targets=teamTotals('targets'), carries=teamTotals('rush'), redZone=teamTotals('rz');
       const rest=info.last?Math.round((Date.parse(g.date)-Date.parse(info.last))/86400000):null;
       const s=stats(t);
+      const teamQb={...expected,receivers:[]};
+      if(expected.changed&&Date.parse(iso)>now)quarterbacks.push(teamQb);
       for(const p of players){
         const status=statusOf(p), role=L.roles.get(p.id);
         const replacementHistory=new Map();
+        const receiver=['WR','TE','RB'].includes(p.pos)?receiverWithQuarterback(expected,p,qbHistory,S.nflQbHistory,L.snapsIn):null;
+        if(receiver&&expected.changed&&!outNow(status)&&!doubtful(status)&&
+          p.logs.some(log=>recentGames.has(log.game)&&log.targets>0)){
+          teamQb.receivers.push({name:p.name,pos:p.pos,status,context:receiver,
+            recentTargets:total(p.logs.filter(l=>recentGames.has(l.game)),l=>l.targets)});
+        }
         for(const m of parlayMarkets){
           const matches=propQuotes(p,m,quotes);
           if(!matches.length&&!['Receiving','Receptions','Rushing','Rush Attempts','Passing'].includes(m))continue;
@@ -499,8 +523,11 @@ export function nflParlayData(quotes=S.odds){
             return {game,snaps,value:log?.[k]??0,opportunities:log?.[estimate.opportunityKey]??0,opponent:atHome?past.a:past?.h,home:atHome};
           });
           // Anchor the role's observed production to four games of the workload estimate so one start cannot dominate.
-          const projection=estimate.materialShift&&estimate.value!=null&&comparable.length?
+          const roleProjection=estimate.materialShift&&estimate.value!=null&&comparable.length?
             (4*estimate.value+total(comparable,g=>g.value))/(4+comparable.length):estimate.value;
+          const pair=receiver&&qbReceiving(m)&&hasShift&&estimate.materialShift?
+            receiverWithQuarterback(expected,p,qbHistory,S.nflQbHistory,L.snapsIn,new Set(comparable.map(g=>g.game))):receiver;
+          const projection=quarterbackProjection(pair,m,roleProjection);
           if(estimate.absences?.length&&(projection!=null&&estimate.baseline!=null&&Math.abs(projection-estimate.baseline)>=0.5||
             estimate.materialShift&&matches.length)){
             changes.push({player:p,game,stat:m,...estimate,value:projection,comparable});
@@ -513,6 +540,9 @@ export function nflParlayData(quotes=S.odds){
           const dv=table?.value.get(opp);
           const defense=table&&dv&&table.ranks.get(opp)?{rank:table.ranks.get(opp),value:dv[1],league:table.league,label:table.label(dv),role,scale:table.scale}:null;
           const allowedPerPlayer=L.perGameTables[(kind==='td'?'Anytime TD':m)+'|'+role]?.perPlayer.get(opp)??null;
+          const qbKey=m==='Receiving'?'yards':'catches';
+          const qbComparisons=qbReceiving(m)&&pair?.changed&&pair.form.length?similarDefenseGames(nflDefenseProfiles(),
+            {player:{...p,logs:pair.form.map(log=>({game:log.game,[qbKey]:log[qbKey]}))},opp,date:expected.before,stat:m},qbKey):[];
           const replacement=hasShift?{games:comparable,opponentAverage:allowedPerPlayer}:null;
           const snapList=L.recentIds(t).map(id=>L.snapsIn(id,t).find(r=>nflName(r[0])===nflName(p.name))?.[2]).filter(x=>x!=null);
           const ryoe=['Rushing','Rush Attempts'].includes(m)?[L.ryoePlayer.get(p.id),L.ryoeDef[opp]].filter(x=>x!=null):[];
@@ -531,34 +561,32 @@ export function nflParlayData(quotes=S.odds){
             rzShare:(()=>{const all=total(logs,x=>redZone.get(x.game)||0);return all?sum('rz')/all:null;})(),
             firstRate:s.gp?s.first.length/s.gp:null,ryoe:ryoe.length?mean(ryoe):null,
             cbRoom:L.cbRoom[opp],cbLeague:L.cbLeague,cbOut,qbOut:qbOut&&qbOut!==p.name?qbOut:null,olOut,rest,
+            quarterback:qbReceiving(m)?{...pair,comparisons:qbComparisons}:expected,
             out:outNow(status),inactive:status==='Inactive',status:/questionable|doubtful/i.test(status||'')?status:null,
             injuryReport:hasReport,inactivesPosted,absences,absenceAdjustment:estimate.splitApplied??0,workload:estimate,replacement});
         }
       }
     }
   }
-  const data={rows,changes,roster:[...roster.values()],games:S.games};
+  const data={rows,changes,quarterbacks,roster:[...roster.values()],games:S.games};
   parlayMemo.dataKey=key;parlayMemo.data=data;
   return data;
 }
-let sgpArchive,sgpProfiles,sgpMemo={};
 export function nflSameGameData(){
   const game=S.game;
   if(!game)return {rows:[],roster:[],games:[]};
   const data=nflParlayData();
   if(sgpMemo.game===game&&sgpMemo.data===data)return sgpMemo.value;
-  if(sgpArchive!==S.data){
-    sgpArchive=S.data;
-    sgpProfiles=defenseProfiles(allGames().filter(g=>g.id.startsWith(S.year+'_')),S.data.events||{},S.data.players||{});
-  }
+  const profiles=nflDefenseProfiles();
   const comparisons=new Map();
   const rows=data.rows.filter(r=>r.game.id===game.id).map(row=>{
     const key=row.player.id+'|'+row.stat;
-    if(!comparisons.has(key))comparisons.set(key,similarDefenseGames(sgpProfiles,row,marketValue[row.stat]));
+    if(!comparisons.has(key))comparisons.set(key,row.quarterback?.changed&&qbReceiving(row.stat)?
+      row.quarterback.comparisons:similarDefenseGames(profiles,row,marketValue[row.stat]));
     return {...row,sgpComparisons:comparisons.get(key)};
   });
   const roster=[...new Map(rows.map(r=>[r.player.id,r.player])).values()];
-  const value={rows,roster,games:[game]};
+  const value={rows,roster,games:[game],quarterbacks:data.quarterbacks.filter(qb=>qb.game===game.id)};
   sgpMemo={game,data,value};
   return value;
 }

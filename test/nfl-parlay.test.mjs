@@ -7,6 +7,7 @@ import {kickoff,playerRole} from '../site/nfl.mjs';
 import {nflInjuryContext,refreshNflAvailability} from '../site/nfl-availability.mjs';
 import {mergeSleeperNfl,nflReplacementGames,nflWorkload,parseSleeperNfl} from '../site/nfl-workload.mjs';
 import {findTargetTicket,reachesTarget,targetAmerican,targetProps,targetReplacements,targetTicket} from '../site/nfl-target-odds.mjs';
+import {expectedQuarterback,quarterbackHistory,quarterbackProjection,receiverWithQuarterback} from '../site/nfl-quarterbacks.mjs';
 
 const now=Date.parse('2026-11-14T12:00:00Z');
 const rank=(r,total=32)=>({rank:r,end:r,total});
@@ -21,6 +22,64 @@ const row=(over={})=>({date:'2026-11-15',stat:'Receiving',opp:'DAL',home:false,a
   proe:.03,pace:64,leaguePace:62,share:.24,recentShare:.28,shareLabel:'Target share',snaps:.88,rzShare:.2,firstRate:.4,ryoe:null,
   cbRoom:8.4,cbLeague:7.2,cbOut:[],qbOut:null,olOut:[],rest:7,out:false,status:null,injuryReport:true,absences:[],...over});
 const run=(o,side='Over',cfg=defaults)=>assess(row(o),side,cfg,{now,taken:new Set()});
+
+test('replacement quarterback uses current pregame evidence and refuses an ambiguous or inactive starter',()=>{
+  const game={...row().game,date:'2026-11-15',week:10};
+  const roster={old:['Old Starter','QB'],replacement:['New Starter','QB'],backup:['Other Backup','QB']};
+  const players=[{id:'old',pos:'QB',name:'Old Starter',logs:[{game:'last',pass:28}]}];
+  const report=[{name:'Old Starter',pos:'QB',status:'Out',date:'2026-11-14T11:00Z'}];
+  const qb=(attempts,updated=now-1)=>({position:'QB',updated,stats:{pass_att:attempts}});
+  const projections={season:2026,week:10,players:{
+    '2026-11-15|SF|DAL|oldstarter':qb(32),'2026-11-15|SF|DAL|newstarter':qb(24),'2026-11-15|SF|DAL|otherbackup':qb(30,now+1)
+  }};
+  const args={game,team:'SF',teamGames:['last'],players,report,projections,roster,now};
+  const pick=expectedQuarterback(args);
+  assert.equal(pick.name,'New Starter');
+  assert.equal(pick.changed,true);
+  projections.players['2026-11-15|SF|DAL|otherbackup']=qb(25);
+  assert.equal(expectedQuarterback(args).uncertain,true);
+  report.push({name:'New Starter',pos:'QB',status:'Active',date:'2026-11-14T11:15Z',detail:'Coach said New Starter will start Sunday.'});
+  assert.equal(expectedQuarterback(args).source,'ESPN starter report');
+  report.push({name:'New Starter',pos:'QB',status:'Inactive',date:'2026-11-14T11:55Z'});
+  assert.equal(expectedQuarterback(args).name,'Other Backup');
+});
+
+test('quarterback game logs attribute only his own targets and preserve known zeroes without leaking later games',()=>{
+  const players={replacement:['New Starter','QB'],another:['Other QB','QB'],p1:['Test Receiver','WR'],p2:['Second WR','WR']};
+  const pass=(id,receiver,yards,complete=1,sack=0)=>Object.assign(['SF','pass',yards],{10:id,11:receiver,15:complete,28:sack});
+  const withReceiver=Array.from({length:15},()=>pass('replacement','p1',5));
+  const withoutReceiver=Array.from({length:15},()=>pass('replacement','p2',4));
+  const game=(id,date)=>({id,date,a:'SF',h:'DAL'});
+  const prior=quarterbackHistory([game('2025_prior','2025-12-01')],{'2025_prior':withReceiver},players);
+  const current=quarterbackHistory([game('2026_1','2026-10-01'),game('2026_2','2026-10-10'),
+    game('2026_3','2026-10-20'),game('2026_future','2026-12-01')],{
+    '2026_1':[...withReceiver,pass('another','p1',99),pass('replacement','p1',-7,0,1),pass('replacement','p1',0,0)],
+    '2026_2':withoutReceiver,'2026_3':withoutReceiver,'2026_future':withReceiver
+  },players);
+  const qb={id:'replacement',game:'2026_next',before:'2026-11-15',team:'SF',changed:true};
+  const split=receiverWithQuarterback(qb,row().player,current,prior,id=>id==='2026_2'?[['Test Receiver','WR',.65]]:[]);
+  assert.deepEqual(split.games.map(g=>[g.game,g.targets,g.catches,g.yards]),[
+    ['2025_prior',15,15,75],['2026_1',16,15,75],['2026_2',0,0,0]
+  ]);
+  assert.deepEqual(split.form.map(g=>g.yards),[75,0]);
+  assert.equal(quarterbackProjection(split,'Receiving',50),45);
+  assert.equal(quarterbackProjection(split,'Rushing',50),50);
+  assert.equal(receiverWithQuarterback(qb,row().player,{},prior,()=>[]).form[0].game,'2025_prior');
+});
+
+test('receiving legs require same-quarterback evidence and comparable defenses can veto an otherwise supported leg',()=>{
+  const withQb=y=>({yards:y,catches:5,home:false});
+  const qb={name:'New Starter',source:'ESPN starter report',changed:true,form:[withQb(80)]};
+  assert.equal(run({quarterback:qb}).cut,'Too few comparable games with the expected quarterback');
+  const props={quarterback:{...qb,form:[withQb(80),withQb(75)]}};
+  const leg=run(props);
+  assert.equal(leg.cut,null);
+  assert.equal(leg.form.season.n,2);
+  assert.equal(leg.context.formSource,'same-quarterback');
+  const comparison=[{value:30},{value:41},{value:53}];
+  assert.equal(run({quarterback:{...props.quarterback,comparisons:comparison}}).cut,'Same-QB results vs similar defenses conflict');
+  assert.equal(run({quarterback:{...props.quarterback,uncertain:true}}).chance,null);
+});
 
 test('target odds use fresh qualifying NFL props and reject availability and role gaps',()=>{
   const base=row();

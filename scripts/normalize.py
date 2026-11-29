@@ -36,9 +36,11 @@ def games():
                    a=r["away_team"],h=r["home_team"],sa=num(r["away_score"]),sh=num(r["home_score"]),
                    spread=num(r["spread_line"]),total=num(r["total_line"]),am=num(r["away_moneyline"]),
                    hm=num(r["home_moneyline"]),venue=r["stadium"],espn=r["espn"],roof=r["roof"],
-                   temp=num(r["temp"]),wind=num(r["wind"]))
+                   temp=num(r["temp"]),wind=num(r["wind"]),
+                   aqb=[r.get("away_qb_id", ""),r.get("away_qb_name", "")],
+                   hqb=[r.get("home_qb_id", ""),r.get("home_qb_name", "")])
 
-def nfl(y):
+def nfl(y, quarterback_archive=False):
     roster = {}
     for r in rows(f"nfl-roster-{y}.csv"):
         if r["gsis_id"]:
@@ -50,6 +52,8 @@ def nfl(y):
             continue
         a = r["posteam"]
         ty = r["play_type"]
+        if quarterback_archive and ty not in ("pass","run"):
+            continue
         yd = num(r["yards_gained"],0)
         istd = r["touchdown"] == "1"
         fga = r["field_goal_attempt"] == "1"
@@ -70,7 +74,11 @@ def nfl(y):
             r["desc"] if istd else "", num(r.get("down")), num(r.get("ydstogo")),
             num(r.get("xpass")), num(r.get("wp")), int(r.get("sack")=="1"),
         ])
-    write(f"nfl-{y}",dict(players=used, events=events))
+    data = dict(players=used, events=events)
+    if quarterback_archive:
+        (cache / f"qb-pbp-{y}.json").write_text(json.dumps(data,separators=(",", ":")),encoding="utf-8")
+    else:
+        write(f"nfl-{y}",data)
 
 OFFENSE = {"QB","RB","FB","WR","TE","T","G","C","OL","OT","OG"}
 SECONDARY = {"CB","DB","S","FS","SS"}
@@ -207,3 +215,8 @@ for mode, target in (("nfl", year), ("nba", hoops_year)):
         if mode == "nfl": nfl_extra(target)
     except FileNotFoundError as e:
         print(f"{mode.upper()} archive not published: {e.filename}",file=sys.stderr)
+if not (public / f"nfl-qb-history-{year-1}.json").exists():
+    try:
+        nfl(year-1, quarterback_archive=True)
+    except FileNotFoundError as e:
+        print(f"Previous NFL quarterback archive not published: {e.filename}",file=sys.stderr)

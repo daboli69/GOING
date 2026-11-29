@@ -3,6 +3,7 @@ import {pct,round} from './math.mjs';
 import {fromAmerican,timeLabel,toAmerican} from './parlay-ui.mjs';
 import {tdMarkets,yardMarkets} from './nfl-parlay-engine.mjs';
 import {findTargetTicket,reachesTarget,targetAmerican,targetProps,targetReplacements,targetTicket} from './nfl-target-odds.mjs';
+import {quarterbackBoard,quarterbackEvidence} from './nfl-quarterback-ui.mjs';
 
 const odds=n=>n>0?'+'+n:String(n);
 const label=leg=>leg.name+' · '+(tdMarkets.has(leg.stat)?leg.stat+' '+(leg.side==='Over'?'Yes':'No'):
@@ -114,7 +115,8 @@ export function nflTargetAction(act,value,data,now=Date.now()){
 
 function legCard(leg){
   const {form,context}=leg, w=context.weather;
-  const history=(context.formSource==='comparable-role'?'Comparable role':'Season')+' '+form.season.hits+'/'+form.season.n+
+  const formName=context.formSource==='same-quarterback'?'Same QB':context.formSource==='comparable-role'?'Comparable role':'Season';
+  const history=formName+' '+form.season.hits+'/'+form.season.n+
     ' · L8 '+form.last8.hits+'/'+form.last8.n;
   const conditions=[Number.isFinite(context.total)?'Game total '+round(context.total,1):null,
     Number.isFinite(context.script)?leg.team+' projected margin '+(context.script>0?'+':'')+round(context.script,1):null,
@@ -124,7 +126,7 @@ function legCard(leg){
     ' · '+timeLabel(leg.tip)+' · '+odds(Number(leg.price))+' '+leg.provider)+'</div></div><strong>'+pct(leg.chance,1)+'</strong></div>'+
     '<p class="subtle">'+esc(history+' · Quote '+timeLabel(leg.capturedAt))+'</p>'+
     '<details><summary>Why this leg</summary><p>'+esc(conditions.filter(Boolean).join(' · '))+'</p>'+
-      '<p class="subtle">'+esc(evidence.join(' · '))+'</p></details>'+
+      '<p class="subtle">'+esc(evidence.join(' · '))+'</p></details>'+quarterbackEvidence(context.quarterback)+
     tools(button('Swap','Swap',leg.key)+button('Remove','Remove',leg.key)+button('Block leg','Block',leg.key))+'</li>';
 }
 
@@ -154,6 +156,6 @@ export function nflTargetPage(data,now=Date.now()){
     '. GOING ranks combinations by estimated hit chance using the NFL Suggested Parlays matchup, workload, injury and weather checks.</p>'+
     box('Your draft',status+body+'<p class="subtle">The builder uses one player prop per game and multiplies the available reference prices. '+
     'Your sportsbook’s lines and combined price can differ.</p>')+
-    (extras.length?box('Excluded legs',tools(extras.join(''))+
+    quarterbackBoard(data.quarterbacks)+(extras.length?box('Excluded legs',tools(extras.join(''))+
       '<p class="subtle">Blocks are saved for this week in this browser. Removed legs stay out of the current draft until restored.</p>'):'');
 }
