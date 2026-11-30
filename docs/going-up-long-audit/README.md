@@ -40,6 +40,12 @@ The following rows are descriptive. Each window needs at least 50 forecasted leg
 
 Every row is **too little data** for a validated strong or weak calibration finding. Among these observations the higher alternate-line hit rate came with essentially flat hypothetical returns. The data does not justify changing ticket selection or forecast formulas.
 
+### Follow-up on the NBA grading backlog
+
+The 208 pending legs were DraftKings props on players absent from ESPN's final player rows. All 15 corresponding NBA official finals matched the ESPN fixture's scheduled time, teams, and score. The official inactive lists confirmed all 208 rows. This included Joel Embiid in Portland at Philadelphia, where ESPN omitted his player row. [NBA official final](https://stats.nba.com/stats/boxscoresummaryv3?GameID=0022600288) · [ESPN final](https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401910037) · [DraftKings participation rule](https://sportsbook.draftkings.com/help/general-betting-rules)
+
+The fallback checks the official inactive list only for unresolved DraftKings legs from confirmed games. It matches the fixture and an unambiguous full name on the recorded team, checks for contradictions, and marks confirmed absences as void. Replaying the same captured evidence reduced this 208-row backlog to zero locally. The graded rows keep their original pregame capture, line, and price. Source failures or uncertain matches leave grades pending for a later refresh.
+
 ## 3. Shared UI
 
 | Measured task | Baseline | Local patch |
