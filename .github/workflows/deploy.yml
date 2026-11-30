@@ -293,6 +293,10 @@ jobs:
             git worktree add --detach "$dir" && (cd "$dir" && git checkout --orphan tracker && git rm -rfq .)
           fi
           cp site/data/tracker/*.json "$dir"/ 2>/dev/null || exit 0
+          # Retire only files replaced by the NBA tracker migration. They remain in Git history.
+          for file in "$dir"/parlay-legs-*.json; do
+            [ ! -f "$file" ] || [ -f "site/data/tracker/${file##*/}" ] || rm -- "$file"
+          done
           cd "$dir"
           git add -A
           if git diff --cached --quiet; then echo "Pick record unchanged."; exit 0; fi

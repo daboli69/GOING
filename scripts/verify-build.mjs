@@ -4,6 +4,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {routes} from '../site/config.mjs';
 import {readPublicJson} from './watch-delivery.mjs';
 import {historyVersion} from './tracker-history.mjs';
+import {trackerFiles} from '../site/tracker-layout.mjs';
 
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
 const trackFiles={'index':'picks','parlay-legs-index':'parlay-legs','nfl-parlay-legs-index':'nfl-parlay-legs',
@@ -59,22 +60,21 @@ export async function verifyArtifact(dir,{previous,priorModels,now=Date.now()}={
   for(const [index,prefix] of Object.entries(trackFiles)){
     const path='data/tracker/'+index+'.json';
     const info=await json(path), count=info?.count??info?.picks;
-    if(!timestamp(info?.updated)||!Number.isInteger(count)||count<0||!Array.isArray(info?.months)||
-      new Set(info.months).size!==info.months.length||info.months.some(m=>!/^\d{4}-\d\d$/.test(m))){
+    const files=trackerFiles(info,prefix);
+    if(!timestamp(info?.updated)||!Number.isInteger(count)||count<0||!files||info.parts&&!info.versions){
       errors.push('Invalid tracker index in '+path);
       continue;
     }
     let rows=0;
-    for(const m of info.months){
-      const file='data/tracker/'+prefix+'-'+m+'.json', records=await json(file);
+    for(const {stem,version,part,path:location} of files){
+      const file='data/tracker/'+(part?location:stem)+'.json', records=await json(file);
       if(!Array.isArray(records))errors.push('Invalid tracker records in '+file);
       else rows+=records.length;
-      if(info.versions){
-        const version=info.versions[m];
-        if(!/^[a-f0-9]{16}$/.test(version)){errors.push('Invalid tracker history version in '+file);continue;}
-        const path='data/tracker/history/'+prefix+'-'+m+'-'+version+'.json';
-        const [original,published]=await Promise.all([read(file),read(path)]);
-        if(published!=null&&(published!==original||historyVersion(published)!==version))errors.push('Tracker history mismatch in '+path);
+      if(version){
+        const publishedPath='data/tracker/'+location+'.json';
+        const published=await read(publishedPath);
+        const original=part?published:await read(file);
+        if(published!=null&&(published!==original||historyVersion(published)!==version))errors.push('Tracker history mismatch in '+publishedPath);
       }
     }
     if(rows!==count)errors.push('Tracker count mismatch in '+path);
