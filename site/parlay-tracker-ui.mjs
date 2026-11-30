@@ -6,6 +6,7 @@ import {pct,round,signed} from './math.mjs';
 import {add,blank,brier,breakeven,impliedProb,rate,roi} from './track-core.mjs';
 import {legKey} from './parlay-core.mjs';
 import {trackerFeed} from './tracker-feed.mjs';
+import {evidenceCohorts,trackerEvidence} from './parlay-tracker-evidence.mjs';
 export {round,signed,pct,impliedProb};
 
 const pageSize=100;
@@ -39,13 +40,17 @@ export {time};
    empty           message before the first capture
 */
 export function createTracker(opts){
-const feed=trackerFeed(opts.prefix);
+const feed=trackerFeed(opts.prefix,undefined,undefined,{requireComplete:true});
+const cohorts=evidenceCohorts(opts.markets,opts.alternates);
+let evidence,rules;
 let index={},legs=[],notice='';
-const adjusted=leg=>opts.chance?.(leg)??(leg.form?.season?.n?(leg.form.season.hits+opts.prior)/(leg.form.season.n+2*opts.prior):null);
+const adjusted=leg=>opts.chance?opts.chance(leg):(leg.form?.season?.n?(leg.form.season.hits+opts.prior)/(leg.form.season.n+2*opts.prior):null);
 const legText=opts.legText||(l=>l.side+' '+l.line+' '+l.stat);
 
 async function load(){
-  ({index,rows:legs,notice}=await feed());
+  const next=await feed();
+  if(next.rows!==legs){evidence=null;rules=null;}
+  ({index,rows:legs,notice}=next);
 }
 
 function groups(rows,keys){
@@ -98,6 +103,11 @@ function byRule(rows,rules){
 }
 
 function filtered(){
+  if(S.f.legEvidence){
+    const [id,window]=S.f.legEvidence.split(':');
+    const cohort=cohorts.find(group=>group.id===id);
+    if(cohort&&evidence)return evidence.rows.filter(l=>cohort.matches(l)&&(window==='later'?l.date>=evidence.split:l.date<evidence.split));
+  }
   const f=S.f, days={'Last 7 days':7,'Last 30 days':30};
   const from=days[f.legWindow]?dateAdd(dateKey(),1-days[f.legWindow]):'';
   const query=f.search?.trim().toLowerCase();
@@ -120,9 +130,9 @@ function legTable(rows){
 }
 
 function savedResults(){
-  const byKey=new Map(legs.map(leg=>[legKey(leg),leg]));
   const tickets=opts.savedTickets();
   if(!tickets.length)return '';
+  const byKey=new Map(legs.map(leg=>[legKey(leg),leg]));
   const results=tickets.flatMap(ticket=>ticket.legs.map(leg=>{
     const tracked=byKey.get(legKey(leg));
     const base=[esc(ticket.date),esc(leg.name),esc(legText(leg)),esc(leg.price)];
@@ -140,34 +150,82 @@ function savedResults(){
   return box('Legs on your saved tickets',table(cols,results,{wrap:'box',sort:'parlay-personal'}),note);
 }
 
+function evidencePanel(){
+  evidence??=trackerEvidence(legs,cohorts,adjusted,opts.evidenceInclude);
+  const modes=['Suggested vs other eligible',...(opts.alternates?['Standard vs alternate']:[]),'Market and side'];
+  const mode=S.f.legCompare||modes[0];
+  const order={'Calibrated within 5 pp':0,'Overconfident':1,'Underconfident':1,'Inconclusive':2,'Too little data':3};
+  const pattern=mode==='Market and side'?/^\d/:mode==='Standard vs alternate'?/^(standard|alt)$/:/^(selected|eligible)$/;
+  const ordered=evidence.groups.filter(group=>pattern.test(group.id)).sort((a,b)=>order[a.status]-order[b.status]);
+  const band=interval=>interval?interval.map(value=>signed(value*100,1)).join(' to ')+' pp':'—';
+  const cells=(group,window)=>{
+    const s=group[window];
+    if(!s.n)return '—';
+    return `<div>${s.n} legs · ${s.games} games · ${s.slates} slates</div>
+      <div class="subtle">${s.from} to ${s.to}</div>
+      Hit ${pct(s.hit,1)} · estimate ${pct(s.chance,1)}<br>
+      Brier ${round(s.brier,3)} (${s.forecastN}) · gap ${band(s.interval)}<br>
+      ${btn(window==='later'?'Later records':'Earlier records','parlayTrackEvidence',group.id+':'+window,'outline')}`;
+  };
+  const cards=ordered.map(group=>`<article class="tracker-evidence-card">
+    <h3>${esc(group.label)}</h3><p class="subtle">${esc(group.status)}</p>
+    <div class="tracker-evidence-windows">
+      <div><strong>Earlier slates</strong>${cells(group,'earlier')}</div>
+      <div><strong>Later slates</strong>${cells(group,'later')}</div>
+    </div>
+    <p class="subtle">Later hypothetical ROI ${group.later.priced?signed(group.later.roi*100,1)+'% ('+group.later.priced+' priced legs)':'—'}</p>
+    </article>`);
+  return box('What is holding up?',evidence.split?
+    tools(select('Compare','legCompare',modes)+'<a class="pill" href="#parlay-leg-history">Leg history</a>')+
+    '<p class="subtle">Later slates start '+esc(evidence.split)+'. Only decided, pregame-verified suggestions and other eligible legs count here.</p>'+
+    `<div class="tracker-evidence-grid">${cards.join('')}</div>`+
+    '<p class="subtle">The gap is actual minus estimated hit rate, with an approximate 95% interval clustered by slate. Each window needs 50 forecasted legs, 20 games and eight slates. A finding must repeat in both windows. Comparisons overlap and are descriptive. Brier measures probability accuracy (lower is better). ROI uses one unit per captured price, before fees. '+esc(opts.evidenceNote||'')+'</p>':
+    empty('The evidence summary needs settled legs with verified pregame timestamps.'));
+}
+
 function page(){
   const head=`<h1>${esc(opts.title)}</h1><p><a class="pill" href="${href(opts.suggested)}">Suggested Parlays</a></p>
     ${index.updated?`<p class="subtle">Latest capture ${esc(time(index.updated))} · ${legs.length} distinct priced legs</p>`:''}`+
-    (notice?`<p class="subtle" role="status">${esc(notice)}</p>`:'');
+    (notice?`<div class="feed-status" role="status">${esc(notice)} ${btn('Retry','parlayTrackRetry','','outline')}</div>`:'');
   const coverage=box('Capture coverage',table(['Slate','Games','Quoted lines','Matched legs','Archive available'],
     Object.entries(index.coverage||{}).map(([date,c])=>[esc(date),c.games??'—',c.prices??'—',c.legs,c.archive?'Yes':'No']),
     {empty:'The first scheduled capture is pending.'}),opts.coverage(index));
-  if(!legs.length)return head+coverage+(notice?'':box('',empty(opts.empty)))+savedResults();
-  const rules=[...new Set(legs.flatMap(l=>Object.keys(l.checks||{})))];
-  const rows=filtered(), s=summarize(rows);
+  if(!legs.length)return head+(notice?'':coverage+box('',empty(opts.empty)))+savedResults();
+  const summary=evidencePanel();
+  rules??=[...new Set(legs.flatMap(l=>Object.keys(l.checks||{})))];
+  const rows=filtered(), s=S.f.legAdvanced?summarize(rows):null;
   const filters=tools(select('Period','legWindow',['Last 7 days','Last 30 days','All time'])+
     select('Decision','legDecision',['All','Selected','Ever selected','Eligible','Rejected'])+
-    (opts.alternates?select('Lines','legSource',['All','Builder lines','Alternate lines']):'')+
+    (opts.alternates?select('Lines','legSource',['All','Standard lines','Alternate lines']):'')+
     select('Stat','legMarket',['All',...opts.markets])+select('Side','legSide',['All','Over','Under'])+
     select('Result','legResult',['All','Pending',...Object.values(outcomes)])+
     select('Failed rule','legRule',['All',...rules])+
     `<input type="search" data-field="search" aria-label="Search player or team" placeholder="Search player or team" value="${esc(S.f.search||'')}">`);
-  return head+coverage+filters+
+  const selected=S.f.legEvidence?.split(':');
+  const cohort=selected&&cohorts.find(group=>group.id===selected[0]);
+  const historyFilters=cohort?tools(`<span>${esc(cohort.label)} · ${selected[1]} slates · ${rows.length} matching records</span>${
+    btn('All tracker records','parlayTrackEvidence','','outline')}`):filters;
+  return head+summary+`<div id="parlay-leg-history" tabindex="-1">${box('Leg history',historyFilters+legTable(rows))}</div>`+
+    tools(btn(S.f.legAdvanced?'Hide additional statistics':'Show additional statistics','parlayTrackAdvanced','','outline'))+
+    (s?coverage+
     grid(4,[metric('Decided legs',s.won+s.lost,s.won+' hits · '+s.lost+' misses'),
       metric('Hit rate',pct(rate(s),1),'Break-even '+pct(breakeven(s),1)),
       metric('Flat-stake ROI',roi(s)==null?'—':signed(roi(s)*100,1)+'%',s.stake?signed(s.units,1)+' hypothetical units':''),
       metric('Pending',s.pending,s.push+' pushes · '+s.void+' voids')])+
     box('Selection results',tableGroups('Decision',groups(rows,l=>[l.alternate?'Alternate · '+l.decision:l.decision]),'parlay-decisions'),
       'These are leg-level results at captured quotes before fees. Multiple lines on the same player are related observations. Use sample counts and future slates to check any apparent improvement.')+
-    byRule(rows,rules)+breakdown(rows)+calibration(rows)+box('Leg history',legTable(rows))+savedResults();
+    byRule(rows,rules)+breakdown(rows)+calibration(rows):'')+savedResults();
 }
 
 function action(act,value){
+  if(act==='parlayTrackEvidence'){
+    S.f.legEvidence=value;
+    S.f.legLimit=pageSize;
+    S.sort=null;
+    requestAnimationFrame(()=>document.getElementById('parlay-leg-history')?.focus());
+    return true;
+  }
+  if(act==='parlayTrackAdvanced'){S.f.legAdvanced=!S.f.legAdvanced;return true;}
   if(act==='parlayTrackMore'){S.f.legLimit=(S.f.legLimit||pageSize)+pageSize;return true;}
   if(act!=='parlayTrackDetail')return false;
   const l=legs.find(leg=>leg.k===value);
@@ -178,7 +236,7 @@ function action(act,value){
       l.firstDecision?'First decision '+l.firstDecision:'',l.firstOdds!=null?'First odds '+l.firstOdds:'',l.everSelected?'Previously selected':''])}</p>
     <p>${notes([result(l),l.value==null?'':'Actual '+l.value,l.resultSource,l.graded?'Graded '+time(l.graded):''])}</p>`+opts.detail(l)+
     table(opts.forms.map(x=>x[0]),[opts.forms.map(([,k])=>counts(l.form?.[k]))],{wrap:'box'})+
-    `<p>${notes([...l.reasons,...l.flags])}</p>`+
+    `<p>${notes([...(l.reasons||[]),...(l.flags||[])])}</p>`+
     table(['Rule','Screen result'],Object.entries(l.checks||{}).map(([name,reason])=>[esc(name),esc(reason||'Passed')]),{wrap:'box'}),true);
   return true;
 }

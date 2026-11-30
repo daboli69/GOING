@@ -6,7 +6,7 @@ export function parseNbaFinal(summary,id){
   const box=nbaFinalBox(summary,id);
   if(!box||box.canceled)return box;
   const {players}=box;
-  const competitors=summary.header.competitions[0].competitors||[];
+  const competition=summary.header.competitions[0], competitors=competition.competitors||[];
   const teams=new Map(competitors.map(t=>[String(t.team?.id),t.team?.abbreviation]));
   const score=summary.plays?.find(p=>p.scoringPlay===true&&Number(p.scoreValue)>0);
   const athlete=String(score?.participants?.[0]?.athlete?.id??'');
@@ -14,9 +14,10 @@ export function parseNbaFinal(summary,id){
   const total=Number(score?.awayScore)+Number(score?.homeScore);
   const first=team&&players.has(athlete)&&!players.get(athlete).dnp&&[1,2,3].includes(Number(score?.scoreValue))&&
     total===Number(score.scoreValue)?{athlete,team}:null;
-  const a=competitors.find(t=>t.homeAway==='away')?.team?.abbreviation;
-  const h=competitors.find(t=>t.homeAway==='home')?.team?.abbreviation;
-  return {players,first,a,h};
+  const away=competitors.find(t=>t.homeAway==='away'), home=competitors.find(t=>t.homeAway==='home');
+  const scoreOf=t=>/^\d+$/.test(t?.score)?Number(t.score):null;
+  return {players,first,a:away?.team?.abbreviation,h:home?.team?.abbreviation,
+    tip:competition.date,awayScore:scoreOf(away),homeScore:scoreOf(home)};
 }
 
 export async function loadNbaFinals(ids,{refresh=false}={}){

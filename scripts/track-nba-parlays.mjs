@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {current as S,dateKey,dateAdd} from '../site/ui.mjs';
 import {loadNbaFinals} from './nba-finals.mjs';
 import {gradeNbaPropSettlement,loadNbaPropSettlements} from './nba-prop-settlement.mjs';
+import {gradeNbaInactive,loadNbaInactives} from './nba-inactives.mjs';
 import {parlayData} from '../site/nba.mjs';
 import {captureLegs,reconcileNbaParlayLeg,observeLeg} from '../site/nba-parlay-tracking.mjs';
 import {confirmedBacklog} from './health.mjs';
@@ -59,21 +60,25 @@ for(const [game,legs] of games){
   for(const leg of legs){
     const updated=reconcileNbaParlayLeg(leg,box,now);
     if(updated!==leg){store.set(leg.k,updated);changed.add(leg.date);}
-    if(box&&!updated.result&&updated.provider==='Kalshi')unresolved.push(updated);
+    if(box&&!updated.result)unresolved.push(updated);
   }
 }
-const {settlements,failed}=await loadNbaPropSettlements(unresolved,finals);
-let marketGrades=0;
+const [{settlements,failed},inactives]=await Promise.all([
+  loadNbaPropSettlements(unresolved,finals),loadNbaInactives(unresolved,finals)
+]);
+let marketGrades=0,inactiveGrades=0;
 for(const leg of unresolved){
-  if(checks[leg.game])checks[leg.game].settlementChecked=!failed.has(leg.game);
-  const updated=gradeNbaPropSettlement(leg,settlements,now);
+  if(leg.provider==='Kalshi'&&checks[leg.game])checks[leg.game].settlementChecked=!failed.has(leg.game);
+  const market=gradeNbaPropSettlement(leg,settlements,now);
+  const updated=gradeNbaInactive(market,finals.get(leg.game),inactives,now);
   if(updated===leg)continue;
   store.set(leg.k,updated);
   changed.add(leg.date);
-  marketGrades++;
+  if(updated===market)marketGrades++;
+  else inactiveGrades++;
 }
 const gradingBacklog=confirmedBacklog([...store.values()],leg=>!leg.result&&checks[leg.game]?.confirmed,now);
 
 await saveNbaTracker(out,state,{updated:new Date(now).toISOString(),coverage,filters:defaults,finalChecks:checks,gradingBacklog});
-console.log(`NBA parlay tracker: ${store.size} distinct legs, ${games.length} final box scores checked, ${marketGrades} legs graded from finalized Kalshi contracts.`);
+console.log(`NBA parlay tracker: ${store.size} distinct legs, ${games.length} final box scores checked, ${marketGrades} legs graded from finalized Kalshi contracts, ${inactiveGrades} legs voided from official NBA inactive lists.`);
 if(failed.size)console.log(`NBA prop settlements: lookup incomplete for ${failed.size} games. Pending legs will retry on the next refresh.`);

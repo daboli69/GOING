@@ -1,4 +1,4 @@
-import {buildNbaTicket,defaults,evaluate,legKey} from './nba-parlay-engine.mjs';
+import {buildNbaTicket,defaults,evaluate,legKey,nbaLegChance} from './nba-parlay-engine.mjs';
 import {outcome} from './track-core.mjs';
 
 export const nbaSummaryUrl='https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=';
@@ -15,7 +15,7 @@ export function captureLegs(rows,officialRows,now){
       const k=legKey(leg);
       const alternate=!offered.has(legKey({...leg,side:'Over'}));
       return {...leg,k:leg.provider==='DraftKings'?k+'|DraftKings':k,alternate,decision:leg.cut?'Rejected':selected.has(k)?'Selected':'Eligible',
-        observedAt:new Date(now).toISOString(),odds:leg.price};
+        observedAt:new Date(now).toISOString(),odds:leg.price,...(!leg.cut?{chance:nbaLegChance(leg)}:{})};
     });
 }
 

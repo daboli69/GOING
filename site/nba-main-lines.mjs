@@ -1,6 +1,7 @@
 // DraftKings exposes its main Over/Under selections as MainPointLine in its public NBA board.
 import {markets} from './nba-parlay-engine.mjs';
 import {teamCode} from './market-watch-data.mjs';
+import {newestQuote} from './quote-freshness.mjs';
 
 const base='https://sportsbook-nash.draftkings.com/sites/US-IL-SB/api/sportscontent/controldata/league/leagueSubcategory/v1/markets';
 const categories={Points:['12488','Points O/U'],Rebounds:['12492','Rebounds O/U'],
@@ -122,6 +123,7 @@ export async function nbaMainLineBoard(date,games,published,{previous,force=fals
   const upcoming=games.filter(g=>openGame(g)&&Date.parse(g.iso)>now);
   if(!upcoming.length)return {date,quotes:[],source:'no-games'};
   const matchups=new Set(upcoming.map(g=>g.a+'|'+g.h));
+  const lastQuoteAt=newestQuote(published,now,q=>q.provider===provider&&q.date===date&&matchups.has(q.a+'|'+q.h));
   const usable=quotes=>(Array.isArray(quotes)?quotes:[]).filter(q=>{
     const age=now-Date.parse(q?.capturedAt);
     return q?.provider===provider&&q.date===date&&matchups.has(q.a+'|'+q.h)&&age>=0&&age<=usableFor;
@@ -134,7 +136,7 @@ export async function nbaMainLineBoard(date,games,published,{previous,force=fals
   const fresh=saved.length>0&&saved.every(q=>now-Date.parse(q.capturedAt)<=freshFor);
   if(!force&&recent&&now-recent.checkedAt<3*60000)return {...recent,quotes:usable(recent.quotes),alternates:usable(recent.alternates)};
   if(!force&&fresh&&!recent&&(!publishedAlternates||alternatesAt>=now-freshFor))
-    return {date,quotes:saved,alternates:savedAlternates,source:'published'};
+    return {date,lastQuoteAt,quotes:saved,alternates:savedAlternates,source:'published'};
 
   const timestamp=snapshot=>{
     const stamp=Date.parse(snapshot?.checkedAt);
@@ -149,7 +151,7 @@ export async function nbaMainLineBoard(date,games,published,{previous,force=fals
   }
   if(!stamp||stamp<publishedAt){
     const prior=usable(recent?.quotes), priorAlternates=usable(recent?.alternates);
-    return {date,slateKey,checkedAt:now,quotes:latest(prior)>publishedAt?prior:saved,
+    return {date,slateKey,checkedAt:now,lastQuoteAt:lastQuoteAt||recent?.lastQuoteAt,quotes:latest(prior)>publishedAt?prior:saved,
       alternates:latest(priorAlternates)>alternatesAt?priorAlternates:savedAlternates,source:fresh?'published':'unavailable'};
   }
   const quotes=usable(mirror.quotes), failed=mirror.failed;
@@ -163,6 +165,7 @@ export async function nbaMainLineBoard(date,games,published,{previous,force=fals
       const prior=usable(recent?.alternates).filter(q=>q.market===market), snapshot=savedAlternates.filter(q=>q.market===market);
       return latest(prior)>latest(snapshot)?prior:snapshot;
     })]:savedAlternates;
-  return {date,slateKey,checkedAt:now,quotes:[...quotes,...backup],alternates,
+  return {date,slateKey,checkedAt:now,lastQuoteAt:newestQuote([...quotes,...backup,{capturedAt:lastQuoteAt}],now)||recent?.lastQuoteAt,
+    quotes:[...quotes,...backup],alternates,
     source:failed.length===markets.length||now-stamp>freshFor?'unavailable':failed.length?'partial':'mirror'};
 }

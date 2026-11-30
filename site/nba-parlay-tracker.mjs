@@ -1,6 +1,6 @@
 // GOING UP Parlay Leg Tracker: the shared tracker page (parlay-tracker-ui.mjs) with the NBA breakdowns.
 import {esc,table} from './ui.mjs';
-import {markets} from './nba-parlay-engine.mjs';
+import {markets,nbaLegChance} from './nba-parlay-engine.mjs';
 import {savedParlayTickets} from './nba-parlays.mjs';
 import {createTracker,bucket,notes,round,signed,pct,impliedProb} from './parlay-tracker-ui.mjs';
 
@@ -34,6 +34,9 @@ const breakdowns={
 };
 const nba=createTracker({prefix:'parlay-legs',title:'Parlay Leg Tracker',suggested:'up/suggested-parlays.html',markets,prior:5,breakdowns,
   recent:{key:'last10',label:'L10'},savedTickets:savedParlayTickets,automaticSaved:true,alternates:true,startLabel:'Tip',
+  chance:l=>l.chance??(l.form?.season?.n?nbaLegChance(l):null),
+  evidenceInclude:l=>l.decision!=='Selected'||l.provider==='DraftKings',
+  evidenceNote:'Older NBA estimates are reconstructed from the archived pregame inputs. Suggested NBA legs use DraftKings records only.',
   forms:[['L5','last5'],['L10','last10'],['Season','season'],['Home','home'],['Away','away'],['Venue','venue']],
   empty:'Results will appear once the tracker captures priced props before tipoff.',
   coverage:index=>(index.filters?`Default ticket: ${index.filters.legs} legs, one per game, ${index.filters.hit}% minimum hit rate, ${index.filters.sample}-game type sample, ${index.filters.spread} max spread. `:'')+
