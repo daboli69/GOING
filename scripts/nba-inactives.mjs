@@ -47,6 +47,10 @@ export async function loadNbaInactives(legs,finals,read=fetch){
     if(box?.players?.size&&Number.isFinite(Date.parse(box.tip))&&box.a&&box.h&&
       Number.isSafeInteger(box.awayScore)&&Number.isSafeInteger(box.homeScore))games.set(leg.game,box);
   }
+  return loadVerifiedNbaInactives(games,read);
+}
+
+export async function loadVerifiedNbaInactives(games,read=fetch){
   const results=new Map();
   if(!games.size)return results;
   const days=(await json(read,scheduleUrl))?.leagueSchedule?.gameDates;
