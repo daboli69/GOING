@@ -83,6 +83,7 @@ const nba=createParlays({
   afterTicket:(data,report,ticket,cfg,taken)=>fullList(data,report,ticket)+builderPool(data,cfg,taken)+box('Same-Line Price Comparison',
     '<details data-parlay-ticket="same-line-prices"><summary>Compare available sources</summary>'+discrepancyTable(data.rows,data.compareQuotes)+'</details>'),
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Tip time'),
+  lastQuote:()=>S.f.nbaPriceBoard?.lastQuoteAt,
   chance:nbaLegChance,
   chanceNote:'Sample-adjusted season rates with lineup context',
   recent:{key:'last10',label:'L10'},

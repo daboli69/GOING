@@ -351,6 +351,9 @@ jobs:
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
 
+      - name: Verify delivery from the public URL
+        run: node scripts/watch-delivery.mjs --verify-artifact
+
       # One open issue named "GOING feed health" lists stale feeds. GitHub emails the repo owner when it opens or changes.
       - name: Report feed health
         if: always() && hashFiles('site/data/health.json') != ''

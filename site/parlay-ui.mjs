@@ -4,6 +4,7 @@
 import {american,pct,round} from './math.mjs';
 import {current as S,badge,box,btn,empty,esc,et,grid,keep,local,metric,table,toast,tools} from './ui.mjs';
 import {buildTicket,legKey,ticketMath} from './parlay-core.mjs';
+import {newestQuote,quoteExpiryMinutes,quoteTargetMinutes} from './quote-freshness.mjs';
 
 const outcomes=['Pending','Hit','Miss','Push','Void'];
 const oddsText=price=>Number(price)>0?'+'+Number(price):String(price);
@@ -45,6 +46,14 @@ export function parlayPoolSummary({eligible,screened},cfg,kickoff){
 export const timeLabel=value=>value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat('en-US',{
   timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
 }).format(new Date(value)):'Unknown';
+export function quoteStatus(stamp,now=Date.now()){
+  const elapsed=(now-Date.parse(stamp))/60000;
+  if(!Number.isFinite(elapsed)||elapsed<0)return '';
+  const age=Math.floor(elapsed);
+  const text=elapsed>quoteExpiryMinutes?'Last verified price capture · '+age+' min ago. Prices older than two hours cannot qualify.':
+    (elapsed>=quoteTargetMinutes?'Price refresh delayed · ':'Latest verified price capture · ')+age+' min ago.';
+  return `<p class="feed-status" role="status">${text} <span class="subtle">(${esc(timeLabel(stamp))})</span></p>`;
+}
 const gameName=g=>g.a+' @ '+g.h;
 const tagList=items=>items.map(item=>badge(esc(item))).join(' ');
 const toggle=(values,value)=>values.includes(value)?values.filter(x=>x!==value):[...values,value];
@@ -127,6 +136,7 @@ export function createParlays(opts){
   const preserveDetails=target=>{
     const panel=target.closest('details');
     S.f.parlayWeights=!!document.querySelector('details[data-parlay-weights]')?.open;
+    S.f.parlayFilters=!!document.querySelector('details[data-parlay-filters]')?.open;
     if(panel?.dataset.parlayTicket)S.f.parlayHistory=panel.dataset.parlayTicket;
   };
   const takenLegs=except=>new Set(savedTickets().filter(ticket=>ticket.id!==except)
@@ -149,6 +159,8 @@ export function createParlays(opts){
   function controls(data,cfg){
     return tools(number('Legs','legs',cfg.legs,...bounds.legs)+select('Sides','side',cfg.side,['Both','Over','Under'].map(side=>[side,side]))+
         (singleGame?'':check('One leg per game','perGame',cfg.perGame)))+
+      (singleGame?'':tools(btn('Generate','parlayGenerate','','primary')+btn('Regenerate','parlayRegenerate'))+
+        `<details class="parlay-filter-details" data-parlay-filters ${S.f.parlayFilters?'open':''}><summary>More filters</summary>`)+
       tools(markets.map(stat=>btn(esc(stat),'parlayStat',stat,cfg.stats.includes(stat)?'on':'')).join(''))+
       tools(opts.fields.map(f=>number(f.label,f.key,cfg[f.key],f.min,f.max,f.step??1)).join(''))+
       (opts.checks?.length?tools(opts.checks.map(c=>check(c.label,c.key,cfg[c.key])).join('')):'')+
@@ -157,8 +169,8 @@ export function createParlays(opts){
       exclusions(data,cfg)+
       `<details data-parlay-weights ${S.f.parlayWeights?'open':''}><summary>${opts.rankByChance?'Tie-break weights':'Scoring weights'}</summary>${tools(Object.entries(weightNames).map(([key,label])=>
         number(label,'weight-'+key,cfg.weights[key],0,10,.5)).join(''))}</details>`+
-      tools(btn(singleGame?'Generate & save':'Generate','parlayGenerate','','primary')+btn('Regenerate','parlayRegenerate')+
-        btn('Reset filters','parlayReset','', 'outline'));
+      tools((singleGame?btn('Generate & save','parlayGenerate','','primary')+btn('Regenerate','parlayRegenerate'):'')+
+        btn('Reset filters','parlayReset','', 'outline'))+(singleGame?'':'</details>');
   }
 
   function ticketTable(ticket,locked){
@@ -261,7 +273,10 @@ export function createParlays(opts){
       return {...leg,flags};
     });
     const intro=typeof opts.intro==='function'?opts.intro(data):opts.intro;
+    const latest=newestQuote([...report.screened,{capturedAt:opts.lastQuote?.()}],Date.now(),
+      leg=>!leg.checks?.Kickoff&&!leg.checks?.['Tip time']);
     return `<h1>${esc(opts.title||'Suggested Parlays')}</h1>${intro||''}`+opts.nav()+
+      quoteStatus(latest)+
       box('Filters',controls(data,cfg))+
       box('Suggested ticket',(opts.liveDraft?`<p class="subtle">Last evaluated ${esc(timeLabel(state.evaluatedAt))} · ${esc(opts.poolSummary?.(report,cfg)??report.eligible.length+' eligible priced legs')}</p>`:'')+
         (state.message?`<p class="subtle" role="status">${esc(state.message)}</p>`:'')+

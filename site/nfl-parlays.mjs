@@ -1,7 +1,8 @@
 // GOING LONG Suggested Parlays: the shared parlay page (parlay-ui.mjs) with the NFL engine and filters.
 import {current as S,slate,tools,btn,esc,box,table,round,teamName,today} from './ui.mjs';
 import {href} from './config.mjs';
-import {nflInjuryContext} from './nfl-availability.mjs';
+import {nflInjuryContext,upcomingNflGames} from './nfl-availability.mjs';
+import {newestQuote} from './quote-freshness.mjs';
 import {nflOut} from './nfl-workload.mjs';
 import {buildNflTicket,defaults,evaluate,markets,weights,yardMarkets,tdMarkets,ticketRules,warnings,PRIOR} from './nfl-parlay-engine.mjs';
 import {createParlays,parlayPool,parlayPoolSummary} from './parlay-ui.mjs';
@@ -84,6 +85,11 @@ const nfl=createParlays({
   nav:()=>slate({navOnly:true}),
   afterTicket:(data,report,ticket)=>fullList(report,ticket)+quarterbackBoard(data.quarterbacks)+workloadChanges(data,report,ticket)+injuryReport(),
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Kickoff'),
+  lastQuote:()=>{
+    const now=Date.now(), fixture=g=>[g.date,g.a,g.h].join('|');
+    const upcoming=new Set(upcomingNflGames(S.games,now).map(fixture));
+    return newestQuote(S.odds,now,q=>upcoming.has(fixture(q)));
+  },
   intro:()=>{
     const availability=S.nflAvailability;
     const format=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
