@@ -1,6 +1,7 @@
 import {nbaLegChance} from '../site/nba-parlay-engine.mjs';
 import {kickoff,nflName} from '../site/nfl-availability.mjs';
 import {breakEven,classify,gtaDate,gtaQuoteAge,gtaStart,returnOnDecision,stress} from '../site/gta-event.mjs';
+import {trackerFiles} from '../site/tracker-layout.mjs';
 
 export const nbaFiles=['live/nba-main-lines-'+gtaDate,'live/odds-nba-'+gtaDate,'live/nba-alternate-lines-'+gtaDate];
 export const leagues=['nba','nfl','nhl','mlb','cbb','cwb','fbs','ufc'];
@@ -19,8 +20,9 @@ export async function loadSources(read){
     Promise.all(nbaFiles.map(p=>read(p))),
     Promise.all(Object.entries(histories).map(async ([name,index])=>{
       const meta=await read('tracker/'+index),prefix=name==='picks'?'picks':name==='nba'?'parlay-legs':'nfl-parlay-legs';
-      const rows=await Promise.all(Object.entries(meta?.versions||{}).filter(([month])=>month<=gtaDate.slice(0,7))
-        .map(([month,version])=>read('tracker/history/'+prefix+'-'+month+'-'+version)));
+      const files=trackerFiles(meta,prefix)||[];
+      const rows=await Promise.all(files.filter(f=>f.month<=gtaDate.slice(0,7)&&(!f.part||f.key.slice(0,10)<=gtaDate))
+        .map(f=>read('tracker/'+f.path)));
       return [name,rows.flatMap(list=>list||[])];
     }))
   ]);

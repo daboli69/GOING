@@ -1,5 +1,5 @@
 // Shares the public dashboard inputs and the existing Pages tracker branch.
-import {mkdir,readFile,readdir,writeFile} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {current as S,dateKey,dateAdd} from '../site/ui.mjs';
@@ -9,17 +9,14 @@ import {parlayData} from '../site/nba.mjs';
 import {captureLegs,reconcileNbaParlayLeg,observeLeg} from '../site/nba-parlay-tracking.mjs';
 import {confirmedBacklog} from './health.mjs';
 import {defaults} from '../site/nba-parlay-engine.mjs';
+import {readNbaTracker,saveNbaTracker} from './nba-tracker-storage.mjs';
 
 const data=fileURLToPath(new URL('../site/data/',import.meta.url)), out=join(data,'tracker');
 const now=Date.parse(process.env.TRACK_NOW||'')||Date.now(), today=dateKey(new Date(now));
 const read=name=>readFile(join(data,name),'utf8').then(JSON.parse).catch(()=>null);
-const save=(name,value)=>writeFile(join(out,name),JSON.stringify(value));
 await mkdir(out,{recursive:true});
-const store=new Map(), changed=new Set();
-const month=leg=>leg.date.slice(0,7);
-for(const file of await readdir(out))if(/^parlay-legs-\d{4}-\d\d\.json$/.test(file)){
-  for(const leg of JSON.parse(await readFile(join(out,file),'utf8')))store.set(leg.k,leg);
-}
+const state=await readNbaTracker(out);
+const {store,changed,previous}=state;
 
 const archives=new Map(), coverage={};
 for(const date of [today,dateAdd(today,1)]){
@@ -33,11 +30,10 @@ for(const date of [today,dateAdd(today,1)]){
   const official=parlayData().rows;
   const legs=[...captureLegs(official,official,now),...captureLegs(alternates?.length?parlayData(alternates).rows:[],[],now)];
   coverage[date].legs=legs.length;
-  for(const leg of legs){observeLeg(store,leg);changed.add(month(leg));}
+  for(const leg of legs){observeLeg(store,leg);changed.add(leg.date);}
 }
 
 const hourMs=3600000, weekMs=7*24*hourMs;
-const previous=await read('tracker/parlay-legs-index.json');
 const checks={}, candidates=new Map();
 for(const leg of store.values()){
   const tip=Date.parse(leg.tip), age=now-tip;
@@ -62,7 +58,7 @@ for(const [game,legs] of games){
   if(now-Date.parse(legs[0].tip)<weekMs)checks[game]={...checks[game],checkedAt:now,confirmed:!!box||!!checks[game]?.confirmed};
   for(const leg of legs){
     const updated=reconcileNbaParlayLeg(leg,box,now);
-    if(updated!==leg){store.set(leg.k,updated);changed.add(month(leg));}
+    if(updated!==leg){store.set(leg.k,updated);changed.add(leg.date);}
     if(box&&!updated.result&&updated.provider==='Kalshi')unresolved.push(updated);
   }
 }
@@ -73,18 +69,11 @@ for(const leg of unresolved){
   const updated=gradeNbaPropSettlement(leg,settlements,now);
   if(updated===leg)continue;
   store.set(leg.k,updated);
-  changed.add(month(leg));
+  changed.add(leg.date);
   marketGrades++;
 }
 const gradingBacklog=confirmedBacklog([...store.values()],leg=>!leg.result&&checks[leg.game]?.confirmed,now);
 
-const months=new Map();
-for(const leg of store.values()){
-  const list=months.get(month(leg))||[];
-  list.push(leg);months.set(month(leg),list);
-}
-for(const key of changed)await save(`parlay-legs-${key}.json`,months.get(key).sort((a,b)=>a.tip.localeCompare(b.tip)||a.k.localeCompare(b.k)));
-await save('parlay-legs-index.json',{updated:new Date(now).toISOString(),months:[...months.keys()].sort(),
-  count:store.size,coverage,filters:defaults,finalChecks:checks,gradingBacklog});
+await saveNbaTracker(out,state,{updated:new Date(now).toISOString(),coverage,filters:defaults,finalChecks:checks,gradingBacklog});
 console.log(`NBA parlay tracker: ${store.size} distinct legs, ${games.length} final box scores checked, ${marketGrades} legs graded from finalized Kalshi contracts.`);
 if(failed.size)console.log(`NBA prop settlements: lookup incomplete for ${failed.size} games. Pending legs will retry on the next refresh.`);

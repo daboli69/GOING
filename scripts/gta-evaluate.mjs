@@ -10,6 +10,7 @@ import {loadNbaFinals} from './nba-finals.mjs';
 import {nflBoxGrade,loadNflFinals} from './nfl-finals.mjs';
 import {gradeNbaParlayLeg} from '../site/nba-parlay-tracking.mjs';
 import {outcome} from '../site/track-core.mjs';
+import {trackerFiles} from '../site/tracker-layout.mjs';
 
 const localRoot=resolve('site/data'), publicOrigin='https://goingplaybook.com';
 async function read(url){
@@ -95,8 +96,11 @@ const pop=x=>x?.flat?.()??[];
 async function archivedGrades(snapshot){
   // Exact current tracker results may attest to DNP and book settlement. Match the frozen contract without remapping sides.
   const dumps=await Promise.all([['nba','parlay-legs-index','parlay-legs'],['nfl','nfl-parlay-legs-index','nfl-parlay-legs']].map(async ([sport,index,prefix])=>{
-    const month=gtaDate.slice(0,7), info=await source('tracker/'+index),version=info?.versions?.[month];
-    const records=await source('tracker/'+prefix+'-'+month)??(version?await source('tracker/history/'+prefix+'-'+month+'-'+version):null);
+    const month=gtaDate.slice(0,7), info=await source('tracker/'+index);
+    const files=trackerFiles(info,prefix)||[];
+    const selected=files.filter(f=>f.month===month&&(!f.part||f.key.startsWith(gtaDate+'-')));
+    const lists=await Promise.all(selected.map(f=>source('tracker/'+f.path)));
+    const records=selected.length?lists.filter(Array.isArray).flat():await source('tracker/'+prefix+'-'+month);
     return (Array.isArray(records)?records:[]).map(r=>[sport,r]);
   }));
   const match=(s,r)=>[s,r.game,r.stat,r.player,r.provider,r.line].join('|');
