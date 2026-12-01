@@ -4,7 +4,7 @@ import {
   defaultGoalCents,editLadderBalance,ladderFightGrade,ladderGrade,ladderOptions,ladderParlayGrade,ladderPace,
   ladderStatus,ladderTracker,lastLadderPick,parseLadderAmount,saveLadderPick,startCents
 } from '../site/christmas-ladder-core.mjs';
-import {ladderBoardProps,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
+import {ladderBoardProps,ladderNbaAlternateQuotes,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
 import {ladderPage} from '../site/christmas-ladder.mjs';
 import {fanaticsMoneylines,fanaticsPlayerProps} from '../scripts/capture-ladder-fanatics.mjs';
 
@@ -289,4 +289,45 @@ test('the NBA board shows exact Fanatics props at −400 or longer without creat
   assert.deepEqual(ladderBoardProps(fanatics,day,now+21*60000),[]);
   assert.deepEqual(ladderOptions({nba:{fanatics}},day,startCents,now),[]);
   assert.match(ladderPage({inputs:{nba:{fanatics}}},now),/Fanatics NBA player props/);
+});
+
+
+test('the alternate board prefers Fanatics at the exact milestone and uses fresh eligible fallback prices',()=>{
+  const checked=new Date(now).toISOString(), games=[{...matchup([]),status:'FUT'}];
+  const raw={player:'Example Player',a:'WAS',h:'CHA',date:day,market:'Points',capturedAt:checked,
+    provider:'DraftKings',line:9.5,milestone:10,over:'-300'};
+  const exchange={...raw,provider:'Kalshi',milestone:undefined,under:'-150'};
+  const prop={game:id,player:raw.player,a:'WSH',h:'CHA',iso,checked,book:'Fanatics',market:'points',
+    line:10,kind:'milestone',prices:{Yes:-400}};
+  const fanatics={checked,through:day,props:[prop]};
+  const draft=[raw,{...raw,line:11.5,milestone:12,over:'-401'},{...raw,line:12.5,milestone:13,over:'+100'},
+    {...raw,line:13.5,milestone:14,capturedAt:new Date(now-21*60000).toISOString()},
+    {...raw,date:'2026-12-02'},{...raw,h:'PHI'}];
+  const kalshi=[exchange,{...exchange,line:10.5,over:'-400'},{...exchange,line:14.5,over:null}];
+  const prices=ladderNbaAlternateQuotes(fanatics,games,[draft,kalshi],day,now);
+  assert.deepEqual(prices.map(q=>[q.provider,q.milestone,q.over]),[
+    ['Fanatics',10,-400],['Kalshi',11,-400],['DraftKings',13,100]]);
+  const tooShort={...fanatics,props:[{...prop,prices:{Yes:-401}}]};
+  assert.ok(ladderNbaAlternateQuotes(tooShort,games,[draft,kalshi],day,now)
+    .some(q=>q.provider==='DraftKings'&&q.milestone===10));
+  assert.deepEqual(ladderNbaAlternateQuotes(fanatics,[{...games[0],status:'LIVE'}],[draft,kalshi],day,now),[]);
+  const html=ladderPage({inputs:{nba:{fanatics}},nbaBoard:{day,games,sources:[draft,kalshi]}},now);
+  assert.match(html,/NBA alternate player props/);
+  assert.match(html,/Kalshi exchange/);
+  assert.match(html,/DraftKings/);
+});
+
+test('eligible fallback alternates can be logged as singles, and parlays stay at a single sportsbook',()=>{
+  const alt=(game,player,provider)=>({...propLeg(game,player),provider,alternate:true,side:'Over'});
+  const legs=[alt('1','10','DraftKings'),alt('2','20','DraftKings'),alt('3','30','Kalshi'),alt('4','40','Kalshi'),
+    alt('5','50','Fanatics'),{...alt('6','60','DraftKings'),alternate:false}];
+  const options=ladderOptions({},day,startCents,now,defaultGoalCents,{date:day,legs});
+  const [parlay]=options.filter(o=>o.estimatedPrice);
+  assert.equal(options.filter(o=>o.estimatedPrice).length,1);
+  assert.equal(parlay.book,'DraftKings');
+  assert.ok(saveLadderPick([],{...parlay,estimatedPrice:false},now));
+  assert.equal(saveLadderPick([],{...parlay,estimatedPrice:false,legs:[parlay.legs[0],legs[2]]},now),null);
+  assert.equal(saveLadderPick([],{...parlay,estimatedPrice:false,book:'Kalshi',legs:legs.slice(2,4)},now),null);
+  assert.ok(saveLadderPick([],options.find(o=>o.book==='Kalshi'),now));
+  assert.ok(!options.some(o=>o.legs.some(leg=>leg.id==='6')));
 });
