@@ -2,39 +2,30 @@ import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {current as S,dateAdd,dateKey} from '../site/ui.mjs';
 import {christmasLadder,routes} from '../site/config.mjs';
-import {propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
+import {isLadderBook,ladderBook,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
 import {trackerFiles} from '../site/tracker-layout.mjs';
 import {ladderStart,ladderEnd} from '../site/christmas-ladder-core.mjs';
 import {parlayData} from '../site/nba.mjs';
 import {nflParlayData} from '../site/nfl.mjs';
 import {builderLegs,defaults as nbaDefaults,evaluate as evaluateNba} from '../site/nba-parlay-engine.mjs';
 import {defaults as nflDefaults,evaluate as evaluateNfl} from '../site/nfl-parlay-engine.mjs';
-import {approvedNbaPrices,joinNbaBookQuotes} from '../site/nba-sportsbooks.mjs';
+import {approvedNbaPrices} from '../site/nba-sportsbooks.mjs';
 
 async function nbaProps(read,day,year,evidence,now){
-  const [archive,shots,games,main,alts,exchange,injuries,bookSnapshot]=await Promise.all([
+  const [archive,shots,games,injuries,bookSnapshot]=await Promise.all([
     read(`nba-${year+1}.json`),read(`nba-shots-${year+1}.json`),read(`live/slate-nba-${day}.json`),
-    read(`live/nba-main-lines-${day}.json`),read(`live/nba-dk-alternate-lines-${day}.json`),
-    read(`live/nba-alternate-lines-${day}.json`),read('live/injuries-nba.json'),read(`live/nba-sportsbooks-${day}.json`)
+    read('live/injuries-nba.json'),read(`live/nba-sportsbooks-${day}.json`)
   ]);
   if(!archive||!shots||!games?.length||!injuries)return [];
-  Object.assign(S,{route:routes.find(r=>r.id==='nba-parlays'),day,data:{...archive,shots},games,injuries,f:{}});
+  const board=approvedNbaPrices(bookSnapshot,ladderBook,day,games,now);
+  if(!board.main.length)return [];
+  Object.assign(S,{route:routes.find(r=>r.id==='nba-parlays'),day,data:{...archive,shots},games,injuries,odds:board.main,f:{}});
   const cfg={...nbaDefaults,skipTickets:false};
-  const dk=approvedNbaPrices(bookSnapshot,'DraftKings',day,games,now);
-  const fanatics=approvedNbaPrices(bookSnapshot,'Fanatics',day,games,now);
-  const boards=[
-    {main:joinNbaBookQuotes(main||[],dk.main),alternates:[...joinNbaBookQuotes(alts||[],dk.alternates),...(exchange||[])]},
-    fanatics
-  ];
-  return boards.flatMap(board=>{
-    if(!board.main.length)return [];
-    S.odds=board.main;
-    const rows=parlayData().rows;
-    const mainLegs=evaluateNba(rows,cfg,{now}).eligible;
-    const alternateLegs=builderLegs(rows,parlayData(board.alternates).rows,cfg,
-      {minPrice:christmasLadder.shortestPrice,maxPrice:-100,now}).eligible.map(leg=>({...leg,alternate:true}));
-    return screenedLadderProps([...mainLegs,...alternateLegs],'nba',evidence,now);
-  });
+  const rows=parlayData().rows;
+  const mainLegs=evaluateNba(rows,cfg,{now}).eligible;
+  const alternateLegs=builderLegs(rows,parlayData(board.alternates).rows,cfg,
+    {minPrice:christmasLadder.shortestPrice,maxPrice:-100,now}).eligible.map(leg=>({...leg,alternate:true}));
+  return screenedLadderProps([...mainLegs,...alternateLegs],'nba',evidence,now);
 }
 
 async function nflProps(read,day,year,evidence,now){
@@ -42,11 +33,12 @@ async function nflProps(read,day,year,evidence,now){
   const schedule=await read('nfl-schedule.json');
   const games=schedule?.filter(g=>g.date===day&&g.sa==null);
   if(!games?.length)return [];
-  const [archive,extra,weather,availability,projections,qbHistory,teammateHistory,odds,models]=await Promise.all([
+  const [archive,extra,weather,availability,projections,qbHistory,teammateHistory,quotes,models]=await Promise.all([
     read(`nfl-${year}.json`),read(`nfl-extra-${year}.json`),read('live/weather-nfl.json'),
     read('live/nfl-availability.json'),read('live/nfl-projections.json'),read(`nfl-qb-history-v2-${year-1}.json`),
     read(`nfl-teammate-history-${year-1}.json`),read('live/odds-nfl.json'),read('models/nfl.json')
   ]);
+  const odds=(quotes||[]).filter(q=>isLadderBook(q?.provider));
   if(!archive||!extra||!availability||!qbHistory||!teammateHistory||!odds?.length)return [];
   Object.assign(S,{route:routes.find(r=>r.id==='nfl-parlays'),day,year,week:games[0].week,games,data:{...archive,schedule},
     extra,weather,injuries:availability.teams||{},nflAvailability:availability,nflProjections:projections,

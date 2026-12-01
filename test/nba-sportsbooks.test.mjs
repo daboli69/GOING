@@ -82,18 +82,20 @@ test('only proven cohorts can publish exact ready quotes, without replacing anot
   assert.equal(joinNbaBookQuotes([direct],[{...verified,provider:'DraftKings'}])[0].over,-112);
 });
 
-test('Ladder shows today and the selected book, and parlay prices stay estimates',()=>{
+test('Ladder shows today’s Fanatics quotes and parlay prices stay estimates',()=>{
   const leg={sport:'nba',id:'1234',player:'123',market:'Points',side:'Over',line:20.5,price:-120,
     checked:stamp,iso:tip,alternate:true,probability:.8,provider:'Fanatics'};
-  const source={date,legs:[leg,{...leg,id:'2345',player:'456'}, {...leg,id:'3456',player:'789',provider:'DraftKings'},
+  const source={date,legs:[leg,{...leg,id:'2345',player:'456',provider:'Fanatics Sportsbook'}, {...leg,id:'3456',player:'789',provider:'DraftKings'},
     {...leg,id:'4567',player:'101',iso:'2026-12-03T00:30:00Z'},
     {...leg,id:'5678',player:'102',checked:new Date(now-46*60000).toISOString()}]};
-  const options=alternateOptions(source,date,now,'Fanatics');
+  source.legs.push({...leg,id:'6789',player:'104',sport:'nfl',provider:'Kalshi'},
+    {...leg,id:'7890',player:'105',provider:null});
+  const options=alternateOptions(source,date,now);
   assert.equal(options.length,3);
   assert.ok(options.every(o=>o.book==='Fanatics'));
   const ticket=options.find(o=>o.legs.length===2);
   assert.equal(ticket.estimatedPrice,true);
-  assert.ok(alternateOptions(source,date,now).filter(o=>o.legs.length===2).every(o=>o.legs.every(l=>l.provider===o.book)));
+  assert.ok(options.filter(o=>o.legs.length===2).every(o=>o.legs.every(l=>l.provider===o.book)));
 });
 
 test('opening replay grades combined stats and counting milestones using the official final',()=>{

@@ -232,7 +232,6 @@ function start(){
   S.route=route();S.sort=null;S.error=null;
   S.f=viewSetup(S.route,location.hash);S.game=null;S.games=[];
   if(['nba-parlays','nba-props'].includes(S.route.id))S.f.nbaSportsbook=local('nba-sportsbook','');
-  if(S.route.id==='christmas-ladder')S.f.christmasNbaBook=local('christmas-nba-sportsbook','');
   if(S.route.id==='nfl-sgp'||S.route.id==='nfl-preview')S.f.requestedNflGame=new URLSearchParams(location.search).get('game');
   if(S.route.id==='nfl-td-sweepstakes')S.f.requestedNflGame=nflTdSweepstakesGame;
   if(S.route.id==='tracker'){
@@ -454,10 +453,6 @@ function updateField(k,v){
     delete S.f.parlay;
     S.f.nbaPriceBoard=null;S.f.nbaPropBoard=null;S.odds=[];
     render({keepPosition:true});void load();return;
-  }
-  if(k==='christmasNbaBook'&&S.route.id==='christmas-ladder'){
-    if(v===S.f[k]||v&&!nbaBooks.includes(v))return;
-    S.f[k]=v;keep('christmas-nba-sportsbook',v);render({keepPosition:true});return;
   }
   if(k==='date'){
     if(v&&v!==S.day){S.day=v;S.f.nbaFollowToday=v===dateKey();S.f.gameFilter='All games';S.sort=null;load();}
