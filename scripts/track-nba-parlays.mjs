@@ -10,6 +10,7 @@ import {captureLegs,reconcileNbaParlayLeg,observeLeg} from '../site/nba-parlay-t
 import {confirmedBacklog} from './health.mjs';
 import {defaults} from '../site/nba-parlay-engine.mjs';
 import {readNbaTracker,saveNbaTracker} from './nba-tracker-storage.mjs';
+import {approvedNbaPrices,joinNbaBookQuotes,nbaBooks} from '../site/nba-sportsbooks.mjs';
 
 const data=fileURLToPath(new URL('../site/data/',import.meta.url)), out=join(data,'tracker');
 const now=Date.parse(process.env.TRACK_NOW||'')||Date.now(), today=dateKey(new Date(now));
@@ -22,20 +23,26 @@ const archives=new Map(), coverage={};
 for(const date of [today,dateAdd(today,1)]){
   const year=+date.slice(0,4)+(date.slice(5,7)>='10');
   if(!archives.has(year))archives.set(year,Promise.all([read(`nba-${year}.json`),read(`nba-shots-${year}.json`)]));
-  const [[archive,shots],games,main,alternates,milestones,injuries]=await Promise.all([archives.get(year),read(`live/slate-nba-${date}.json`),
+  const [[archive,shots],games,main,alternates,milestones,injuries,bookSnapshot]=await Promise.all([archives.get(year),read(`live/slate-nba-${date}.json`),
     read(`live/nba-main-lines-${date}.json`),read(`live/nba-alternate-lines-${date}.json`),read(`live/nba-dk-alternate-lines-${date}.json`),
-    read('live/injuries-nba.json')]);
+    read('live/injuries-nba.json'),read(`live/nba-sportsbooks-${date}.json`)]);
+  const approved=Object.fromEntries(nbaBooks.map(book=>[book,approvedNbaPrices(bookSnapshot,book,date,games||[],now)]));
+  const dk=approved.DraftKings, fanatics=approved.Fanatics;
+  const dkMain=joinNbaBookQuotes(main||[],dk.main), dkAlts=joinNbaBookQuotes(milestones||[],dk.alternates);
   coverage[date]={games:games?.length??null,prices:(main||alternates)?(main?.length||0)+(alternates?.length||0)+(milestones?.length||0):null,
     legs:0,archive:!!archive};
-  if(!archive||!games?.length||!(main?.length||alternates?.length))continue;
-  Object.assign(S,{route:{sport:'nba'},day:date,data:{...archive,shots:shots||{}},games,odds:main||[],injuries:injuries||{}});
-  const official=parlayData().rows;
+  if(!archive||!games?.length||!(dkMain.length||fanatics.main.length||alternates?.length))continue;
+  Object.assign(S,{route:{sport:'nba'},day:date,data:{...archive,shots:shots||{}},games,odds:dkMain,injuries:injuries||{}});
   const playerMarket=r=>[r.game.id,r.player.id,r.stat].join('|');
-  const lines=new Map(official.filter(r=>r.quote.provider==='DraftKings').map(r=>[playerMarket(r),r.quote.line]));
-  const easier=milestones?.length?parlayData(milestones).rows.filter(r=>r.quote.provider==='DraftKings'&&
-    r.quote.milestone===r.quote.line+.5&&r.quote.line<lines.get(playerMarket(r))):[];
-  const legs=[...captureLegs(official,official,now),...captureLegs(alternates?.length?parlayData(alternates).rows:[],[],now),
-    ...captureLegs(easier,[],now)];
+  const legs=Object.entries({DraftKings:{main:dkMain,alternates:dkAlts},Fanatics:fanatics}).flatMap(([book,board])=>{
+    if(!board.main.length)return [];
+    const official=parlayData(board.main).rows;
+    const lines=new Map(official.map(r=>[playerMarket(r),r.quote.line]));
+    const easier=board.alternates.length?parlayData(board.alternates).rows.filter(r=>r.quote.provider===book&&
+      r.quote.milestone===r.quote.line+.5&&r.quote.line<lines.get(playerMarket(r))):[];
+    return [...captureLegs(official,official,now),...captureLegs(easier,[],now)];
+  });
+  if(alternates?.length)legs.push(...captureLegs(parlayData(alternates).rows,[],now));
   coverage[date].legs=legs.length;
   for(const leg of legs){observeLeg(store,leg);changed.add(leg.date);}
 }

@@ -4,9 +4,10 @@ import {sportPath} from './feeds.mjs';
 import {dateKey} from './ui.mjs';
 import {impliedProb} from './track-core.mjs';
 import {marketForecast,marketSnapshot,marketStale,teamCode} from './market-watch-data.mjs';
-import {alternateOptions,ladderPriceAllowed} from './christmas-ladder-alts.mjs';
+import {alternateOptions,isLadderBook,ladderBook,ladderPriceAllowed} from './christmas-ladder-alts.mjs';
 import {gradeNbaParlayLeg,nbaFinalBox} from './nba-parlay-tracking.mjs';
 import {fightSettlement} from './fights-core.mjs';
+import {nbaBookRecent} from './nba-sportsbooks.mjs';
 
 export const {start:ladderStart,end:ladderEnd}=christmasLadder;
 export const startCents=4000;
@@ -55,22 +56,13 @@ export function ladderTracker(picks){
   return sports;
 }
 
-function pairedBooks(books){
-  return [...new Map(books.flatMap(b=>{
-    if(typeof b?.name!=='string'||!b.name.trim()||!Number.isFinite(b.away)||!Number.isFinite(b.home)||
-      Math.abs(b.away)<100||Math.abs(b.home)<100)return [];
-    const away=impliedProb(b.away),home=impliedProb(b.home);
-    return [[b.name.trim().toLowerCase(),{...b,homeFair:home/(home+away)}]];
-  })).values()];
-}
-
 function fightOptions(board,day,now,balance,target){
   const options=[];
   for(const card of board?.cards||[]){
     if(card.date!==day||!(Date.parse(card.start)>now)||dateKey(new Date(card.start))!==day)continue;
     for(const bout of card.bouts||[]){
       const market=bout.market, stamp=Date.parse(market?.checked), forecast=Date.parse(bout.forecastAt);
-      if(bout.status!=='scheduled'||!(stamp<=now)||marketStale(market?.checked,now)||!market.provider||
+      if(bout.status!=='scheduled'||!(stamp<=now)||marketStale(market?.checked,now)||!isLadderBook(market.provider)||
         !bout.forecast?.prob?.every(Number.isFinite)||!(forecast<=now&&forecast<Date.parse(card.start))||
         bout.fighters?.length!==2)continue;
       const [one,two]=bout.fighters, prices=[one,two].map(f=>Number(market.moneyline?.[f.id]));
@@ -82,7 +74,7 @@ function fightOptions(board,day,now,balance,target){
         const payout=ladderReturn(balance,price);
         options.push({key:['ufc',bout.id,fighter.id,price,market.checked].join('|'),sport:'ufc',id:bout.id,day,iso:card.start,
           a:one.id,h:two.id,side:fighter.id,event:card.id,team:fighter.name,opponent:(i?one:two).name,checked:market.checked,
-          book:market.provider,price,probability:implied[i]/total,modelChance:bout.forecast.prob[i],books:1,payout,onPace:payout>=target});
+          book:ladderBook,price,probability:implied[i]/total,modelChance:bout.forecast.prob[i],payout,onPace:payout>=target});
       });
     }
   }
@@ -100,27 +92,34 @@ export function ladderOptions(inputs,day,balance,now=Date.now(),goal=defaultGoal
   const {days,multiple}=ladderPace(day,balance,goal);
   const target=days===1?goal:Math.ceil(balance*multiple);
   const options=fightOptions(fights,day,now,balance,target);
-  for(const [sport,{market,model}] of Object.entries(inputs)){
-    if(!Object.hasOwn(ladderSports,sport)||!marketSnapshot(market)||marketStale(market.checked,now))continue;
-    for(const game of market.games){
+  for(const [sport,{market,model,fanatics}] of Object.entries(inputs)){
+    if(!Object.hasOwn(ladderSports,sport))continue;
+    const seen=new Set();
+    const boards=sport==='nba'?[fanatics,market]:[market];
+    const games=boards.filter(board=>marketSnapshot(board)&&!marketStale(board.checked,now))
+      .flatMap(board=>board.games.map(game=>[game,board.checked]));
+    for(const [game,snapshotTime] of games){
       const start=Date.parse(game.iso);
-      if(!/^\d+$/.test(game.id)||game.a===game.h||start<=now||dateKey(new Date(start))!==day)continue;
-      const books=pairedBooks(game.books);
-      if(!books.length)continue;
-      const home=books.reduce((n,b)=>n+b.homeFair,0)/books.length;
+      if(seen.has(game.id)||!/^\d+$/.test(game.id)||game.a===game.h||start<=now||dateKey(new Date(start))!==day)continue;
+      const books=game.books.filter(b=>isLadderBook(b?.name)&&[b.home,b.away].every(p=>Number.isSafeInteger(p)&&Math.abs(p)>=100));
+      if(books.length!==1)continue;
+      const [book]=books, checked=book.checked??snapshotTime;
+      if(!(Date.parse(checked)<=now)||marketStale(checked,now)||sport==='nba'&&!nbaBookRecent(checked,now))continue;
+      seen.add(game.id);
+      const home=impliedProb(book.home), away=impliedProb(book.away);
       const rawForecast=marketForecast(sport,model,game);
       const published=Date.parse(collegeSports[sport]?model?.updated:model?.generated_at);
       const forecast=published<=now?rawForecast:null;
       for(const side of ['away','home']){
-        const best=books.reduce((a,b)=>impliedProb(a[side])<=impliedProb(b[side])?a:b);
-        if(!ladderPriceAllowed(best[side]))continue;
-        const probability=side==='home'?home:1-home, modelChance=forecast==null?null:side==='home'?forecast:1-forecast;
-        const payout=ladderReturn(balance,best[side]);
-        options.push({key:[sport,game.id,side,best.name,best[side],market.checked].join('|'),sport,id:String(game.id),day,iso:game.iso,
-          a:game.a,h:game.h,aId:game.aId,hId:game.hId,checked:market.checked,side,
+        const price=book[side];
+        if(!ladderPriceAllowed(price))continue;
+        const probability=(side==='home'?home:away)/(home+away), modelChance=forecast==null?null:side==='home'?forecast:1-forecast;
+        const payout=ladderReturn(balance,price);
+        options.push({key:[sport,game.id,side,ladderBook,price,checked].join('|'),sport,id:String(game.id),day,iso:game.iso,
+          a:game.a,h:game.h,aId:game.aId,hId:game.hId,checked,side,
           team:side==='home'?game.hName||game.h:game.aName||game.a,
           opponent:side==='home'?game.aName||game.a:game.hName||game.h,
-          book:best.name,price:best[side],probability,modelChance,books:books.length,payout,onPace:payout>=target});
+          book:ladderBook,price,probability,modelChance,payout,onPace:payout>=target});
       }
     }
   }
@@ -152,8 +151,8 @@ export function editLadderBalance(history,balance,now=Date.now()){
 }
 
 export function saveLadderPick(history,option,now=Date.now(),goal=defaultGoalCents){
-  if(!option||option.estimatedPrice||!ladderPriceAllowed(option.price)||
-    option.legs?.some(leg=>!ladderPriceAllowed(leg.price)))return null;
+  if(!option||!isLadderBook(option.book)||option.estimatedPrice||!ladderPriceAllowed(option.price)||
+    option.legs?.some(leg=>!isLadderBook(leg.provider)||!ladderPriceAllowed(leg.price)))return null;
   const {balance,pending}=ladderStatus(history), day=dateKey(new Date(now));
   const age=now-Date.parse(option.checked),start=Date.parse(option.iso);
   if(!balance||balance>=goal||pending||day!==option.day||day<ladderStart||day>ladderEnd||

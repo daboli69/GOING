@@ -1,6 +1,7 @@
 import {implied,mean} from './math.mjs';
 import {legKey,clamp,record,allowedRanks,favorable,format,signed,percent,buildTicket,buildMixedTicket,ticketMath,adjustedLegChance} from './parlay-core.mjs';
 import {lineupEffect,lineupReason} from './nba-lineup-splits.mjs';
+import {nbaBooks} from './nba-sportsbooks.mjs';
 export {legKey,record,allowedRanks,buildTicket,ticketMath};
 
 export const markets=['Points','Threes','Rebounds','Assists'];
@@ -166,13 +167,14 @@ const freshLine=(row,now)=>{
 };
 
 export function builderLegs(mainRows,alternateRows,cfg,{minPrice,maxPrice,now=Date.now(),taken,requireMain=true}){
-  const main=new Map(mainRows.filter(row=>row.quote.provider==='DraftKings'&&freshLine(row,now))
-    .map(row=>[playerMarket(row),row.quote.line]));
+  const mainKey=(row,book)=>playerMarket(row)+'|'+book;
+  const main=new Map(mainRows.filter(row=>nbaBooks.includes(row.quote.provider)&&freshLine(row,now))
+    .map(row=>[mainKey(row,row.quote.provider),row.quote.line]));
   const priced=new Map();
   for(const row of alternateRows){
-    const {quote,stat}=row, mainLine=main.get(playerMarket(row));
+    const {quote,stat}=row, mainLine=main.get(mainKey(row,quote.provider==='Kalshi'?'DraftKings':quote.provider));
     if((mainLine==null?requireMain:quote.line>=mainLine)||!cfg.stats.includes(stat)||!freshLine(row,now))continue;
-    if(quote.provider!=='Kalshi'&&(quote.provider!=='DraftKings'||quote.milestone!==quote.line+.5))continue;
+    if(quote.provider!=='Kalshi'&&(!nbaBooks.includes(quote.provider)||quote.milestone!==quote.line+.5))continue;
     const price=Number(quote.over);
     if(!Number.isInteger(price)||price<minPrice||price>maxPrice)continue;
     const key=[playerMarket(row),quote.line,quote.provider].join('|');

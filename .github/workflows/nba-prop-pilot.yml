@@ -1,0 +1,40 @@
+name: NBA player prop research pilot
+
+on:
+  push:
+    branches: [codex/nba-balldontlie-audit]
+    paths:
+      - '.github/workflows/nba-prop-pilot.yml'
+      - 'scripts/capture-nba-prop-pilot.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-prop-pilot
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 23
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Capture opening offers, official NBA outcomes and lagged history
+        env:
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
+        run: node scripts/capture-nba-prop-pilot.mjs "$RUNNER_TEMP/nba-prop-pilot"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nba-prop-pilot
+          path: ${{ runner.temp }}/nba-prop-pilot/
+          if-no-files-found: error
+          retention-days: 14

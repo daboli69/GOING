@@ -91,6 +91,7 @@ const baseHints={'Odds range':'Widen the odds range.','Existing tickets':'Allow 
    warnings(ticket)         notes shown under a ticket (correlation)
    prior                    wins and losses added per leg for the adjusted chance (default 5)
    chanceNote               how the adjusted chance is described
+   estimatedPrice           label the combined price and payout as estimates
 */
 export function createParlays(opts){
   const {settingsKey,ticketsKey,engine,weightNames,singleGame,resolveSavedLeg,build=buildTicket}=opts;
@@ -176,7 +177,8 @@ export function createParlays(opts){
     const m=ticketMath(ticket,opts.prior,opts.chance);
     const warnings=opts.warnings?opts.warnings(ticket):[];
     const formNote=ticket.some(leg=>leg.context?.formSource==='comparable-role')?'Applicable history for each leg':'Season rates multiplied';
-    return grid(4,[metric('Combined line odds',esc(american(m.quoted)), 'Gross return $'+round(10*m.decimal,2)+' per $10'),
+    return grid(4,[metric(opts.estimatedPrice?'Estimated combined odds':'Combined line odds',esc(american(m.quoted)),
+      (opts.estimatedPrice?'Estimated gross return $':'Gross return $')+round(10*m.decimal,2)+' per $10'),
       metric('Adjusted chance estimate',pct(m.adjusted,2),opts.chanceNote||'Season rates shrunk toward 50%'),
       metric('Raw hit-rate product',pct(m.naive,2),formNote),
       metric('Quote-implied chance',pct(m.quoted,2),'Individual quotes multiplied')])+

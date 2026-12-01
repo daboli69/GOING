@@ -1,5 +1,6 @@
 import {buildNbaTicket,defaults,evaluate,legKey} from './nba-parlay-engine.mjs';
 import {outcome} from './track-core.mjs';
+import {nbaBooks} from './nba-sportsbooks.mjs';
 
 export const nbaSummaryUrl='https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=';
 
@@ -14,7 +15,7 @@ export function captureLegs(rows,officialRows,now){
     .map(leg=>{
       const k=legKey(leg);
       const alternate=!offered.has(legKey({...leg,side:'Over'}));
-      return {...leg,k:leg.provider==='DraftKings'?k+'|DraftKings':k,alternate,decision:leg.cut?'Rejected':selected.has(k)?'Selected':'Eligible',
+      return {...leg,k:nbaBooks.includes(leg.provider)?k+'|'+leg.provider:k,alternate,decision:leg.cut?'Rejected':selected.has(k)?'Selected':'Eligible',
         observedAt:new Date(now).toISOString(),odds:leg.price};
     });
 }
@@ -63,13 +64,23 @@ export function gradeLeg(leg,players,now){
 export function nbaFinalBox(summary,id){
   if(finalStatus(summary,id)==='canceled')return {canceled:true};
   const players=finalPlayers(summary,id);
-  return players?.size?{players}:null;
+  if(!players?.size)return null;
+  // A final total alone cannot resolve a first-half injury protection rule.
+  const afterHalf=new Set();
+  for(const play of summary.plays||[]){
+    if(!(play.period?.number>=3)||
+      !(play.scoringPlay||/\b(rebound|steal|block|turnover)\b/i.test(play.type?.text||'')))continue;
+    for(const participant of play.participants||[])
+      if(participant.athlete?.id!=null)afterHalf.add(String(participant.athlete.id));
+  }
+  return {players,afterHalf};
 }
 
 export function gradeNbaParlayLeg(leg,box,now){
   if(!Object.hasOwn(labels,leg.stat)||!Number.isFinite(leg.line)||!['Over','Under'].includes(leg.side))return leg;
   if(box?.canceled)
     return {...leg,value:null,result:'void',graded:new Date(now).toISOString(),resultSource:'ESPN · Canceled'};
+  if(leg.provider==='Fanatics'&&!box?.players?.get(String(leg.player))?.dnp&&!box?.afterHalf?.has(String(leg.player)))return leg;
   return gradeLeg(leg,box?.players,now);
 }
 
