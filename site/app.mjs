@@ -666,13 +666,14 @@ document.addEventListener('submit',e=>{
     }
     return;
   }
-  if(S.route.id==='christmas-ladder'&&e.target.matches('[data-christmas-target-form]')){
+  if(S.route.id==='christmas-ladder'&&e.target.matches('[data-christmas-amount-form]')){
     e.preventDefault();
-    if(M.christmasLadder.saveLadderTarget(e.target.elements.target.value)){
+    const kind=e.target.dataset.christmasAmountForm;
+    if(M.christmasLadder.saveLadderAmount(kind,e.target.elements.amount.value)){
       $('#dialog').close();
       render({keepPosition:true});
-      $('[data-act="christmasTarget"]')?.focus({preventScroll:true});
-      toast('Christmas payout target updated.');
+      $(`[data-act="christmasAmount"][data-v="${CSS.escape(kind)}"]`)?.focus({preventScroll:true});
+      toast(kind==='balance'?'Rollover balance updated.':'Christmas payout target updated.');
     }
     return;
   }

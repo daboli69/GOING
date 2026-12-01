@@ -1,7 +1,7 @@
 import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {current as S,dateAdd,dateKey} from '../site/ui.mjs';
-import {routes} from '../site/config.mjs';
+import {christmasLadder,routes} from '../site/config.mjs';
 import {propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
 import {trackerFiles} from '../site/tracker-layout.mjs';
 import {ladderStart,ladderEnd} from '../site/christmas-ladder-core.mjs';
@@ -22,7 +22,7 @@ async function nbaProps(read,day,year,evidence,now){
   const cfg={...nbaDefaults,skipTickets:false};
   const mainLegs=evaluateNba(rows,cfg,{now}).eligible;
   const prices=[...(alts||[]),...(exchange||[])];
-  const alternateLegs=builderLegs(rows,prices.length?parlayData(prices).rows:[],cfg,{minPrice:-Infinity,maxPrice:-100,now}).eligible
+  const alternateLegs=builderLegs(rows,prices.length?parlayData(prices).rows:[],cfg,{minPrice:christmasLadder.shortestPrice,maxPrice:-100,now}).eligible
     .map(leg=>({...leg,alternate:true}));
   return screenedLadderProps([...mainLegs,...alternateLegs],'nba',evidence,now);
 }

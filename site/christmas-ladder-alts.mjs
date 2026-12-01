@@ -1,5 +1,7 @@
 import {legKey} from './parlay-core.mjs';
 import {impliedProb} from './track-core.mjs';
+import {christmasLadder} from './config.mjs';
+import {dateKey} from './ui.mjs';
 
 const band=rate=>Math.min(9,Math.floor(rate*10));
 const bucket=(leg,formBand=band(leg.form.season.rate))=>[leg.stat,leg.side,leg.alternate?'alt':'main',formBand].join('|');
@@ -7,6 +9,7 @@ const priceAge=45*60000;
 const priced=leg=>leg.price!=null&&impliedProb(leg.price)!=null;
 const availabilityMissing=leg=>leg.flags?.includes('Injury report unavailable');
 const footballMarkets=new Set(['Receiving','Rushing','Passing','Receptions','Rush Attempts','Pass Attempts','Completions']);
+export const ladderPriceAllowed=price=>Number.isSafeInteger(price)&&Math.abs(price)>=100&&price>=christmasLadder.shortestPrice;
 
 export function ladderScreen(leg,sport){
   const form=leg.form?.season;
@@ -60,7 +63,8 @@ export function screenedLadderProps(legs,sport,evidence,now){
   const results=[];
   for(const leg of legs){
     const checked=Date.parse(leg.capturedAt);
-    if(!ladderScreen(leg,sport)||!(checked<=now&&now-checked<=priceAge&&Date.parse(leg.tip)>now))continue;
+    if(!ladderScreen(leg,sport)||!ladderPriceAllowed(Number(leg.price))||
+      !(checked<=now&&now-checked<=priceAge&&Date.parse(leg.tip)>now))continue;
     const cell=bucket(leg), broad=bucket(leg,'all');
     const calibration=evidence[leg.provider+'|'+cell]??evidence[leg.provider+'|'+broad]??
       (sport==='nba'&&leg.alternate?(evidence['Kalshi|'+cell]??evidence['Kalshi|'+broad]):null);
@@ -83,8 +87,8 @@ export function alternateOptions(source,day,now){
   const byGame=new Map(), options=[];
   const legKey=l=>[l.id,l.player,l.market,l.side||'Over',l.line,l.price,l.checked].join('/');
   for(const leg of source.legs){
-    const checked=Date.parse(leg.checked);
-    if(!(checked<=now&&now-checked<=priceAge&&Date.parse(leg.iso)>now))continue;
+    const checked=Date.parse(leg.checked),start=Date.parse(leg.iso);
+    if(!ladderPriceAllowed(leg.price)||!(checked<=now&&now-checked<=priceAge&&start>now)||dateKey(new Date(start))!==day)continue;
     const sport=leg.sport||'nba';
     options.push({key:'prop|'+sport+'|'+legKey(leg),sport,team:sport==='nba'?(leg.alternate===false?'NBA player prop':'NBA alternate prop'):'NFL player prop',
       book:leg.provider||'DraftKings',legs:[leg],day,iso:leg.iso,checked:leg.checked,price:leg.price,probability:leg.probability});

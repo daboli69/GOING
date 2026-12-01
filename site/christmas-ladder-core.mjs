@@ -1,10 +1,10 @@
 import {collegeSports} from './college-core.mjs';
 import {christmasLadder} from './config.mjs';
 import {sportPath} from './feeds.mjs';
-import {dateAdd,dateKey} from './ui.mjs';
+import {dateKey} from './ui.mjs';
 import {impliedProb} from './track-core.mjs';
 import {marketForecast,marketSnapshot,marketStale,teamCode} from './market-watch-data.mjs';
-import {alternateOptions} from './christmas-ladder-alts.mjs';
+import {alternateOptions,ladderPriceAllowed} from './christmas-ladder-alts.mjs';
 import {gradeNbaParlayLeg,nbaFinalBox} from './nba-parlay-tracking.mjs';
 import {fightSettlement} from './fights-core.mjs';
 
@@ -21,11 +21,11 @@ export const ladderSports={
   ufc:{label:'UFC',tool:'ufc-ensemble'}
 };
 
-export function parseLadderTarget(amount){
+export function parseLadderAmount(amount,{allowZero=false}={}){
   const dollars=String(amount).trim();
   if(!/^\d+(?:\.\d{1,2})?$/.test(dollars))return null;
   const cents=Math.round(Number(dollars)*100);
-  return Number.isSafeInteger(cents)&&cents>0?cents:null;
+  return Number.isSafeInteger(cents)&&cents>=(allowZero?0:1)?cents:null;
 }
 
 export function ladderPace(day,balance,goal=defaultGoalCents){
@@ -67,7 +67,7 @@ function pairedBooks(books){
 function fightOptions(board,day,now,balance,target){
   const options=[];
   for(const card of board?.cards||[]){
-    if(card.date!==day||!(Date.parse(card.start)>now))continue;
+    if(card.date!==day||!(Date.parse(card.start)>now)||dateKey(new Date(card.start))!==day)continue;
     for(const bout of card.bouts||[]){
       const market=bout.market, stamp=Date.parse(market?.checked), forecast=Date.parse(bout.forecastAt);
       if(bout.status!=='scheduled'||!(stamp<=now)||marketStale(market?.checked,now)||!market.provider||
@@ -77,7 +77,9 @@ function fightOptions(board,day,now,balance,target){
       if(prices.some(p=>!Number.isFinite(p)||Math.abs(p)<100))continue;
       const implied=prices.map(impliedProb), total=implied[0]+implied[1];
       [one,two].forEach((fighter,i)=>{
-        const price=prices[i], payout=ladderReturn(balance,price);
+        const price=prices[i];
+        if(!ladderPriceAllowed(price))return;
+        const payout=ladderReturn(balance,price);
         options.push({key:['ufc',bout.id,fighter.id,price,market.checked].join('|'),sport:'ufc',id:bout.id,day,iso:card.start,
           a:one.id,h:two.id,side:fighter.id,event:card.id,team:fighter.name,opponent:(i?one:two).name,checked:market.checked,
           book:market.provider,price,probability:implied[i]/total,modelChance:bout.forecast.prob[i],books:1,payout,onPace:payout>=target});
@@ -94,7 +96,7 @@ export function ladderFightGrade(pick,board){
 }
 
 export function ladderOptions(inputs,day,balance,now=Date.now(),goal=defaultGoalCents,alternates=null,fights=null){
-  if(day<ladderStart||day>ladderEnd||balance<=0||balance>=goal)return [];
+  if(day<ladderStart||day>ladderEnd||day!==dateKey(new Date(now))||balance<=0||balance>=goal)return [];
   const {days,multiple}=ladderPace(day,balance,goal);
   const target=days===1?goal:Math.ceil(balance*multiple);
   const options=fightOptions(fights,day,now,balance,target);
@@ -111,6 +113,7 @@ export function ladderOptions(inputs,day,balance,now=Date.now(),goal=defaultGoal
       const forecast=published<=now?rawForecast:null;
       for(const side of ['away','home']){
         const best=books.reduce((a,b)=>impliedProb(a[side])<=impliedProb(b[side])?a:b);
+        if(!ladderPriceAllowed(best[side]))continue;
         const probability=side==='home'?home:1-home, modelChance=forecast==null?null:side==='home'?forecast:1-forecast;
         const payout=ladderReturn(balance,best[side]);
         options.push({key:[sport,game.id,side,best.name,best[side],market.checked].join('|'),sport,id:String(game.id),day,iso:game.iso,
@@ -130,51 +133,32 @@ export function ladderOptions(inputs,day,balance,now=Date.now(),goal=defaultGoal
     (b.modelChance??-1)-(a.modelChance??-1)||b.payout-a.payout||a.key.localeCompare(b.key));
 }
 
-export function ladderPlan(inputs,day,balance,now,goal,props,fights){
-  const today=ladderOptions(inputs,day,balance,now,goal,props,fights);
-  const {days,multiple}=ladderPace(day,balance,goal);
-  if(!today.length||days<2)return today;
-  const tomorrow=dateAdd(day,1);
-  const next=ladderOptions(inputs,tomorrow,balance,now,goal,null,fights);
-  const checkpoint=days===2?goal:Math.ceil(balance*multiple**2);
-  for(const option of today){
-    option.nextPace=ladderPace(tomorrow,option.payout,goal).multiple;
-    if(option.payout>=goal){option.hasPath=true;continue;}
-    const lastStart=Math.max(Date.parse(option.iso),...(option.legs||[]).map(leg=>Date.parse(leg.iso)));
-    const hours=option.sport==='ufc'?7:option.sport==='nfl'||option.sport==='fbs'?4:3;
-    const ready=lastStart+hours*3600000;
-    let best=null;
-    for(const candidate of next){
-      const after=ladderReturn(option.payout,candidate.price);
-      if(Date.parse(candidate.iso)<ready||after<checkpoint||best&&candidate.probability<=best.probability)continue;
-      best={team:candidate.team,price:candidate.price,probability:candidate.probability,after};
-    }
-    if(best){
-      option.next=best;
-      option.hasPath=true;
-    }
-  }
-  // Keep the highest first-rung probability among options with a plausible quoted path.
-  // The original today-only ordering remains when the later slate cannot support a comparison.
-  return today.sort((a,b)=>Number(!!b.hasPath)-Number(!!a.hasPath)||
-    (a.hasPath&&b.hasPath?b.probability-a.probability:0));
-}
+export const lastLadderPick=history=>history.findLast(row=>row.kind!=='balance');
 
 export function ladderStatus(history){
   const last=history.at(-1);
   if(!last)return {balance:startCents,pending:null};
+  if(last.kind==='balance')return {balance:last.balance,pending:null};
   if(last.result==='lost')return {balance:0,pending:null};
   if(last.result==='won')return {balance:last.payout,pending:null};
   return {balance:last.stake,pending:last.result?null:last};
 }
 
+export function editLadderBalance(history,balance,now=Date.now()){
+  const current=ladderStatus(history);
+  if(current.pending||!Number.isSafeInteger(balance)||balance<0)return null;
+  if(balance===current.balance)return history;
+  return [...history,{kind:'balance',day:dateKey(new Date(now)),balance}];
+}
+
 export function saveLadderPick(history,option,now=Date.now(),goal=defaultGoalCents){
-  if(!option||option.estimatedPrice)return null;
+  if(!option||option.estimatedPrice||!ladderPriceAllowed(option.price)||
+    option.legs?.some(leg=>!ladderPriceAllowed(leg.price)))return null;
   const {balance,pending}=ladderStatus(history), day=dateKey(new Date(now));
-  const age=now-Date.parse(option.checked);
-  if(!balance||balance>=goal||pending||day!==option.day||day<ladderStart||day>ladderEnd||!Number.isFinite(option.price)||
-    Math.abs(option.price)<100||
-    history.some(p=>p.day===day)||!(Date.parse(option.iso)>now)||age<0||marketStale(option.checked,now))return null;
+  const age=now-Date.parse(option.checked),start=Date.parse(option.iso);
+  if(!balance||balance>=goal||pending||day!==option.day||day<ladderStart||day>ladderEnd||
+    history.some(p=>p.kind!=='balance'&&p.day===day)||!(start>now)||dateKey(new Date(start))!==day||
+    age<0||marketStale(option.checked,now))return null;
   return [...history,{...option,stake:balance,payout:ladderReturn(balance,option.price),result:null}];
 }
 
