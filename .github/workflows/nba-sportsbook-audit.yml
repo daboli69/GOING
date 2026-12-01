@@ -40,3 +40,29 @@ jobs:
           path: ${{ runner.temp }}/nba-book-audit/
           if-no-files-found: error
           retention-days: 14
+
+  inventory:
+    needs: capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Probe NBA endpoints and retain observed field types
+        env:
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
+        run: node scripts/inventory-nba-balldontlie.mjs "$RUNNER_TEMP/nba-book-inventory"
+      - name: Summarize access
+        run: cat "$RUNNER_TEMP/nba-book-inventory/endpoints.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nba-book-inventory
+          path: ${{ runner.temp }}/nba-book-inventory/
+          if-no-files-found: error
+          retention-days: 14
