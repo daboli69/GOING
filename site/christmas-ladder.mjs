@@ -182,7 +182,10 @@ export function ladderPage(data,now=Date.now()){
     ${active&&(!sport||sport==='nba')&&nbaBook&&!all.some(o=>o.sport==='nba'&&o.legs)?
        '<p class="subtle">No qualifying NBA player props with current '+esc(nbaBook)+' quotes today.</p>':''}
     ${options.length?cards(options,state,data.tracker):''}
-    ${active?`<p class="subtle christmas-method">Recommendations use today’s slate and current prices. Singles and individual parlay legs must be ${christmasLadder.shortestPrice} or better. NBA props use GOING UP’s matchup and lineup checks. NFL props require GOING LONG’s matchup checks, posted inactives and validated tracker results.</p>`:''}
+    ${active?`<details class="subtle christmas-method"><summary>How picks qualify</summary>
+      <p>GOING checks today’s upcoming games. The price cutoff is ${christmasLadder.shortestPrice}, so −750 qualifies and −850 is too short.</p>
+      <p>NBA props need a current quote and pass matchup and lineup checks. NFL props also need posted inactives and enough verified tracker results.</p>
+    </details>`:''}
   </section>
   ${historyPanel(rows,now)}
   <p class="tiny christmas-foot">The rollover log stays in this browser. Each saved pick uses the full available balance. A loss leaves a $0 balance.</p>`;
