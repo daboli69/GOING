@@ -1,0 +1,208 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  defaultGoalCents,ladderFightGrade,ladderGrade,ladderOptions,ladderParlayGrade,ladderPace,ladderPlan,ladderStatus,ladderTracker,parseLadderTarget,saveLadderPick,startCents
+} from '../site/christmas-ladder-core.mjs';
+import {propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
+
+const now=Date.parse('2026-12-01T18:00:00Z'), day='2026-12-01';
+const iso='2026-12-02T00:00:00Z', id='401910061';
+const book=(name,home,away)=>({name,home,away});
+const matchup=(books,gameID=id,start=iso)=>({id:gameID,a:'WSH',h:'CHA',aId:'27',hId:'30',iso:start,books,exchanges:[]});
+const market=(games,age=0)=>({checked:new Date(now-age).toISOString(),through:'2026-12-02',games});
+const snapshot=games=>({nba:{market:market(games)}});
+const grade=(pick,name='STATUS_FINAL',completed=true,away='100',home='110')=>({
+  header:{id:pick.id,competitions:[{id:pick.id,status:{type:{name,completed}},competitors:[
+    {homeAway:'home',team:{id:pick.hId},score:home},
+    {homeAway:'away',team:{id:pick.aId},score:away}
+  ]}]}
+});
+
+test('pace adapts to skipped days and the Christmas Day winner must reach the target',()=>{
+  const first=ladderPace(day,startCents);
+  assert.equal(first.days,25);
+  assert.ok(ladderPace('2026-12-02',startCents).multiple>first.multiple);
+  assert.deepEqual(ladderPace('2026-12-25',500000),{days:1,multiple:2});
+  const christmas=Date.parse('2026-12-25T18:00:00Z');
+  const m={checked:new Date(christmas).toISOString(),through:'2026-12-25',
+    games:[matchup([book('Book',-110,-110)],id,'2026-12-25T20:00:00Z')]};
+  const options=ladderOptions({nba:{market:m}},'2026-12-25',500000,christmas);
+  assert.ok(options.every(o=>!o.onPace&&o.payout<defaultGoalCents));
+  assert.equal(ladderPace('2026-12-26',startCents).days,0);
+});
+
+test('a custom payout target changes the pace, ranked picks and reached state',()=>{
+  const favorite=matchup([book('Book',-450,350)],'1');
+  const contender=matchup([book('Book',-275,245)]);
+  const source=snapshot([favorite,contender]);
+  const goal=parseLadderTarget('5000.00');
+  assert.equal(goal,500000);
+  assert.equal(ladderOptions(source,day,startCents,now)[0].id,id);
+  const [best]=ladderOptions(source,day,startCents,now,goal);
+  assert.equal(best.id,'1');
+  assert.equal(best.onPace,true);
+  assert.ok(ladderPace(day,startCents,goal).multiple<ladderPace(day,startCents).multiple);
+  assert.deepEqual(ladderOptions(source,day,startCents,now,startCents),[]);
+  assert.equal(saveLadderPick([],best,now,startCents),null);
+  assert.equal(saveLadderPick([],best,now,goal)[0].stake,startCents);
+});
+
+test('the target accepts positive dollar amounts to the cent',()=>{
+  assert.equal(parseLadderTarget('5000.25'),500025);
+  assert.equal(parseLadderTarget('0.01'),1);
+  for(const amount of ['', '0', '-25', '42.125', 'Infinity', '99999999999999999'])
+    assert.equal(parseLadderTarget(amount),null);
+});
+
+test('options rank by pace then consensus and carry the best exact price',()=>{
+  const tooShort=matchup([book('Book 1',-650,470)],'1');
+  const game=matchup([book('Book A',-275,245),book('Book B',-260,236)]);
+  const options=ladderOptions(snapshot([tooShort,game]),day,startCents,now);
+  const [best]=options;
+  assert.equal(best.id,id);
+  assert.equal(best.side,'home');
+  assert.equal(best.price,-260);
+  assert.equal(best.book,'Book B');
+  assert.equal(best.onPace,true);
+  const fair=(h,a)=>(-h/(100-h))/((-h/(100-h))+(100/(100+a)));
+  assert.ok(Math.abs(best.probability-(fair(-275,245)+fair(-260,236))/2)<1e-12);
+  assert.ok(!options.find(x=>x.id==='1'&&x.side==='home').onPace);
+});
+
+test('stale, one-sided, in-play and wrong-date markets do not produce bets',()=>{
+  const books=[book('Book',-260,220)];
+  const games=[matchup([book('Book',-260,null)],'1'),matchup(books,'2',new Date(now).toISOString()),
+    matchup(books,'3','2026-12-02T06:00:00Z')];
+  assert.deepEqual(ladderOptions(snapshot(games),day,startCents,now),[]);
+  assert.deepEqual(ladderOptions({nba:{market:market([matchup(books)],46*60000)}},day,startCents,now),[]);
+});
+
+test('one daily pick, full balance, and verified results control the rollover',()=>{
+  const [option]=ladderOptions(snapshot([matchup([book('Book',-260,220)])]),day,startCents,now);
+  const saved=saveLadderPick([],option,now);
+  const [pick]=saved;
+  assert.equal(saveLadderPick(saved,option,now),null);
+  assert.equal(pick.stake,startCents);
+  assert.equal(pick.payout,5538);
+  assert.equal(ladderGrade(pick,grade(pick,'STATUS_IN_PROGRESS',false)),null);
+  assert.equal(ladderGrade(pick,grade(pick)), 'won');
+  assert.equal(ladderGrade(pick,grade(pick,'STATUS_FINAL',true,110,110)),'push');
+  assert.equal(ladderGrade(pick,grade(pick,'STATUS_FINAL',true,115,110)),'lost');
+  assert.equal(ladderGrade(pick,grade(pick,'STATUS_CANCELED',true)),'void');
+  assert.equal(ladderGrade(pick,grade({...pick,id:'999'})),null);
+  assert.equal(ladderStatus([{...pick,result:'won'}]).balance,pick.payout);
+  assert.equal(ladderStatus([{...pick,result:'lost'}]).balance,0);
+  assert.equal(ladderStatus([{...pick,result:'void'}]).balance,startCents);
+  assert.equal(saveLadderPick([{...pick,result:'void'}],option,now),null);
+});
+
+test('tracker uses one genuinely pregame graded main model pick per game',()=>{
+  const row={sport:'nba',kind:'model',game:id,at:new Date(now).toISOString(),start:iso,market:'Winner',
+    result:'won',tools:{'nba-model':{prob:.72}}};
+  assert.deepEqual(ladderTracker([row,row, {...row,game:'2',at:iso},{...row,game:'3',result:'void'},
+    {...row,game:'4',result:'lost'}]),{nba:{7:{won:1,n:2}}});
+});
+
+const propLeg=(game,player,price=-800)=>({id:game,player,name:'Example '+player,market:'Points',line:9.5,milestone:10,
+  iso,price,probability:.92,checked:new Date(now).toISOString()});
+test('on-pace NBA alternates and cross-game parlays compete with moneylines',()=>{
+  const source=snapshot([matchup([book('Book',-295,272)])]);
+  const legs=[propLeg('1','10'),propLeg('2','20'),propLeg('2','22',-900)];
+  const options=ladderOptions(source,day,startCents,now,defaultGoalCents,{date:day,legs});
+  const parlay=options[0];
+  assert.ok(parlay.onPace);
+  assert.equal(parlay.legs.length,2);
+  assert.ok(Math.abs(parlay.probability-.84)<1e-12);
+  assert.ok(options.filter(o=>o.estimatedPrice).every(o=>o.legs[0].id!==o.legs[1].id));
+  assert.equal(saveLadderPick([],parlay,now),null);
+  const [saved]=saveLadderPick([],{...parlay,estimatedPrice:false,price:-350},now);
+  assert.equal(saved.payout,5143);
+  const singleEligible=ladderOptions(source,day,startCents,now,defaultGoalCents,{date:day,legs:[propLeg('1','10',-325)]});
+  assert.equal(singleEligible[0].legs.length,1);
+  assert.equal(singleEligible[0].price,-325);
+});
+
+const propFinal=(leg,score,details={})=>({
+  header:{id:leg.id,competitions:[{id:leg.id,status:{type:{name:'STATUS_FINAL',completed:true,...details}}}]},
+  boxscore:{players:[{statistics:[{labels:['PTS'],athletes:[{athlete:{id:leg.player},stats:[String(score)]}]}]}]}
+});
+test('parlay rollover uses confirmed odds, with correct loss, pending and void handling',()=>{
+  const legs=[propLeg('1','10'),propLeg('2','20')],pick={legs,stake:startCents,price:-350,payout:5143};
+  const win=propFinal(legs[0],10), second=propFinal(legs[1],12), lose=propFinal(legs[1],9);
+  const voided=propFinal(legs[1],0,{name:'STATUS_CANCELED'});
+  assert.equal(ladderParlayGrade(pick,[win,null],now),null);
+  assert.deepEqual(ladderParlayGrade(pick,[null,lose],now),{result:'lost'});
+  assert.deepEqual(ladderParlayGrade(pick,[win,second],now),{result:'won'});
+  assert.deepEqual(ladderParlayGrade(pick,[win,voided],now),{result:'won',payout:4500});
+  assert.deepEqual(ladderParlayGrade({legs:[legs[0]],stake:startCents},[win],now),{result:'won'});
+});
+
+test('validated calibration needs pregame grades from separate games on multiple dates',()=>{
+  const rows=[];
+  for(let d=1;d<=9;d++)for(let g=0;g<8;g++){
+    const date='2026-11-0'+d;
+    const row={alternate:true,provider:'Kalshi',side:'Over',stat:'Points',line:9.5,game:date+'-'+g,date,price:-450,decision:'Eligible',
+      tip:date+'T21:00:00Z',capturedAt:date+'T20:00:00Z',observedAt:date+'T20:01:00Z',
+      result:g<7?'won':'lost',form:{season:{n:16,rate:1},last10:{rate:1},last5:{hits:5}}};
+    rows.push(row,row,{...row,game:row.game+'-late',observedAt:date+'T21:10:00Z'});
+  }
+  const evidence=propEvidence(rows,'nba')['Kalshi|Points|Over|alt|9'];
+  assert.equal(evidence.probability,.875);
+  assert.equal(evidence.n,48);
+  assert.equal(evidence.testN,24);
+  assert.equal(evidence.testWins,21);
+  assert.ok(evidence.brier<evidence.baseline);
+  assert.deepEqual(propEvidence(rows.slice(0,30),'nba'),{});
+});
+
+test('live NBA picks preserve GOING UP context and require their own validated market and side',()=>{
+  const q={player:'10',name:'Example Player',game:id,tip:iso,stat:'Points',date:day,provider:'DraftKings',
+    line:9.5,milestone:10,side:'Over',alternate:true,price:'-800',capturedAt:new Date(now).toISOString(),
+    context:{type:'E',position:'PG'},reasons:['Type E edge +2.0'],form:{season:{n:18,rate:1},last10:{rate:.9},last5:{hits:4}}};
+  const evidence={'Kalshi|Points|Over|alt|9':{probability:.92}};
+  const [pick]=screenedLadderProps([q],'nba',evidence,now);
+  assert.equal(pick.profile.type,'E');
+  assert.equal(pick.reasons[0],'Type E edge +2.0');
+  assert.deepEqual(screenedLadderProps([q],'nba',{},now),[]);
+  assert.deepEqual(screenedLadderProps([{...q,flags:['Questionable']}],'nba',evidence,now),[]);
+  assert.deepEqual(screenedLadderProps([{...q,cut:'Defense vs type'}],'nba',evidence,now),[]);
+  assert.deepEqual(screenedLadderProps([{...q,alternate:false}],'nba',evidence,now),[]);
+});
+
+test('NFL props wait for posted inactives and reject small or uncertain comparable samples',()=>{
+  const q={game:'2026_12_CHI_GB',tip:iso,stat:'Rushing',side:'Over',price:'-300',provider:'Kalshi',line:64.5,
+    capturedAt:new Date(now).toISOString(),form:{season:{n:8,rate:.75},last8:{n:6}},
+    context:{inactivesPosted:true,quarterback:{uncertain:false}}};
+  const good={'Kalshi|Rushing|Over|main|7':{probability:.71}};
+  assert.equal(screenedLadderProps([q],'nfl',good,now)[0].probability,.71);
+  assert.deepEqual(screenedLadderProps([{...q,context:{inactivesPosted:false}}],'nfl',good,now),[]);
+  assert.deepEqual(screenedLadderProps([{...q,context:{...q.context,quarterback:{uncertain:true}}}],'nfl',good,now),[]);
+  assert.deepEqual(screenedLadderProps([{...q,form:{...q.form,last8:{n:5}}}],'nfl',good,now),[]);
+});
+
+test('a lower-payout favorite can lead when a differently priced next-day leg reaches the goal',()=>{
+  const time=Date.parse('2026-12-24T18:00:00Z');
+  const slate={checked:new Date(time).toISOString(),through:'2026-12-25',games:[
+    matchup([book('Book',-200,175)],'10','2026-12-24T22:00:00Z'),
+    matchup([book('Book',-135,115)],'11','2026-12-24T22:00:00Z'),
+    matchup([book('Book',-110,-110)],'12','2026-12-25T22:00:00Z')
+  ]};
+  const [pick]=ladderPlan({nba:{market:slate}},'2026-12-24',4000,time,11000,null,null);
+  assert.equal(pick.price,-200);
+  assert.equal(pick.onPace,false);
+  assert.equal(pick.next.price,-110);
+  assert.ok(pick.next.after>=11000);
+});
+
+test('UFC options use fresh two-sided prices and the matched GOING FIGHTS bout',()=>{
+  const fight={id:'123',status:'scheduled',fighters:[{id:'1',name:'One'},{id:'2',name:'Two'}],
+    market:{checked:new Date(now).toISOString(),provider:'DraftKings',moneyline:{1:-210,2:175}},
+    forecast:{prob:[.7,.3]},forecastAt:new Date(now-60000).toISOString()};
+  const card={id:'111',date:day,start:iso,bouts:[fight]};
+  const [pick]=ladderOptions({},day,startCents,now,defaultGoalCents,null,{cards:[card]});
+  assert.equal(pick.sport,'ufc');
+  assert.equal(pick.team,'One');
+  assert.equal(pick.modelChance,.7);
+  assert.equal(ladderFightGrade(pick,{cards:[{...card,bouts:[{...fight,status:'final',winner:'1'}]}]}),'won');
+  assert.deepEqual(ladderOptions({},day,startCents,now,defaultGoalCents,null,{cards:[{...card,start:new Date(now).toISOString()}]}),[]);
+});

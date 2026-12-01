@@ -1,0 +1,118 @@
+import {legKey} from './parlay-core.mjs';
+import {impliedProb} from './track-core.mjs';
+
+const band=rate=>Math.min(9,Math.floor(rate*10));
+const bucket=(leg,formBand=band(leg.form.season.rate))=>[leg.stat,leg.side,leg.alternate?'alt':'main',formBand].join('|');
+const priceAge=45*60000;
+const priced=leg=>leg.price!=null&&impliedProb(leg.price)!=null;
+const availabilityMissing=leg=>leg.flags?.includes('Injury report unavailable');
+const footballMarkets=new Set(['Receiving','Rushing','Passing','Receptions','Rush Attempts','Pass Attempts','Completions']);
+
+export function ladderScreen(leg,sport){
+  const form=leg.form?.season;
+  if(!form||leg.cut||!priced(leg)||availabilityMissing(leg)||!['Over','Under'].includes(leg.side))return false;
+  if(sport==='nba'){
+    const move=leg.line%1===.5&&(!leg.alternate||leg.side==='Over'&&leg.form.last10?.rate>=.7);
+    return move&&form.n>=10&&form.rate>=.7&&leg.form.last5?.hits>=4&&
+      !leg.flags?.some(flag=>/questionable|doubtful|day.to.day|^dtd$|^gtd$/i.test(flag));
+  }
+  return !leg.alternate&&footballMarkets.has(leg.stat)&&leg.line%1===.5&&leg.context?.inactivesPosted===true&&
+    !leg.context.status&&!leg.context.quarterback?.uncertain&&form.n>=8&&form.rate>=.65&&
+    leg.form.last8?.n>=6&&!leg.flags?.includes('Limited comparable-role history');
+}
+
+// Select one pregame observation per game, market, side and form band.
+// The later slates are held out. A failing band cannot rank live picks.
+export function propEvidence(rows,sport){
+  const byCell=new Map(), dates=new Set();
+  for(const row of rows){
+    if(!['won','lost'].includes(row.result)||!['Selected','Eligible'].includes(row.decision)||!ladderScreen(row,sport))continue;
+    const start=Date.parse(row.tip),quote=Date.parse(row.capturedAt),seen=Date.parse(row.observedAt);
+    if(!(quote<=seen&&seen<start&&seen-quote<=priceAge))continue;
+    const rate=row.form.season.rate;
+    for(const formBand of [band(rate),'all']){
+      const key=row.provider+'|'+bucket(row,formBand);
+      if(!byCell.has(key))byCell.set(key,new Map());
+      const games=byCell.get(key),prior=games.get(row.game);
+      const distance=Math.abs(rate-(formBand==='all' ? .85 : (formBand+.5)/10));
+      if(!prior||distance<prior.distance)games.set(row.game,{date:row.date,won:Number(row.result==='won'),rate,distance,
+        baseline:sport==='nfl'?(row.chance??rate):rate});
+    }
+    dates.add(row.date);
+  }
+  const days=[...dates].sort();
+  if(days.length<8)return {};
+  const cutoff=days[Math.floor(days.length*2/3)], result={};
+  for(const [key,games] of byCell){
+    const sample=[...games.values()], train=sample.filter(x=>x.date<cutoff), test=sample.filter(x=>x.date>=cutoff);
+    if(train.length<20||test.length<12)continue;
+    const mean=(data,fn)=>data.reduce((sum,x)=>sum+fn(x),0)/data.length;
+    const probability=mean(train,x=>x.won);
+    const brier=mean(test,x=>(x.won-Math.min(x.rate,probability))**2), baseline=mean(test,x=>(x.won-x.baseline)**2);
+    if(brier>baseline||Math.abs(mean(test,x=>x.won)-probability)>.12||probability<.6)continue;
+    result[key]={probability,n:train.length,testN:test.length,testWins:test.reduce((sum,x)=>sum+x.won,0),brier,baseline,
+      provider:key.split('|')[0],formBand:key.split('|').at(-1),cutoff};
+  }
+  return result;
+}
+
+export function screenedLadderProps(legs,sport,evidence,now){
+  const results=[];
+  for(const leg of legs){
+    const checked=Date.parse(leg.capturedAt);
+    if(!ladderScreen(leg,sport)||!(checked<=now&&now-checked<=priceAge&&Date.parse(leg.tip)>now))continue;
+    const cell=bucket(leg), broad=bucket(leg,'all');
+    const calibration=evidence[leg.provider+'|'+cell]??evidence[leg.provider+'|'+broad]??
+      (sport==='nba'&&leg.alternate?(evidence['Kalshi|'+cell]??evidence['Kalshi|'+broad]):null);
+    if(!calibration)continue;
+    const {season:form}=leg.form;
+    // Exact market/side/form evidence sets the probability. Production matchup and lineup checks screen the pool.
+    const probability=Math.min(form.rate,calibration.probability);
+    const context=leg.context;
+    results.push({sport,id:leg.game,iso:leg.tip,a:leg.a,h:leg.h,player:leg.player,name:leg.name,market:leg.stat,side:leg.side,
+      line:leg.line,milestone:leg.milestone,price:Number(leg.price),provider:leg.provider,checked:leg.capturedAt,
+      trackerKey:legKey(leg),alternate:!!leg.alternate,probability,form,calibration,reasons:leg.reasons,
+      profile:sport==='nba'?{type:context.type,position:context.position,pace:context.pace,roleMinutes:context.roleMinutes,
+        roleAttempts:context.roleAttempts,assistRead:context.assistRead}:null});
+  }
+  return results;
+}
+
+export function alternateOptions(source,day,now){
+  if(source?.date!==day||!Array.isArray(source.legs))return [];
+  const byGame=new Map(), options=[];
+  const legKey=l=>[l.id,l.player,l.market,l.side||'Over',l.line,l.price,l.checked].join('/');
+  for(const leg of source.legs){
+    const checked=Date.parse(leg.checked);
+    if(!(checked<=now&&now-checked<=priceAge&&Date.parse(leg.iso)>now))continue;
+    const sport=leg.sport||'nba';
+    options.push({key:'prop|'+sport+'|'+legKey(leg),sport,team:sport==='nba'?(leg.alternate===false?'NBA player prop':'NBA alternate prop'):'NFL player prop',
+      book:leg.provider||'DraftKings',legs:[leg],day,iso:leg.iso,checked:leg.checked,price:leg.price,probability:leg.probability});
+    if(sport==='nba'&&leg.alternate!==false&&(leg.provider??'DraftKings')==='DraftKings'){
+      if(!byGame.has(leg.id))byGame.set(leg.id,[]);
+      byGame.get(leg.id).push(leg);
+    }
+  }
+  // A weaker leg with a shorter payout can never improve either dimension of a cross-game pair.
+  const games=[...byGame.values()].map(legs=>{
+    let longest=0;
+    return legs.sort((a,b)=>b.probability-a.probability||impliedProb(a.price)-impliedProb(b.price))
+      .filter(leg=>{
+        const decimal=1/impliedProb(leg.price);
+        if(decimal<=longest)return false;
+        longest=decimal;return true;
+      });
+  });
+  for(let i=0;i<games.length;i++)for(const one of games[i])for(const other of games.slice(i+1))for(const two of other){
+    if(one.player===two.player)continue;
+    const legs=[one,two].sort((a,b)=>Date.parse(a.iso)-Date.parse(b.iso));
+    const decimal=1/(impliedProb(one.price)*impliedProb(two.price));
+    const price=decimal>=2?Math.floor((decimal-1)*100):-Math.ceil(100/(decimal-1));
+    // Fréchet bound from estimated marginals, without an independence multiplier.
+    const probability=Math.max(0,one.probability+two.probability-1);
+    options.push({key:['parlay',...legs.map(legKey)].join('|'),
+      sport:'nba',team:'NBA alternate parlay',book:'DraftKings',legs,day,iso:legs[0].iso,checked:one.checked<two.checked?one.checked:two.checked,
+      price,probability,estimatedPrice:true});
+  }
+  return options;
+}

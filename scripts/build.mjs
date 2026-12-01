@@ -10,6 +10,8 @@ import { compactNflParlays } from './nfl-parlay-archive.mjs';
 import { compactNbaParlays } from './nba-parlay-archive.mjs';
 import { publishTrackerHistory } from './tracker-history.mjs';
 import { nbaModelAccuracy } from '../site/nba-model-accuracy.mjs';
+import { ladderTracker } from '../site/christmas-ladder-core.mjs';
+import { publishChristmasAlternates } from './christmas-ladder-data.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const site=join(root,'site'), dist=join(root,'dist');
@@ -24,17 +26,15 @@ const dataDir=join(dist,'data');
 await publishTrackerHistory(join(dataDir,'tracker'));
 const dataFiles=new Set(await readdir(dataDir).catch(()=>[]));
 const readArchive=async file=>JSON.parse(await readFile(join(dataDir,file),'utf8'));
-if(dataFiles.has('models')){
-  const nba=await readArchive('models/nba.json').catch(error=>{if(error.code!=='ENOENT')throw error;return null;});
-  if(nba){
-    const index=await readArchive('tracker/index.json').catch(error=>{if(error.code!=='ENOENT')throw error;return null;});
-    const picks=[];
-    for(const month of index?.months||[]){
-      for(const row of await readArchive('tracker/picks-'+month+'.json'))if(row.sport==='nba'&&row.kind==='model')picks.push(row);
-    }
-    await writeFile(join(dataDir,'models','nba-accuracy.json'),JSON.stringify(nbaModelAccuracy(nba,picks)));
-  }
+const optionalArchive=file=>readArchive(file).catch(error=>{if(error.code!=='ENOENT')throw error;return null;});
+const [nba,trackerIndex]=await Promise.all([optionalArchive('models/nba.json'),optionalArchive('tracker/index.json')]);
+const modelPicks=[];
+for(const month of trackerIndex?.months||[]){
+  for(const row of await readArchive('tracker/picks-'+month+'.json'))if(row.kind==='model')modelPicks.push(row);
 }
+if(nba)await writeFile(join(dataDir,'models','nba-accuracy.json'),JSON.stringify(nbaModelAccuracy(nba,modelPicks.filter(row=>row.sport==='nba'))));
+if(trackerIndex)await writeFile(join(dataDir,'tracker','christmas-ladder.json'),JSON.stringify(ladderTracker(modelPicks)));
+await publishChristmasAlternates(dataDir,optionalArchive);
 for(const file of dataFiles){
   const year=file.match(/^nfl-(\d{4})\.json$/)?.[1];
   if(!year)continue;
@@ -63,10 +63,11 @@ const deps={};
 for(const f of code.filter(f=>f.endsWith('.mjs')))deps[f]=[...(await readFile(join(site,f),'utf8')).matchAll(/\bfrom\s*['"]\.\/([\w.-]+\.mjs)['"]/g)].map(m=>m[1]);
 const tree=(...roots)=>{const seen=new Set(),walk=f=>{if(seen.has(f)||!deps[f])return;seen.add(f);deps[f].forEach(walk);};roots.forEach(walk);return [...seen];};
 const core=tree('app.mjs');
-const sectionCode=r=>r.id==='gta-special'?['gta-special.mjs']:r.id==='market-watch'?['market-watch.mjs']:r.id==='tracker'?['tracker.mjs']:r.id==='nba-parlay-tracker'?['nba-parlay-tracker.mjs']:r.id==='nfl-parlay-tracker'?['nfl-parlay-tracker.mjs']:/-models$/.test(r.id)?['models.mjs']:
+const sectionCode=r=>r.id==='gta-special'?['gta-special.mjs']:r.id==='christmas-ladder'?['christmas-ladder.mjs']:r.id==='market-watch'?['market-watch.mjs']:r.id==='tracker'?['tracker.mjs']:r.id==='nba-parlay-tracker'?['nba-parlay-tracker.mjs']:r.id==='nfl-parlay-tracker'?['nfl-parlay-tracker.mjs']:/-models$/.test(r.id)?['models.mjs']:
   isCollege(r.sport)?['college.mjs']:{nfl:['nfl.mjs'],nba:['nba.mjs'],nhl:['nhl.mjs'],mlb:['yard.mjs','yard-engine.mjs','yard-more.mjs'],ufc:['fights.mjs']}[r.sport]||[];
 const preload=r=>tree(...core,...sectionCode(r)).filter(f=>f!=='app.mjs').map(f=>`<link rel="modulepreload" href="${f}?v=${v}">`).join('\n');
 const describe=r=>{
+  if(r.id==='christmas-ladder')return 'Roll $40 toward your Christmas payout target with ranked singles, NBA alternate parlays, and a rollover log.';
   const sec=sections[r.sport];
   return sec?`${sec.name}: ${r.title} for ${sec.league==='CBB'||sec.league==='CWB'||sec.league==='FBS'?sec.sport.toLowerCase():sec.league} research, refreshed through the day.`:
     'GOING: models and matchup dashboards for the NBA, NFL, NHL, MLB, UFC and college basketball and football.';

@@ -22,13 +22,20 @@ const archives=new Map(), coverage={};
 for(const date of [today,dateAdd(today,1)]){
   const year=+date.slice(0,4)+(date.slice(5,7)>='10');
   if(!archives.has(year))archives.set(year,Promise.all([read(`nba-${year}.json`),read(`nba-shots-${year}.json`)]));
-  const [[archive,shots],games,main,alternates,injuries]=await Promise.all([archives.get(year),read(`live/slate-nba-${date}.json`),
-    read(`live/nba-main-lines-${date}.json`),read(`live/nba-alternate-lines-${date}.json`),read('live/injuries-nba.json')]);
-  coverage[date]={games:games?.length??null,prices:(main||alternates)?(main?.length||0)+(alternates?.length||0):null,legs:0,archive:!!archive};
+  const [[archive,shots],games,main,alternates,milestones,injuries]=await Promise.all([archives.get(year),read(`live/slate-nba-${date}.json`),
+    read(`live/nba-main-lines-${date}.json`),read(`live/nba-alternate-lines-${date}.json`),read(`live/nba-dk-alternate-lines-${date}.json`),
+    read('live/injuries-nba.json')]);
+  coverage[date]={games:games?.length??null,prices:(main||alternates)?(main?.length||0)+(alternates?.length||0)+(milestones?.length||0):null,
+    legs:0,archive:!!archive};
   if(!archive||!games?.length||!(main?.length||alternates?.length))continue;
   Object.assign(S,{route:{sport:'nba'},day:date,data:{...archive,shots:shots||{}},games,odds:main||[],injuries:injuries||{}});
   const official=parlayData().rows;
-  const legs=[...captureLegs(official,official,now),...captureLegs(alternates?.length?parlayData(alternates).rows:[],[],now)];
+  const playerMarket=r=>[r.game.id,r.player.id,r.stat].join('|');
+  const lines=new Map(official.filter(r=>r.quote.provider==='DraftKings').map(r=>[playerMarket(r),r.quote.line]));
+  const easier=milestones?.length?parlayData(milestones).rows.filter(r=>r.quote.provider==='DraftKings'&&
+    r.quote.milestone===r.quote.line+.5&&r.quote.line<lines.get(playerMarket(r))):[];
+  const legs=[...captureLegs(official,official,now),...captureLegs(alternates?.length?parlayData(alternates).rows:[],[],now),
+    ...captureLegs(easier,[],now)];
   coverage[date].legs=legs.length;
   for(const leg of legs){observeLeg(store,leg);changed.add(leg.date);}
 }
