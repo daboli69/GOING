@@ -1,0 +1,32 @@
+export const nbaBooks=['DraftKings','Fanatics'];
+export const nbaVendor={draftkings:'DraftKings',fanatics:'Fanatics'};
+export const nbaVerifiedFeedAge=20*60000;
+export const nbaCoreProps={points:'Points',rebounds:'Rebounds',assists:'Assists',threes:'Threes'};
+
+// Keep name normalization deliberately narrow. The game and team are also required.
+export const nbaBookPlayer=name=>String(name||'').normalize('NFKD').replace(/\p{M}/gu,'')
+  .toLowerCase().replace(/[^a-z0-9]/g,'');
+
+export const selectedNbaBook=value=>nbaBooks.includes(value)?value:'DraftKings';
+export const nbaQuotePrice=value=>Number.isInteger(Number(value))&&
+  /^[+-]?\d+$/.test(String(value??''))&&Math.abs(Number(value))>=100?Number(value):null;
+
+export function approvedNbaPrices(snapshot,book,date,games,now=Date.now()){
+  const captured=Date.parse(snapshot?.capturedAt);
+  if(snapshot?.date!==date||snapshot.version!==1||!(captured<=now&&now-captured<=nbaVerifiedFeedAge))
+    return {main:[],alternates:[]};
+  const open=new Map(games.filter(g=>['FUT','PRE'].includes(g.status)&&Date.parse(g.iso)>now)
+    .map(g=>[String(g.id),g]));
+  const prices=(Array.isArray(snapshot.quotes)?snapshot.quotes:[]).filter(q=>{
+    const game=open.get(String(q.gameId)), checked=Date.parse(q.capturedAt), updated=Date.parse(q.providerUpdatedAt);
+    return game&&q.a===game.a&&q.h===game.h&&[game.a,game.h].includes(q.team)&&
+      q.provider===book&&q.date===date&&q.period==='game'&&Object.values(nbaCoreProps).includes(q.market)&&
+      q.source==='BALLDONTLIE'&&q.validation==='passed'&&nbaBookPlayer(q.player)&&Number.isFinite(q.line)&&
+      checked<=captured&&now-checked<=nbaVerifiedFeedAge&&updated<=checked&&checked-updated<=5*60000;
+  });
+  return {
+    main:prices.filter(q=>q.lineKind==='main'&&nbaQuotePrice(q.over)!=null&&nbaQuotePrice(q.under)!=null),
+    alternates:prices.filter(q=>q.lineKind==='milestone'&&Number.isInteger(q.milestone)&&q.line===q.milestone-.5&&
+      nbaQuotePrice(q.over)!=null&&q.under==null)
+  };
+}
