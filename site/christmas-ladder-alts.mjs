@@ -8,6 +8,8 @@ const bucket=(leg,formBand=band(leg.form.season.rate))=>[leg.stat,leg.side,leg.a
 const priceAge=45*60000;
 export const ladderBook='Fanatics';
 export const isLadderBook=name=>typeof name==='string'&&/^fanatics(?: sportsbook)?$/i.test(name.trim());
+export const ladderBookAllowed=(sport,name)=>sport==='nba'?isLadderBook(name):
+  typeof name==='string'&&!!name.trim()&&!/kalshi|polymarket|exchange/i.test(name);
 export const ladderPropQuoteRecent=(stamp,now)=>{
   const age=now-Date.parse(stamp);
   return age>=0&&age<=20*60000;
@@ -16,6 +18,18 @@ const priced=leg=>leg.price!=null&&impliedProb(leg.price)!=null;
 const availabilityMissing=leg=>leg.flags?.includes('Injury report unavailable');
 const footballMarkets=new Set(['Receiving','Rushing','Passing','Receptions','Rush Attempts','Pass Attempts','Completions']);
 export const ladderPriceAllowed=price=>Number.isSafeInteger(price)&&Math.abs(price)>=100&&price>=christmasLadder.shortestPrice;
+
+export function ladderBoardProps(snapshot,day,now){
+  if(snapshot?.through!==day||!ladderPropQuoteRecent(snapshot.checked,now)||!Array.isArray(snapshot.props))return [];
+  return snapshot.props.flatMap(prop=>{
+    const start=Date.parse(prop.iso), updated=Date.parse(prop.checked);
+    if(!isLadderBook(prop.book)||!prop.player||!prop.market||!Number.isFinite(prop.line)||
+      !(start>now)||dateKey(new Date(start))!==day||!(updated<=now&&now-updated<=priceAge))return [];
+    const prices=Object.fromEntries(Object.entries(prop.prices||{}).filter(([side,price])=>
+      ['Over','Under','Yes','No'].includes(side)&&ladderPriceAllowed(price)));
+    return Object.keys(prices).length?[{...prop,prices}]:[];
+  });
+}
 
 export function ladderScreen(leg,sport){
   const form=leg.form?.season;
@@ -94,13 +108,13 @@ export function alternateOptions(source,day,now){
   const legKey=l=>[l.id,l.player,l.market,l.side||'Over',l.line,l.price,l.checked,l.provider].join('/');
   for(const leg of source.legs){
     const start=Date.parse(leg.iso);
-    if(!isLadderBook(leg.provider)||!ladderPropQuoteRecent(leg.checked,now)||!ladderPriceAllowed(leg.price)||
-      !(start>now)||dateKey(new Date(start))!==day)continue;
     const sport=leg.sport||'nba';
-    if(!['nba','nfl'].includes(sport))continue;
-    const offered={...leg,provider:ladderBook};
+    if(!['nba','nfl'].includes(sport)||!ladderBookAllowed(sport,leg.provider)||!ladderPropQuoteRecent(leg.checked,now)||
+      !ladderPriceAllowed(leg.price)||!(start>now)||dateKey(new Date(start))!==day)continue;
+    const book=sport==='nba'?ladderBook:leg.provider.trim();
+    const offered={...leg,provider:book};
     options.push({key:'prop|'+sport+'|'+legKey(offered),sport,team:sport==='nba'?(leg.alternate===false?'NBA player prop':'NBA alternate prop'):'NFL player prop',
-      book:ladderBook,legs:[offered],day,iso:leg.iso,checked:leg.checked,price:leg.price,probability:leg.probability});
+      book,legs:[offered],day,iso:leg.iso,checked:leg.checked,price:leg.price,probability:leg.probability});
     if(sport==='nba'&&leg.alternate!==false){
       if(!byGame.has(leg.id))byGame.set(leg.id,[]);
       byGame.get(leg.id).push(offered);

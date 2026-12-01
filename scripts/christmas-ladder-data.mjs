@@ -2,7 +2,7 @@ import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {current as S,dateAdd,dateKey} from '../site/ui.mjs';
 import {christmasLadder,routes} from '../site/config.mjs';
-import {isLadderBook,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
+import {ladderBookAllowed,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
 import {trackerFiles} from '../site/tracker-layout.mjs';
 import {ladderStart,ladderEnd} from '../site/christmas-ladder-core.mjs';
 import {parlayData} from '../site/nba.mjs';
@@ -86,6 +86,6 @@ export async function publishChristmasAlternates(dir,read,now=Date.now()){
       legs.push(...await nflProps(read,day,year,nflEvidence,now));
   }finally{Object.assign(S,saved);}
   await writeFile(join(dir,'tracker','christmas-ladder-alternates.json'),JSON.stringify({date:day,
-    legs:legs.filter(leg=>isLadderBook(leg.provider)),
+    legs:legs.filter(leg=>ladderBookAllowed(leg.sport,leg.provider)),
     evidence:{nba:Object.keys(nbaEvidence).length,nfl:Object.keys(nflEvidence).length}}));
 }
