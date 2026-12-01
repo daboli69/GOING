@@ -4,7 +4,7 @@ import {sportPath} from './feeds.mjs';
 import {dateKey} from './ui.mjs';
 import {impliedProb} from './track-core.mjs';
 import {marketForecast,marketSnapshot,marketStale,teamCode} from './market-watch-data.mjs';
-import {alternateOptions,ladderBook,ladderBookAllowed,ladderPriceAllowed,ladderPropQuoteRecent} from './christmas-ladder-alts.mjs';
+import {alternateOptions,ladderBook,ladderBookAllowed,ladderOptionBookAllowed,ladderPriceAllowed,ladderPropQuoteRecent} from './christmas-ladder-alts.mjs';
 import {gradeNbaParlayLeg,nbaFinalBox} from './nba-parlay-tracking.mjs';
 import {fightSettlement} from './fights-core.mjs';
 
@@ -155,8 +155,8 @@ export function editLadderBalance(history,balance,now=Date.now()){
 }
 
 export function saveLadderPick(history,option,now=Date.now(),goal=defaultGoalCents){
-  if(!option||!ladderBookAllowed(option.sport,option.book)||option.estimatedPrice||!ladderPriceAllowed(option.price)||
-    option.legs?.some(leg=>!ladderBookAllowed(leg.sport||option.sport,leg.provider)||!ladderPriceAllowed(leg.price)))return null;
+  if(!option||!ladderOptionBookAllowed(option)||option.estimatedPrice||!ladderPriceAllowed(option.price)||
+    option.legs?.some(leg=>!ladderPriceAllowed(leg.price)))return null;
   const {balance,pending}=ladderStatus(history), day=dateKey(new Date(now));
   const age=now-Date.parse(option.checked),start=Date.parse(option.iso);
   if(!balance||balance>=goal||pending||day!==option.day||day<ladderStart||day>ladderEnd||
