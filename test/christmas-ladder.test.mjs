@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  defaultGoalCents,ladderFightGrade,ladderGrade,ladderOptions,ladderParlayGrade,ladderPace,ladderPlan,ladderStatus,ladderTracker,parseLadderTarget,saveLadderPick,startCents
+  defaultGoalCents,editLadderBalance,ladderFightGrade,ladderGrade,ladderOptions,ladderParlayGrade,ladderPace,
+  ladderStatus,ladderTracker,lastLadderPick,parseLadderAmount,saveLadderPick,startCents
 } from '../site/christmas-ladder-core.mjs';
 import {propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
 
@@ -35,7 +36,7 @@ test('a custom payout target changes the pace, ranked picks and reached state',(
   const favorite=matchup([book('Book',-450,350)],'1');
   const contender=matchup([book('Book',-275,245)]);
   const source=snapshot([favorite,contender]);
-  const goal=parseLadderTarget('5000.00');
+  const goal=parseLadderAmount('5000.00');
   assert.equal(goal,500000);
   assert.equal(ladderOptions(source,day,startCents,now)[0].id,id);
   const [best]=ladderOptions(source,day,startCents,now,goal);
@@ -47,11 +48,30 @@ test('a custom payout target changes the pace, ranked picks and reached state',(
   assert.equal(saveLadderPick([],best,now,goal)[0].stake,startCents);
 });
 
-test('the target accepts positive dollar amounts to the cent',()=>{
-  assert.equal(parseLadderTarget('5000.25'),500025);
-  assert.equal(parseLadderTarget('0.01'),1);
+test('the target and balance accept dollar amounts to the cent, including a zero balance',()=>{
+  assert.equal(parseLadderAmount('5000.25'),500025);
+  assert.equal(parseLadderAmount('0.01'),1);
+  assert.equal(parseLadderAmount('0',{allowZero:true}),0);
   for(const amount of ['', '0', '-25', '42.125', 'Infinity', '99999999999999999'])
-    assert.equal(parseLadderTarget(amount),null);
+    assert.equal(parseLadderAmount(amount),null);
+});
+
+test('balance edits rerank the slate and preserve prior and pending picks',()=>{
+  const source=snapshot([matchup([book('Book',-450,350)],'1'),matchup([book('Book',-275,245)])]);
+  assert.equal(ladderOptions(source,day,startCents,now)[0].price,-275);
+  const opened=editLadderBalance([],10000,now);
+  assert.equal(lastLadderPick(opened),undefined);
+  const {balance}=ladderStatus(opened);
+  const [option]=ladderOptions(source,day,balance,now);
+  assert.equal(option.price,-450);
+  const saved=saveLadderPick(opened,option,now);
+  assert.equal(saved.at(-1).stake,10000);
+  assert.equal(editLadderBalance(saved,15000,now),null);
+  const won=[opened[0],{...saved[1],result:'won'}];
+  const edited=editLadderBalance(won,15000,now);
+  assert.equal(lastLadderPick(edited).payout,12222);
+  assert.equal(ladderStatus(edited).balance,15000);
+  assert.equal(saveLadderPick(edited,option,now),null);
 });
 
 test('options rank by pace then consensus and carry the best exact price',()=>{
@@ -114,12 +134,24 @@ test('on-pace NBA alternates and cross-game parlays compete with moneylines',()=
   assert.equal(parlay.legs.length,2);
   assert.ok(Math.abs(parlay.probability-.84)<1e-12);
   assert.ok(options.filter(o=>o.estimatedPrice).every(o=>o.legs[0].id!==o.legs[1].id));
+  assert.ok(options.every(o=>!o.legs?.some(leg=>leg.price<-800)));
   assert.equal(saveLadderPick([],parlay,now),null);
   const [saved]=saveLadderPick([],{...parlay,estimatedPrice:false,price:-350},now);
   assert.equal(saved.payout,5143);
   const singleEligible=ladderOptions(source,day,startCents,now,defaultGoalCents,{date:day,legs:[propLeg('1','10',-325)]});
   assert.equal(singleEligible[0].legs.length,1);
   assert.equal(singleEligible[0].price,-325);
+});
+
+test('the minimum price applies to moneylines, individual legs and entered combined odds',()=>{
+  const source=snapshot([matchup([book('Book',-3000,1100)],'1'),matchup([book('Book',-800,625)],'2')]);
+  const legs=[propLeg('3','30',-3000),propLeg('4','40'),propLeg('5','50',-800)];
+  const options=ladderOptions(source,day,startCents,now,defaultGoalCents,{date:day,legs});
+  assert.ok(options.some(o=>o.id==='2'&&o.price===-800));
+  assert.ok(options.every(o=>o.price>=-800&&o.legs?.every(leg=>leg.price>=-800)!==false));
+  const parlay=options.find(o=>o.estimatedPrice);
+  assert.ok(parlay);
+  assert.equal(saveLadderPick([],{...parlay,estimatedPrice:false,price:-801},now),null);
 });
 
 const propFinal=(leg,score,details={})=>({
@@ -180,18 +212,14 @@ test('NFL props wait for posted inactives and reject small or uncertain comparab
   assert.deepEqual(screenedLadderProps([{...q,form:{...q.form,last8:{n:5}}}],'nfl',good,now),[]);
 });
 
-test('a lower-payout favorite can lead when a differently priced next-day leg reaches the goal',()=>{
-  const time=Date.parse('2026-12-24T18:00:00Z');
-  const slate={checked:new Date(time).toISOString(),through:'2026-12-25',games:[
-    matchup([book('Book',-200,175)],'10','2026-12-24T22:00:00Z'),
-    matchup([book('Book',-135,115)],'11','2026-12-24T22:00:00Z'),
-    matchup([book('Book',-110,-110)],'12','2026-12-25T22:00:00Z')
-  ]};
-  const [pick]=ladderPlan({nba:{market:slate}},'2026-12-24',4000,time,11000,null,null);
-  assert.equal(pick.price,-200);
-  assert.equal(pick.onPace,false);
-  assert.equal(pick.next.price,-110);
-  assert.ok(pick.next.after>=11000);
+test('tomorrow’s quotes cannot affect today’s ranking or enter a parlay',()=>{
+  const games=[matchup([book('Book',-200,175)],'10'),matchup([book('Book',-135,115)],'11')];
+  const tomorrow='2026-12-02T22:00:00Z';
+  const input=snapshot([...games,matchup([book('Book',-110,-110)],'12',tomorrow)]);
+  const props={date:day,legs:[{...propLeg('12','90'),iso:tomorrow}]};
+  assert.deepEqual(ladderOptions(input,day,startCents,now,defaultGoalCents,props),
+    ladderOptions(snapshot(games),day,startCents,now));
+  assert.deepEqual(ladderOptions(input,'2026-12-02',startCents,now),[]);
 });
 
 test('UFC options use fresh two-sided prices and the matched GOING FIGHTS bout',()=>{
