@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/nba-sportsbook-audit.yml'
       - 'scripts/*nba-balldontlie*.mjs'
+      - 'scripts/capture-ladder-fanatics.mjs'
   workflow_dispatch:
 
 permissions:
@@ -27,6 +28,11 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+      - name: Verify live Fanatics NBA game prices
+        env:
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
+        run: node scripts/capture-ladder-fanatics.mjs "$RUNNER_TEMP/nba-book-audit/ladder-fanatics-nba.json"
       - name: Capture pregame offers from both providers
         env:
           BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
