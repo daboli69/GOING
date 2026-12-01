@@ -267,6 +267,7 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .christmas-slate-head{margin-bottom:12px;flex-wrap:wrap}
 .christmas-slate-head .tools{margin:0}
 .christmas-status{border-left:3px solid #4bab8e;background:var(--panel);padding:10px 14px}
+.christmas-suggestions{margin-bottom:16px}
 .christmas-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:12px}
 .christmas-option{display:flex;flex-direction:column;min-width:0;gap:12px;padding:14px 16px;border:1px solid var(--edge);border-radius:12px;background:var(--panel)}
 .christmas-option-title h3{font-size:23px;overflow-wrap:anywhere}.christmas-option-title p,.christmas-option-note{margin:0}
