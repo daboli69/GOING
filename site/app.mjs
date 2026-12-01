@@ -17,6 +17,7 @@ const loaders={
   mlb:()=>Promise.all([import('./yard.mjs'),import('./yard-engine.mjs'),import('./yard-more.mjs')]).then(([y,e,more])=>({page:y.yardPage,player:y.yardPlayer,
     action:y.yardAction,result:y.yardResult,field:y.yardField,input:y.yardInput,engineViews:y.ENGINE_VIEWS,setYardData:e.setYardData,setPrice:more.setPrice})),
   gta:()=>import('./gta-special.mjs'),
+  christmasLadder:()=>import('./christmas-ladder.mjs'),
   models:()=>import('./models.mjs'),
   marketWatch:()=>import('./market-watch.mjs'),
   college:()=>import('./college.mjs'),
@@ -71,6 +72,8 @@ function render(options={}){
   if(injuryDetails&&S.route.id==='nfl-parlays')S.f.nflInjuriesOpen=injuryDetails.open;
   const targetDetails=S.route.id==='nfl-target-odds'?new Set(
     [...main.querySelectorAll('details[data-nfl-target-detail][open]')].map(panel=>panel.dataset.nflTargetDetail)):null;
+  const matchupDetails=S.route.id==='christmas-ladder'?new Set(
+    [...main.querySelectorAll('details[data-christmas-matchup][open]')].map(panel=>panel.dataset.christmasMatchup)):null;
   const active=document.activeElement;
   const field=main.contains(active)?['field','parlay'].find(key=>active.dataset[key]):null;
   const focus=field?{selector:`[data-${field}="${CSS.escape(active.dataset[field])}"]`,
@@ -78,13 +81,16 @@ function render(options={}){
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML=box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
-    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
+    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(opened)for(const panel of main.querySelectorAll(nbaDetails))panel.open=opened.has(panel.dataset.parlayTicket??'');
   if(cbbDetails?.size)for(const panel of main.querySelectorAll('details[data-cbb-forecast]'))panel.open=cbbDetails.has(panel.dataset.cbbForecast);
   if(targetDetails?.size)for(const panel of main.querySelectorAll('details[data-nfl-target-detail]')){
     panel.open=targetDetails.has(panel.dataset.nflTargetDetail);
+  }
+  if(matchupDetails?.size)for(const panel of main.querySelectorAll('details[data-christmas-matchup]')){
+    panel.open=matchupDetails.has(panel.dataset.christmasMatchup);
   }
   const next=main.querySelector('.matchup-row');
   if(next){next.scrollLeft=scroll;if(options.scrollGame)next.querySelector('.game.on')?.scrollIntoView({block:'nearest',inline:'nearest'});}
@@ -234,6 +240,18 @@ async function load(){
   if(id==='gta-special'){
     try{await need('gta');const data=await M.gta.loadGta();if(token!==req)return;S.gta=data;S.loaded=true;render();}
     catch(e){if(token!==req)return;S.error='The frozen research snapshot could not load.';console.error(e);render();}
+    return;
+  }
+  if(id==='christmas-ladder'){
+    try{
+      await need('christmasLadder');
+      const data=await M.christmasLadder.loadLadder();
+      if(token!==req)return;
+      S.christmasLadder=data;S.loaded=true;
+      S.f.christmasNext=Date.now()+120000;
+      render();
+      if(await M.christmasLadder.refreshLadderResult()&&token===req)render({keepPosition:true});
+    }catch(e){if(token===req)proLoadFailed('The Christmas Ladder could not load.');console.error(e);}
     return;
   }
   if(id==='tracker'){
@@ -555,6 +573,12 @@ document.addEventListener('click',e=>{
   if(act==='step'){changePeriod(+v);return;}
   if(act==='retry'){S.error=null;load();return;}
   if(act==='gtaMore'&&S.route.id==='gta-special'){S.f.gtaLimit=(S.f.gtaLimit||30)+30;render();return;}
+  if(S.route.id==='christmas-ladder'&&act.startsWith('christmas')){
+    if(act==='christmasRefresh'){S.f.christmasNext=0;void tickScores();return;}
+    M.christmasLadder.ladderAction(act,v,S.christmasLadder);
+    if(!$('#dialog').open)render({keepPosition:true});
+    return;
+  }
   if(act==='nflParlayCheck'){if(S.loaded&&nflLiveViews.has(S.route.id))tickNflInputs(true);return;}
   if(act==='parlayTargetRefill'&&S.route.id==='nfl-target-odds'){runTargetBuild(act,v);return;}
   if(act==='nbaParlayCheck'){if(S.loaded&&nbaDraftPricing(S.route.id))tickNbaInputs(true);return;}
@@ -633,6 +657,25 @@ document.addEventListener('click',e=>{
     render({keepPosition:act.startsWith('parlayTarget')});
 });
 document.addEventListener('submit',e=>{
+  if(S.route.id==='christmas-ladder'&&e.target.matches('[data-christmas-parlay-form]')){
+    e.preventDefault();
+    const {key,price}=e.target.elements;
+    if(M.christmasLadder.ladderAction('christmasPick',key.value,S.christmasLadder,Date.now(),price.value)){
+      $('#dialog').close();
+      render({keepPosition:true});
+    }
+    return;
+  }
+  if(S.route.id==='christmas-ladder'&&e.target.matches('[data-christmas-target-form]')){
+    e.preventDefault();
+    if(M.christmasLadder.saveLadderTarget(e.target.elements.target.value)){
+      $('#dialog').close();
+      render({keepPosition:true});
+      $('[data-act="christmasTarget"]')?.focus({preventScroll:true});
+      toast('Christmas payout target updated.');
+    }
+    return;
+  }
   if(S.route.id!=='nfl-target-odds'||!e.target.matches('[data-nfl-target-form]'))return;
   e.preventDefault();
   runTargetBuild('parlayTargetBuild',e.target.elements.odds.value);
@@ -900,6 +943,16 @@ async function tickNbaTicketResults(token){
   }catch(e){console.warn('NBA ticket results could not be checked.',e);}
 }
 async function tickOpenView(s,token){
+  if(S.route.id==='christmas-ladder'){
+    if(navigator.onLine&&Date.now()>=S.f.christmasNext){
+      S.f.christmasNext=Date.now()+120000;
+      const [data]=await Promise.all([M.christmasLadder.loadLadder(S.christmasLadder),M.christmasLadder.refreshLadderResult()]);
+      if(token!==req)return;
+      S.christmasLadder=data;
+    }
+    if(document.visibilityState==='visible')render({keepPosition:true});
+    return;
+  }
   if(S.route.id==='market-watch'){
     const now=Date.now();
     if(navigator.onLine&&now>=S.f.marketNext){

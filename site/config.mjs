@@ -3,6 +3,7 @@ export const BASE=new URL('./',import.meta.url).pathname;
 export const NBA_MAIN_LINES_FEED='https://raw.githubusercontent.com/daboli69/GOING/refs/heads/nba-live-lines/';
 export const NBA_MAIN_LINES_CONTENTS='https://api.github.com/repos/daboli69/GOING/contents/';
 export const nflTdSweepstakesGame='2026_12_KC_BUF';
+export const christmasLadder={path:'christmas-ladder/',start:'2026-12-01',end:'2026-12-25'};
 export const sections={
   nba:{name:'GOING UP',word:'UP',sport:'Basketball',league:'NBA',home:'up/'},
   nfl:{name:'GOING LONG',word:'LONG',sport:'Football',league:'NFL',home:'long/'},
@@ -54,6 +55,7 @@ export const routes=[
   {group:'',title:'GOING',path:'',id:'home',sport:'going'},
   ...Object.entries(menus).flatMap(([sport,groups])=>Object.entries(groups).flatMap(([group,entries])=>entries.map(([title,path,id])=>({group,title,path,id,sport})))),
   {group:'',title:'GTA 6 Special',path:'gta6-special.html',id:'gta-special',sport:'going'},
+  {group:'',title:'Christmas Ladder',path:christmasLadder.path,id:'christmas-ladder',sport:'going'},
   {group:'',title:'My Plays',path:'plays.html',id:'myplays',sport:'going'},
   {group:'',title:'Pick Tracker',path:'tracker.html',id:'tracker',sport:'going'}
 ];

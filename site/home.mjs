@@ -1,7 +1,7 @@
 // GOING landing: one door per sport, each carrying today's real slate and model numbers.
 import {gtaVisible} from './gta-event.mjs';
-import {sections,menus,href} from './config.mjs';
-import {esc,get,dataURL,pct,dateLabel,today,sportWordmark} from './ui.mjs';
+import {sections,menus,href,christmasLadder} from './config.mjs';
+import {esc,get,dataURL,pct,dateKey,dateLabel,today,sportWordmark} from './ui.mjs';
 
 let summary={},nextCheck=0,loading=null;
 export async function homeLoad(){
@@ -106,7 +106,9 @@ export function homePage(){
       `<div class="door-updates">${updates(s).map(([label,iso])=>clock(label,iso,now)).join('')}</div></article>`;
   }).join('');
   const introClock=clock('Live snapshot',summary.live?.updated,now);
+  const day=dateKey(new Date(now));
   return `<section class="going-intro"><div><h1 class="going-title"><img class="going-wordmark" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="GOING"></h1><p class="lede">Ensemble models and matchup dashboards for basketball, football, hockey, baseball and UFC.</p></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></section>`+
+    (day>=christmasLadder.start&&day<=christmasLadder.end?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">↗</span></b></a>`:'')+
     (gtaVisible(now,summary.gta)?`<nav class="tools gta-featured" aria-label="Featured research" data-gta-featured><a class="pill primary" href="${href('gta6-special.html')}">🎮 GTA 6 SPECIAL</a></nav>`:'')+
     `<div class="doors">${doors}</div>`;
 }
