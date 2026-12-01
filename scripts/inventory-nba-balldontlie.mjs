@@ -42,6 +42,12 @@ const fixed={'game_ids[]':[game],per_page:10};
 const player=list(await probe('/v1/stats',game?fixed:{per_page:3},'historical performance only after final'))
   .find(r=>r.player?.id)?.player||list(await probe('/v1/players',{per_page:2,search:'Jokic'}))[0];
 const pid=player?.id, team=completed?.home_team?.id;
+const sharedAverages={
+  playtype:['cut','handoff','isolation','offrebound','offscreen','postup','prballhandler','prrollman','spotup','transition','misc'],
+  tracking:['painttouch','efficiency','speeddistance','defense','elbowtouch','posttouch','passing','drives',
+    'rebounding','catchshoot','pullupshot','possessions'],
+  hustle:[null],shotdashboard:['overall','pullups','catch_and_shoot','less_than_10_ft']
+};
 const probes=[
   ['/v1/teams',{},'identity'],['/v1/teams/'+team,{},'identity'],
   ['/v1/players',pid?{'player_ids[]':[pid],per_page:5}:{per_page:3},'current team cannot be replayed as historic roster'],
@@ -65,13 +71,14 @@ const probes=[
   ['/v1/lineup_stats',game?fixed:{per_page:5},'2018–19 onward; hours to a day after final'],
   ['/v1/matchups',game?fixed:{per_page:5},'2018–19 onward; hours to a day after final'],
   ['/v1/win_probabilities',{game_id:game},'completed-game timeline; do not use on same game'],
-  ...Object.entries({general:['base','advanced','usage','scoring','defense','misc'],clutch:['base','advanced'],
-    defense:['overall'],shooting:['by_zone'],playtype:['transition','prballhandler','spotup'],
-    tracking:['passing','rebounding','possessions'],hustle:[null],shotdashboard:['overall']})
+  ...Object.entries({general:['base','advanced','usage','scoring','defense','misc'],
+    clutch:['base','advanced','misc','scoring','usage'],defense:['2_pointers','3_pointers','greater_than_15ft',
+      'less_than_10ft','less_than_6ft','overall'],shooting:['5ft_range','by_zone'],...sharedAverages})
     .flatMap(([category,types])=>types.map(type=>['/v1/season_averages/'+category,
       {season:year,season_type:'regular',...(type?{type}:{}),'player_ids[]':[pid],per_page:5},'current cumulative averages'])),
-  ...Object.entries({general:['base','advanced','four_factors'],clutch:['base'],shooting:['by_zone'],
-    playtype:['transition'],tracking:['passing'],hustle:[null],shotdashboard:['overall']})
+  ...Object.entries({general:['base','advanced','scoring','misc','opponent','defense','violations'],
+    clutch:['base','advanced','misc','scoring'],shooting:['by_zone_base','by_zone_opponent','5ft_range_base',
+      '5ft_range_opponent'],...sharedAverages})
     .flatMap(([category,types])=>types.map(type=>['/v1/team_season_averages/'+category,
       {season:year,season_type:'regular',...(type?{type}:{}),'team_ids[]':[team],per_page:5},'current cumulative averages'])),
   ['/v1/standings',{season:year},'current cumulative standings'],
