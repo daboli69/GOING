@@ -5,7 +5,7 @@ import {americanNumber} from './track-core.mjs';
 import {signed} from './math.mjs';
 import {christmasLadder} from './config.mjs';
 import {ladderPriceAllowed} from './christmas-ladder-alts.mjs';
-import {nbaBookOptions} from './nba-sportsbooks.mjs';
+import {nbaBookButtons} from './nba-sportsbooks.mjs';
 import {
   bandOf,defaultGoalCents,editLadderBalance,ladderEnd,ladderFightGrade,ladderGrade,ladderOptions,ladderPace,ladderSports,ladderStart,ladderStatus,
   ladderParlayGrade,lastLadderPick,parseLadderAmount,saveLadderPick
@@ -174,9 +174,9 @@ export function ladderPage(data,now=Date.now()){
   <section class="christmas-slate">
     <div class="christmas-slate-head"><h2>${active?'Today’s options':'Ladder status'}</h2>
       ${active||pending?tools((active?select('Sport','christmasSport',[['','All sports'],...units.map(([key,v])=>[key,v.label])])+
-        (!sport||sport==='nba'?select('NBA sportsbook','christmasNbaBook',nbaBookOptions):'')+
         select('Bet type','christmasType',[['','All types'],['single','Singles'],['parlay','NBA parlays']]):'')+
         btn('Refresh','christmasRefresh','')):''}</div>
+    ${active&&(!sport||sport==='nba')?nbaBookButtons('NBA sportsbook','christmasNbaBook',nbaBook):''}
     ${status?`<p class="christmas-status">${esc(status)}</p>`:''}
     ${nflPropsUnavailable?'<p class="subtle">NFL player props need posted inactives and a market that clears the tracker accuracy check.</p>':''}
     ${active&&(!sport||sport==='nba')&&nbaBook&&!all.some(o=>o.sport==='nba'&&o.legs)?

@@ -5,7 +5,7 @@ import {builderLegs,buildNbaTicket,defaults,evaluate,markets,nbaLegChance,weight
 import {createParlays,parlayPool,parlayPoolSummary,timeLabel} from './parlay-ui.mjs';
 import {nbaTicketsKey,resolveNbaTicketLeg} from './nba-parlay-results.mjs';
 import {discrepancyTable,legEvidenceButton,milestoneGrid} from './nba-evidence-view.mjs';
-import {nbaBookOptions,selectedNbaBook} from './nba-sportsbooks.mjs';
+import {nbaBookButtons,selectedNbaBook} from './nba-sportsbooks.mjs';
 export {toAmerican,fromAmerican} from './parlay-ui.mjs';
 
 const poolDisplay={
@@ -75,8 +75,8 @@ const nba=createParlays({
   summary:f=>[f.hit+'% min. hit rate',f.sample+'-game type sample',f.spread+' max spread',f.total+' min. total'],
   period:()=>S.day,periodLabel:()=>S.day,
   nav:()=>slate({navOnly:true,date:true}),
-  intro:()=>tools(`<a class="pill" href="${href('up/parlay-tracker.html')}">Parlay Leg Tracker</a>`+
-    select('Sportsbook','nbaSportsbook',nbaBookOptions)+
+  intro:()=>nbaBookButtons('Sportsbook','nbaSportsbook',S.f.nbaSportsbook)+
+    tools(`<a class="pill" href="${href('up/parlay-tracker.html')}">Parlay Leg Tracker</a>`+
     btn('Check for updates','nbaParlayCheck','')+
     btn('View Full List','parlayPoolJump','main','outline')+btn('View Builder Legs','parlayPoolJump','builder','outline'))+
     '<p class="subtle">'+selectedNbaBook(S.f.nbaSportsbook)+' main lines · Qualifying legs are ranked by estimated hit chance. Both includes an Over and an Under when they fit the same ticket.</p>'+

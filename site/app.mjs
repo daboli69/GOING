@@ -76,7 +76,7 @@ function render(options={}){
   const matchupDetails=S.route.id==='christmas-ladder'?new Set(
     [...main.querySelectorAll('details[data-christmas-matchup][open]')].map(panel=>panel.dataset.christmasMatchup)):null;
   const active=document.activeElement;
-  const field=main.contains(active)?['field','parlay'].find(key=>active.dataset[key]):null;
+  const field=main.contains(active)?['field','parlay','book'].find(key=>active.dataset[key]):null;
   const focus=field?{selector:`[data-${field}="${CSS.escape(active.dataset[field])}"]`,
     selection:['search','nflTargetInput'].includes(active.dataset.field)?[active.selectionStart,active.selectionEnd]:null,value:active.value}:null;
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
@@ -454,7 +454,7 @@ function updateField(k,v){
     render({keepPosition:true});void load();return;
   }
   if(k==='christmasNbaBook'&&S.route.id==='christmas-ladder'){
-    if(v&&!nbaBooks.includes(v))return;
+    if(v===S.f[k]||v&&!nbaBooks.includes(v))return;
     S.f[k]=v;keep('christmas-nba-sportsbook',v);render({keepPosition:true});return;
   }
   if(k==='date'){

@@ -1,3 +1,5 @@
+import {action,esc} from './ui.mjs';
+
 export const nbaBooks=['DraftKings','Fanatics'];
 export const nbaVendor={draftkings:'DraftKings',fanatics:'Fanatics'};
 export const nbaVerifiedFeedAge=20*60000;
@@ -13,6 +15,17 @@ export const nbaBookPlayer=name=>String(name||'').normalize('NFKD').replace(/\p{
 
 export const selectedNbaBook=value=>nbaBooks.includes(value)?value:'DraftKings';
 export const nbaBookOptions=[['','Existing GOING sources'],...nbaBooks];
+export function nbaBookButtons(label,field,book){
+  const selected=nbaBooks.includes(book)?book:'';
+  return `<div class="tools sportsbook-picker" role="group" aria-label="${esc(label)}">
+    <span class="field">${esc(label)}</span>
+    ${[['','GOING default'],...nbaBooks.map(name=>[name,name])].map(([value,name])=>{
+      const pressed=value===selected,key=field+':'+value;
+      return `<button type="button" class="pill${pressed?' on':''}" ${action('set',key)}
+        data-book="${esc(key)}" aria-pressed="${pressed}">${esc(name)}</button>`;
+    }).join('')}
+  </div>`;
+}
 export const nbaQuotePrice=value=>Number.isInteger(Number(value))&&
   /^[+-]?\d+$/.test(String(value??''))&&Math.abs(Number(value))>=100?Number(value):null;
 
