@@ -1,6 +1,6 @@
 import {setTimeout as pause} from 'node:timers/promises';
 import {teamCode} from '../site/market-watch-data.mjs';
-import {nbaBookPlayer,nbaQuotePrice,nbaVendor} from '../site/nba-sportsbooks.mjs';
+import {nbaBookPlayer,nbaCoreProps,nbaQuotePrice,nbaVendor} from '../site/nba-sportsbooks.mjs';
 
 export const nbaPropPath='/v2/odds/player_props';
 export const nbaAuditCriteria=Object.freeze({days:2,busyGames:8,minSides:30,coverage:.9,exact:.95,
@@ -10,10 +10,14 @@ const team=value=>teamCode('nba',value);
 const id=value=>Number.isSafeInteger(value)&&value>0;
 const marketName=value=>typeof value==='string'&&/^[a-z][a-z0-9_]{0,79}$/.test(value);
 const lineNumber=value=>/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(String(value??''))?Number(value):null;
-export const matchPeriod=type=>type.match(/_(\d+q|\d+h|first\d+min)$/)?.[1]||'game';
+const fullGame=new Set([...Object.keys(nbaCoreProps),'double_double','triple_double','steals','blocks',
+  'points_assists','points_rebounds','rebounds_assists','points_rebounds_assists']);
+export const matchPeriod=type=>type.match(/_(\d+q|\d+h|first\d+min)$/)?.[1]||(fullGame.has(type)?'game':'unknown');
 const key=({date,gameId,team,player,market,period,line,side})=>
   JSON.stringify([date,String(gameId),team,nbaBookPlayer(player),market,period,line,side]);
 const group=({book,market,period,kind})=>[book,market,period,kind].join('|');
+const passesDay=d=>d.reference>=nbaAuditCriteria.minSides&&d.matched/d.reference>=nbaAuditCriteria.coverage&&
+  d.exact/d.matched>=nbaAuditCriteria.exact&&d.fresh/d.matched>=nbaAuditCriteria.fresh;
 
 export function nbaBdlReader(token,{read=fetch,spacing=12500}={}){
   let next=0;
@@ -125,11 +129,41 @@ export function compareNbaOffers(provider,reference,slates){
         !p?'missing-provider':!matched?'timing':!exact?'price':!fresh?'stale':'pass'});
   }
   const coverage=[...groups.values()].map(group=>{
-    const qualifying=Object.entries(group.days).filter(([,d])=>d.reference>=nbaAuditCriteria.minSides&&
-      d.matched/d.reference>=nbaAuditCriteria.coverage&&d.exact/d.matched>=nbaAuditCriteria.exact&&
-      d.fresh/d.matched>=nbaAuditCriteria.fresh).map(([day])=>day);
+    const qualifying=Object.entries(group.days).filter(([,d])=>passesDay(d)).map(([day])=>day);
     return {...group,qualifying,passed:qualifying.length>=nbaAuditCriteria.days&&
       qualifying.some(day=>slateCount.get(day)>=nbaAuditCriteria.busyGames)};
   });
   return {coverage,rows};
+}
+
+export function validatedNbaSnapshot(audit,approval,date,now=Date.now()){
+  const approved=new Set((approval?.cohorts||[]).filter(c=>{
+    const passed=c.verifiedSlates?.filter(passesDay)||[];
+    return passed.some(s=>s.games>=nbaAuditCriteria.busyGames)&&new Set(passed.map(s=>s.date)).size>=nbaAuditCriteria.days&&
+      c.settlement==='verified'&&c.period==='game'&&Object.hasOwn(nbaCoreProps,c.market);
+  }).map(group));
+  const groups=new Map();
+  for(const row of audit.rows){
+    if(row.date!==date||!row.exact||!row.fresh||!approved.has(group(row))||
+      !(Date.parse(row.tip)>now&&Date.parse(row.providerObservedAt)<=now&&now-Date.parse(row.providerObservedAt)<=10*60000)||
+      !['main','milestone'].includes(row.lineKind)||!row.a||!row.h||!Object.hasOwn(nbaCoreProps,row.market))continue;
+    const id=group(row)+key({...row,side:row.lineKind});
+    if(!groups.has(id))groups.set(id,[]);
+    groups.get(id).push(row);
+  }
+  const quotes=[];
+  for(const sides of groups.values()){
+    const q=sides[0], milestone=q.lineKind==='milestone'?q.line:null;
+    if(milestone!=null&&(!Number.isInteger(milestone)||milestone<1))continue;
+    const over=sides.find(r=>r.side===(milestone==null?'over':'yes'));
+    const under=sides.find(r=>r.side==='under');
+    if(!over||milestone==null&&(!under||sides.length!==2)||milestone!=null&&sides.length!==1)continue;
+    const stamps=[over,under].filter(Boolean);
+    quotes.push({date,gameId:q.gameId,player:q.player,team:q.team,a:q.a,h:q.h,period:q.period,
+      market:nbaCoreProps[q.market],line:milestone==null?q.line:milestone-.5,
+      milestone:milestone??undefined,lineKind:q.lineKind,over:over.providerPrice,under:under?.providerPrice,
+      provider:q.book,source:'BALLDONTLIE',validation:'passed',referenceSource:q.referenceSource,
+      capturedAt:stamps.map(s=>s.providerObservedAt).sort()[0],providerUpdatedAt:stamps.map(s=>s.providerUpdatedAt).sort()[0]});
+  }
+  return {version:1,date,capturedAt:new Date(now).toISOString(),quotes};
 }

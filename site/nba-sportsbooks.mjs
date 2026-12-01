@@ -8,6 +8,7 @@ export const nbaBookPlayer=name=>String(name||'').normalize('NFKD').replace(/\p{
   .toLowerCase().replace(/[^a-z0-9]/g,'');
 
 export const selectedNbaBook=value=>nbaBooks.includes(value)?value:'DraftKings';
+export const nbaBookOptions=[['','Existing GOING sources'],...nbaBooks];
 export const nbaQuotePrice=value=>Number.isInteger(Number(value))&&
   /^[+-]?\d+$/.test(String(value??''))&&Math.abs(Number(value))>=100?Number(value):null;
 
@@ -29,4 +30,11 @@ export function approvedNbaPrices(snapshot,book,date,games,now=Date.now()){
     alternates:prices.filter(q=>q.lineKind==='milestone'&&Number.isInteger(q.milestone)&&q.line===q.milestone-.5&&
       nbaQuotePrice(q.over)!=null&&q.under==null)
   };
+}
+
+export function joinNbaBookQuotes(direct,verified){
+  const identity=q=>[q.date,q.a,q.h,q.team,nbaBookPlayer(q.player),q.market,q.milestone??'main'].join('|');
+  const choices=new Map(direct.map(q=>[identity(q),q]));
+  for(const offer of verified)choices.set(identity(offer),offer);
+  return [...choices.values()];
 }

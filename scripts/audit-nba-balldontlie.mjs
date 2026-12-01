@@ -5,7 +5,7 @@ import {dateAdd,dateKey} from '../site/ui.mjs';
 import {readDraftKingsMainLines,readDraftKingsMilestones} from '../site/nba-main-lines.mjs';
 import {nbaCoreProps} from '../site/nba-sportsbooks.mjs';
 import {compareNbaOffers,matchNbaGame,nbaAuditCriteria,nbaBdlReader,nbaPropPath,
-  normalizeNbaBdlOffers} from './nba-balldontlie.mjs';
+  normalizeNbaBdlOffers,validatedNbaSnapshot} from './nba-balldontlie.mjs';
 
 const mode=process.argv[2]||'capture';
 const out=process.argv[3]||'.cache/nba-book-audit';
@@ -37,7 +37,7 @@ function referenceRows(board,games,kind,failures){
   return board.quotes.flatMap(q=>{
     const game=games.find(g=>g.date===q.date&&g.a===q.a&&g.h===q.h);
     if(!game)return [];
-    const common={book:'DraftKings',market:reverse[q.market],period:'game',kind,date:q.date,gameId:game.id,
+    const common={book:'DraftKings',market:reverse[q.market],period:'game',kind,date:q.date,gameId:game.id,a:game.a,h:game.h,
       player:q.player,team:q.team,observedAt:q.capturedAt,tip:game.iso,
       line:kind==='milestone'?q.milestone:q.line,lineKind:kind==='milestone'?'milestone':'main',
       referenceSource:'DraftKings direct US-IL'};
@@ -50,27 +50,33 @@ async function capture(){
   const slates=await schedules(), goals=slates.flatMap(s=>s.games||[]);
   const games=await read('/v1/games',{'dates[]':days,per_page:100});
   const captures=[], status={games:games.status,schedules:slates.map(s=>[s.date,s.status]),props:[],players:[],reference:[]};
-  if(Array.isArray(games.data)){
-    const upcoming=games.data.flatMap(raw=>{
-      const game=matchNbaGame(raw,goals);
-      return Date.parse(raw.datetime)>Date.now()&&(!game||['FUT','PRE'].includes(game.status))?[{raw,game}]:[];
-    }).slice(0,30);
-    for(const batch of batches(upcoming,4)){
-      for(const {raw,game} of batch){
-        const queried=await read(nbaPropPath,{game_id:raw.id,'vendors[]':books});
-        status.props.push({id:raw.id,gameId:game?.id??null,tip:raw.datetime,status:queried.status,
-          rawRows:Array.isArray(queried.data)?queried.data.length:null});
-        captures.push({game,queried});
-        if([401,403].includes(queried.status))break;
+  const open=goals.filter(g=>['FUT','PRE'].includes(g.status)&&Date.parse(g.iso)>Date.now());
+  const providers=(Array.isArray(games.data)?games.data:[]).filter(r=>Date.parse(r.datetime)>Date.now())
+    .map(raw=>({raw,game:matchNbaGame(raw,goals)})).filter(({game})=>!game||open.includes(game));
+  const mapped=new Map();
+  for(const {game,raw} of providers.filter(p=>p.game))
+    mapped.set(game.id,mapped.has(game.id)?null:raw);
+  const upcoming=[...open.map(game=>({game,raw:mapped.get(game.id)||null})),...providers.filter(p=>!p.game)].slice(0,32);
+  let denied=false;
+  for(const batch of batches(upcoming,4)){
+    for(const {raw,game} of batch){
+      if(!raw){
+        status.props.push({id:null,gameId:game.id,tip:game.iso,status:'unresolved-game',rawRows:null});
+        continue;
       }
-      const batchGames=batch.map(b=>b.game).filter(Boolean);
-      const [main,milestones]=await Promise.all([readDraftKingsMainLines(batchGames),readDraftKingsMilestones(batchGames)]);
-      const failures=[];
-      references.push(...referenceRows(main,batchGames,'over_under',failures),
-        ...referenceRows(milestones,batchGames,'milestone',failures));
-      status.reference.push(...failures);
-      if(status.props.some(q=>[401,403].includes(q.status)))break;
+      if(denied)continue;
+      const queried=await read(nbaPropPath,{game_id:raw.id,'vendors[]':books});
+      status.props.push({id:raw.id,gameId:game?.id??null,tip:raw.datetime,status:queried.status,
+        rawRows:Array.isArray(queried.data)?queried.data.length:null});
+      captures.push({game,queried});
+      denied=[401,403].includes(queried.status);
     }
+    const batchGames=batch.map(b=>b.game).filter(Boolean);
+    const [main,milestones]=await Promise.all([readDraftKingsMainLines(batchGames),readDraftKingsMilestones(batchGames)]);
+    const failures=[];
+    references.push(...referenceRows(main,batchGames,'over_under',failures),
+      ...referenceRows(milestones,batchGames,'milestone',failures));
+    status.reference.push(...failures);
   }
   const playerIds=[...new Set(captures.flatMap(c=>Array.isArray(c.queried.data)?c.queried.data.map(r=>r.player_id):[])
     .filter(id=>Number.isSafeInteger(id)&&id>0))];
@@ -115,6 +121,8 @@ function audit(captures,extraRefs=[]){
     return Math.abs(Date.parse(ref.observedAt)-Date.parse(choice.time))<=12000;
   });
   const {coverage,rows}=compareNbaOffers(last,matching,slates);
+  const referencedIds=new Set(rows.filter(r=>r.providerOfferId!=null)
+    .map(r=>[r.book,r.providerOfferId,r.side].join('|')));
   const inventory={};
   for(const o of last){
     const counts=(inventory[[o.book,o.market,o.period,o.kind].join('|')]??={sides:0,unresolved:0,pregame:0});
@@ -122,7 +130,8 @@ function audit(captures,extraRefs=[]){
     if(!o.player)counts.unresolved++;
     if(Date.parse(o.observedAt)<Date.parse(o.tip))counts.pregame++;
   }
-  return {criteria:nbaAuditCriteria,slates,statuses:captures.map(c=>c.status),coverage,inventory,rows};
+  return {criteria:nbaAuditCriteria,slates,statuses:captures.map(c=>c.status),coverage,inventory,rows,
+    unreferencedOffers:last.filter(o=>!referencedIds.has([o.book,o.offerId,o.side].join('|')))};
 }
 
 function report({criteria,slates,coverage,inventory,statuses,rows}){
@@ -140,7 +149,17 @@ function report({criteria,slates,coverage,inventory,statuses,rows}){
 
 await mkdir(out,{recursive:true});
 const references=[];
-if(mode==='capture'){
+if(mode==='publish'){
+  const gate=await readFileJson(new URL('./nba-sportsbook-admissions.json',import.meta.url));
+  if(!process.env.BALLDONTLIE_API_KEY||!gate.cohorts?.length){
+    console.log(process.env.BALLDONTLIE_API_KEY?'NBA sportsbook publishing is pending independent validation.':
+      'BALLDONTLIE_API_KEY missing. Existing GOING prices remain available.');
+  }else{
+    const extra=(await Promise.all(files.map(readFileJson))).flat();
+    const collected=await capture(), result=audit([collected],extra);
+    for(const day of days)await write('nba-sportsbooks-'+day,validatedNbaSnapshot(result,gate,day));
+  }
+}else if(mode==='capture'){
   const collected=await capture();
   await write('capture',collected);
   const result=audit([collected]);
@@ -157,4 +176,4 @@ if(mode==='capture'){
   const result=audit(captures,extra);
   await write('audit',result);
   await writeFile(join(out,'coverage.md'),report(result));
-}else throw new Error('Use capture or replay.');
+}else throw new Error('Use capture, replay, or publish.');

@@ -12,7 +12,7 @@ const list=data=>Array.isArray(data)?data:[];
 const number=value=>Number.isFinite(value)?value:null;
 const participated=p=>{
   const minutes=p.statistics?.minutes;
-  return typeof minutes==='string'&&/^PT/.test(minutes)&&(/[1-9]/.test(minutes));
+  return typeof minutes==='string'&&/^(?:\d+:\d\d|PT(?:\d+M)?(?:\d+(?:\.\d+)?S)?)$/.test(minutes)&&/[1-9]/.test(minutes);
 };
 
 async function nbaPage(path,read){
