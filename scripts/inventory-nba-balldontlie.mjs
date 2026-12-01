@@ -2,6 +2,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {dateAdd,dateKey} from '../site/ui.mjs';
 import {nbaBdlReader} from './nba-balldontlie.mjs';
+import {replayNbaOpening} from './nba-balldontlie-replay.mjs';
 
 const out=process.argv[2]||'.cache/nba-book-inventory';
 const today=dateKey(), prior=dateAdd(today,-3);
@@ -51,19 +52,28 @@ const probes=[
   ['/v1/projected_lineups',{'dates[]':[today,date],per_page:30},'only versions updated before tip qualify'],
   ['/v1/lineups',game?fixed:{per_page:5},'actual participation, outcome/research only'],
   ['/v1/plays',{game_id:game},'timestamped play clock, outcome/research only'],
+  ['/v1/stats',game?{...fixed,period:1}:{per_page:5},'first quarter settlement candidate'],
   ['/v1/shot_charts',game?fixed:{per_page:5},'outcome/research only for the target game'],
   ['/v1/stats/advanced',game?fixed:{per_page:5},'v1 historical full-game outcomes'],
   ['/v2/stats/advanced',game?fixed:{per_page:5},'v2 historical full-game outcomes'],
-  ...['passing','rebounding','touches','drives','speed_distance'].map(type=>
+  ...['passing','rebounding','possessions','drives','speeddistance','elbowtouch','posttouch','painttouch','catchshoot','pullupshot'].map(type=>
     ['/v1/stats/tracking',{...(game?fixed:{}),type,per_page:10},'2018–19 onward where present; hours to a day after final']),
-  ['/v1/stats/defense',{...(game?fixed:{}),per_page:10},'2018–19 onward; hours to a day after final'],
+  ...['overall','2_pointers','3_pointers','less_than_6ft','less_than_10ft','greater_than_15ft'].map(type=>
+    ['/v1/stats/defense',{...(game?fixed:{}),type,per_page:10},'2018–19 onward; hours to a day after final']),
   ...['defender_distance','dribbles','touch_time'].map(type=>
     ['/v1/stats/shooting',{...(game?fixed:{}),type,per_page:10},'2018–19 onward; hours to a day after final']),
   ['/v1/lineup_stats',game?fixed:{per_page:5},'2018–19 onward; hours to a day after final'],
   ['/v1/matchups',game?fixed:{per_page:5},'2018–19 onward; hours to a day after final'],
   ['/v1/win_probabilities',{game_id:game},'completed-game timeline; do not use on same game'],
-  ['/v1/season_averages/general',{season:year,type:'base','player_ids[]':[pid],per_page:5},'current cumulative averages cannot recreate a historic pregame snapshot'],
-  ['/v1/team_season_averages/general',{season:year,type:'base','team_ids[]':[team],per_page:5},'current cumulative averages'],
+  ...Object.entries({general:['base','advanced','usage','scoring','defense','misc'],clutch:['base','advanced'],
+    defense:['overall'],shooting:['by_zone'],playtype:['transition','prballhandler','spotup'],
+    tracking:['passing','rebounding','possessions'],hustle:[null],shotdashboard:['overall']})
+    .flatMap(([category,types])=>types.map(type=>['/v1/season_averages/'+category,
+      {season:year,season_type:'regular',...(type?{type}:{}),'player_ids[]':[pid],per_page:5},'current cumulative averages'])),
+  ...Object.entries({general:['base','advanced','four_factors'],clutch:['base'],shooting:['by_zone'],
+    playtype:['transition'],tracking:['passing'],hustle:[null],shotdashboard:['overall']})
+    .flatMap(([category,types])=>types.map(type=>['/v1/team_season_averages/'+category,
+      {season:year,season_type:'regular',...(type?{type}:{}),'team_ids[]':[team],per_page:5},'current cumulative averages'])),
   ['/v1/standings',{season:year},'current cumulative standings'],
   ['/v1/leaders',{season:year,stat_type:'pts',per_page:5},'current cumulative leaders'],
   ['/v2/odds',{'dates[]':[today],per_page:5},'current game prices'],
@@ -89,5 +99,15 @@ await mkdir(out,{recursive:true});
 const result={observedAt:new Date().toISOString(),date,records};
 await writeFile(join(out,'nba-endpoints.json'),JSON.stringify(result,null,2)+'\n');
 const lines=['# NBA endpoint inventory','','| Endpoint | Status | Items | Fields |','|---|---|---:|---:|',
-  ...records.map(p=>['',p.path,p.status,p.sample??0,Object.keys(p.fields??{}).length,''].join(' | '))];
+  ...records.map(p=>['',p.path+(p.params?.type?' ('+p.params.type+')':''),p.status,p.sample??0,Object.keys(p.fields??{}).length,''].join(' | '))];
 await writeFile(join(out,'endpoints.md'),lines.join('\n')+'\n');
+if(process.env.BALLDONTLIE_API_KEY){
+  const replay=await replayNbaOpening({dates:[prior,dateAdd(prior,-1)],bdl:read});
+  await writeFile(join(out,'opening-replay.json'),JSON.stringify(replay,null,2)+'\n');
+  await writeFile(join(out,'endpoints.md'),[
+    '', '## Official NBA spot-check and opening replay','',
+    'Official stat values matched: '+replay.spotChecks.filter(x=>x.match).length+'/'+replay.spotChecks.length+'.',
+    'Opening offer sides joined to a gradeable final: '+replay.rows.filter(x=>['hit','miss','push'].includes(x.status)).length+
+      '/'+replay.rows.length+'. Historic opening prices are not a live book comparison.',''
+  ].join('\n'),{flag:'a'});
+}
