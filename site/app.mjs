@@ -74,6 +74,7 @@ function render(options={}){
     [...main.querySelectorAll('details[data-nfl-target-detail][open]')].map(panel=>panel.dataset.nflTargetDetail)):null;
   const matchupDetails=S.route.id==='christmas-ladder'?new Set(
     [...main.querySelectorAll('details[data-christmas-matchup][open]')].map(panel=>panel.dataset.christmasMatchup)):null;
+  const ladderHelpOpen=S.route.id==='christmas-ladder'&&!!main.querySelector('.christmas-method[open]');
   const active=document.activeElement;
   const field=main.contains(active)?['field','parlay'].find(key=>active.dataset[key]):null;
   const focus=field?{selector:`[data-${field}="${CSS.escape(active.dataset[field])}"]`,
@@ -92,6 +93,7 @@ function render(options={}){
   if(matchupDetails?.size)for(const panel of main.querySelectorAll('details[data-christmas-matchup]')){
     panel.open=matchupDetails.has(panel.dataset.christmasMatchup);
   }
+  if(ladderHelpOpen)main.querySelector('.christmas-method')?.setAttribute('open','');
   const next=main.querySelector('.matchup-row');
   if(next){next.scrollLeft=scroll;if(options.scrollGame)next.querySelector('.game.on')?.scrollIntoView({block:'nearest',inline:'nearest'});}
   if(focus){

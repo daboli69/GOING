@@ -158,6 +158,13 @@ jobs:
         continue-on-error: true
         run: node scripts/market-watch.mjs --restore
 
+      - name: Capture Fanatics NBA moneylines for Christmas Ladder
+        continue-on-error: true
+        env:
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
+        run: node scripts/capture-ladder-fanatics.mjs
+
       - name: Restore live snapshots
         uses: actions/cache/restore@v6
         with:

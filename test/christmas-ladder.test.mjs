@@ -5,10 +5,12 @@ import {
   ladderStatus,ladderTracker,lastLadderPick,parseLadderAmount,saveLadderPick,startCents
 } from '../site/christmas-ladder-core.mjs';
 import {propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
+import {ladderPage} from '../site/christmas-ladder.mjs';
+import {fanaticsMoneylines} from '../scripts/capture-ladder-fanatics.mjs';
 
 const now=Date.parse('2026-12-01T18:00:00Z'), day='2026-12-01';
 const iso='2026-12-02T00:00:00Z', id='401910061';
-const book=(name,home,away)=>({name,home,away});
+const book=(home,away,name='Fanatics')=>({name,home,away});
 const matchup=(books,gameID=id,start=iso)=>({id:gameID,a:'WSH',h:'CHA',aId:'27',hId:'30',iso:start,books,exchanges:[]});
 const market=(games,age=0)=>({checked:new Date(now-age).toISOString(),through:'2026-12-02',games});
 const snapshot=games=>({nba:{market:market(games)}});
@@ -19,6 +21,15 @@ const grade=(pick,name='STATUS_FINAL',completed=true,away='100',home='110')=>({
   ]}]}
 });
 
+test('the Ladder explains expired NBA quotes and keeps eligibility help collapsed',()=>{
+  const leg={sport:'nba',provider:'Fanatics',iso,price:-90};
+  const data=checked=>({inputs:{},alternates:{date:day,legs:[{...leg,checked:new Date(checked).toISOString()}]}});
+  const expired=ladderPage(data(now-46*60000),now);
+  assert.match(expired,/NBA player prop quotes last checked at .* Waiting for fresh prices/);
+  assert.match(expired,/<details class="subtle christmas-method"><summary>How picks qualify/);
+  assert.doesNotMatch(ladderPage(data(now-10*60000),now),/Waiting for fresh prices/);
+});
+
 test('pace adapts to skipped days and the Christmas Day winner must reach the target',()=>{
   const first=ladderPace(day,startCents);
   assert.equal(first.days,25);
@@ -26,15 +37,15 @@ test('pace adapts to skipped days and the Christmas Day winner must reach the ta
   assert.deepEqual(ladderPace('2026-12-25',500000),{days:1,multiple:2});
   const christmas=Date.parse('2026-12-25T18:00:00Z');
   const m={checked:new Date(christmas).toISOString(),through:'2026-12-25',
-    games:[matchup([book('Book',-110,-110)],id,'2026-12-25T20:00:00Z')]};
+    games:[matchup([book(-110,-110)],id,'2026-12-25T20:00:00Z')]};
   const options=ladderOptions({nba:{market:m}},'2026-12-25',500000,christmas);
   assert.ok(options.every(o=>!o.onPace&&o.payout<defaultGoalCents));
   assert.equal(ladderPace('2026-12-26',startCents).days,0);
 });
 
 test('a custom payout target changes the pace, ranked picks and reached state',()=>{
-  const favorite=matchup([book('Book',-450,350)],'1');
-  const contender=matchup([book('Book',-275,245)]);
+  const favorite=matchup([book(-450,350)],'1');
+  const contender=matchup([book(-275,245)]);
   const source=snapshot([favorite,contender]);
   const goal=parseLadderAmount('5000.00');
   assert.equal(goal,500000);
@@ -57,7 +68,7 @@ test('the target and balance accept dollar amounts to the cent, including a zero
 });
 
 test('balance edits rerank the slate and preserve prior and pending picks',()=>{
-  const source=snapshot([matchup([book('Book',-450,350)],'1'),matchup([book('Book',-275,245)])]);
+  const source=snapshot([matchup([book(-450,350)],'1'),matchup([book(-275,245)])]);
   assert.equal(ladderOptions(source,day,startCents,now)[0].price,-275);
   const opened=editLadderBalance([],10000,now);
   assert.equal(lastLadderPick(opened),undefined);
@@ -74,31 +85,54 @@ test('balance edits rerank the slate and preserve prior and pending picks',()=>{
   assert.equal(saveLadderPick(edited,option,now),null);
 });
 
-test('options rank by pace then consensus and carry the best exact price',()=>{
-  const tooShort=matchup([book('Book 1',-650,470)],'1');
-  const game=matchup([book('Book A',-275,245),book('Book B',-260,236)]);
-  const options=ladderOptions(snapshot([tooShort,game]),day,startCents,now);
+test('the Ladder ranks with Fanatics prices and withholds games from other books across leagues',()=>{
+  const tooShort=matchup([book(-650,470)],'1');
+  const game=matchup([book(-275,245,'Fanatics Sportsbook'),book(-260,236,'DraftKings')]);
+  const nonFanatics=matchup([book(-140,125,'DraftKings')],'2');
+  const nflFanatics=matchup([book(-120,102)],'3');
+  const options=ladderOptions({...snapshot([tooShort,game,nonFanatics]),nfl:{market:market([nonFanatics,nflFanatics])}},
+    day,startCents,now);
   const [best]=options;
   assert.equal(best.id,id);
   assert.equal(best.side,'home');
-  assert.equal(best.price,-260);
-  assert.equal(best.book,'Book B');
+  assert.equal(best.price,-275);
+  assert.equal(best.book,'Fanatics');
   assert.equal(best.onPace,true);
   const fair=(h,a)=>(-h/(100-h))/((-h/(100-h))+(100/(100+a)));
-  assert.ok(Math.abs(best.probability-(fair(-275,245)+fair(-260,236))/2)<1e-12);
+  assert.ok(Math.abs(best.probability-fair(-275,245))<1e-12);
   assert.ok(!options.find(x=>x.id==='1'&&x.side==='home').onPace);
+  assert.ok(options.some(x=>x.sport==='nfl'&&x.id==='3'));
+  assert.ok(options.every(x=>x.id!=='2'&&x.book==='Fanatics'));
 });
 
 test('stale, one-sided, in-play and wrong-date markets do not produce bets',()=>{
-  const books=[book('Book',-260,220)];
-  const games=[matchup([book('Book',-260,null)],'1'),matchup(books,'2',new Date(now).toISOString()),
+  const books=[book(-260,220)];
+  const games=[matchup([book(-260,null)],'1'),matchup(books,'2',new Date(now).toISOString()),
     matchup(books,'3','2026-12-02T06:00:00Z')];
   assert.deepEqual(ladderOptions(snapshot(games),day,startCents,now),[]);
   assert.deepEqual(ladderOptions({nba:{market:market([matchup(books)],46*60000)}},day,startCents,now),[]);
 });
 
+test('the dedicated NBA capture joins ESPN IDs and keeps only current paired Fanatics moneylines',()=>{
+  const slate=[{...matchup([]),status:'FUT'}];
+  const providerGames=[{id:77,datetime:iso,visitor_team:{abbreviation:'WAS'},home_team:{abbreviation:'CHA'}}];
+  const checked=new Date(now-60000).toISOString(), expired=new Date(now-21*60000).toISOString();
+  const quote={game_id:77,vendor:'fanatics',moneyline_home_odds:-240,moneyline_away_odds:192,updated_at:checked};
+  const games=fanaticsMoneylines(slate,providerGames,[quote,{...quote,vendor:'draftkings',moneyline_home_odds:-205}],now);
+  const input={nba:{market:market([matchup([book(-205,175,'DraftKings')])]),fanatics:market(games)}};
+  const [option]=ladderOptions(input,day,startCents,now);
+  assert.equal(option.id,id);
+  assert.equal(option.price,-240);
+  assert.equal(option.checked,checked);
+  assert.equal(saveLadderPick([],{...option,book:'DraftKings'},now),null);
+  assert.deepEqual(fanaticsMoneylines(slate,providerGames,[{...quote,updated_at:expired}],now),[]);
+  assert.deepEqual(fanaticsMoneylines(slate,providerGames,[{...quote,moneyline_away_odds:null}],now),[]);
+  assert.deepEqual(fanaticsMoneylines(slate,[{...providerGames[0],postponed:true}],[quote],now),[]);
+  assert.deepEqual(fanaticsMoneylines(slate,providerGames,[quote,{...quote,moneyline_home_odds:-220}],now),[]);
+});
+
 test('one daily pick, full balance, and verified results control the rollover',()=>{
-  const [option]=ladderOptions(snapshot([matchup([book('Book',-260,220)])]),day,startCents,now);
+  const [option]=ladderOptions(snapshot([matchup([book(-260,220)])]),day,startCents,now);
   const saved=saveLadderPick([],option,now);
   const [pick]=saved;
   assert.equal(saveLadderPick(saved,option,now),null);
@@ -124,9 +158,9 @@ test('tracker uses one genuinely pregame graded main model pick per game',()=>{
 });
 
 const propLeg=(game,player,price=-800)=>({id:game,player,name:'Example '+player,market:'Points',line:9.5,milestone:10,
-  iso,price,probability:.92,checked:new Date(now).toISOString()});
+  iso,price,probability:.92,checked:new Date(now).toISOString(),provider:'Fanatics'});
 test('on-pace NBA alternates and cross-game parlays compete with moneylines',()=>{
-  const source=snapshot([matchup([book('Book',-295,272)])]);
+  const source=snapshot([matchup([book(-295,272)])]);
   const legs=[propLeg('1','10'),propLeg('2','20'),propLeg('2','22',-900)];
   const options=ladderOptions(source,day,startCents,now,defaultGoalCents,{date:day,legs});
   const parlay=options[0];
@@ -144,7 +178,7 @@ test('on-pace NBA alternates and cross-game parlays compete with moneylines',()=
 });
 
 test('the minimum price applies to moneylines, individual legs and entered combined odds',()=>{
-  const source=snapshot([matchup([book('Book',-3000,1100)],'1'),matchup([book('Book',-800,625)],'2')]);
+  const source=snapshot([matchup([book(-3000,1100)],'1'),matchup([book(-800,625)],'2')]);
   const legs=[propLeg('3','30',-3000),propLeg('4','40'),propLeg('5','50',-800)];
   const options=ladderOptions(source,day,startCents,now,defaultGoalCents,{date:day,legs});
   assert.ok(options.some(o=>o.id==='2'&&o.price===-800));
@@ -156,6 +190,7 @@ test('the minimum price applies to moneylines, individual legs and entered combi
 
 const propFinal=(leg,score,details={})=>({
   header:{id:leg.id,competitions:[{id:leg.id,status:{type:{name:'STATUS_FINAL',completed:true,...details}}}]},
+  plays:[{period:{number:3},scoringPlay:true,participants:[{athlete:{id:leg.player}}]}],
   boxscore:{players:[{statistics:[{labels:['PTS'],athletes:[{athlete:{id:leg.player},stats:[String(score)]}]}]}]}
 });
 test('parlay rollover uses confirmed odds, with correct loss, pending and void handling',()=>{
@@ -213,9 +248,9 @@ test('NFL props wait for posted inactives and reject small or uncertain comparab
 });
 
 test('tomorrow’s quotes cannot affect today’s ranking or enter a parlay',()=>{
-  const games=[matchup([book('Book',-200,175)],'10'),matchup([book('Book',-135,115)],'11')];
+  const games=[matchup([book(-200,175)],'10'),matchup([book(-135,115)],'11')];
   const tomorrow='2026-12-02T22:00:00Z';
-  const input=snapshot([...games,matchup([book('Book',-110,-110)],'12',tomorrow)]);
+  const input=snapshot([...games,matchup([book(-110,-110)],'12',tomorrow)]);
   const props={date:day,legs:[{...propLeg('12','90'),iso:tomorrow}]};
   assert.deepEqual(ladderOptions(input,day,startCents,now,defaultGoalCents,props),
     ladderOptions(snapshot(games),day,startCents,now));
@@ -224,7 +259,7 @@ test('tomorrow’s quotes cannot affect today’s ranking or enter a parlay',()=
 
 test('UFC options use fresh two-sided prices and the matched GOING FIGHTS bout',()=>{
   const fight={id:'123',status:'scheduled',fighters:[{id:'1',name:'One'},{id:'2',name:'Two'}],
-    market:{checked:new Date(now).toISOString(),provider:'DraftKings',moneyline:{1:-210,2:175}},
+    market:{checked:new Date(now).toISOString(),provider:'Fanatics',moneyline:{1:-210,2:175}},
     forecast:{prob:[.7,.3]},forecastAt:new Date(now-60000).toISOString()};
   const card={id:'111',date:day,start:iso,bouts:[fight]};
   const [pick]=ladderOptions({},day,startCents,now,defaultGoalCents,null,{cards:[card]});
@@ -232,5 +267,7 @@ test('UFC options use fresh two-sided prices and the matched GOING FIGHTS bout',
   assert.equal(pick.team,'One');
   assert.equal(pick.modelChance,.7);
   assert.equal(ladderFightGrade(pick,{cards:[{...card,bouts:[{...fight,status:'final',winner:'1'}]}]}),'won');
+  assert.deepEqual(ladderOptions({},day,startCents,now,defaultGoalCents,null,{cards:[{...card,bouts:[
+    {...fight,market:{...fight.market,provider:'DraftKings'}}]}]}),[]);
   assert.deepEqual(ladderOptions({},day,startCents,now,defaultGoalCents,null,{cards:[{...card,start:new Date(now).toISOString()}]}),[]);
 });
