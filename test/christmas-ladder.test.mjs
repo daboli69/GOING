@@ -331,3 +331,23 @@ test('eligible fallback alternates can be logged as singles, and parlays stay at
   assert.ok(saveLadderPick([],options.find(o=>o.book==='Kalshi'),now));
   assert.ok(!options.some(o=>o.legs.some(leg=>leg.id==='6')));
 });
+
+
+test('Today’s options gives qualifying player props a spot even when moneylines lead the combined ranking',()=>{
+  const moneylines=Array.from({length:11},(_,i)=>matchup([book(-400,390)],String(i+1)));
+  const inputs=snapshot(moneylines);
+  const leg=(player,provider,price)=>({...propLeg(id,player,price),provider,alternate:true,side:'Over',
+    probability:.69,form:{hits:14,n:20},calibration:{provider:'Kalshi',testWins:12,testN:15}});
+  const alternates={date:day,legs:[leg('10','DraftKings',-310),leg('20','Kalshi',-270),leg('30','DraftKings',-401)]};
+  const combined=ladderOptions(inputs,day,startCents,now,defaultGoalCents,alternates);
+  assert.ok(combined.slice(0,10).every(option=>!option.legs));
+  const html=ladderPage({inputs,alternates},now);
+  const propSection=html.split('>Player prop suggestions</h3>')[1].split('>Game lines</h3>')[0];
+  assert.match(propSection,/<small>DraftKings<\/small><strong>-310/);
+  assert.match(propSection,/<small>Kalshi exchange<\/small><strong>-270/);
+  assert.doesNotMatch(propSection,/-401/);
+  assert.equal((propSection.match(/>Save pick</g)||[]).length,2);
+  const expired=ladderPage({inputs,alternates},now+21*60000);
+  assert.match(expired,/No eligible player prop suggestions/);
+  assert.doesNotMatch(expired,/Kalshi exchange<\/small>/);
+});

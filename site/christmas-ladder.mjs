@@ -19,6 +19,7 @@ const target=()=>{
 };
 const money=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:cents%100===0?0:2}).format(cents/100);
 const odds=price=>(price>0?'+':'')+price;
+const bookLabel=book=>book==='Kalshi'?'Kalshi exchange':book;
 const paceOdds=multiple=>multiple?odds(multiple>=2?Math.ceil((multiple-1)*100):-Math.floor(100/(multiple-1))):'—';
 const legLabel=leg=>leg.name+' '+(leg.milestone!=null?leg.milestone+'+':(leg.side||'Over')+' '+leg.line)+' '+leg.market.toLowerCase();
 const gameTime=iso=>et({iso})+' ET';
@@ -130,7 +131,7 @@ function cards(options,state,tracker){
       <div class="christmas-option-title"><p class="tiny">${esc(ladderSports[o.sport].label)} · ${gameTime(o.iso)}</p>
         <h3>${esc(o.team)}${o.legs?'':' <span class="muted">ML</span>'}</h3>${details}</div>
       <div class="christmas-option-numbers"><div><small>${o.estimatedPrice?'Conservative estimate':'Est. win chance'}</small><strong>${pct(o.probability,1)}</strong></div>
-        <div><small>${o.estimatedPrice?'Est. combined odds':esc(o.book)}</small><strong>${esc(odds(o.price))}</strong></div>
+        <div><small>${o.estimatedPrice?'Est. combined odds':esc(bookLabel(o.book))}</small><strong>${esc(odds(o.price))}</strong></div>
         <div><small>${o.estimatedPrice?'Est. win returns':'Win returns'}</small><strong>${money(o.payout)}</strong></div></div>
       <p class="christmas-option-note tiny">${o.estimatedPrice?esc(o.book)+' legs · Confirm combined odds in your bet slip · ':
         o.legs?'':esc(note+sample)+' · '}${gameTime(o.checked)} snapshot</p>
@@ -139,6 +140,19 @@ function cards(options,state,tracker){
       <div class="christmas-option-actions"><span class="${o.onPace?'good':'muted'}">${pace}</span>${state.canSave?btn('Save pick','christmasPick',o.key,'primary'):''}</div>
     </article>`;
   }).join('')}</div>`;
+}
+
+function todaySuggestions(options,state,tracker,sport,type){
+  if(type)return options.length?cards(options.slice(0,10),state,tracker):'';
+  const playerProps=options.filter(o=>o.legs?.length===1);
+  const other=options.filter(o=>o.legs?.length!==1);
+  const limit=playerProps.length&&other.length?5:10;
+  const group=(title,items,empty='')=>'<div class="christmas-suggestions"><h3 class="section-label">'+title+'</h3>'+
+    (items.length?cards(items.slice(0,limit),state,tracker):empty)+'</div>';
+  const showPlayerProps=playerProps.length||state.canSave&&(!sport||sport==='nba'||sport==='nfl');
+  return (showPlayerProps?group('Player prop suggestions',playerProps,
+    '<p class="subtle">No eligible player prop suggestions for the upcoming games.</p>'):'')+
+    (other.length?group(other.some(o=>o.estimatedPrice)?'Game lines and parlays':'Game lines',other):'');
 }
 
 function fanaticsPropBoard(props){
@@ -181,7 +195,7 @@ export function ladderPage(data,now=Date.now()){
   const all=active&&!todayComplete?ladderOptions(data.inputs,day,balance,now,goal,data.alternates,data.fights):[];
   const options=all.filter(o=>(!sport||o.sport===sport)&&
     (!type||(type==='props'?o.legs?.length===1:type==='alts'?o.legs?.length===1&&o.sport==='nba'&&o.legs[0].alternate:
-      (o.estimatedPrice?'parlay':'single')===type))).slice(0,10);
+      (o.estimatedPrice?'parlay':'single')===type)));
   const showPropBoard=active&&(!sport||sport==='nba')&&(!type||type==='props');
   const showAlternates=showPropBoard||active&&(!sport||sport==='nba')&&type==='alts';
   const fanatics=data.inputs.nba?.fanatics;
@@ -226,7 +240,7 @@ export function ladderPage(data,now=Date.now()){
         btn('Refresh','christmasRefresh','')):''}</div>
     ${status?`<p class="christmas-status">${esc(status)}</p>`:''}
     ${staleNba?`<p class="subtle">NBA player prop quotes last checked at ${esc(gameTime(staleNba))}. Waiting for fresh prices.</p>`:''}
-    ${options.length?cards(options,state,data.tracker):''}
+    ${todaySuggestions(options,state,data.tracker,sport,type)}
     ${showAlternates?alternatePropBoard(alternateProps,type==='alts'):''}
     ${showPropBoard?fanaticsPropBoard(props):''}
     ${active?`<details class="subtle christmas-method"><summary>How picks qualify</summary>
