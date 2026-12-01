@@ -4,7 +4,7 @@ import {readJson,readSnapshot} from './pro-refresh.mjs';
 import {americanNumber} from './track-core.mjs';
 import {signed} from './math.mjs';
 import {christmasLadder} from './config.mjs';
-import {ladderPriceAllowed} from './christmas-ladder-alts.mjs';
+import {ladderPriceAllowed,ladderPropQuoteRecent} from './christmas-ladder-alts.mjs';
 import {nbaBookButtons} from './nba-sportsbooks.mjs';
 import {
   bandOf,defaultGoalCents,editLadderBalance,ladderEnd,ladderFightGrade,ladderGrade,ladderOptions,ladderPace,ladderSports,ladderStart,ladderStatus,
@@ -147,6 +147,11 @@ export function ladderPage(data,now=Date.now()){
   const pace=paceOdds(multiple);
   const progress=Math.min(100,balance/goal*100);
   const nflPropsUnavailable=active&&sport==='nfl'&&!(data.alternates?.legs||[]).some(leg=>leg.sport==='nfl');
+  const upcomingNba=state.canSave&&(!sport||sport==='nba')&&data.alternates?.date===day?
+    (data.alternates.legs||[]).filter(leg=>leg.sport==='nba'&&(!nbaBook||leg.provider===nbaBook)&&
+      Date.parse(leg.iso)>now&&dateKey(new Date(leg.iso))===day&&Date.parse(leg.checked)<=now):[];
+  const staleNba=upcomingNba.length&&!upcomingNba.some(leg=>ladderPropQuoteRecent(leg.checked,now,nbaBook))
+    ?upcomingNba.reduce((latest,leg)=>Date.parse(leg.checked)>Date.parse(latest)?leg.checked:latest,upcomingNba[0].checked):null;
   let status='';
   if(pending)status='Pick saved. The rollover balance is pending.';
   else if(balance>=goal)status='Target reached.';
@@ -179,7 +184,8 @@ export function ladderPage(data,now=Date.now()){
     ${active&&(!sport||sport==='nba')?nbaBookButtons('NBA sportsbook','christmasNbaBook',nbaBook):''}
     ${status?`<p class="christmas-status">${esc(status)}</p>`:''}
     ${nflPropsUnavailable?'<p class="subtle">NFL player props need posted inactives and a market that clears the tracker accuracy check.</p>':''}
-    ${active&&(!sport||sport==='nba')&&nbaBook&&!all.some(o=>o.sport==='nba'&&o.legs)?
+    ${staleNba?`<p class="subtle">NBA player prop quotes last checked at ${esc(gameTime(staleNba))}. Waiting for fresh prices.</p>`:
+      active&&(!sport||sport==='nba')&&nbaBook&&!all.some(o=>o.sport==='nba'&&o.legs)?
        '<p class="subtle">No qualifying NBA player props with current '+esc(nbaBook)+' quotes today.</p>':''}
     ${options.length?cards(options,state,data.tracker):''}
     ${active?`<details class="subtle christmas-method"><summary>How picks qualify</summary>

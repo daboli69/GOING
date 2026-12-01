@@ -7,6 +7,10 @@ import {nbaBookRecent,nbaBooks} from './nba-sportsbooks.mjs';
 const band=rate=>Math.min(9,Math.floor(rate*10));
 const bucket=(leg,formBand=band(leg.form.season.rate))=>[leg.stat,leg.side,leg.alternate?'alt':'main',formBand].join('|');
 const priceAge=45*60000;
+export const ladderPropQuoteRecent=(stamp,now,book='')=>{
+  const age=now-Date.parse(stamp);
+  return book?nbaBookRecent(stamp,now):age>=0&&age<=priceAge;
+};
 const priced=leg=>leg.price!=null&&impliedProb(leg.price)!=null;
 const availabilityMissing=leg=>leg.flags?.includes('Injury report unavailable');
 const footballMarkets=new Set(['Receiving','Rushing','Passing','Receptions','Rush Attempts','Pass Attempts','Completions']);
@@ -92,7 +96,7 @@ export function alternateOptions(source,day,now,nbaBook=''){
     if(!ladderPriceAllowed(leg.price)||!(checked<=now&&now-checked<=priceAge&&start>now)||dateKey(new Date(start))!==day)continue;
     const sport=leg.sport||'nba';
     const book=leg.provider||'DraftKings';
-    if(sport==='nba'&&nbaBook&&(book!==nbaBook||!nbaBookRecent(leg.checked,now)))continue;
+    if(sport==='nba'&&nbaBook&&(book!==nbaBook||!ladderPropQuoteRecent(leg.checked,now,nbaBook)))continue;
     options.push({key:'prop|'+sport+'|'+legKey(leg),sport,team:sport==='nba'?(leg.alternate===false?'NBA player prop':'NBA alternate prop'):'NFL player prop',
       book,legs:[leg],day,iso:leg.iso,checked:leg.checked,price:leg.price,probability:leg.probability});
     if(sport==='nba'&&leg.alternate!==false&&nbaBooks.includes(book)){

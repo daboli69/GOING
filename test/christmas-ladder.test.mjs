@@ -5,6 +5,7 @@ import {
   ladderStatus,ladderTracker,lastLadderPick,parseLadderAmount,saveLadderPick,startCents
 } from '../site/christmas-ladder-core.mjs';
 import {propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
+import {ladderPage} from '../site/christmas-ladder.mjs';
 
 const now=Date.parse('2026-12-01T18:00:00Z'), day='2026-12-01';
 const iso='2026-12-02T00:00:00Z', id='401910061';
@@ -17,6 +18,15 @@ const grade=(pick,name='STATUS_FINAL',completed=true,away='100',home='110')=>({
     {homeAway:'home',team:{id:pick.hId},score:home},
     {homeAway:'away',team:{id:pick.aId},score:away}
   ]}]}
+});
+
+test('the Ladder explains expired NBA quotes and keeps eligibility help collapsed',()=>{
+  const leg={sport:'nba',provider:'DraftKings',iso,price:-90};
+  const data=checked=>({inputs:{},alternates:{date:day,legs:[{...leg,checked:new Date(checked).toISOString()}]}});
+  const expired=ladderPage(data(now-46*60000),now);
+  assert.match(expired,/NBA player prop quotes last checked at .* Waiting for fresh prices/);
+  assert.match(expired,/<details class="subtle christmas-method"><summary>How picks qualify/);
+  assert.doesNotMatch(ladderPage(data(now-10*60000),now),/Waiting for fresh prices/);
 });
 
 test('pace adapts to skipped days and the Christmas Day winner must reach the target',()=>{
