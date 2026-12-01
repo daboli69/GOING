@@ -6,6 +6,7 @@ import {readDraftKingsMainLines,readDraftKingsMilestones} from '../site/nba-main
 import {nbaCoreProps} from '../site/nba-sportsbooks.mjs';
 import {compareNbaOffers,matchNbaGame,nbaAuditCriteria,nbaBdlReader,nbaPropPath,
   normalizeNbaBdlOffers,validatedNbaSnapshot} from './nba-balldontlie.mjs';
+import {gradeOpeningSnapshot} from './nba-balldontlie-replay.mjs';
 
 const mode=process.argv[2]||'capture';
 const out=process.argv[3]||'.cache/nba-book-audit';
@@ -176,4 +177,10 @@ if(mode==='publish'){
   const result=audit(captures,extra);
   await write('audit',result);
   await writeFile(join(out,'coverage.md'),report(result));
-}else throw new Error('Use capture, replay, or publish.');
+}else if(mode==='replay-opening'){
+  if(files.length!==1)throw new Error('Provide one archived opening-replay.json file.');
+  const saved=await readFileJson(files[0]), rows=gradeOpeningSnapshot(saved.snapshots);
+  if(JSON.stringify(rows)!==JSON.stringify(saved.rows))throw new Error('Opening replay differs from the saved result.');
+  console.log('Offline opening replay reproduced '+rows.length+' offer joins.');
+  await write('opening-grades',rows);
+}else throw new Error('Use capture, replay, replay-opening, or publish.');

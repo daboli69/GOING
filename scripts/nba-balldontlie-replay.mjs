@@ -45,8 +45,11 @@ export function openingResult(offer,player){
   if(!offer.opening||!(Date.parse(offer.updatedAt)<Date.parse(offer.tip)))return {status:'opening-not-pregame'};
   const actual=officialPropResult(offer,player);
   if(actual===null)return {status:'no-verified-outcome'};
+  if(offer.kind==='milestone'&&['double_double','triple_double'].includes(offer.market)&&
+    [.5,1].includes(offer.line)&&['yes','no'].includes(offer.side))
+    return {value:actual,status:(actual===1)===(offer.side==='yes')?'hit':'miss'};
   if(offer.kind==='milestone'&&['yes','no'].includes(offer.side)&&Number.isInteger(offer.line)&&offer.line>=1){
-    if(['double_double','triple_double'].includes(offer.market)&&offer.line!==1)return {status:'unknown-rules'};
+    if(['double_double','triple_double'].includes(offer.market))return {status:'unknown-rules'};
     return {value:actual,status:(actual>=offer.line)===(offer.side==='yes')?'hit':'miss'};
   }
   if(offer.kind==='over_under'&&['over','under'].includes(offer.side))
@@ -54,11 +57,24 @@ export function openingResult(offer,player){
   return {status:'unknown-rules'};
 }
 
+export function gradeOpeningSnapshot(snapshots){
+  return snapshots.flatMap(({offers,players})=>{
+    const officialPlayers=new Map(players), duplicates=new Map();
+    const identity=o=>[o.book,o.playerId,o.market,o.period,o.kind,o.line,o.side].join('|');
+    for(const offer of offers)duplicates.set(identity(offer),(duplicates.get(identity(offer))||0)+1);
+    return offers.map(offer=>{
+      const matched=officialPlayers.get(person(offer.team,offer.player));
+      const result=duplicates.get(identity(offer))>1?{status:'ambiguous-opening'}:openingResult(offer,matched);
+      return {...offer,...result,nbaPlayerId:matched?.personId??null};
+    });
+  });
+}
+
 // Uses final NBA records as outcomes. Player identity is based on the dated BDL game
 // box, so a player's current team never changes the historical join.
 export async function replayNbaOpening({dates,bdl,read=fetch,maxGames=6}){
   const lookup=await bdl('/nba/v1/games',{'dates[]':dates,per_page:100});
-  const summary=[], rows=[], spotChecks=[];
+  const summary=[], snapshots=[], spotChecks=[];
   let count=0;
   for(const date of dates){
     if(count>=maxGames)break;
@@ -87,7 +103,8 @@ export async function replayNbaOpening({dates,bdl,read=fetch,maxGames=6}){
         for(const t of [final.awayTeam,final.homeTeam])
           for(const p of list(t?.players)){
             const key=person(team(t.teamTricode),p.firstName+' '+p.familyName);
-            officialPlayers.set(key,officialPlayers.has(key)?null:p);
+            const statistics=Object.fromEntries(['minutes',...Object.values(fields)].map(k=>[k,p.statistics?.[k]]));
+            officialPlayers.set(key,officialPlayers.has(key)?null:{personId:p.personId,statistics});
           }
       if(box.length===1)for(const t of [box[0].visitor_team,box[0].home_team])
         for(const p of list(t?.players)){
@@ -103,17 +120,10 @@ export async function replayNbaOpening({dates,bdl,read=fetch,maxGames=6}){
           }
         }
       const {offers,rejected}=normalizeNbaBdlOffers(open.data,game,providerPlayers,open.observedAt,{opening:true});
-      const duplicates=new Map();
-      const identity=o=>[o.book,o.playerId,o.market,o.period,o.kind,o.line,o.side].join('|');
-      for(const offer of offers)duplicates.set(identity(offer),(duplicates.get(identity(offer))||0)+1);
-      for(const offer of offers){
-        const matched=officialPlayers.get(person(offer.team,offer.player));
-        const result=duplicates.get(identity(offer))>1?{status:'ambiguous-opening'}:openingResult(offer,matched);
-        rows.push({...offer,...result,nbaPlayerId:matched?.personId??null});
-      }
+      snapshots.push({game,offers,players:[...officialPlayers]});
       summary.push({date,nbaGameId:game.id,providerGameId:raw.id,official:official.status,opening:open.status,
         openingOffers:offers.length,rejected});
     }
   }
-  return {summary,spotChecks,rows};
+  return {summary,spotChecks,snapshots,rows:gradeOpeningSnapshot(snapshots)};
 }

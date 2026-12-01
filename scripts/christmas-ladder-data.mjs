@@ -9,22 +9,32 @@ import {parlayData} from '../site/nba.mjs';
 import {nflParlayData} from '../site/nfl.mjs';
 import {builderLegs,defaults as nbaDefaults,evaluate as evaluateNba} from '../site/nba-parlay-engine.mjs';
 import {defaults as nflDefaults,evaluate as evaluateNfl} from '../site/nfl-parlay-engine.mjs';
+import {approvedNbaPrices,joinNbaBookQuotes} from '../site/nba-sportsbooks.mjs';
 
 async function nbaProps(read,day,year,evidence,now){
-  const [archive,shots,games,main,alts,exchange,injuries]=await Promise.all([
+  const [archive,shots,games,main,alts,exchange,injuries,bookSnapshot]=await Promise.all([
     read(`nba-${year+1}.json`),read(`nba-shots-${year+1}.json`),read(`live/slate-nba-${day}.json`),
     read(`live/nba-main-lines-${day}.json`),read(`live/nba-dk-alternate-lines-${day}.json`),
-    read(`live/nba-alternate-lines-${day}.json`),read('live/injuries-nba.json')
+    read(`live/nba-alternate-lines-${day}.json`),read('live/injuries-nba.json'),read(`live/nba-sportsbooks-${day}.json`)
   ]);
-  if(!archive||!shots||!games?.length||!main?.length||!injuries)return [];
-  Object.assign(S,{route:routes.find(r=>r.id==='nba-parlays'),day,data:{...archive,shots},games,odds:main,injuries,f:{}});
-  const rows=parlayData().rows;
+  if(!archive||!shots||!games?.length||!injuries)return [];
+  Object.assign(S,{route:routes.find(r=>r.id==='nba-parlays'),day,data:{...archive,shots},games,injuries,f:{}});
   const cfg={...nbaDefaults,skipTickets:false};
-  const mainLegs=evaluateNba(rows,cfg,{now}).eligible;
-  const prices=[...(alts||[]),...(exchange||[])];
-  const alternateLegs=builderLegs(rows,prices.length?parlayData(prices).rows:[],cfg,{minPrice:christmasLadder.shortestPrice,maxPrice:-100,now}).eligible
-    .map(leg=>({...leg,alternate:true}));
-  return screenedLadderProps([...mainLegs,...alternateLegs],'nba',evidence,now);
+  const dk=approvedNbaPrices(bookSnapshot,'DraftKings',day,games,now);
+  const fanatics=approvedNbaPrices(bookSnapshot,'Fanatics',day,games,now);
+  const boards=[
+    {main:joinNbaBookQuotes(main||[],dk.main),alternates:[...joinNbaBookQuotes(alts||[],dk.alternates),...(exchange||[])]},
+    fanatics
+  ];
+  return boards.flatMap(board=>{
+    if(!board.main.length)return [];
+    S.odds=board.main;
+    const rows=parlayData().rows;
+    const mainLegs=evaluateNba(rows,cfg,{now}).eligible;
+    const alternateLegs=builderLegs(rows,parlayData(board.alternates).rows,cfg,
+      {minPrice:christmasLadder.shortestPrice,maxPrice:-100,now}).eligible.map(leg=>({...leg,alternate:true}));
+    return screenedLadderProps([...mainLegs,...alternateLegs],'nba',evidence,now);
+  });
 }
 
 async function nflProps(read,day,year,evidence,now){

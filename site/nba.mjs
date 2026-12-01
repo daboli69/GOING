@@ -15,6 +15,7 @@ import {roleBoard} from './nba-role-view.mjs';
 import {playerTracking} from './nba-tracking-stats.mjs';
 import {showRotations,verifyStarters} from './nba-rotation-view.mjs';
 import {evidenceBody,exactQuoteComparison,formatQuoteTime,legEvidenceButton} from './nba-evidence-view.mjs';
+import {nbaBookOptions,nbaBooks} from './nba-sportsbooks.mjs';
 
 const nbaKeys=propStats;
 const positions=['All','PG','SG','SF','PF','C','G','F'];
@@ -377,11 +378,11 @@ function propTable(){
   });
   const columns=ast?['Player','Line','Over','Under','AVG','AST/36','L5','Season','Targets','Types','Lineup','Read','Chances','Volume']:['Player',...(all?['Stat']:[]),'Line','Over','Under','AVG',...(!all?[a==='Threes'?'3PA':'MIN','Volume']:[]),'Last Game','L5','L10','Season','Home','Away','Opp Allows','Type','Matchup','O','U','Pace','Spread','Total','Evidence','Teammates on the report'];
   return navProps()+box(title,`<p class="lede">Research ${all?'points, threes, assists, and rebounds':a.toLowerCase()} with real game logs, recent hit rates, and opponent context.</p>`+
-    '','Click a player to open the game log. K marks a public Kalshi quote. DraftKings main lines fill markets without recent exchange quotes. Guard and forward sub-positions are inferred from box scores when the feed only lists G or F.')+
-    slate({date:true})+tools(select('Position','position',positions)+toggles(['With A Line','Every Player'],'pricing')+(!S.f.allGames?btn('All games','flip','allGames'):''))+
+    '','Click a player to open the game log. Guard and forward sub-positions are inferred from box scores when the feed only lists G or F.')+
+    slate({date:true})+tools(select('Sportsbook','nbaSportsbook',nbaBookOptions)+select('Position','position',positions)+toggles(['With A Line','Every Player'],'pricing')+(!S.f.allGames?btn('All games','flip','allGames'):''))+
     box('',tools(btn('Filters ▾','flip','filters','outline')+(all?Object.keys(nbaKeys).map(k=>btn(k,'marketFilter',k,S.f.markets?.includes(k)??true?'on':'')).join(''):''),'tight')+
       (expanded?tools(search()+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+tools(bounds)+savedScreens:''),'','slate')+
-    `<p class="tiny">${list.length} ${priced?'priced markets':'player and market rows'}${!S.odds.length?' · No player price feed connected. Season averages are available under Every Player.':''}</p>`+
+    `<p class="tiny">${list.length} ${priced?'priced markets':'player and market rows'}${!S.odds.length?' · '+(nbaBooks.includes(S.f.nbaSportsbook)?'No current verified '+esc(S.f.nbaSportsbook)+' quotes.':'No player price feed connected.')+' Season averages are available under Every Player.':''}</p>`+
     table(columns,rows,{cls:'wide',wrap:'box',sort:'nba-props',empty:priced?'No prices match these filters. Choose Every Player to see the public game logs.':'No players match these filters.',
       groups:ast?[group('',6),group('Hit Rate – Over Tonight’s Line',2),group('Reads',4),group('Tonight’s Game',2)]:[group('',all?7:8),group('Hit Rate – Over Tonight’s Line',5),group('Reads',5),group('Tonight’s Game',5)]});
 }

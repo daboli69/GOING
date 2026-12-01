@@ -2,6 +2,10 @@ export const nbaBooks=['DraftKings','Fanatics'];
 export const nbaVendor={draftkings:'DraftKings',fanatics:'Fanatics'};
 export const nbaVerifiedFeedAge=20*60000;
 export const nbaCoreProps={points:'Points',rebounds:'Rebounds',assists:'Assists',threes:'Threes'};
+export const nbaBookRecent=(stamp,now=Date.now())=>{
+  const age=now-Date.parse(stamp);
+  return age>=0&&age<=nbaVerifiedFeedAge;
+};
 
 // Keep name normalization deliberately narrow. The game and team are also required.
 export const nbaBookPlayer=name=>String(name||'').normalize('NFKD').replace(/\p{M}/gu,'')

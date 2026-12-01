@@ -2,6 +2,7 @@ import {legKey} from './parlay-core.mjs';
 import {impliedProb} from './track-core.mjs';
 import {christmasLadder} from './config.mjs';
 import {dateKey} from './ui.mjs';
+import {nbaBookRecent,nbaBooks} from './nba-sportsbooks.mjs';
 
 const band=rate=>Math.min(9,Math.floor(rate*10));
 const bucket=(leg,formBand=band(leg.form.season.rate))=>[leg.stat,leg.side,leg.alternate?'alt':'main',formBand].join('|');
@@ -82,19 +83,22 @@ export function screenedLadderProps(legs,sport,evidence,now){
   return results;
 }
 
-export function alternateOptions(source,day,now){
+export function alternateOptions(source,day,now,nbaBook=''){
   if(source?.date!==day||!Array.isArray(source.legs))return [];
   const byGame=new Map(), options=[];
-  const legKey=l=>[l.id,l.player,l.market,l.side||'Over',l.line,l.price,l.checked].join('/');
+  const legKey=l=>[l.id,l.player,l.market,l.side||'Over',l.line,l.price,l.checked,l.provider].join('/');
   for(const leg of source.legs){
     const checked=Date.parse(leg.checked),start=Date.parse(leg.iso);
     if(!ladderPriceAllowed(leg.price)||!(checked<=now&&now-checked<=priceAge&&start>now)||dateKey(new Date(start))!==day)continue;
     const sport=leg.sport||'nba';
+    const book=leg.provider||'DraftKings';
+    if(sport==='nba'&&nbaBook&&(book!==nbaBook||!nbaBookRecent(leg.checked,now)))continue;
     options.push({key:'prop|'+sport+'|'+legKey(leg),sport,team:sport==='nba'?(leg.alternate===false?'NBA player prop':'NBA alternate prop'):'NFL player prop',
-      book:leg.provider||'DraftKings',legs:[leg],day,iso:leg.iso,checked:leg.checked,price:leg.price,probability:leg.probability});
-    if(sport==='nba'&&leg.alternate!==false&&(leg.provider??'DraftKings')==='DraftKings'){
-      if(!byGame.has(leg.id))byGame.set(leg.id,[]);
-      byGame.get(leg.id).push(leg);
+      book,legs:[leg],day,iso:leg.iso,checked:leg.checked,price:leg.price,probability:leg.probability});
+    if(sport==='nba'&&leg.alternate!==false&&nbaBooks.includes(book)){
+      const key=book+'|'+leg.id;
+      if(!byGame.has(key))byGame.set(key,[]);
+      byGame.get(key).push({...leg,provider:book});
     }
   }
   // A weaker leg with a shorter payout can never improve either dimension of a cross-game pair.
@@ -108,14 +112,14 @@ export function alternateOptions(source,day,now){
       });
   });
   for(let i=0;i<games.length;i++)for(const one of games[i])for(const other of games.slice(i+1))for(const two of other){
-    if(one.player===two.player)continue;
+    if(one.provider!==two.provider||one.id===two.id||one.player===two.player)continue;
     const legs=[one,two].sort((a,b)=>Date.parse(a.iso)-Date.parse(b.iso));
     const decimal=1/(impliedProb(one.price)*impliedProb(two.price));
     const price=decimal>=2?Math.floor((decimal-1)*100):-Math.ceil(100/(decimal-1));
     // Fréchet bound from estimated marginals, without an independence multiplier.
     const probability=Math.max(0,one.probability+two.probability-1);
     options.push({key:['parlay',...legs.map(legKey)].join('|'),
-      sport:'nba',team:'NBA alternate parlay',book:'DraftKings',legs,day,iso:legs[0].iso,checked:one.checked<two.checked?one.checked:two.checked,
+      sport:'nba',team:'NBA alternate parlay',book:one.provider,legs,day,iso:legs[0].iso,checked:one.checked<two.checked?one.checked:two.checked,
       price,probability,estimatedPrice:true});
   }
   return options;

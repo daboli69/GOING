@@ -60,6 +60,12 @@ jobs:
         run: node scripts/inventory-nba-balldontlie.mjs "$RUNNER_TEMP/nba-book-inventory"
       - name: Summarize access
         run: cat "$RUNNER_TEMP/nba-book-inventory/endpoints.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Replay the saved opening offers offline
+        run: |
+          file="$RUNNER_TEMP/nba-book-inventory/opening-replay.json"
+          if [ -f "$file" ]; then
+            node scripts/audit-nba-balldontlie.mjs replay-opening "$RUNNER_TEMP/nba-opening-check" "$file" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: nba-book-inventory

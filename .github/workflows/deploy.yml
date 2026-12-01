@@ -177,6 +177,14 @@ jobs:
         continue-on-error: true
         run: node scripts/live.mjs
 
+      - name: Refresh admitted NBA sportsbook props
+        if: steps.live.outcome == 'success'
+        continue-on-error: true
+        env:
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
+        run: node scripts/audit-nba-balldontlie.mjs publish site/data/live
+
       - name: Save live snapshots
         if: steps.live.outcome == 'success'
         uses: actions/cache/save@v6

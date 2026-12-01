@@ -5,6 +5,7 @@ import {builderLegs,buildNbaTicket,defaults,evaluate,markets,nbaLegChance,weight
 import {createParlays,parlayPool,parlayPoolSummary,timeLabel} from './parlay-ui.mjs';
 import {nbaTicketsKey,resolveNbaTicketLeg} from './nba-parlay-results.mjs';
 import {discrepancyTable,legEvidenceButton,milestoneGrid} from './nba-evidence-view.mjs';
+import {nbaBookOptions,selectedNbaBook} from './nba-sportsbooks.mjs';
 export {toAmerican,fromAmerican} from './parlay-ui.mjs';
 
 const poolDisplay={
@@ -25,7 +26,8 @@ function builderPool(data,cfg,taken){
   return poolSection('builder',parlayPool(report,[],{
     ...poolDisplay,title:'Builder Legs',
     intro:'<p class="subtle">Alternate overs only. Uses the matchup filters above and requires '+
-      esc(Math.max(cfg.hit,70))+'% in both season and last-10 results at the alternate line. Kalshi prices are exchange quotes.</p>'+
+      esc(Math.max(cfg.hit,70))+'% in both season and last-10 results at the alternate line.'+
+      (S.f.nbaSportsbook?'':' Kalshi prices are exchange quotes.')+'</p>'+
       tools(Object.entries(builderRanges).map(([key,[min,max]])=>btn(min+' to '+max,'parlayBuilderRange',key,key===range?'on':'')).join(''))+
       '<details data-parlay-ticket="milestones"><summary>Milestone hit rates</summary>'+tools(select('Milestone stat','nbaMilestoneStat',markets))+
       milestoneGrid(data.rows.filter(row=>row.stat===(S.f.nbaMilestoneStat||'Points')),data.alternates??[])+
@@ -33,7 +35,7 @@ function builderPool(data,cfg,taken){
     emptyText:report.priced?'No alternate overs in this range pass the current matchup and form filters.':
       'No recent alternate over prices in this range match a current main line on this slate.',
     legText:leg=>leg.milestone?leg.milestone+'+ '+leg.stat:poolDisplay.legText(leg),
-    tag:leg=>'DK main '+leg.mainLine,
+    tag:leg=>selectedNbaBook(S.f.nbaSportsbook)+' main '+leg.mainLine,
     form:leg=>poolDisplay.form(leg)+' · Quoted '+timeLabel(leg.capturedAt),
     actions:leg=>{
       const play={sport:'nba',date:leg.date,game:leg.game,id:leg.player,team:leg.team,market:leg.stat,
@@ -54,7 +56,7 @@ function fullList(data,report,ticket){
   const controls=select('Evidence filter','nbaFullContext',contexts)+(isFull?'':select('Minimum decided games','nbaFullSample',[3,5,10,15])+
     btn('Show full main-line pool','parlayFullListReset','','outline'));
   return poolSection('main',parlayPool({...report,eligible:filtered},ticket,{...poolDisplay,title:'Full List · Main Lines',
-    intro:'<p class="subtle">DraftKings main lines</p>'+tools(controls),
+    intro:'<p class="subtle">'+selectedNbaBook(S.f.nbaSportsbook)+' main lines</p>'+tools(controls),
     form:leg=>{
       if(isFull)return poolDisplay.form(leg);
       const r=data.trendSample?.(leg,context);
@@ -66,7 +68,7 @@ function fullList(data,report,ticket){
 
 const nba=createParlays({
   settingsKey:'nba-parlay-settings',ticketsKey:nbaTicketsKey,liveDraft:true,prefill:false,resolveSavedLeg:resolveNbaTicketLeg,
-  engine:{defaults,weights,markets,evaluate},build:buildNbaTicket,rankByChance:true,legAction:legEvidenceButton,
+  engine:{defaults,weights,markets,evaluate},build:buildNbaTicket,rankByChance:true,estimatedPrice:true,legAction:legEvidenceButton,
   weightNames:{form:'Hit rates',matchup:'Matchup',line:'Line vs average',context:'Game context',mix:'Stat variety'},
   fields:[{key:'hit',label:'Min. hit rate %',min:0,max:100},{key:'sample',label:'Min. type sample',min:1,max:30,integer:true},
     {key:'spread',label:'Max. spread',min:0,max:14.5,step:.5},{key:'total',label:'Min. total',min:0,max:300,step:.5}],
@@ -74,9 +76,10 @@ const nba=createParlays({
   period:()=>S.day,periodLabel:()=>S.day,
   nav:()=>slate({navOnly:true,date:true}),
   intro:()=>tools(`<a class="pill" href="${href('up/parlay-tracker.html')}">Parlay Leg Tracker</a>`+
+    select('Sportsbook','nbaSportsbook',nbaBookOptions)+
     btn('Check for updates','nbaParlayCheck','')+
     btn('View Full List','parlayPoolJump','main','outline')+btn('View Builder Legs','parlayPoolJump','builder','outline'))+
-    '<p class="subtle">DraftKings main lines · Qualifying legs are ranked by estimated hit chance. Both includes an Over and an Under when they fit the same ticket.</p>'+
+    '<p class="subtle">'+selectedNbaBook(S.f.nbaSportsbook)+' main lines · Qualifying legs are ranked by estimated hit chance. Both includes an Over and an Under when they fit the same ticket.</p>'+
     (S.f.nbaPriceBoard?.source==='mirror'&&S.odds.length?'<p class="subtle">Main lines loaded from the separate NBA price feed.</p>':
       ['partial','unavailable'].includes(S.f.nbaPriceBoard?.source)&&S.odds.length?
         '<p class="subtle">Some DraftKings markets could not refresh. Recent verified main lines are shown where available.</p>':''),
@@ -87,6 +90,8 @@ const nba=createParlays({
   chanceNote:'Sample-adjusted season rates with lineup context',
   recent:{key:'last10',label:'L10'},
   noRows:()=>S.f.nbaPriceBoard?.source==='no-games'?'No upcoming NBA games on this slate.':
+    S.f.nbaSportsbook==='Fanatics'?'No current verified Fanatics main lines for this slate. We’ll check again automatically.':
+    S.f.nbaPriceBoard?.source==='book-unavailable'?'No recent DraftKings main lines for this slate. We’ll check again automatically.':
     S.f.nbaPriceBoard?.source==='unavailable'||S.f.nbaPriceBoard?.source==='partial'?
       'The DraftKings main-line feed is unavailable. We’ll retry automatically.':
     S.odds.length?'Available DraftKings main lines could not be matched to the player data.':

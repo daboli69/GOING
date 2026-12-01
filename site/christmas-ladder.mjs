@@ -5,6 +5,7 @@ import {americanNumber} from './track-core.mjs';
 import {signed} from './math.mjs';
 import {christmasLadder} from './config.mjs';
 import {ladderPriceAllowed} from './christmas-ladder-alts.mjs';
+import {nbaBookOptions} from './nba-sportsbooks.mjs';
 import {
   bandOf,defaultGoalCents,editLadderBalance,ladderEnd,ladderFightGrade,ladderGrade,ladderOptions,ladderPace,ladderSports,ladderStart,ladderStatus,
   ladderParlayGrade,lastLadderPick,parseLadderAmount,saveLadderPick
@@ -124,7 +125,7 @@ function cards(options,state,tracker){
       <div class="christmas-option-numbers"><div><small>${o.estimatedPrice?'Conservative estimate':'Est. win chance'}</small><strong>${pct(o.probability,1)}</strong></div>
         <div><small>${o.estimatedPrice?'Est. combined odds':esc(o.book)}</small><strong>${esc(odds(o.price))}</strong></div>
         <div><small>${o.estimatedPrice?'Est. win returns':'Win returns'}</small><strong>${money(o.payout)}</strong></div></div>
-      <p class="christmas-option-note tiny">${o.estimatedPrice?'DraftKings legs · Confirm combined odds in your bet slip · ':
+      <p class="christmas-option-note tiny">${o.estimatedPrice?esc(o.book)+' legs · Confirm combined odds in your bet slip · ':
         o.legs?'':esc(note+sample)+' · '+(o.books===1?'1 paired sportsbook':o.books+' paired sportsbooks')+' · '}${gameTime(o.checked)} snapshot</p>
       ${reasons.length?`<details data-christmas-matchup="${esc(o.key)}"><summary>Matchup evidence</summary>${reasons.map(leg=>
         `<p class="tiny"><strong>${esc(leg.name)}</strong> · ${esc(leg.reasons.join(' · '))}</p>`).join('')}</details>`:''}
@@ -140,7 +141,8 @@ export function ladderPage(data,now=Date.now()){
   const active=day>=ladderStart&&day<=ladderEnd&&balance>0&&balance<goal;
   const state={canSave:active&&!pending&&!todayComplete};
   const sport=S.f.christmasSport||'', type=S.f.christmasType||'';
-  const all=active&&!todayComplete?ladderOptions(data.inputs,day,balance,now,goal,data.alternates,data.fights):[];
+  const nbaBook=S.f.christmasNbaBook||'';
+  const all=active&&!todayComplete?ladderOptions(data.inputs,day,balance,now,goal,data.alternates,data.fights,nbaBook):[];
   const options=all.filter(o=>(!sport||o.sport===sport)&&(!type||(o.estimatedPrice?'parlay':'single')===type)).slice(0,10);
   const pace=paceOdds(multiple);
   const progress=Math.min(100,balance/goal*100);
@@ -172,10 +174,13 @@ export function ladderPage(data,now=Date.now()){
   <section class="christmas-slate">
     <div class="christmas-slate-head"><h2>${active?'Today’s options':'Ladder status'}</h2>
       ${active||pending?tools((active?select('Sport','christmasSport',[['','All sports'],...units.map(([key,v])=>[key,v.label])])+
+        (!sport||sport==='nba'?select('NBA sportsbook','christmasNbaBook',nbaBookOptions):'')+
         select('Bet type','christmasType',[['','All types'],['single','Singles'],['parlay','NBA parlays']]):'')+
         btn('Refresh','christmasRefresh','')):''}</div>
     ${status?`<p class="christmas-status">${esc(status)}</p>`:''}
     ${nflPropsUnavailable?'<p class="subtle">NFL player props need posted inactives and a market that clears the tracker accuracy check.</p>':''}
+    ${active&&(!sport||sport==='nba')&&nbaBook&&!all.some(o=>o.sport==='nba'&&o.legs)?
+       '<p class="subtle">No qualifying NBA player props with current '+esc(nbaBook)+' quotes today.</p>':''}
     ${options.length?cards(options,state,data.tracker):''}
     ${active?`<p class="subtle christmas-method">Recommendations use today’s slate and current prices. Singles and individual parlay legs must be ${christmasLadder.shortestPrice} or better. NBA props use GOING UP’s matchup and lineup checks. NFL props require GOING LONG’s matchup checks, posted inactives and validated tracker results.</p>`:''}
   </section>
@@ -192,12 +197,12 @@ export function ladderAction(act,key,data,now=Date.now(),confirmedOdds=null){
     return;
   }
   const rows=history(),{balance}=ladderStatus(rows),day=dateKey(new Date(now)),goal=target();
-  const option=ladderOptions(data.inputs,day,balance,now,goal,data.alternates,data.fights).find(o=>o.key===key);
+  const option=ladderOptions(data.inputs,day,balance,now,goal,data.alternates,data.fights,S.f.christmasNbaBook||'').find(o=>o.key===key);
   if(option?.estimatedPrice&&confirmedOdds===null){
     const {multiple}=ladderPace(day,balance,goal);
     dialog('Confirm parlay odds',`<form data-christmas-parlay-form>
       <p class="subtle">${option.legs.map(leg=>esc(legLabel(leg))).join(' · ')}. Estimated combined odds ${odds(option.price)}.</p>
-      <p class="subtle">Enter the actual combined price from DraftKings. Today’s equal-payout reference is ${paceOdds(multiple)}.</p>
+      <p class="subtle">Enter the combined price from ${esc(option.book)}. Today’s equal-payout reference is ${paceOdds(multiple)}.</p>
       <input name="key" type="hidden" value="${esc(key)}">
       <label class="field">Combined American odds <input name="price" placeholder="+125 or -350" required autofocus></label>
       <p><button class="pill primary" type="submit">Save parlay</button></p>
@@ -211,7 +216,8 @@ export function ladderAction(act,key,data,now=Date.now(),confirmedOdds=null){
   if(confirmedOdds!==null&&!ladderPriceAllowed(price)){
     toast('Combined odds must be '+christmasLadder.shortestPrice+' or better.');return false;
   }
-  const updated=saveLadderPick(rows,option&&{...option,price,estimatedPrice:false},now,goal);
+  const updated=saveLadderPick(rows,option&&{...option,price,estimatedPrice:false,
+    priceSource:confirmedOdds===null?'single-quote':'user-entered'},now,goal);
   if(updated)return save(updated);
   toast('This pick is no longer available. Check today’s updated options.');
   return false;

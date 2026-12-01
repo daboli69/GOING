@@ -5,7 +5,7 @@ const cache=new URL('../.cache/nba-finals/',import.meta.url);
 export function parseNbaFinal(summary,id){
   const box=nbaFinalBox(summary,id);
   if(!box||box.canceled)return box;
-  const {players}=box;
+  const {players,afterHalf}=box;
   const competitors=summary.header.competitions[0].competitors||[];
   const teams=new Map(competitors.map(t=>[String(t.team?.id),t.team?.abbreviation]));
   const score=summary.plays?.find(p=>p.scoringPlay===true&&Number(p.scoreValue)>0);
@@ -16,7 +16,7 @@ export function parseNbaFinal(summary,id){
     total===Number(score.scoreValue)?{athlete,team}:null;
   const a=competitors.find(t=>t.homeAway==='away')?.team?.abbreviation;
   const h=competitors.find(t=>t.homeAway==='home')?.team?.abbreviation;
-  return {players,first,a,h};
+  return {players,afterHalf,first,a,h};
 }
 
 export async function loadNbaFinals(ids,{refresh=false}={}){
@@ -26,13 +26,13 @@ export async function loadNbaFinals(ids,{refresh=false}={}){
   for(let i=0;i<games.length;i+=5)await Promise.all(games.slice(i,i+5).map(async id=>{
     const file=new URL(id+'.json',cache);
     const prior=refresh?null:await readFile(file,'utf8').then(JSON.parse).catch(()=>null);
-    if(prior?.players?.length&&prior.first){out.set(id,{...prior,players:new Map(prior.players)});return;}
+    if(prior?.players?.length&&prior.first){out.set(id,{...prior,players:new Map(prior.players),afterHalf:new Set(prior.afterHalf)});return;}
     try{
       const r=await fetch(nbaSummaryUrl+id,{signal:AbortSignal.timeout(6500)});
       const data=r.ok?parseNbaFinal(await r.json(),id):null;
       if(data){
         out.set(id,data);
-        if(data.first)await writeFile(file,JSON.stringify({...data,players:[...data.players]}));
+        if(data.first)await writeFile(file,JSON.stringify({...data,players:[...data.players],afterHalf:[...data.afterHalf]}));
       }
     }catch{}
   }));
