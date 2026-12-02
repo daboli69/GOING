@@ -22,23 +22,24 @@ test('the jackpot search honors the three-leg and +2000 minimums and rejects opp
   assert.equal(findNbaJackpot(favorite,{limit:1}).limited,true);
 });
 
-test('the bounded search yields the same best cross-game solution as exhaustive enumeration',()=>{
+test('the bounded search with a Fanatics quote yields the same best cross-game solution as exhaustive enumeration',()=>{
   const odds=[-50,21,993,17,42]; // Stable seeds for several slate shapes and quote mixes.
   for(const seed of odds){
     const pool=Array.from({length:10},(_,i)=>leg('x'+i,'g'+i%6,
-      .35+((i*137+Math.abs(seed))%100)/200,1.1+((i*59+Math.abs(seed))%200)/50));
+      .35+((i*137+Math.abs(seed))%100)/200,1.1+((i*59+Math.abs(seed))%200)/50,
+      {provider:i%4===0?'Fanatics':'DraftKings'}));
     const expected=[];
     for(let mask=1;mask<(1<<pool.length);mask++){
       const subset=pool.filter((_,i)=>mask&(1<<i));
-      if(subset.length<3||new Set(subset.map(x=>x.game)).size<subset.length)continue;
+      if(subset.length<3||new Set(subset.map(x=>x.game)).size<subset.length||!subset.some(x=>x.provider==='Fanatics'))continue;
       const price=subset.reduce((p,x)=>p*x.decimal,1), chance=subset.reduce((p,x)=>p*x.chance,1);
       if(price<21)continue;
       expected.push({chance,price,key:nbaJackpotTicketKey(subset)});
     }
     expected.sort((a,b)=>b.chance-a.chance||b.price-a.price);
-    const actual=findNbaJackpot(pool,{count:3}).tickets.map(t=>nbaJackpotTicketKey(t.legs));
+    const actual=findNbaJackpot(pool,{count:3,requiredBook:'Fanatics'}).tickets.map(t=>nbaJackpotTicketKey(t.legs));
     assert.deepEqual(actual,expected.slice(0,3).map(t=>t.key));
-    const more=findNbaJackpot(pool,{count:3,skip:new Set(actual)}).tickets.map(t=>nbaJackpotTicketKey(t.legs));
+    const more=findNbaJackpot(pool,{count:3,requiredBook:'Fanatics',skip:new Set(actual)}).tickets.map(t=>nbaJackpotTicketKey(t.legs));
     assert.deepEqual(more,expected.slice(3,6).map(t=>t.key));
   }
 });
@@ -166,7 +167,9 @@ test('the jackpot regenerates after blocking an exact leg or whole player and re
   });
   Object.assign(S,{day:date,route:{sport:'nba'},f:{}});
   const alternates=Array.from({length:8},(_,i)=>milestone(i+1));
-  const render=()=>nbaJackpotPage({rows:[],alternates,logs:{}},now);
+  const last=alternates.at(-1), fanatics={...last,quote:{...last.quote,provider:'Fanatics'}};
+  const render=()=>nbaJackpotPage({rows:[fanatics],alternates,logs:{}},now);
+  assert.match(nbaJackpotPage({rows:[],alternates,logs:{}},now),/No eligible Fanatics legs/);
   assert.match(render(),/7 legs/);
   assert.match(render(),/DraftKings alternates need Fanatics verification/);
   assert.match(render(),/Check this line at Fanatics/);
