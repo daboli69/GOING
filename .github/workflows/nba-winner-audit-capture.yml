@@ -1,0 +1,28 @@
+name: Capture NBA winner audit source records
+on:
+  push:
+    branches: [codex/nba-winner-audit-capture]
+    paths: ['.github/workflows/nba-winner-audit-capture.yml', 'scripts/capture-bdl-winner-audit.py']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Read BALLDONTLIE games and market records
+        env:
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+        run: python scripts/capture-bdl-winner-audit.py "$RUNNER_TEMP/bdl-winner-audit.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bdl-winner-audit
+          path: ${{ runner.temp }}/bdl-winner-audit.json
+          retention-days: 1
+          if-no-files-found: error
