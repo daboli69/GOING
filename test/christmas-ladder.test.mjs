@@ -392,3 +392,18 @@ test('eligible NFL builder legs can use exact Kalshi singles and carry the sourc
   assert.deepEqual(screenedLadderProps([{...q,context:{}}],'nfl',{},now,()=>.625),[]);
   assert.deepEqual(screenedLadderProps([{...q,side:'Under'}],'nfl',{},now,()=>.625),[]);
 });
+
+
+test('Restart Ladder is prominent in the green header and protects pending picks',()=>{
+  const html=ladderPage({inputs:{}},now);
+  const hero=html.split('</section>')[0];
+  assert.match(hero,/class="pill christmas-restart-button" data-act="christmasRestart"[^>]*>Restart Ladder<\/button>/);
+  const [option]=ladderOptions(snapshot([matchup([book(-260,220)])]),day,startCents,now);
+  const [pending]=saveLadderPick([],option,now);
+  assert.equal(restartLadder([pending],2500,100000,now),null);
+  const settled={...pending,result:'won'};
+  const restarted=restartLadder([settled],2500,100000,now);
+  assert.deepEqual(restarted[0],settled);
+  assert.deepEqual(ladderStatus(restarted),{balance:2500,pending:null});
+  assert.equal(lastLadderPick(restarted),undefined);
+});
