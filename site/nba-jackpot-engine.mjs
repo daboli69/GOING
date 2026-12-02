@@ -10,20 +10,20 @@ const screening={...defaults,spread:14.5,skipTickets:false,minOdds:1,maxOdds:Num
 const product=values=>values.reduce((value,p)=>value*p,1);
 const fanaticsMarkets=new Map(defaults.stats.map(stat=>[stat.toLowerCase(),stat]));
 const price=value=>Number.isSafeInteger(value)&&Math.abs(value)>=100?value:null;
-const recentFanatics=(stamp,now)=>{
+export const fanaticsQuoteRecent=(stamp,now)=>{
   const age=now-Date.parse(stamp);
   return age>=0&&age<=45*60000;
 };
 
 export function nbaJackpotQuotes(board,games,day,now=Date.now()){
-  if(board?.through!==day||!recentFanatics(board.checked,now)||!Array.isArray(board.props))return [];
+  if(board?.through!==day||!fanaticsQuoteRecent(board.checked,now)||!Array.isArray(board.props))return [];
   const upcoming=new Map(games.filter(g=>['FUT','PRE'].includes(g.status)&&Date.parse(g.iso)>now)
     .map(g=>[String(g.id),g]));
   return board.props.flatMap(q=>{
     if(q?.book!==fanatics) return [];
     const game=upcoming.get(String(q.game)), market=fanaticsMarkets.get(q.market);
     if(!q.player||!market||!game||Date.parse(q.iso)!==Date.parse(game.iso)||
-      !recentFanatics(q.checked,now)||!Number.isFinite(q.line)||q.line<.5)return [];
+      !fanaticsQuoteRecent(q.checked,now)||!Number.isFinite(q.line)||q.line<.5)return [];
     const base={game:String(game.id),a:game.a,h:game.h,player:q.player,team:q.team,market,date:day,provider:fanatics,capturedAt:q.checked};
     if(q.kind==='milestone'&&Number.isSafeInteger(q.line)&&price(q.prices?.Yes)!=null)
       return [{...base,over:q.prices.Yes,line:q.line-.5,milestone:q.line}];
@@ -36,7 +36,7 @@ export function nbaJackpotQuotes(board,games,day,now=Date.now()){
 const selection=({date,player,game,stat,quote})=>legKey({date,player:player.id,game:game.id,stat,side:'Over',line:quote.line});
 
 export function jackpotProps(rows,alternates,logs,now,referenceRows=[]){
-  const priced=rows.filter(row=>row.quote.provider===fanatics&&!row.uncertain&&recentFanatics(row.quote.capturedAt,now));
+  const priced=rows.filter(row=>row.quote.provider===fanatics&&!row.uncertain&&fanaticsQuoteRecent(row.quote.capturedAt,now));
   const fanaticsOvers=new Set(priced.filter(row=>price(row.quote.over)!=null).map(selection));
   const regular=evaluate(priced.filter(row=>row.quote.milestone==null&&row.quote.line%1===.5),screening,{now}).eligible;
   const milestones=[...priced,...alternates.filter(row=>row.quote.provider===draftKings&&!row.uncertain&&!fanaticsOvers.has(selection(row)))]
