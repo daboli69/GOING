@@ -158,7 +158,7 @@ export function editLadderBalance(history,balance,now=Date.now()){
 
 export function restartLadder(history,balance,goal,now=Date.now()){
   const day=dateKey(new Date(now)), state=ladderStatus(history);
-  if(day<ladderStart||day>ladderEnd||state.pending||state.balance!==0||lastLadderPick(history)?.result!=='lost'||
+  if(day<ladderStart||day>ladderEnd||state.pending||
     !Number.isSafeInteger(balance)||balance<1||!Number.isSafeInteger(goal)||goal<=balance)return null;
   return [...history,{kind:'restart',day,at:new Date(now).toISOString(),balance,goal}];
 }

@@ -249,7 +249,11 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .christmas-hero h1{font-size:clamp(34px,7vw,78px);letter-spacing:.01em;margin:0 0 8px}
 .christmas-date{color:var(--christmas);font-weight:700;margin:0 0 7px}
 .christmas-hero .lede{color:var(--christmas-quiet);font-size:clamp(16px,2.5vw,22px);margin:0}
-.christmas-edit-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.christmas-edit-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.pill.christmas-restart-button{background:#a0f0d0;border-color:#a0f0d0;color:#0a241b;font-size:15px;font-weight:750;min-height:44px;padding-inline:18px}
+.pill.christmas-restart-button:hover,.pill.christmas-restart-button:focus-visible{background:#c7ffe7;border-color:#c7ffe7;color:#0a241b}
+.pill.christmas-restart-button:focus-visible{outline:2px solid #f4fff9;outline-offset:3px}
+.christmas-restart-note{margin:8px 0 0;color:var(--christmas-quiet);font-size:13px}
 .christmas-target-button{background:transparent;border-color:#4b8b75;color:#f4fff9}
 .christmas-target-button:hover,.christmas-target-button:focus-visible{color:#fff;border-color:var(--christmas)}
 .christmas-target-button:focus-visible{outline-color:var(--christmas)}

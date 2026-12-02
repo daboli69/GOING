@@ -674,7 +674,7 @@ document.addEventListener('submit',e=>{
     if(M.christmasLadder.saveLadderRestart(balance.value,goal.value)){
       $('#dialog').close();
       render({keepPosition:true});
-      $('[data-act="christmasAmount"][data-v="balance"]')?.focus({preventScroll:true});
+      $('[data-act="christmasRestart"]')?.focus({preventScroll:true});
       toast('New Christmas Ladder run started.');
     }
     return;

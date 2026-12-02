@@ -63,9 +63,17 @@ export function saveLadderAmount(kind,value,now=Date.now()){
   catch{toast('This browser could not save the payout target.');return false;}
 }
 
-function showRestart(){
-  const rows=history(), state=ladderStatus(rows);
-  if(state.pending||state.balance!==0||lastLadderPick(rows)?.result!=='lost')return;
+function showRestart(now){
+  const rows=history(), {pending}=ladderStatus(rows), day=dateKey(new Date(now));
+  if(day<ladderStart||day>ladderEnd){
+    dialog('Restart Christmas Ladder','<p class="subtle">New runs are available December 1–25.</p>');
+    return;
+  }
+  if(pending){
+    dialog('Restart Christmas Ladder','<p class="subtle">Wait for your current pick to settle before starting a new run.'+
+      (Date.parse(pending.iso)>now?' You can also remove the pick from the rollover log before it starts.':'')+'</p>');
+    return;
+  }
   dialog('Restart Christmas Ladder',`<form data-christmas-restart-form>
     <p class="subtle">Begin a new run with your own starting balance and Christmas goal. Your earlier picks stay in the rollover log.</p>
     <label class="field">Starting balance in dollars
@@ -80,7 +88,7 @@ export function saveLadderRestart(balance,goal,now=Date.now()){
   const x=parseLadderAmount(balance), y=parseLadderAmount(goal);
   if(x==null||y==null||y<=x){toast('Enter a positive starting balance and a larger Christmas goal.');return false;}
   const rows=restartLadder(history(),x,y,now);
-  if(!rows){toast('A new run is available after a loss during the Christmas window.');return false;}
+  if(!rows){toast('A new run requires a settled Ladder during the Christmas window.');return false;}
   return save(rows);
 }
 
@@ -231,7 +239,7 @@ function mainLineReference(source,day,now){
 export function ladderPage(data,now=Date.now()){
   const day=dateKey(new Date(now)), rows=history(), {balance,pending}=ladderStatus(rows);
   const lastPick=lastLadderPick(rows), goal=target(rows), todayComplete=lastPick?.day===day&&!pending;
-  const canRestart=day>=ladderStart&&day<=ladderEnd&&balance===0&&!pending&&lastPick?.result==='lost';
+  const lostRun=day>=ladderStart&&day<=ladderEnd&&balance===0&&!pending&&lastPick?.result==='lost';
   const {days,multiple}=ladderPace(todayComplete?dateAdd(day,1):day,balance,goal);
   const active=day>=ladderStart&&day<=ladderEnd&&balance>0&&balance<goal;
   const state={canSave:active&&!pending&&!todayComplete};
@@ -256,7 +264,7 @@ export function ladderPage(data,now=Date.now()){
   let status='';
   if(pending)status='Pick saved. The rollover balance is pending.';
   else if(balance>=goal)status='Target reached.';
-  else if(canRestart)status='This run ended with a loss. You can start a new run with a new balance and goal.';
+  else if(lostRun)status='This run ended with a loss. Use Restart Ladder to set your new balance and goal.';
   else if(balance===0)status='The rollover balance is $0. Edit it to record funds for a future pick.';
   else if(day>ladderEnd)status='The Christmas window has closed.';
   else if(day<ladderStart)status='The ladder opens December 1.';
@@ -268,9 +276,10 @@ export function ladderPage(data,now=Date.now()){
   return `<section class="christmas-hero">
     <div class="christmas-intro"><p class="christmas-date">December 1–25, 2026 · Eastern time · Fanatics first for NBA</p><h1>Christmas Ladder</h1>
       <p class="lede">Roll your balance toward ${money(goal)}. One single or parlay per day.</p>
-      <div class="christmas-edit-controls">${canRestart?btn('Restart ladder','christmasRestart','','christmas-target-button'):
-        btn('Edit rollover balance','christmasAmount','balance','christmas-target-button')+
-        btn('Edit payout target','christmasAmount','target','christmas-target-button')}</div></div>
+      <div class="christmas-edit-controls">${btn('Restart Ladder','christmasRestart','','christmas-restart-button')}
+        ${lostRun?'':btn('Edit rollover balance','christmasAmount','balance','christmas-target-button')+
+        btn('Edit payout target','christmasAmount','target','christmas-target-button')}</div>
+      ${pending?'<p class="christmas-restart-note">Restart is available once your current pick settles.</p>':''}</div>
     <div class="christmas-board">
       <div><small>Rollover balance</small><strong>${money(balance)}</strong></div>
       <div><small>Days left</small><strong>${days}</strong></div>
@@ -301,7 +310,7 @@ export function ladderPage(data,now=Date.now()){
 
 export function ladderAction(act,key,data,now=Date.now(),confirmedOdds=null){
   if(act==='christmasAmount'){editAmount(key);return;}
-  if(act==='christmasRestart'){showRestart();return;}
+  if(act==='christmasRestart'){showRestart(now);return;}
   if(act==='christmasRemove'){
     const rows=history(),last=rows.at(-1);
     if(!last||last.kind==='balance'||last.result||!(Date.parse(last.iso)>now))return;
