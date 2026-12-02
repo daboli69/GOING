@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   defaultGoalCents,editLadderBalance,ladderFightGrade,ladderGrade,ladderOptions,ladderParlayGrade,ladderPace,
-  ladderStatus,ladderTracker,lastLadderPick,parseLadderAmount,restartLadder,saveLadderPick,startCents
+  ladderStatus,ladderTracker,lastLadderPick,parseLadderAmount,restartLadder,saveLadderPick,startCents,ladderPickId
 } from '../site/christmas-ladder-core.mjs';
 import {ladderBoardProps,ladderNbaAlternateQuotes,ladderNbaMainLegs,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
-import {ladderPage} from '../site/christmas-ladder.mjs';
+import {ladderAction,ladderPage,refreshLadderResult,saveLadderOdds,saveLadderResult} from '../site/christmas-ladder.mjs';
+import {current as S} from '../site/ui.mjs';
 import {fanaticsMoneylines,fanaticsPlayerProps} from '../scripts/capture-ladder-fanatics.mjs';
 
 const now=Date.parse('2026-12-01T18:00:00Z'), day='2026-12-01';
@@ -202,7 +203,8 @@ test('parlay rollover uses confirmed odds, with correct loss, pending and void h
   assert.deepEqual(ladderParlayGrade(pick,[null,lose],now),{result:'lost'});
   assert.deepEqual(ladderParlayGrade(pick,[win,second],now),{result:'won'});
   assert.deepEqual(ladderParlayGrade(pick,[win,voided],now),{result:'won',payout:5000});
-  assert.deepEqual(ladderParlayGrade({legs:[legs[0]],stake:startCents},[win],now),{result:'won'});
+  assert.deepEqual(ladderParlayGrade({legs:[legs[0]],stake:startCents},[win],now),
+    {result:'won',value:10,resultSource:'ESPN final'});
 });
 
 test('validated calibration needs pregame grades from separate games on multiple dates',()=>{
@@ -406,4 +408,88 @@ test('Restart Ladder is prominent in the green header and protects pending picks
   assert.deepEqual(restarted[0],settled);
   assert.deepEqual(ladderStatus(restarted),{balance:2500,pending:null});
   assert.equal(lastLadderPick(restarted),undefined);
+});
+
+function ladderStorage(t){
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage'), saved=new Map(), filters=S.f;
+  const key='suite:christmas-ladder-2026';
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:name=>saved.get(name),setItem:(name,value)=>saved.set(name,value)
+  }});
+  S.f={};
+  t.after(()=>{
+    S.f=filters;
+    if(previous)Object.defineProperty(globalThis,'localStorage',previous);
+    else delete globalThis.localStorage;
+  });
+  return ()=>JSON.parse(saved.get(key)||'[]');
+}
+
+test('the full pool includes standard and builder props and rolls the confirmed odds into the next rung',async t=>{
+  const history=ladderStorage(t);
+  const oldPrice=new Date(now-50*60000).toISOString();
+  const standard={...propLeg(id,'10'),name:'Example Guard',sport:'nba',provider:'DraftKings',alternate:false,side:'Over',
+    milestone:undefined,form:{hits:14,n:20},checked:oldPrice};
+  const builder={...standard,provider:'Kalshi',alternate:true,builder:true,line:6.5,price:-480};
+  const pool=[standard,builder,{...standard,id:'3',iso:'2026-12-03T00:00Z'},{...standard,id:'4',iso:new Date(now-1000).toISOString()}];
+  const data={inputs:{},alternates:{date:day,legs:[],pool}};
+  const list=ladderOptions({},day,startCents,now,defaultGoalCents,data.alternates);
+  assert.equal(list.length,2);
+  const selected=list.find(o=>o.book==='DraftKings');
+  assert.equal(saveLadderPick([],selected,now),null);
+  assert.match(ladderPage(data,now),/Full player prop pool/);
+  assert.match(ladderPage(data,now),/Last quoted/);
+  S.f.christmasType='alts';
+  assert.doesNotMatch(ladderPage(data,now),/>DraftKings<\/span>/);
+  S.f.christmasType='';
+  assert.equal(ladderAction('christmasPick',selected.key,data,now,'+125'),true);
+  let [pick]=history();
+  assert.equal(pick.legs[0].line,standard.line);
+  assert.equal(pick.quotedPrice,standard.price);
+  assert.equal(pick.payout,9000);
+  assert.equal(saveLadderOdds(ladderPickId(pick),'-200'),true);
+  [pick]=history();
+  assert.equal(pick.payout,6000);
+  assert.equal(await refreshLadderResult(Date.parse(iso)+3600000,async()=>propFinal(standard,14)),true);
+  assert.equal(history()[0].resultSource,'ESPN final');
+  assert.equal(ladderStatus(history()).balance,6000);
+  const nextDay='2026-12-02', tomorrow=Date.parse(nextDay+'T18:00Z');
+  const next=ladderOptions({},nextDay,6000,tomorrow,defaultGoalCents,{date:nextDay,pool:[
+    {...standard,iso:'2026-12-02T23:30Z',checked:new Date(tomorrow).toISOString()}
+  ]})[0];
+  assert.equal(saveLadderPick(history(),{...next,price:-300,priceSource:'user-entered'},tomorrow).at(-1).stake,6000);
+  assert.equal(saveLadderResult(ladderPickId(pick),'lost',Date.parse(iso)+3600000),true);
+  assert.equal(ladderStatus(history()).balance,0);
+  assert.match(ladderPage(data,now),/Manual/);
+  assert.equal(await refreshLadderResult(Date.parse(iso)+3600000,async()=>{throw new Error('manual result needs no auto-check');}),undefined);
+  assert.equal(saveLadderResult(ladderPickId(pick),'push',Date.parse(iso)+3600000),true);
+  assert.equal(ladderStatus(history()).balance,startCents);
+});
+
+test('an NFL Ladder leg can settle from its matching ESPN final when the tracker has no record',async t=>{
+  const history=ladderStorage(t);
+  const leg={...propLeg('2026_13_CHI_GB','rb10'),sport:'nfl',name:'Example Rusher',team:'GB',side:'Over',
+    line:28.5,milestone:undefined,market:'Rushing',provider:'Kalshi',form:{hits:9,n:12},
+    trackerKey:'exact-test-leg',fixture:{espn:'401234567',a:'CHI',h:'GB',date:day,time:'19:00'}};
+  const data={inputs:{},alternates:{date:day,legs:[],pool:[leg]}};
+  const [option]=ladderOptions({},day,startCents,now,defaultGoalCents,data.alternates);
+  assert.equal(ladderAction('christmasPick',option.key,data,now,'-250'),true);
+  const completed={id:leg.fixture.espn,status:{type:{name:'STATUS_FINAL',completed:true}},competitors:[
+    {homeAway:'away',team:{abbreviation:'CHI'},score:'10'},{homeAway:'home',team:{abbreviation:'GB'},score:'24'}
+  ]};
+  const summary={header:{competitions:[completed]},boxscore:{players:[
+    {team:{abbreviation:'GB'},statistics:[{name:'rushing',keys:['rushingAttempts','rushingYards'],totals:['14','65'],athletes:[
+      {athlete:{id:'espn10',displayName:leg.name},stats:['14','65']}
+    ]}]}
+  ]}};
+  const after=Date.parse(iso)+3600000;
+  assert.equal(await refreshLadderResult(after,async()=>({header:{competitions:[{...completed,id:'wrong'}]}}),async()=>null),false);
+  assert.equal(ladderStatus(history()).pending.legs[0].line,28.5);
+  assert.equal(await refreshLadderResult(after,async url=>{
+    assert.match(url,/football\/nfl\/summary\?event=401234567$/);
+    return summary;
+  },async()=>null),true);
+  assert.equal(history()[0].value,65);
+  assert.equal(history()[0].result,'won');
+  assert.equal(ladderStatus(history()).balance,5600);
 });

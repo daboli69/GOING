@@ -80,7 +80,7 @@ function render(options={}){
   const active=document.activeElement;
   const field=main.contains(active)?['field','parlay'].find(key=>active.dataset[key]):null;
   const focus=field?{selector:`[data-${field}="${CSS.escape(active.dataset[field])}"]`,
-    selection:['search','nflTargetInput'].includes(active.dataset.field)?[active.selectionStart,active.selectionEnd]:null,value:active.value}:null;
+    selection:['search','christmasSearch','nflTargetInput'].includes(active.dataset.field)?[active.selectionStart,active.selectionEnd]:null,value:active.value}:null;
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML=box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
@@ -437,6 +437,7 @@ function loadLineStats(){
   });
 }
 function updateField(k,v){
+  if(['christmasSearch','christmasSport','christmasType'].includes(k))S.f.christmasPoolLimit=24;
   if(k==='date'){
     if(v&&v!==S.day){S.day=v;S.f.nbaFollowToday=v===dateKey();S.f.gameFilter='All games';S.sort=null;load();}
     return;
@@ -584,6 +585,11 @@ document.addEventListener('click',e=>{
   if(act==='gtaMore'&&S.route.id==='gta-special'){S.f.gtaLimit=(S.f.gtaLimit||30)+30;render();return;}
   if(S.route.id==='christmas-ladder'&&act.startsWith('christmas')){
     if(act==='christmasRefresh'){S.f.christmasNext=0;void tickScores();return;}
+    if(act==='christmasPool'){
+      $('#christmas-prop-pool')?.scrollIntoView({block:'start'});
+      $('[data-field="christmasSearch"]')?.focus({preventScroll:true});
+      return;
+    }
     M.christmasLadder.ladderAction(act,v,S.christmasLadder);
     if(!$('#dialog').open)render({keepPosition:true});
     return;
@@ -666,12 +672,24 @@ document.addEventListener('click',e=>{
     render({keepPosition:act.startsWith('parlayTarget')||act==='parlayNflBuilderRange'});
 });
 document.addEventListener('submit',e=>{
-  if(S.route.id==='christmas-ladder'&&e.target.matches('[data-christmas-parlay-form]')){
+  if(S.route.id==='christmas-ladder'&&e.target.matches('[data-christmas-price-form]')){
     e.preventDefault();
     const {key,price}=e.target.elements;
-    if(M.christmasLadder.ladderAction('christmasPick',key.value,S.christmasLadder,Date.now(),price.value)){
+    const saved=e.target.dataset.christmasPriceForm==='saved'?M.christmasLadder.saveLadderOdds(key.value,price.value):
+      M.christmasLadder.ladderAction('christmasPick',key.value,S.christmasLadder,Date.now(),price.value);
+    if(saved){
       $('#dialog').close();
       render({keepPosition:true});
+    }
+    return;
+  }
+  if(S.route.id==='christmas-ladder'&&e.target.matches('[data-christmas-result-form]')){
+    e.preventDefault();
+    const {key,result}=e.target.elements;
+    if(M.christmasLadder.saveLadderResult(key.value,result.value)){
+      $('#dialog').close();
+      render({keepPosition:true});
+      toast('Ladder result and rollover balance updated.');
     }
     return;
   }
@@ -717,7 +735,7 @@ document.addEventListener('input',e=>{
   const t=e.target,k=t.dataset.field;
   if(k==='nflTargetInput'){S.f.nflTargetInput=t.value;return;}
   if(k==='notes'){keep('note:'+notesKey(),t.value);return;}
-  if(k==='search'){
+  if(k==='search'||k==='christmasSearch'){
     const state=S.f;
     clearTimeout(resizeTimer);
     resizeTimer=setTimeout(()=>{if(S.f===state)updateField(k,t.value);},125);

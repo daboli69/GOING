@@ -31,6 +31,7 @@ const priced=leg=>leg.price!=null&&impliedProb(leg.price)!=null;
 const availabilityMissing=leg=>leg.flags?.includes('Injury report unavailable');
 const footballMarkets=new Set(['Receiving','Rushing','Passing','Receptions','Rush Attempts','Pass Attempts','Completions']);
 export const ladderPriceAllowed=price=>Number.isSafeInteger(price)&&Math.abs(price)>=100&&price>=christmasLadder.shortestPrice;
+export const ladderSuggestionBook=book=>isLadderBook(book)||fallbackBooks.includes(book);
 
 export function ladderBoardProps(snapshot,day,now){
   if(snapshot?.through!==day||!ladderPropQuoteRecent(snapshot.checked,now)||!Array.isArray(snapshot.props))return [];
@@ -157,14 +158,47 @@ export function screenedLadderProps(legs,sport,evidence,now,estimate=null){
     const base=estimate?.(leg);
     const probability=calibration?Math.min(form.rate,calibration.probability):base;
     if(!(probability>0&&probability<=1))continue;
-    const context=leg.context||{};
-    results.push({sport,id:leg.game,iso:leg.tip,a:leg.a,h:leg.h,player:leg.player,name:leg.name,market:leg.stat,side:leg.side,
-      line:leg.line,milestone:leg.milestone,price:Number(leg.price),provider:leg.provider,checked:leg.capturedAt,
-      trackerKey:legKey(leg),alternate:!!leg.alternate,builder:leg.builder===true||sport==='nfl'&&leg.alternate,probability,form,calibration:calibration??null,referenceLine:leg.mainLine??leg.referenceLine,reasons:leg.reasons,
-      profile:sport==='nba'?{type:context.type,position:context.position,pace:context.pace,roleMinutes:context.roleMinutes,
-        roleAttempts:context.roleAttempts,assistRead:context.assistRead}:null});
+    results.push(ladderProp(leg,sport,probability,calibration??null));
   }
   return results;
+}
+
+function ladderProp(leg,sport,probability,calibration=null){
+  const context=leg.context||{};
+  return {sport,id:leg.game,iso:leg.tip,a:leg.a,h:leg.h,team:leg.team,player:leg.player,name:leg.name,market:leg.stat,side:leg.side,
+    line:leg.line,milestone:leg.milestone,price:americanNumber(leg.price),provider:leg.provider,checked:leg.capturedAt,
+    trackerKey:legKey(leg),alternate:!!leg.alternate,builder:leg.builder===true||sport==='nfl'&&leg.alternate,
+    probability,form:leg.form.season,calibration,referenceLine:leg.mainLine??leg.referenceLine,reasons:leg.reasons,
+    profile:sport==='nba'?{type:context.type,position:context.position,pace:context.pace,roleMinutes:context.roleMinutes,
+      roleAttempts:context.roleAttempts,assistRead:context.assistRead}:null};
+}
+
+export function ladderSuggestionProps(legs,sport,estimate,fixtures=new Map()){
+  return legs.flatMap(leg=>{
+    const probability=estimate(leg);
+    if(leg.cut||!leg.form?.season||!ladderSuggestionBook(leg.provider)||americanNumber(leg.price)==null||
+      !(probability>=0&&probability<=1))return [];
+    const fixture=fixtures.get(leg.game);
+    return [{...ladderProp(leg,sport,probability),...(fixture?{fixture}:{})}];
+  });
+}
+
+export function ladderSuggestionOptions(source,day,now){
+  if(source?.date!==day||!Array.isArray(source.pool))return [];
+  const options=new Map();
+  for(const leg of source.pool){
+    const start=Date.parse(leg.iso), checked=Date.parse(leg.checked);
+    if(!['nba','nfl'].includes(leg.sport)||!ladderSuggestionBook(leg.provider)||!['Over','Under'].includes(leg.side)||
+      !Number.isFinite(leg.line)||!leg.id||!leg.player||!leg.form||!Number.isSafeInteger(leg.price)||Math.abs(leg.price)<100||
+      !(leg.probability>=0&&leg.probability<=1)||!(checked<=now&&start>now&&checked<start)||dateKey(new Date(start))!==day)continue;
+    const book=isLadderBook(leg.provider)?ladderBook:leg.provider;
+    const key=['suggestion',leg.sport,leg.id,leg.player,leg.market,leg.side,leg.line,book].join('|');
+    if(options.has(key)&&Date.parse(options.get(key).checked)>=checked)continue;
+    const team=leg.sport.toUpperCase()+(leg.builder?' builder leg':leg.alternate?' alternate prop':' player prop');
+    options.set(key,{key,team,book,sport:leg.sport,day,iso:leg.iso,checked:leg.checked,
+      price:leg.price,probability:leg.probability,legs:[{...leg,provider:book}],confirmPrice:true});
+  }
+  return [...options.values()];
 }
 
 export function alternateOptions(source,day,now){
