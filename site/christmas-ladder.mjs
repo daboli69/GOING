@@ -18,13 +18,14 @@ const modeStorage=storage+'-mode';
 const ladderMode=()=>(S.f.christmasMode??local(modeStorage,'original'))==='alternate'?'alternate':'original';
 const ledgerKey=mode=>mode==='alternate'?storage+'-alternate':storage;
 const history=(mode=ladderMode())=>local(ledgerKey(mode),[]);
-const targetKey=rows=>{
+const targetKey=(rows,mode)=>{
+  if(mode==='alternate')return ledgerKey(mode)+'-target';
   const restart=lastLadderRestart(rows);
   return restart?targetStorage+':'+restart.at:targetStorage;
 };
-const target=(rows=history())=>{
-  const fallback=lastLadderRestart(rows)?.goal??defaultGoalCents;
-  const cents=local(targetKey(rows),fallback);
+const target=(rows=history(),mode=ladderMode())=>{
+  const fallback=mode==='alternate'?defaultGoalCents:lastLadderRestart(rows)?.goal??defaultGoalCents;
+  const cents=local(targetKey(rows,mode),fallback);
   return Number.isSafeInteger(cents)&&cents>0?cents:fallback;
 };
 const money=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:cents%100===0?0:2}).format(cents/100);
@@ -45,6 +46,7 @@ const save=(rows,mode=ladderMode())=>{
 
 function editAmount(kind){
   const editingBalance=kind==='balance';
+  if(editingBalance&&ladderMode()==='alternate')return;
   const {balance,pending}=ladderStatus(history());
   if(editingBalance&&pending){toast('Settle or remove the pending pick before editing the balance.');return;}
   dialog(editingBalance?'Rollover balance':'Christmas payout target',`<form data-christmas-amount-form="${kind}">
@@ -58,7 +60,8 @@ function editAmount(kind){
 }
 
 export function saveLadderAmount(kind,value,now=Date.now()){
-  if(ladderMode()==='alternate')return false;
+  const mode=ladderMode();
+  if(kind!=='target'&&(kind!=='balance'||mode==='alternate'))return false;
   const editingBalance=kind==='balance';
   const cents=parseLadderAmount(value,{allowZero:editingBalance});
   if(cents==null){toast('Enter a valid dollar amount with up to two decimal places.');return false;}
@@ -67,7 +70,7 @@ export function saveLadderAmount(kind,value,now=Date.now()){
     if(!updated){toast('Settle or remove the pending pick before editing the balance.');return false;}
     return updated===rows||save(updated);
   }
-  try{keep(targetKey(history()),cents);return true;}
+  try{keep(targetKey(history(mode),mode),cents);return true;}
   catch{toast('This browser could not save the payout target.');return false;}
 }
 
@@ -277,7 +280,7 @@ function suggestionPool(options,state,now,alternate=false){
 function alternatePage(data,now){
   const day=dateKey(new Date(now)), rows=history('alternate');
   const {balance,pending}=ladderStatus(rows,true), last=lastLadderPick(rows);
-  const goal=defaultGoalCents, complete=last?.day===day&&!pending;
+  const goal=target(rows,'alternate'), complete=last?.day===day&&!pending;
   const {days,rungs,multiple}=alternateLadderPace(complete?dateAdd(day,1):day,balance,goal);
   const active=day>=alternateStart&&now<alternateDeadline&&balance>0&&balance<goal;
   const state={canSave:active&&!pending&&!complete};
@@ -289,7 +292,8 @@ function alternatePage(data,now){
   const current=options.filter(o=>!o.referenceOnly);
   let status='';
   if(pending)status=now>=alternateDeadline?'Deadline passed. The saved pick can still be settled in the log.':'Pick saved. Your next rung opens after settlement and on a new day.';
-  else if(balance>=goal)status=Date.parse(last?.settledAt)<alternateDeadline?'Target reached by Christmas.':'Target balance recorded after the deadline.';
+  else if(balance>=goal)status=!last?'Your starting balance already meets this target.':
+    Date.parse(last.settledAt)<alternateDeadline?'Target reached by Christmas.':'Target balance recorded after the deadline.';
   else if(balance===0)status='This $20 run ended with a loss.';
   else if(now>=alternateDeadline)status='The Christmas deadline has passed.';
   else if(day<alternateStart)status='The Alternate Ladder opens December 2.';
@@ -301,6 +305,7 @@ function alternatePage(data,now){
     <div class="christmas-intro">${modeSwitch('alternate')}
       <p class="christmas-date">December 2–25, 2026 · Eastern time</p><h1>Alternate Christmas Ladder</h1>
       <p class="lede">One $20 run toward ${money(goal)}. Singles only, with the option to skip any day.</p>
+      <div class="christmas-edit-controls">${btn('Edit payout target','christmasAmount','target','christmas-target-button')}</div>
       <p class="christmas-restart-note">A loss ends this run. No deposits or restarts. Cash must settle by the end of December 25 Eastern time.</p>
     </div>
     <div class="christmas-board">
@@ -308,7 +313,7 @@ function alternatePage(data,now){
       <div><small>Planned wins left</small><strong>${rungs||'—'}</strong></div>
       <div><small>Reference odds</small><strong>${esc(paceOdds(multiple))}</strong></div>
       <progress max="100" value="${Math.min(100,balance/goal*100)}" aria-label="Progress toward ${esc(money(goal))}"></progress>
-      <p class="tiny">${days} day${days===1?'':'s'} in the plan. The reference adjusts as your balance and available days change.</p>
+      <p class="tiny">${days} day${days===1?'':'s'} in the plan. The reference adjusts to your target, balance, and days left.</p>
     </div>
   </section>
   <section class="christmas-slate">
@@ -321,7 +326,7 @@ function alternatePage(data,now){
     ${props.length?suggestionPool(props,state,now,true):''}
     <details class="subtle christmas-method"><summary>How the alternate plan works</summary>
       <p>The plan starts near even money and adjusts to the settled balance and days remaining. Ranking uses paired market prices where available, plus a modeled margin and a larger penalty for long odds. GOING prop estimates are shown for context.</p>
-      <p>The research benchmark for nine near-even wins was about 0.126%, or 1 in 793, under the modeled pricing. Actual chances depend on the quotes and outcomes. Enter confirmed cash odds, or the total cash returned on a win if using an eligible boost.</p>
+      <p>For the $20 to $10,000 example, nine near-even wins had a modeled chance of about 0.126%, or 1 in 793. Actual chances depend on your goal and available quotes. Enter confirmed cash odds, or the total cash returned on a win if using an eligible boost.</p>
     </details>
   </section>
   ${historyPanel(rows,now,true)}
@@ -461,7 +466,7 @@ export function ladderAction(act,key,data,now=Date.now(),confirmedOdds=null,cash
     try{keep(modeStorage,key);}catch{/* The current page still retains the choice. */}
     return;
   }
-  if(act==='christmasAmount'){if(!alternate)editAmount(key);return;}
+  if(act==='christmasAmount'){if(key==='target'||key==='balance'&&!alternate)editAmount(key);return;}
   if(act==='christmasRestart'){if(!alternate)showRestart(now);return;}
   if(act==='christmasMore'){S.f.christmasPoolLimit=(S.f.christmasPoolLimit||24)+24;return;}
   if(act==='christmasPrice'||act==='christmasResult'){
@@ -488,7 +493,7 @@ export function ladderAction(act,key,data,now=Date.now(),confirmedOdds=null,cash
     return;
   }
   if(act!=='christmasPick')return false;
-  const rows=history(),{balance}=ladderStatus(rows,alternate),day=dateKey(new Date(now)),goal=alternate?defaultGoalCents:target(rows);
+  const rows=history(),{balance}=ladderStatus(rows,alternate),day=dateKey(new Date(now)),goal=target(rows);
   const selection=S.f.christmasSelection;
   const option=confirmedOdds!==null&&selection?.key===key?selection:
     ladderOptions(data.inputs,day,balance,now,goal,data.alternates,data.fights,alternate).find(o=>o.key===key);

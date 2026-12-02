@@ -564,3 +564,23 @@ test('both Ladder histories survive switching and an alternate cash return settl
   assert.equal(ladderStatus(originalHistory()).balance,3200);
   assert.match(ladderPage(data,alternateDeadline),/Alternate Christmas Ladder/);
 });
+
+test('changing the Alternate Ladder goal recalculates pace and progress and preserves the original goal',t=>{
+  const history=ladderStorage(t);
+  const time=Date.parse('2026-12-02T18:00Z'), data={inputs:{}};
+  assert.equal(saveLadderAmount('target','7500',time),true);
+  ladderAction('christmasMode','alternate',data,time);
+  assert.match(ladderPage(data,time),/>Edit payout target<\/button>/);
+  assert.match(ladderPage(data,time),/Planned wins left<\/small><strong>9<\/strong>/);
+  assert.equal(saveLadderAmount('target','1000.00',time),true);
+  S.f={};
+  const changed=ladderPage(data,time);
+  assert.match(changed,/One \$20 run toward \$1,000/);
+  assert.match(changed,/Planned wins left<\/small><strong>6<\/strong>/);
+  assert.match(changed,/value="2" aria-label="Progress toward \$1,000"/);
+  assert.equal(saveLadderAmount('target','20',time),true);
+  assert.match(ladderPage(data,time),/Your starting balance already meets this target/);
+  ladderAction('christmasMode','original',data,time);
+  assert.match(ladderPage(data,time),/Roll your balance toward \$7,500/);
+  assert.deepEqual(history(),[]);
+});
