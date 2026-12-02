@@ -2,7 +2,7 @@ import {current as S,box,empty,esc,grid,metric,slate,tools,btn,local,keep,toast}
 import {american,pct} from './math.mjs';
 import {timeLabel} from './parlay-ui.mjs';
 import {legEvidenceButton} from './nba-evidence-view.mjs';
-import {findNbaJackpot,jackpotMinLegs,jackpotProps,nbaJackpotTicketKey} from './nba-jackpot-engine.mjs';
+import {fanaticsQuoteRecent,findNbaJackpot,jackpotMinLegs,jackpotProps,nbaJackpotTicketKey} from './nba-jackpot-engine.mjs';
 
 const oddsText=price=>Number(price)>0?'+'+Number(price):String(price);
 const label=leg=>leg.name+' '+leg.side+' '+leg.line+' '+leg.stat;
@@ -18,16 +18,18 @@ function saveBlocks(key,entries){
   try{keep(key,S.f[key]);}catch{toast('Blocks apply for this visit. Browser storage is unavailable.');}
 }
 function draft(){
-  if(S.f.nbaJackpotDraft?.date!==S.day)S.f.nbaJackpotDraft={date:S.day,skipped:new Set()};
+  if(S.f.nbaJackpotDraft?.date!==S.day)
+    S.f.nbaJackpotDraft={date:S.day,source:'Fanatics',skipped:{Fanatics:new Set(),DraftKings:new Set()}};
   return S.f.nbaJackpotDraft;
 }
 
 export function nbaJackpotAction(act,value){
   if(act==='nbaJackpotNext'){
-    for(const key of JSON.parse(value))draft().skipped.add(key);
+    const state=draft();
+    for(const key of JSON.parse(value))state.skipped[state.source].add(key);
     return true;
   }
-  if(act==='nbaJackpotTop'){draft().skipped.clear();return true;}
+  if(act==='nbaJackpotTop'){const state=draft();state.skipped[state.source].clear();return true;}
   const player=act==='nbaJackpotBlockPlayer'||act==='nbaJackpotUnblockPlayer';
   const key=player?playerBlocksKey:legBlocksKey();
   const entries=blocks(key);
@@ -37,7 +39,7 @@ export function nbaJackpotAction(act,value){
   else return false;
   saveBlocks(key,entries);
   if(act==='nbaJackpotClear')saveBlocks(playerBlocksKey,new Map());
-  draft().skipped.clear();
+  for(const skip of Object.values(draft().skipped))skip.clear();
   return true;
 }
 
@@ -75,35 +77,55 @@ function ticketCard(ticket){
         btn('Block player','nbaJackpotBlockPlayer',JSON.stringify([String(leg.player),leg.name]),'outline'))+'</li>').join('')+'</ol>';
 }
 
+function ticketSearch(pool,logs,skip,requiredBook){
+  const options={logs,count:3,requiredBook};
+  const result=findNbaJackpot(pool,{...options,skip});
+  if(!skip.size||result.tickets.length||result.limited)return result;
+  const first=findNbaJackpot(pool,options);
+  if(first.tickets.length){skip.clear();return {...first,cycled:true};}
+  return first;
+}
+
+function ticketResults({tickets,limited,cycled},skip,{reference=false}={}){
+  const [best,...alternatives]=tickets;
+  if(!best)return empty(limited?'The search reached its limit before finding a ticket.':
+    'No +2000 ticket with at least '+jackpotMinLegs+' player props was found with the current prices and blocks.');
+  const controls=tools(btn(reference?'Find more reference tickets':'Find more tickets',
+    'nbaJackpotNext',JSON.stringify(tickets.map(ticket=>nbaJackpotTicketKey(ticket.legs))),'outline')+
+    (skip.size?btn('Back to top tickets','nbaJackpotTop','','outline'):''));
+  const otherTickets=alternatives.map(ticket=>'<details class="details"><summary>'+esc(ticket.legs.length+' legs · '+
+    american(1/ticket.decimal)+' projected · '+pct(ticket.chance,1)+' estimated hit chance')+'</summary>'+ticketCard(ticket)+'</details>').join('');
+  const notice=cycled?'<p role="status" class="subtle">No further tickets met +2000. Showing the top tickets again.</p>':
+    limited?'<p role="status" class="subtle">Search limit reached. Showing the best results found.</p>':'';
+  return controls+notice+ticketCard(best)+(otherTickets?'<h3>Alternative tickets</h3>'+otherTickets:'');
+}
+
 export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now()){
   const legs=blocks(legBlocksKey()),players=blocks(playerBlocksKey),state=draft();
-  const props=jackpotProps(rows,alternates,logs,now,referenceRows).filter(leg=>!legs.has(leg.key)&&!players.has(String(leg.player)));
-  const options={logs,count:3,requiredBook:'Fanatics'};
-  let {tickets,limited}=findNbaJackpot(props,{...options,skip:state.skipped});
-  const cycled=state.skipped.size&&!tickets.length&&!limited;
-  if(cycled){state.skipped.clear();({tickets,limited}=findNbaJackpot(props,options));}
-  const builders=builderCount(props), plus=props.filter(isAlternate).length-builders;
-  const scope=props.length+' eligible player props · '+builders+' builder lines · '+plus+' plus-money alternates';
+  const candidates=jackpotProps(rows,alternates,logs,now,referenceRows);
+  const props=candidates.filter(leg=>!legs.has(leg.key)&&!players.has(String(leg.player)));
   const fanatics=props.filter(leg=>leg.provider==='Fanatics').length;
-  const summary='<p class="subtle">'+esc(scope+' · '+fanatics+' Fanatics quotes · '+(props.length-fanatics)+' DraftKings alternate references'+
-    (limited?' · Search limit reached. Showing the best results found.':''))+'</p>';
+  const dk=props.filter(leg=>leg.provider==='DraftKings');
+  const fanaticsResult=ticketSearch(props,logs,state.skipped.Fanatics,'Fanatics');
+  const showReferences=!fanaticsResult.tickets.length&&dk.length>=jackpotMinLegs;
+  state.source=showReferences?'DraftKings':'Fanatics';
+  const builders=builderCount(props), plus=props.filter(isAlternate).length-builders;
+  const summary='<p class="subtle">'+esc(props.length+' eligible player props · '+builders+' builder lines · '+plus+
+    ' plus-money alternates · '+fanatics+' Fanatics quotes · '+dk.length+' DraftKings alternate references')+'</p>';
   const header='<h1>Fanatics NBA Jackpot</h1>'+slate({navOnly:true,date:true})+
     tools(btn('Check for updates','nbaParlayCheck',''))+
     '<p class="subtle">GOING ranks parlays with '+jackpotMinLegs+' or more player props at +2000 or longer by estimated hit chance. '+
-    'Every ticket uses Fanatics quotes. DraftKings fills in missing alternates as references. '+
+    'Fanatics is the promo sportsbook. DraftKings fills in missing alternates as references. '+
     'Confirm each reference line, the +2000 minimum and promo eligibility in the Fanatics betslip.</p>';
   const explanation='<p class="subtle">Player legs use Suggested Parlays’ matchup, type, form and lineup checks, with a small adjustment when similar-minute games support it. '+
     'Plus-money milestones use hit rates at the quoted line, with small samples pulled toward the price-implied chance. '+
     'Same-game player combinations use prior shared games to estimate how often the lines hit together.</p>';
-  const controls=tools((tickets.length?btn('Find more tickets','nbaJackpotNext',JSON.stringify(tickets.map(ticket=>nbaJackpotTicketKey(ticket.legs))),'outline'):'')+
-    (state.skipped.size?btn('Back to top tickets','nbaJackpotTop','','outline'):''));
-  const [best,...alternatives]=tickets;
-  const otherTickets=alternatives.map(ticket=>'<details class="details"><summary>'+esc(ticket.legs.length+' legs · '+
-    american(1/ticket.decimal)+' projected · '+pct(ticket.chance,1)+' estimated hit chance')+'</summary>'+ticketCard(ticket)+'</details>').join('');
-  const notice=cycled?'<p role="status" class="subtle">No further tickets met +2000. Showing the top tickets again.</p>':'';
-  const unavailable=fanatics?'No +2000 ticket with at least '+jackpotMinLegs+' player props was found with the current prices and blocks.':
-    'No eligible Fanatics legs are available for this slate. Check for updates or review your blocks.';
-  return header+blockControls(legs,players)+box('Best estimated +2000 parlay',summary+controls+notice+(best?ticketCard(best):
-    empty(unavailable))+explanation)+
-    (otherTickets?box('Alternative tickets',otherTickets):'');
+  const unavailable=candidates.some(leg=>leg.provider==='Fanatics')?'Your blocks excluded every eligible Fanatics leg.':
+    rows.some(row=>fanaticsQuoteRecent(row.quote.capturedAt,now))?'No current Fanatics props passed the Jackpot filters.':
+      'No current Fanatics prop quotes match this slate. Quotes expire after 45 minutes.';
+  const main=fanatics?ticketResults(fanaticsResult,state.skipped.Fanatics):empty(unavailable);
+  const reference=showReferences?box('DraftKings alternate reference tickets',
+    '<p class="subtle">These estimates use DraftKings prices only. Verify each exact alternate, the combined odds and promo eligibility in Fanatics.</p>'+
+    ticketResults(ticketSearch(dk,logs,state.skipped.DraftKings),state.skipped.DraftKings,{reference:true})):'';
+  return header+blockControls(legs,players)+box('Best estimated +2000 parlay',summary+main+explanation)+reference;
 }

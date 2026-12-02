@@ -169,7 +169,7 @@ test('the jackpot regenerates after blocking an exact leg or whole player and re
   const alternates=Array.from({length:8},(_,i)=>milestone(i+1));
   const last=alternates.at(-1), fanatics={...last,quote:{...last.quote,provider:'Fanatics'}};
   const render=()=>nbaJackpotPage({rows:[fanatics],alternates,logs:{}},now);
-  assert.match(nbaJackpotPage({rows:[],alternates,logs:{}},now),/No eligible Fanatics legs/);
+  assert.match(nbaJackpotPage({rows:[],alternates,logs:{}},now),/No current Fanatics prop quotes/);
   assert.match(render(),/7 legs/);
   assert.match(render(),/DraftKings alternates need Fanatics verification/);
   assert.match(render(),/Check this line at Fanatics/);
@@ -189,6 +189,43 @@ test('the jackpot regenerates after blocking an exact leg or whole player and re
   assert.doesNotMatch(shown(render()),/Player 2 Over/);
   nbaJackpotAction('nbaJackpotClear','');
   assert.doesNotMatch(render(),/Clear all blocks/);
+  nbaJackpotAction('nbaJackpotBlockPlayer','["8","Player 8"]');
+  const [main,fallback]=render().split('DraftKings alternate reference tickets');
+  assert.match(main,/Your blocks excluded every eligible Fanatics leg/);
+  assert.match(fallback,/7 legs/);
+  assert.doesNotMatch(fallback,/Player 8 Over/);
+});
+
+test('expired Fanatics prices keep fresh DraftKings estimates visible in a separate, reversible fallback',t=>{
+  const previous={day:S.day,route:S.route,f:S.f};
+  Object.assign(S,{day:date,route:{sport:'nba'},f:{['nba-jackpot-legs:'+date]:[],'nba-jackpot-players':[]}});
+  t.after(()=>Object.assign(S,previous));
+  const alternates=Array.from({length:9},(_,i)=>milestone(i+1));
+  const anchor=alternates[0], fanatics={...anchor,quote:{...anchor.quote,provider:'Fanatics'}};
+  const render=(at,row=fanatics)=>nbaJackpotPage({rows:[row],alternates,logs:{}},at);
+  const cutoff=Date.parse(fanatics.quote.capturedAt)+45*60000;
+  assert.match(render(cutoff),/\-170 Fanatics/);
+  assert.doesNotMatch(render(cutoff),/DraftKings alternate reference tickets/);
+
+  const expiredAt=cutoff+1;
+  const [main,fallback]=render(expiredAt).split('DraftKings alternate reference tickets');
+  assert.match(main,/No current Fanatics prop quotes/);
+  assert.doesNotMatch(main,/Estimated combined odds/i);
+  assert.match(fallback,/These estimates use DraftKings prices only/);
+  assert.match(fallback,/7 legs/);
+  const skip=findNbaJackpot(jackpotProps([],alternates,{},expiredAt),{count:3}).tickets
+    .map(ticket=>nbaJackpotTicketKey(ticket.legs));
+  nbaJackpotAction('nbaJackpotNext',JSON.stringify(skip));
+  const next=render(expiredAt);
+  assert.match(next,/Back to top tickets/);
+  const firstLegList=html=>html.match(/<ol class="parlay-pool">.*?<\/ol>/)?.[0];
+  assert.notEqual(firstLegList(next),firstLegList(fallback));
+
+  const updated={...fanatics,quote:{...fanatics.quote,capturedAt:new Date(expiredAt).toISOString()}};
+  assert.match(render(expiredAt,updated),/\-170 Fanatics/);
+  assert.doesNotMatch(render(expiredAt,updated),/DraftKings alternate reference tickets/);
+  assert.doesNotMatch(render(expiredAt,updated),/Back to top tickets/);
+  assert.doesNotMatch(render(Date.parse(anchor.quote.capturedAt)+120*60000+1),/Find more reference tickets/);
 });
 
 test('game lines cannot qualify a ticket or outrank a qualifying player-prop ticket',()=>{
