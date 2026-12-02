@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   defaultGoalCents,editLadderBalance,ladderFightGrade,ladderGrade,ladderOptions,ladderParlayGrade,ladderPace,
-  ladderStatus,ladderTracker,lastLadderPick,parseLadderAmount,saveLadderPick,startCents
+  ladderStatus,ladderTracker,lastLadderPick,parseLadderAmount,restartLadder,saveLadderPick,startCents
 } from '../site/christmas-ladder-core.mjs';
-import {ladderBoardProps,ladderNbaAlternateQuotes,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
+import {ladderBoardProps,ladderNbaAlternateQuotes,ladderNbaMainLegs,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
 import {ladderPage} from '../site/christmas-ladder.mjs';
 import {fanaticsMoneylines,fanaticsPlayerProps} from '../scripts/capture-ladder-fanatics.mjs';
 
@@ -350,4 +350,45 @@ test('Today’s options gives qualifying player props a spot even when moneyline
   const expired=ladderPage({inputs,alternates},now+21*60000);
   assert.match(expired,/No eligible player prop suggestions/);
   assert.doesNotMatch(expired,/Kalshi exchange<\/small>/);
+});
+
+
+test('restarting after a loss keeps the ledger and makes a new rung available the same day',()=>{
+  const [option]=ladderOptions(snapshot([matchup([book(-260,220)])]),day,startCents,now);
+  const [pending]=saveLadderPick([],option,now);
+  assert.equal(restartLadder([pending],2000,50000,now),null);
+  const loss={...pending,result:'lost'};
+  assert.equal(restartLadder([loss],2000,2000,now),null);
+  const restarted=restartLadder([loss],2000,50000,now);
+  assert.deepEqual(restarted[0],loss);
+  assert.equal(restarted[1].goal,50000);
+  assert.deepEqual(ladderStatus(restarted),{balance:2000,pending:null});
+  assert.equal(lastLadderPick(restarted),undefined);
+  assert.equal(saveLadderPick(restarted,option,now,50000).at(-1).stake,2000);
+});
+
+test('NBA standard suggestions keep the main threshold and side when matched to Fanatics',()=>{
+  const checked=new Date(now).toISOString();
+  const leg={game:id,name:'Example M. Player',stat:'Points',line:10.5,side:'Over',provider:'DraftKings',price:-120};
+  const q={game:id,player:'Example M Player',iso,checked,book:'Fanatics',market:'points',line:10.5,
+    kind:'over_under',prices:{Over:-150,Under:130}};
+  const quotes={checked,through:day,props:[q]};
+  assert.deepEqual(ladderNbaMainLegs([leg],quotes,day,now),[{...leg,provider:'Fanatics',price:-150,capturedAt:checked}]);
+  assert.deepEqual(ladderNbaMainLegs([{...leg,line:11.5}],quotes,day,now),[]);
+  assert.deepEqual(ladderNbaMainLegs([leg],{...quotes,props:[{...q,prices:{Under:130}}]},day,now),[]);
+});
+
+test('eligible NFL builder legs can use exact Kalshi singles and carry the source estimate',()=>{
+  const q={game:'2026_12_CHI_GB',tip:iso,stat:'Rushing',side:'Over',price:'-300',provider:'Kalshi',line:44.5,
+    alternate:true,referenceLine:50.5,name:'Example RB',player:'rb1',capturedAt:new Date(now).toISOString(),
+    form:{season:{n:8,hits:7,rate:.875},last8:{n:8,rate:.875}},context:{inactivesPosted:true}};
+  const [leg]=screenedLadderProps([q],'nfl',{},now,()=>.625);
+  assert.equal(leg.builder,true);
+  assert.equal(leg.calibration,null);
+  const [option]=ladderOptions({},day,startCents,now,defaultGoalCents,{date:day,legs:[leg]});
+  assert.equal(option.book,'Kalshi');
+  assert.equal(option.probability,.625);
+  assert.ok(saveLadderPick([],option,now));
+  assert.deepEqual(screenedLadderProps([{...q,context:{}}],'nfl',{},now,()=>.625),[]);
+  assert.deepEqual(screenedLadderProps([{...q,side:'Under'}],'nfl',{},now,()=>.625),[]);
 });

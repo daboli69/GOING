@@ -12,9 +12,11 @@ export const isLadderBook=name=>typeof name==='string'&&/^fanatics(?: sportsbook
 export const ladderBookAllowed=(sport,name)=>sport==='nba'?isLadderBook(name):
   typeof name==='string'&&!!name.trim()&&!/kalshi|polymarket|exchange/i.test(name);
 const fallbackBooks=['DraftKings','Kalshi'];
+const nameKey=player=>player.normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
 const alternateMarkets=new Map(['Points','Rebounds','Assists','Threes'].map(name=>[name.toLowerCase(),name]));
 const nbaAltBook=leg=>leg.alternate===true&&leg.side==='Over'&&fallbackBooks.includes(leg.provider);
-export const ladderLegBookAllowed=(sport,leg)=>ladderBookAllowed(sport,leg.provider)||sport==='nba'&&nbaAltBook(leg);
+export const ladderLegBookAllowed=(sport,leg)=>ladderBookAllowed(sport,leg.provider)||
+  sport==='nba'&&nbaAltBook(leg)||sport==='nfl'&&leg.provider==='Kalshi'&&(!leg.alternate||leg.side==='Over');
 export const ladderOptionBookAllowed=option=>option.legs?.length?
   (option.legs.length===1||option.book!=='Kalshi')&&option.legs.every(leg=>
     leg.provider===option.book&&ladderLegBookAllowed(option.sport,leg)):
@@ -46,7 +48,7 @@ export function ladderBoardProps(snapshot,day,now){
 export function ladderNbaAlternateQuotes(fanatics,games,sources,day,now){
   const upcoming=games.filter(g=>['FUT','PRE'].includes(g.status)&&Date.parse(g.iso)>now&&dateKey(new Date(g.iso))===day);
   const code=value=>teamCode('nba',value);
-  const key=(game,player,market,line)=>[game,player.normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase(),market,line].join('|');
+  const key=(game,player,market,line)=>[game,nameKey(player),market,line].join('|');
   const offers=new Map(), offeredByFanatics=new Set();
   const exactGames=new Map(upcoming.map(g=>[g.id,g]));
   const save=(game,q,market,line,over,provider,milestone)=>{
@@ -79,6 +81,21 @@ export function ladderNbaAlternateQuotes(fanatics,games,sources,day,now){
     a.player.localeCompare(b.player)||a.market.localeCompare(b.market)||a.line-b.line||a.provider.localeCompare(b.provider));
 }
 
+export function ladderNbaMainLegs(legs,fanatics,day,now){
+  const key=(game,player,market,line,side)=>[game,nameKey(player),market,line,side].join('|');
+  const quotes=new Map();
+  for(const q of ladderBoardProps(fanatics,day,now)){
+    const stat=alternateMarkets.get(q.market);
+    if(q.kind!=='over_under'||!stat||!ladderPropQuoteRecent(q.checked,now))continue;
+    for(const [side,price] of Object.entries(q.prices))
+      quotes.set(key(q.game,q.player,stat,q.line,side),{price,provider:ladderBook,capturedAt:q.checked});
+  }
+  return legs.flatMap(l=>{
+    const match=quotes.get(key(l.game,l.name,l.stat,l.line,l.side));
+    return match?[{...l,...match}]:[];
+  });
+}
+
 export function ladderScreen(leg,sport){
   const form=leg.form?.season;
   if(!form||leg.cut||!priced(leg)||availabilityMissing(leg)||!['Over','Under'].includes(leg.side))return false;
@@ -87,7 +104,7 @@ export function ladderScreen(leg,sport){
     return move&&form.n>=10&&form.rate>=.7&&leg.form.last5?.hits>=4&&
       !leg.flags?.some(flag=>/questionable|doubtful|day.to.day|^dtd$|^gtd$/i.test(flag));
   }
-  return !leg.alternate&&footballMarkets.has(leg.stat)&&leg.line%1===.5&&leg.context?.inactivesPosted===true&&
+  return (!leg.alternate||leg.side==='Over'&&leg.form.last8?.rate>=.7&&form.rate>=.7)&&footballMarkets.has(leg.stat)&&leg.line%1===.5&&leg.context?.inactivesPosted===true&&
     !leg.context.status&&!leg.context.quarterback?.uncertain&&form.n>=8&&form.rate>=.65&&
     leg.form.last8?.n>=6&&!leg.flags?.includes('Limited comparable-role history');
 }
@@ -127,7 +144,7 @@ export function propEvidence(rows,sport){
   return result;
 }
 
-export function screenedLadderProps(legs,sport,evidence,now){
+export function screenedLadderProps(legs,sport,evidence,now,estimate=null){
   const results=[];
   for(const leg of legs){
     const checked=Date.parse(leg.capturedAt);
@@ -136,14 +153,14 @@ export function screenedLadderProps(legs,sport,evidence,now){
     const cell=bucket(leg), broad=bucket(leg,'all');
     const calibration=evidence[leg.provider+'|'+cell]??evidence[leg.provider+'|'+broad]??
       (sport==='nba'&&leg.alternate?(evidence['Kalshi|'+cell]??evidence['Kalshi|'+broad]):null);
-    if(!calibration)continue;
     const {season:form}=leg.form;
-    // Exact market/side/form evidence sets the probability. Production matchup and lineup checks screen the pool.
-    const probability=Math.min(form.rate,calibration.probability);
-    const context=leg.context;
+    const base=estimate?.(leg);
+    const probability=calibration?Math.min(form.rate,calibration.probability):base;
+    if(!(probability>0&&probability<=1))continue;
+    const context=leg.context||{};
     results.push({sport,id:leg.game,iso:leg.tip,a:leg.a,h:leg.h,player:leg.player,name:leg.name,market:leg.stat,side:leg.side,
       line:leg.line,milestone:leg.milestone,price:Number(leg.price),provider:leg.provider,checked:leg.capturedAt,
-      trackerKey:legKey(leg),alternate:!!leg.alternate,probability,form,calibration,reasons:leg.reasons,
+      trackerKey:legKey(leg),alternate:!!leg.alternate,builder:leg.builder===true||sport==='nfl'&&leg.alternate,probability,form,calibration:calibration??null,referenceLine:leg.mainLine??leg.referenceLine,reasons:leg.reasons,
       profile:sport==='nba'?{type:context.type,position:context.position,pace:context.pace,roleMinutes:context.roleMinutes,
         roleAttempts:context.roleAttempts,assistRead:context.assistRead}:null});
   }
@@ -161,7 +178,7 @@ export function alternateOptions(source,day,now){
       !ladderPriceAllowed(leg.price)||!(start>now)||dateKey(new Date(start))!==day)continue;
     const book=isLadderBook(leg.provider)?ladderBook:leg.provider.trim();
     const offered={...leg,provider:book};
-    options.push({key:'prop|'+sport+'|'+legKey(offered),sport,team:sport==='nba'?(leg.alternate===false?'NBA player prop':'NBA alternate prop'):'NFL player prop',
+    options.push({key:'prop|'+sport+'|'+legKey(offered),sport,team:sport.toUpperCase()+(leg.builder?' builder leg':leg.alternate?' alternate prop':' player prop'),
       book,legs:[offered],day,iso:leg.iso,checked:leg.checked,price:leg.price,probability:leg.probability});
     if(sport==='nba'&&leg.alternate!==false&&book!=='Kalshi'){
       if(!byBook.has(book))byBook.set(book,new Map());

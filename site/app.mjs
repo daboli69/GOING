@@ -172,7 +172,7 @@ const nflParlayInputs=(year,id)=>Promise.all([nflModelViews.has(id)?readSnapshot
     id==='nfl-tdboard'?get(dataURL('tracker/td-board-backtest.json'),null).then(x=>x?.games||[]):[]])
     .then(([live,backtest])=>({live,backtest})):null,
   nflParlayViews.has(id)?readSnapshot('nfl-qb-history-v2-'+(year-1)+'.json').then(x=>x??readSnapshot('nfl-qb-history-'+(year-1)+'.json')):null,
-  id==='nfl-target-odds'?readSnapshot('live/nfl-alternate-lines.json'):null,
+  ['nfl-target-odds','nfl-parlays'].includes(id)?readSnapshot('live/nfl-alternate-lines.json'):null,
   nflParlayViews.has(id)?readSnapshot('nfl-teammate-history-'+(year-1)+'.json'):null])
   .then(([models,extra,weather,availability,projections,tdLog,qbHistory,nflAlternates,teammateHistory])=>
     ({models,extra,weather,tdLog,injuries:availability?.teams,availability,projections,qbHistory,nflAlternates,teammateHistory}));
@@ -656,7 +656,7 @@ document.addEventListener('click',e=>{
   if(S.route.sport==='mlb'&&M.mlb){const r=M.mlb.action(act,v);if(r){if(typeof r==='string')toast(r);render();return;}}
   if(S.route.id==='nba-jackpot'&&act.startsWith('nbaJackpot')&&M.nba?.action(act,v,t)){render({keepPosition:true});return;}
   if(M[S.route.sport]?.action?.(act,v,t)&&(act.startsWith('parlay')||act.startsWith('fb')||act.startsWith('td')||act.startsWith('nbaProp')))
-    render({keepPosition:act.startsWith('parlayTarget')});
+    render({keepPosition:act.startsWith('parlayTarget')||act==='parlayNflBuilderRange'});
 });
 document.addEventListener('submit',e=>{
   if(S.route.id==='christmas-ladder'&&e.target.matches('[data-christmas-parlay-form]')){
@@ -665,6 +665,17 @@ document.addEventListener('submit',e=>{
     if(M.christmasLadder.ladderAction('christmasPick',key.value,S.christmasLadder,Date.now(),price.value)){
       $('#dialog').close();
       render({keepPosition:true});
+    }
+    return;
+  }
+  if(S.route.id==='christmas-ladder'&&e.target.matches('[data-christmas-restart-form]')){
+    e.preventDefault();
+    const {balance,goal}=e.target.elements;
+    if(M.christmasLadder.saveLadderRestart(balance.value,goal.value)){
+      $('#dialog').close();
+      render({keepPosition:true});
+      $('[data-act="christmasAmount"][data-v="balance"]')?.focus({preventScroll:true});
+      toast('New Christmas Ladder run started.');
     }
     return;
   }
@@ -825,7 +836,7 @@ function tickNflInputs(force=false,quiet=false){
 async function refreshNflInputs(force,quiet){
   const token=req,now=Date.now(),state=S.f,id=S.route.id;
   const draft=nflDraftViews.has(id);
-  const target=id==='nfl-target-odds';
+  const target=id==='nfl-target-odds', builder=target||id==='nfl-parlays';
   if(!force&&!target&&isEditing())return;
   const games=upcomingNflGames(S.games,now);
   const remaining=games.map(g=>g.id).join('|'),kickoffChanged=state.nflParlayRemaining!==remaining;
@@ -833,7 +844,7 @@ async function refreshNflInputs(force,quiet){
   const jackpot=id==='nfl-td-jackpot';
   const sweepstakes=id==='nfl-td-sweepstakes';
   const deadlineChanged=(nflParlayViews.has(id)||jackpot)&&(nflDeadlineChanged(S.odds,games,since,now)||
-    target&&nflDeadlineChanged(S.nflAlternates||[],games,since,now));
+    builder&&nflDeadlineChanged(S.nflAlternates||[],games,since,now));
   state.nflParlayChecked=now;
   state.nflParlayRemaining=remaining;
   if(!force&&(!games.length||state.nflParlayNext>now)){
@@ -852,7 +863,7 @@ async function refreshNflInputs(force,quiet){
       fetchProjections?fetchSleeperNfl(S.year,S.week):null,
       nflModelViews.has(id)?readLive('weather-nfl.json'):null,
       nflModelViews.has(id)?newerModel('nfl',S.models):null,
-      target?readLive('nfl-alternate-lines.json'):null
+      builder?readLive('nfl-alternate-lines.json'):null
     ]);
     if(token!==req)return;
     if(!state.nflParlayApply&&(document.visibilityState!=='visible'||!target&&isEditing())){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assess,buildNflTicket,evaluate,defaults,shrunk,correlation,ticketRules,warnings,badWeather} from '../site/nfl-parlay-engine.mjs';
+import {assess,buildNflTicket,evaluate,nflBuilderLegs,defaults,shrunk,correlation,ticketRules,warnings,badWeather} from '../site/nfl-parlay-engine.mjs';
 import {buildTicket,ticketMath,legKey} from '../site/parlay-core.mjs';
 import {buildSameGame,defenseProfiles,evaluateSameGame,sgpDefaults,similarDefenseGames} from '../site/nfl-sgp-engine.mjs';
 import {kickoff,playerRole} from '../site/nfl.mjs';
@@ -556,4 +556,16 @@ test('same-game tickets keep their game, use distinct players and avoid opposed 
   const locked=buildSameGame(options,cfg,{locked:[legKey(qb)]});
   assert.deepEqual(locked.ticket.map(l=>l.player),['QB','RB','TE']);
   assert.equal(buildSameGame(options,cfg,{locked:[legKey(qb),legKey(receiver)]}).invalidLock,true);
+});
+
+
+test('NFL Builder Legs use genuine easier overs and preserve the exact contract threshold',()=>{
+  const price={...row().quote,line:49.5,referenceLine:60.5,alternate:true,over:-300};
+  const {eligible}=nflBuilderLegs([row({quote:price}),row({quote:{...price,line:60.5}}),
+    row({quote:{...price,over:-401}}),row({quote:price,status:'Questionable'}),row({quote:price,out:true})],
+    defaults,{minPrice:-400,maxPrice:-150,now});
+  assert.equal(eligible.length,1);
+  assert.equal(eligible[0].side,'Over');
+  assert.equal(eligible[0].line,49.5);
+  assert.equal(eligible[0].referenceLine,60.5);
 });

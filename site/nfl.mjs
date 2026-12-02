@@ -441,6 +441,10 @@ function targetParlayData(){
   }
   return nflParlayData(targetPrices);
 }
+export function nflSuggestedData(){
+  const data=targetParlayData();
+  return {...data,rows:data.rows.filter(row=>!row.quote.alternate),alternates:data.rows.filter(row=>row.quote.alternate)};
+}
 function nflDefenseProfiles(){
   if(sgpArchive!==S.data){
     sgpArchive=S.data;
@@ -797,7 +801,7 @@ export function nflAction(act,v,target){
   if(act==='driveDetail'){
     const [a,h]=matchup();dialog(v,grid(2,[a,h].map(t=>card(team(t),table(['Week','Opponent','Results','Plays','Yards'],opening(t,false,S.f.window,S.f.view).map(x=>[x.g.week,team(x.o),esc(x.drives.join(', ')),x.plays,x.yards]))))),true);return true;
   }
-  if(S.route.id==='nfl-parlays'&&act.startsWith('parlay'))return nflParlayAction(act,v,nflParlayData(),target);
+  if(S.route.id==='nfl-parlays'&&act.startsWith('parlay'))return nflParlayAction(act,v,nflSuggestedData(),target);
   if(S.route.id==='nfl-target-odds'&&act.startsWith('parlayTarget'))return nflTargetAction(act,v,targetParlayData());
   if(S.route.id==='nfl-sgp'&&(act.startsWith('parlay')||act==='similarDefenses'))return nflSgpAction(act,v,nflSameGameData(),target);
   if(S.route.id==='nfl-td-jackpot'&&act.startsWith('tdJackpot'))return tdJackpotAction(act,v,tdBoardData());
@@ -806,7 +810,7 @@ export function nflAction(act,v,target){
   return false;
 }
 export function nflPage(){return ({'nfl-tdboard':()=>tdBoardPage(tdBoardData()),'nfl-td-jackpot':()=>tdJackpotPage(tdBoardData()),
-  'nfl-td-sweepstakes':()=>tdSweepstakesPage(tdBoardData()),'nfl-parlays':()=>nflParlayPage(nflParlayData()),
+  'nfl-td-sweepstakes':()=>tdSweepstakesPage(tdBoardData()),'nfl-parlays':()=>nflParlayPage(nflSuggestedData()),
   'nfl-target-odds':()=>nflTargetPage(targetParlayData()),'nfl-sgp':()=>nflSgpPage(nflSameGameData()),td:tdPage,drives:drivesPage,'nfl-preview':nflPreview,'nfl-props':nflProps,'nfl-best':bestNfl,endzone})[S.route.id]();}
 export function nflResult(p){
   const g=allGames().find(x=>x.id===p.game);

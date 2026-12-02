@@ -31,7 +31,7 @@ const breakdowns={
 };
 const legText=l=>tdMarkets.has(l.stat)?l.stat+': '+(l.side==='Over'?'Yes':'No'):l.side+' '+l.line+' '+l.stat+(yardMarkets.has(l.stat)?' yds':'');
 const nfl=createTracker({prefix:'nfl-parlay-legs',title:'NFL Leg Tracker',suggested:'long/suggested-parlays.html',markets,prior:PRIOR,chance:l=>l.chance,breakdowns,
-  recent:{key:'last8',label:'L8'},legText,savedTickets:savedNflTickets,alternates:false,startLabel:'Kickoff',
+  recent:{key:'last8',label:'L8'},legText,savedTickets:savedNflTickets,alternates:true,startLabel:'Kickoff',
   forms:[['L5','last5'],['L8','last8'],['Sample','season'],['Home','home'],['Away','away'],['Venue','venue']],
   empty:'Results will appear once the tracker captures priced NFL props before kickoff.',
   coverage:index=>(index.filters?`Default ticket: ${index.filters.legs} legs, one per game, ${index.filters.hit}% minimum last-8 hit rate, ${index.filters.sample}+ games played, ${index.filters.spread} max spread, ${index.filters.tdMax} TD leg at most. `:'')+

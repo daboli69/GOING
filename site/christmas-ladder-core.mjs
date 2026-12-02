@@ -136,12 +136,14 @@ export function ladderOptions(inputs,day,balance,now=Date.now(),goal=defaultGoal
     (b.modelChance??-1)-(a.modelChance??-1)||b.payout-a.payout||a.key.localeCompare(b.key));
 }
 
-export const lastLadderPick=history=>history.findLast(row=>row.kind!=='balance');
+export const lastLadderRestart=history=>history.findLast(row=>row.kind==='restart');
+const activeRun=history=>history.slice(history.findLastIndex(row=>row.kind==='restart')+1);
+export const lastLadderPick=history=>activeRun(history).findLast(row=>row.kind!=='balance');
 
 export function ladderStatus(history){
   const last=history.at(-1);
   if(!last)return {balance:startCents,pending:null};
-  if(last.kind==='balance')return {balance:last.balance,pending:null};
+  if(last.kind==='balance'||last.kind==='restart')return {balance:last.balance,pending:null};
   if(last.result==='lost')return {balance:0,pending:null};
   if(last.result==='won')return {balance:last.payout,pending:null};
   return {balance:last.stake,pending:last.result?null:last};
@@ -154,13 +156,20 @@ export function editLadderBalance(history,balance,now=Date.now()){
   return [...history,{kind:'balance',day:dateKey(new Date(now)),balance}];
 }
 
+export function restartLadder(history,balance,goal,now=Date.now()){
+  const day=dateKey(new Date(now)), state=ladderStatus(history);
+  if(day<ladderStart||day>ladderEnd||state.pending||state.balance!==0||lastLadderPick(history)?.result!=='lost'||
+    !Number.isSafeInteger(balance)||balance<1||!Number.isSafeInteger(goal)||goal<=balance)return null;
+  return [...history,{kind:'restart',day,at:new Date(now).toISOString(),balance,goal}];
+}
+
 export function saveLadderPick(history,option,now=Date.now(),goal=defaultGoalCents){
   if(!option||!ladderOptionBookAllowed(option)||option.estimatedPrice||!ladderPriceAllowed(option.price)||
     option.legs?.some(leg=>!ladderPriceAllowed(leg.price)))return null;
   const {balance,pending}=ladderStatus(history), day=dateKey(new Date(now));
   const age=now-Date.parse(option.checked),start=Date.parse(option.iso);
   if(!balance||balance>=goal||pending||day!==option.day||day<ladderStart||day>ladderEnd||
-    history.some(p=>p.kind!=='balance'&&p.day===day)||!(start>now)||dateKey(new Date(start))!==day||
+    activeRun(history).some(p=>p.kind!=='balance'&&p.day===day)||!(start>now)||dateKey(new Date(start))!==day||
     age<0||marketStale(option.checked,now))return null;
   return [...history,{...option,stake:balance,payout:ladderReturn(balance,option.price),result:null}];
 }
