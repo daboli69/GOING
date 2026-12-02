@@ -22,6 +22,11 @@ export function captureLegs(rows,now){
     });
 }
 
+export function captureNflBuilderLegs(legs,now){
+  return legs.map(leg=>({...compact(leg),k:legKey(leg),decision:'Eligible',
+    observedAt:new Date(now).toISOString(),odds:leg.price}));
+}
+
 // One player's line in one game, from the play-by-play rows (see scripts/normalize.py for the columns).
 export function playerGame(events,id){
   const v=Object.fromEntries(markets.map(m=>[m,0]));

@@ -1,9 +1,9 @@
 // GOING LONG Suggested Parlays: the shared parlay page (parlay-ui.mjs) with the NFL engine and filters.
-import {current as S,slate,tools,btn,esc,box,table,round,teamName,today} from './ui.mjs';
+import {current as S,slate,tools,btn,esc,box,local,keep,playCheck,table,round,teamName,today} from './ui.mjs';
 import {href} from './config.mjs';
 import {nflInjuryContext} from './nfl-availability.mjs';
 import {nflOut} from './nfl-workload.mjs';
-import {buildNflTicket,defaults,evaluate,markets,weights,yardMarkets,tdMarkets,ticketRules,warnings,PRIOR} from './nfl-parlay-engine.mjs';
+import {buildNflTicket,defaults,evaluate,nflBuilderLegs,markets,weights,yardMarkets,tdMarkets,ticketRules,warnings,PRIOR} from './nfl-parlay-engine.mjs';
 import {createParlays,parlayPool,parlayPoolSummary} from './parlay-ui.mjs';
 import {legKey} from './parlay-core.mjs';
 import {quarterbackBoard} from './nfl-quarterback-ui.mjs';
@@ -15,6 +15,28 @@ const fullList=(report,ticket)=>parlayPool(report,ticket,{
   form:({form:{season,last8},context})=>`${context.formSource==='same-quarterback'?'Same QB':context.formSource==='qb-starts'?'Prior starts':context.formSource==='comparable-role'?'Comparable role':context.formSource==='teammate-out'?'Teammate out':'Season'} ${season.hits}/${season.n} · Last 8 ${last8.hits}/${last8.n}`,
   note:'Every qualifying leg appears here, including legs left off the ticket. Small samples are adjusted toward 50%, or toward the quoted chance for touchdown legs.'
 });
+const builderRanges={core:[-300,-200],wider:[-400,-150],heavier:[-500,-300]};
+const builderKey='nfl-builder-range';
+function builderPool(data,cfg,taken){
+  const saved=local(builderKey,'core'), range=Object.hasOwn(builderRanges,saved)?saved:'core';
+  const [minPrice,maxPrice]=builderRanges[range];
+  const report=nflBuilderLegs(data.alternates,cfg,{minPrice,maxPrice,taken});
+  const controls=tools(Object.entries(builderRanges).map(([key,[min,max]])=>
+    btn(min+' to '+max,'parlayNflBuilderRange',key,key===range?'on':'')).join(''));
+  return '<div id="nfl-builder-legs" tabindex="-1">'+parlayPool(report,[],{
+    title:'Builder Legs',chance:leg=>leg.chance,legText,tag:leg=>'Reference '+leg.referenceLine,
+    form:leg=>'Current role '+leg.form.season.hits+'/'+leg.form.season.n+' · Last 8 '+leg.form.last8.hits+'/'+leg.form.last8.n,
+    note:'Estimated probabilities reflect the exact alternate threshold. Kalshi prices are exchange quotes.',
+    intro:'<p class="subtle">Alternate overs only. Every leg uses the same matchup, lineup and weather checks and clears the '+
+      Math.max(70,cfg.hit)+'% season and last-8 floors.</p>'+controls,
+    emptyText:report.priced?'No alternate overs in this range pass the current matchup and form checks.':
+      'No current alternate overs in this range are easier than the reference lines.',
+    actions:leg=>`<p><label class="field">${playCheck({sport:'nfl',date:leg.date,game:leg.game,id:leg.player,
+      team:leg.team,market:leg.stat,side:leg.side,line:leg.line,odds:leg.price,provider:leg.provider,
+      title:leg.name+' · '+leg.stat})} Save to My Plays</label></p>`
+  })+'</div>';
+}
+
 const workloadUnit={rush:'carries',targets:'targets',pass:'attempts'};
 const resultUnit={Rushing:'rushing yds',Receiving:'receiving yds',Passing:'passing yds','Rush Attempts':'carries',
   Receptions:'catches','Pass Attempts':'pass attempts',Completions:'completions','Anytime TD':'TDs','First TD':'first TDs'};
@@ -82,7 +104,7 @@ const nfl=createParlays({
     (f.tdMax??1)+' max TD legs',f.stacks?'correlated stacks allowed':'',f.weather===false?'weather cut off':''].filter(Boolean),
   period:()=>S.year+'-'+S.week,periodLabel:()=>S.year+' Week '+S.week,
   nav:()=>slate({navOnly:true}),
-  afterTicket:(data,report,ticket)=>fullList(report,ticket)+quarterbackBoard(data.quarterbacks)+workloadChanges(data,report,ticket)+injuryReport(),
+  afterTicket:(data,report,ticket,cfg,taken)=>fullList(report,ticket)+builderPool(data,cfg,taken)+quarterbackBoard(data.quarterbacks)+workloadChanges(data,report,ticket)+injuryReport(),
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Kickoff'),
   intro:()=>{
     const availability=S.nflAvailability;
@@ -93,7 +115,7 @@ const nfl=createParlays({
     const status=[report?'ESPN injury report '+report:null,checked?'Last checked '+checked:null,
       games?games+' games with inactives reported for both teams':null].filter(Boolean).join(' · ');
     return tools(`<a class="pill" href="${href('long/parlay-tracker.html')}">NFL Leg Tracker</a> <a class="pill" href="${href('long/same-game-parlays.html')}">Same-Game Parlays</a>`+
-      btn('Check for updates','nflParlayCheck','')+`<span class="subtle">${esc(status||'Waiting for a timestamped injury report')}</span>`)+
+      btn('Check for updates','nflParlayCheck','')+btn('View Builder Legs','parlayNflBuilderJump','','outline')+`<span class="subtle">${esc(status||'Waiting for a timestamped injury report')}</span>`)+
       '<p class="subtle">Qualifying legs are ranked by estimated hit chance. Both includes an Over and an Under when the same size ticket can fit them. The draft updates as injuries, projections and published prices change.</p>';
   },
   recent:{key:'last8',label:'L8'},
@@ -108,5 +130,14 @@ const nfl=createParlays({
     'Wind or rain':'Turn off the weather cut to keep passing-game Overs in bad weather.'},
 });
 export const nflParlayPage=data=>nfl.page(data);
-export const nflParlayAction=(act,value,data,target)=>nfl.action(act,value,data,target);
+export function nflParlayAction(act,value,data,target){
+  if(act==='parlayNflBuilderRange'&&Object.hasOwn(builderRanges,value)){keep(builderKey,value);return true;}
+  if(act==='parlayNflBuilderJump'){
+    const panel=document.getElementById('nfl-builder-legs');
+    panel?.focus({preventScroll:true});
+    panel?.scrollIntoView();
+    return false;
+  }
+  return nfl.action(act,value,data,target);
+}
 export const savedNflTickets=nfl.savedTickets;

@@ -152,7 +152,7 @@ function page(){
   const rows=filtered(), s=summarize(rows);
   const filters=tools(select('Period','legWindow',['Last 7 days','Last 30 days','All time'])+
     select('Decision','legDecision',['All','Selected','Ever selected','Eligible','Rejected'])+
-    (opts.alternates?select('Lines','legSource',['All','Builder lines','Alternate lines']):'')+
+    (opts.alternates?select('Lines','legSource',['All','Main lines','Alternate lines']):'')+
     select('Stat','legMarket',['All',...opts.markets])+select('Side','legSide',['All','Over','Under'])+
     select('Result','legResult',['All','Pending',...Object.values(outcomes)])+
     select('Failed rule','legRule',['All',...rules])+
@@ -173,7 +173,7 @@ function action(act,value){
   const l=legs.find(leg=>leg.k===value);
   if(!l)return true;
   dialog(l.name+' · '+legText(l),
-    `<p>${notes([l.team+' vs '+l.opp,l.date,(opts.startLabel||'Tip')+' '+time(l.tip),l.decision,l.alternate?'Alternate line':opts.alternates?'Builder line':''])}</p>
+    `<p>${notes([l.team+' vs '+l.opp,l.date,(opts.startLabel||'Tip')+' '+time(l.tip),l.decision,l.alternate?'Alternate line':opts.alternates?'Main line':''])}</p>
     <p>${notes([l.provider+' '+l.odds,'Quote '+time(l.capturedAt),'First seen '+time(l.firstSeen),'Last seen '+time(l.observedAt),
       l.firstDecision?'First decision '+l.firstDecision:'',l.firstOdds!=null?'First odds '+l.firstOdds:'',l.everSelected?'Previously selected':''])}</p>
     <p>${notes([result(l),l.value==null?'':'Actual '+l.value,l.resultSource,l.graded?'Graded '+time(l.graded):''])}</p>`+opts.detail(l)+

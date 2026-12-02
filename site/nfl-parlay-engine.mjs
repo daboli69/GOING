@@ -286,6 +286,19 @@ export function evaluate(rows,cfg,{now=Date.now(),taken=new Set()}={}){
   return {eligible,cuts,screened};
 }
 
+// Builder quotes come from the same exact alternate thresholds used by Target Odds.
+export function nflBuilderLegs(rows,cfg,{minPrice,maxPrice,now=Date.now(),taken}){
+  const hit=Math.max(70,cfg.hit);
+  const priced=rows.filter(({quote,stat,status})=>{
+    const price=Number(quote.over);
+    return quote.alternate===true&&quote.line%1===.5&&quote.line<quote.referenceLine&&
+      !tdMarkets.has(stat)&&!status&&Number.isSafeInteger(price)&&Math.abs(price)>=100&&price>=minPrice&&price<=maxPrice;
+  });
+  const report=evaluate(priced,{...cfg,hit,side:'Over',requireValue:false,minOdds:1.01,maxOdds:101},{now,taken});
+  return {...report,priced:priced.length,eligible:report.eligible.filter(leg=>leg.form.season.rate>=hit/100&&
+    !leg.flags.includes('Injury report unavailable'))};
+}
+
 // 9: same-team correlation. A QB's passing Over and his receiver's Over rise and fall together; opposite sides fight.
 export function correlation(a,b){
   if(a.game!==b.game||a.team!==b.team||a.player===b.player)return 0;

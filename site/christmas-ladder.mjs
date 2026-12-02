@@ -7,15 +7,20 @@ import {christmasLadder} from './config.mjs';
 import {ladderBoardProps,ladderLegBookAllowed,ladderNbaAlternateQuotes,ladderPriceAllowed,ladderPropQuoteRecent,ladderScoringMilestone} from './christmas-ladder-alts.mjs';
 import {
   bandOf,defaultGoalCents,editLadderBalance,ladderEnd,ladderFightGrade,ladderGrade,ladderOptions,ladderPace,ladderSports,ladderStart,ladderStatus,
-  ladderParlayGrade,lastLadderPick,parseLadderAmount,saveLadderPick
+  ladderParlayGrade,lastLadderPick,lastLadderRestart,parseLadderAmount,restartLadder,saveLadderPick,startCents
 } from './christmas-ladder-core.mjs';
 
 const storage='christmas-ladder-2026';
 const targetStorage=storage+'-target';
 const history=()=>local(storage,[]);
-const target=()=>{
-  const cents=local(targetStorage,defaultGoalCents);
-  return Number.isSafeInteger(cents)&&cents>0?cents:defaultGoalCents;
+const targetKey=rows=>{
+  const restart=lastLadderRestart(rows);
+  return restart?targetStorage+':'+restart.at:targetStorage;
+};
+const target=(rows=history())=>{
+  const fallback=lastLadderRestart(rows)?.goal??defaultGoalCents;
+  const cents=local(targetKey(rows),fallback);
+  return Number.isSafeInteger(cents)&&cents>0?cents:fallback;
 };
 const money=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:cents%100===0?0:2}).format(cents/100);
 const odds=price=>(price>0?'+':'')+price;
@@ -54,8 +59,29 @@ export function saveLadderAmount(kind,value,now=Date.now()){
     if(!updated){toast('Settle or remove the pending pick before editing the balance.');return false;}
     return updated===rows||save(updated);
   }
-  try{keep(targetStorage,cents);return true;}
+  try{keep(targetKey(history()),cents);return true;}
   catch{toast('This browser could not save the payout target.');return false;}
+}
+
+function showRestart(){
+  const rows=history(), state=ladderStatus(rows);
+  if(state.pending||state.balance!==0||lastLadderPick(rows)?.result!=='lost')return;
+  dialog('Restart Christmas Ladder',`<form data-christmas-restart-form>
+    <p class="subtle">Begin a new run with your own starting balance and Christmas goal. Your earlier picks stay in the rollover log.</p>
+    <label class="field">Starting balance in dollars
+      <input name="balance" type="number" inputmode="decimal" min="0.01" step="0.01" value="${startCents/100}" required autofocus></label>
+    <label class="field">Christmas goal in dollars
+      <input name="goal" type="number" inputmode="decimal" min="0.01" step="0.01" value="${target(rows)/100}" required></label>
+    <p><button class="pill primary" type="submit">Start new run</button></p>
+  </form>`);
+}
+
+export function saveLadderRestart(balance,goal,now=Date.now()){
+  const x=parseLadderAmount(balance), y=parseLadderAmount(goal);
+  if(x==null||y==null||y<=x){toast('Enter a positive starting balance and a larger Christmas goal.');return false;}
+  const rows=restartLadder(history(),x,y,now);
+  if(!rows){toast('A new run is available after a loss during the Christmas window.');return false;}
+  return save(rows);
 }
 
 export async function loadLadder(prior={}){
@@ -104,7 +130,8 @@ function historyPanel(rows,now){
   if(!rows.length)return '';
   const {pending}=ladderStatus(rows);
   return box('Rollover log',table(['Day','Pick','Odds','Staked','Result','Balance'],
-    rows.map(r=>r.kind==='balance'?[esc(dateLabel(r.day,true)),'Balance adjustment','—','—','—',money(r.balance)]:
+    rows.map(r=>r.kind==='balance'||r.kind==='restart'?[esc(dateLabel(r.day,true)),
+      r.kind==='restart'?'New run · '+money(r.goal)+' goal':'Balance adjustment','—','—','—',money(r.balance)]:
       [esc(dateLabel(r.day,true)),r.legs?r.legs.map(leg=>esc(legLabel(leg))).join('<br>'):
       esc(r.team)+' <span class="muted">ML</span>',esc(odds(r.price)),money(r.stake),
       results[r.result]||'Pending',r.result==='won'?money(r.payout):r.result==='lost'?money(0):r.result?money(r.stake):'—']),{wrap:'box'})+
@@ -123,7 +150,9 @@ function cards(options,state,tracker){
       ${leg.profile?.type&&leg.profile.type!=='—'?`<span>GOING UP Type ${esc(leg.profile.type)} · ${esc(leg.profile.position)}</span>`:''}
       ${leg.profile?.roleMinutes!=null?`<span>Recent role ${signed(leg.profile.roleMinutes)} minutes${leg.profile.roleAttempts!=null?
         ' · '+signed(leg.profile.roleAttempts)+' field-goal attempts':''}</span>`:''}
-      <span>${leg.form.hits}/${leg.form.n} exact-line hits · ${esc(leg.calibration.provider)} tracker held out ${leg.calibration.testWins}/${leg.calibration.testN} wins</span></li>`).join('')}</ul>`:
+      <span>${leg.form.hits}/${leg.form.n} exact-line hits · ${leg.calibration?
+        esc(leg.calibration.provider)+' tracker held out '+leg.calibration.testWins+'/'+leg.calibration.testN+' wins':
+        (o.sport==='nfl'?'GOING LONG':'GOING UP')+' estimate · Ladder sample pending'}</span></li>`).join('')}</ul>`:
       `<p class="subtle">vs. ${esc(o.opponent)}</p>`;
     const reasons=o.legs?.filter(leg=>leg.reasons?.length)||[];
     const pace=o.onPace?'On pace':'Below equal-payout pace';
@@ -150,8 +179,11 @@ function todaySuggestions(options,state,tracker,sport,type){
   const group=(title,items,empty='')=>'<div class="christmas-suggestions"><h3 class="section-label">'+title+'</h3>'+
     (items.length?cards(items.slice(0,limit),state,tracker):empty)+'</div>';
   const showPlayerProps=playerProps.length||state.canSave&&(!sport||sport==='nba'||sport==='nfl');
-  return (showPlayerProps?group('Player prop suggestions',playerProps,
-    '<p class="subtle">No eligible player prop suggestions for the upcoming games.</p>'):'')+
+  const main=playerProps.filter(o=>!o.legs[0].alternate), builders=playerProps.filter(o=>o.legs[0].builder);
+  const propGroups=main.length&&builders.length?
+    group('Player prop suggestions',main)+group('Builder leg suggestions',builders):
+    group('Player prop suggestions',playerProps,'<p class="subtle">No eligible player prop suggestions for the upcoming games.</p>');
+  return (showPlayerProps?propGroups:'')+
     (other.length?group(other.some(o=>o.estimatedPrice)?'Game lines and parlays':'Game lines',other):'');
 }
 
@@ -163,7 +195,7 @@ function fanaticsPropBoard(props){
     esc(Object.entries(q.prices).map(([side,price])=>side+' '+odds(price)).join(' · ')),
     esc(gameTime(q.checked))]);
   return box('Fanatics NBA player props',
-    '<p class="subtle">Pregame quotes reported by BALLDONTLIE. Ladder picks require independent price checks and verified tracker results.</p>'+
+    '<p class="subtle">Pregame quotes reported by BALLDONTLIE. Ladder picks require a matching GOING suggestion and an eligible current price.</p>'+
     (rows.length?table(['Game','Player','Market','Line','Fanatics odds','Quote updated'],rows,{wrap:'box',sort:'christmas-fanatics-props'}):
       '<p class="subtle">No current Fanatics NBA player props at −400 or longer.</p>'));
 }
@@ -185,16 +217,28 @@ function alternatePropBoard(props,onlyAlternates){
     (boards||'<p class="subtle">No current NBA alternate props at −400 or longer.</p>'));
 }
 
+function mainLineReference(source,day,now){
+  if(source?.date!==day)return '';
+  const rows=(source.referenceMain??[]).filter(l=>Date.parse(l.iso)>now&&ladderPropQuoteRecent(l.checked,now)&&
+    ladderPriceAllowed(l.price)).sort((a,b)=>b.probability-a.probability).slice(0,10);
+  if(!rows.length)return '';
+  return box('GOING UP main-line suggestions',
+    '<p class="subtle">DraftKings prices for reference. A standard NBA leg can be saved when Fanatics offers the same line and side.</p>'+
+    table(['Player prop','DraftKings','GOING UP estimate','Tip'],rows.map(l=>
+      [esc(legLabel(l)),esc(odds(l.price)),pct(l.probability,1),esc(gameTime(l.iso))]),{wrap:'box'}));
+}
+
 export function ladderPage(data,now=Date.now()){
   const day=dateKey(new Date(now)), rows=history(), {balance,pending}=ladderStatus(rows);
-  const goal=target(), todayComplete=lastLadderPick(rows)?.day===day&&!pending;
+  const lastPick=lastLadderPick(rows), goal=target(rows), todayComplete=lastPick?.day===day&&!pending;
+  const canRestart=day>=ladderStart&&day<=ladderEnd&&balance===0&&!pending&&lastPick?.result==='lost';
   const {days,multiple}=ladderPace(todayComplete?dateAdd(day,1):day,balance,goal);
   const active=day>=ladderStart&&day<=ladderEnd&&balance>0&&balance<goal;
   const state={canSave:active&&!pending&&!todayComplete};
   const sport=S.f.christmasSport||'', type=S.f.christmasType||'';
   const all=active&&!todayComplete?ladderOptions(data.inputs,day,balance,now,goal,data.alternates,data.fights):[];
   const options=all.filter(o=>(!sport||o.sport===sport)&&
-    (!type||(type==='props'?o.legs?.length===1:type==='alts'?o.legs?.length===1&&o.sport==='nba'&&o.legs[0].alternate:
+    (!type||(type==='props'?o.legs?.length===1:type==='alts'?o.legs?.length===1&&o.legs[0].builder:
       (o.estimatedPrice?'parlay':'single')===type)));
   const showPropBoard=active&&(!sport||sport==='nba')&&(!type||type==='props');
   const showAlternates=showPropBoard||active&&(!sport||sport==='nba')&&type==='alts';
@@ -212,6 +256,7 @@ export function ladderPage(data,now=Date.now()){
   let status='';
   if(pending)status='Pick saved. The rollover balance is pending.';
   else if(balance>=goal)status='Target reached.';
+  else if(canRestart)status='This run ended with a loss. You can start a new run with a new balance and goal.';
   else if(balance===0)status='The rollover balance is $0. Edit it to record funds for a future pick.';
   else if(day>ladderEnd)status='The Christmas window has closed.';
   else if(day<ladderStart)status='The ladder opens December 1.';
@@ -223,8 +268,9 @@ export function ladderPage(data,now=Date.now()){
   return `<section class="christmas-hero">
     <div class="christmas-intro"><p class="christmas-date">December 1–25, 2026 · Eastern time · Fanatics first for NBA</p><h1>Christmas Ladder</h1>
       <p class="lede">Roll your balance toward ${money(goal)}. One single or parlay per day.</p>
-      <div class="christmas-edit-controls">${btn('Edit rollover balance','christmasAmount','balance','christmas-target-button')}
-        ${btn('Edit payout target','christmasAmount','target','christmas-target-button')}</div></div>
+      <div class="christmas-edit-controls">${canRestart?btn('Restart ladder','christmasRestart','','christmas-target-button'):
+        btn('Edit rollover balance','christmasAmount','balance','christmas-target-button')+
+        btn('Edit payout target','christmasAmount','target','christmas-target-button')}</div></div>
     <div class="christmas-board">
       <div><small>Rollover balance</small><strong>${money(balance)}</strong></div>
       <div><small>Days left</small><strong>${days}</strong></div>
@@ -236,16 +282,17 @@ export function ladderPage(data,now=Date.now()){
   <section class="christmas-slate">
     <div class="christmas-slate-head"><h2>${active?'Today’s options':'Ladder status'}</h2>
       ${active||pending?tools((active?select('Sport','christmasSport',[['','All sports'],...units.map(([key,v])=>[key,v.label])])+
-        select('Bet type','christmasType',[['','All types'],['single','Singles'],['props','Player props'],['alts','NBA alternate props'],['parlay','NBA parlays']]):'')+
+        select('Bet type','christmasType',[['','All types'],['single','Singles'],['props','Player props'],['alts','Builder legs'],['parlay','NBA parlays']]):'')+
         btn('Refresh','christmasRefresh','')):''}</div>
     ${status?`<p class="christmas-status">${esc(status)}</p>`:''}
     ${staleNba?`<p class="subtle">NBA player prop quotes last checked at ${esc(gameTime(staleNba))}. Waiting for fresh prices.</p>`:''}
     ${todaySuggestions(options,state,data.tracker,sport,type)}
+    ${showPropBoard?mainLineReference(data.alternates,day,now):''}
     ${showAlternates?alternatePropBoard(alternateProps,type==='alts'):''}
     ${showPropBoard?fanaticsPropBoard(props):''}
     ${active?`<details class="subtle christmas-method"><summary>How picks qualify</summary>
       <p>NBA moneylines and standard props use Fanatics. NBA alternate props can also use DraftKings or Kalshi. Other sports use available sportsbooks. Singles, parlay legs, and confirmed parlay odds must be −400 or longer.</p>
-      <p>NBA props need a current quote and pass matchup and lineup checks. NFL props also need posted inactives and enough verified tracker results.</p>
+      <p>Props use GOING’s matchup and lineup checks. NFL props require posted inactives. Cards show whether a chance comes from validated tracker results or the original GOING estimate.</p>
     </details>`:''}
   </section>
   ${historyPanel(rows,now)}
@@ -254,6 +301,7 @@ export function ladderPage(data,now=Date.now()){
 
 export function ladderAction(act,key,data,now=Date.now(),confirmedOdds=null){
   if(act==='christmasAmount'){editAmount(key);return;}
+  if(act==='christmasRestart'){showRestart();return;}
   if(act==='christmasRemove'){
     const rows=history(),last=rows.at(-1);
     if(!last||last.kind==='balance'||last.result||!(Date.parse(last.iso)>now))return;
