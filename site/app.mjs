@@ -254,7 +254,7 @@ async function load(){
       S.christmasLadder=data;S.loaded=true;
       S.f.christmasNext=Date.now()+120000;
       render();
-      if(await M.christmasLadder.refreshLadderResult()&&token===req)render({keepPosition:true});
+      if(await M.christmasLadder.refreshLadderResults()&&token===req)render({keepPosition:true});
     }catch(e){if(token===req)proLoadFailed('The Christmas Ladder could not load.');console.error(e);}
     return;
   }
@@ -592,6 +592,7 @@ document.addEventListener('click',e=>{
     }
     M.christmasLadder.ladderAction(act,v,S.christmasLadder);
     if(!$('#dialog').open)render({keepPosition:true});
+    if(act==='christmasMode')$('[data-act="christmasMode"][aria-pressed="true"]')?.focus({preventScroll:true});
     return;
   }
   if(act==='nflParlayCheck'){if(S.loaded&&nflLiveViews.has(S.route.id))tickNflInputs(true);return;}
@@ -674,9 +675,10 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{
   if(S.route.id==='christmas-ladder'&&e.target.matches('[data-christmas-price-form]')){
     e.preventDefault();
-    const {key,price}=e.target.elements;
-    const saved=e.target.dataset.christmasPriceForm==='saved'?M.christmasLadder.saveLadderOdds(key.value,price.value):
-      M.christmasLadder.ladderAction('christmasPick',key.value,S.christmasLadder,Date.now(),price.value);
+    const {key,price,cashReturn}=e.target.elements;
+    const cash=cashReturn?.value??'';
+    const saved=e.target.dataset.christmasPriceForm==='saved'?M.christmasLadder.saveLadderOdds(key.value,price.value,cash):
+      M.christmasLadder.ladderAction('christmasPick',key.value,S.christmasLadder,Date.now(),price.value,cash);
     if(saved){
       $('#dialog').close();
       render({keepPosition:true});
@@ -994,7 +996,7 @@ async function tickOpenView(s,token){
   if(S.route.id==='christmas-ladder'){
     if(navigator.onLine&&Date.now()>=S.f.christmasNext){
       S.f.christmasNext=Date.now()+120000;
-      const [data]=await Promise.all([M.christmasLadder.loadLadder(S.christmasLadder),M.christmasLadder.refreshLadderResult()]);
+      const [data]=await Promise.all([M.christmasLadder.loadLadder(S.christmasLadder),M.christmasLadder.refreshLadderResults()]);
       if(token!==req)return;
       S.christmasLadder=data;
     }

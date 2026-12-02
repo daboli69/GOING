@@ -9,8 +9,8 @@ const bucket=(leg,formBand=band(leg.form.season.rate))=>[leg.stat,leg.side,leg.a
 const priceAge=45*60000;
 export const ladderBook='Fanatics';
 export const isLadderBook=name=>typeof name==='string'&&/^fanatics(?: sportsbook)?$/i.test(name.trim());
-export const ladderBookAllowed=(sport,name)=>sport==='nba'?isLadderBook(name):
-  typeof name==='string'&&!!name.trim()&&!/kalshi|polymarket|exchange/i.test(name);
+export const ladderSportsbook=name=>typeof name==='string'&&!!name.trim()&&!/kalshi|polymarket|exchange/i.test(name);
+export const ladderBookAllowed=(sport,name)=>sport==='nba'?isLadderBook(name):ladderSportsbook(name);
 const fallbackBooks=['DraftKings','Kalshi'];
 const nameKey=player=>player.normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
 const alternateMarkets=new Map(['Points','Rebounds','Assists','Threes'].map(name=>[name.toLowerCase(),name]));

@@ -1,11 +1,11 @@
 import {collegeSports} from './college-core.mjs';
 import {christmasLadder} from './config.mjs';
 import {sportPath} from './feeds.mjs';
-import {dateKey} from './ui.mjs';
+import {dateAdd,dateKey} from './ui.mjs';
 import {impliedProb} from './track-core.mjs';
 import {marketForecast,marketSnapshot,marketStale,teamCode} from './market-watch-data.mjs';
 import {alternateOptions,ladderBook,ladderBookAllowed,ladderOptionBookAllowed,ladderPriceAllowed,ladderPropQuoteRecent,
-  ladderSuggestionBook,ladderSuggestionOptions} from './christmas-ladder-alts.mjs';
+  ladderSportsbook,ladderSuggestionBook,ladderSuggestionOptions} from './christmas-ladder-alts.mjs';
 import {gradeNbaParlayLeg,nbaFinalBox} from './nba-parlay-tracking.mjs';
 import {nflBoxGrade,parseNflFinal} from './nfl-finals.mjs';
 import {fightSettlement} from './fights-core.mjs';
@@ -13,6 +13,8 @@ import {fightSettlement} from './fights-core.mjs';
 export const {start:ladderStart,end:ladderEnd}=christmasLadder;
 export const startCents=4000;
 export const defaultGoalCents=1_000_000;
+export const alternateStart='2026-12-02', alternateStartCents=2000;
+export const alternateDeadline=Date.parse('2026-12-26T05:00:00Z');
 export const ladderSports={
   nba:{label:'NBA',tool:'nba-model',path:sportPath.nba},
   nfl:{label:'NFL',tool:'nfl-model',path:sportPath.nfl},
@@ -34,6 +36,15 @@ export function ladderPace(day,balance,goal=defaultGoalCents){
   const days=Math.max(0,1+Math.round((Date.parse(ladderEnd)-Date.parse(day<ladderStart?ladderStart:day))/86400000));
   return {days,multiple:days&&balance>0&&balance<goal?(goal/balance)**(1/days):null};
 }
+
+export function alternateLadderPace(day,balance,goal=defaultGoalCents){
+  const {days}=ladderPace(day<alternateStart?alternateStart:day,balance,goal);
+  const rungs=balance>0&&balance<goal?Math.min(days,Math.max(1,Math.round(Math.log2(goal/balance)))):0;
+  return {days,rungs,multiple:rungs?(goal/balance)**(1/rungs):null};
+}
+
+export const ladderEntryPriceAllowed=(price,alternate=false)=>alternate?
+  Number.isSafeInteger(price)&&Math.abs(price)>=100:ladderPriceAllowed(price);
 
 export const ladderReturn=(cents,price)=>Math.round(cents/impliedProb(price));
 export const bandOf=p=>String(Math.min(9,Math.floor(p*10)));
@@ -57,7 +68,7 @@ export function ladderTracker(picks){
   return sports;
 }
 
-function fightOptions(board,day,now,balance,target){
+function fightOptions(board,day,now,balance,target,alternate){
   const options=[];
   for(const card of board?.cards||[]){
     if(card.date!==day||!(Date.parse(card.start)>now)||dateKey(new Date(card.start))!==day)continue;
@@ -71,7 +82,7 @@ function fightOptions(board,day,now,balance,target){
       const implied=prices.map(impliedProb), total=implied[0]+implied[1];
       [one,two].forEach((fighter,i)=>{
         const price=prices[i];
-        if(!ladderPriceAllowed(price))return;
+        if(!ladderEntryPriceAllowed(price,alternate))return;
         const payout=ladderReturn(balance,price);
         options.push({key:['ufc',bout.id,fighter.id,price,market.checked].join('|'),sport:'ufc',id:bout.id,day,iso:card.start,
           a:one.id,h:two.id,side:fighter.id,event:card.id,team:fighter.name,opponent:(i?one:two).name,checked:market.checked,
@@ -88,37 +99,51 @@ export function ladderFightGrade(pick,board){
   return fightSettlement(pick,bout)?.result??null;
 }
 
-export function ladderOptions(inputs,day,balance,now=Date.now(),goal=defaultGoalCents,alternates=null,fights=null){
-  if(day<ladderStart||day>ladderEnd||day!==dateKey(new Date(now))||balance<=0||balance>=goal)return [];
-  const {days,multiple}=ladderPace(day,balance,goal);
+export function ladderOptions(inputs,day,balance,now=Date.now(),goal=defaultGoalCents,alternates=null,fights=null,alternate=false){
+  if(day<(alternate?alternateStart:ladderStart)||day>ladderEnd||day!==dateKey(new Date(now))||balance<=0||balance>=goal)return [];
+  const {days,multiple}=alternate?alternateLadderPace(day,balance,goal):ladderPace(day,balance,goal);
   const target=days===1?goal:Math.ceil(balance*multiple);
-  const options=fightOptions(fights,day,now,balance,target);
+  const options=fightOptions(fights,day,now,balance,target,alternate);
   for(const [sport,{market,model,fanatics}] of Object.entries(inputs)){
     if(!Object.hasOwn(ladderSports,sport))continue;
     const seen=new Set();
     const boards=sport==='nba'?[fanatics,market]:[market];
     const games=boards.filter(board=>marketSnapshot(board)&&!marketStale(board.checked,now))
       .flatMap(board=>board.games.map(game=>[game,board.checked]));
+    const booksByGame=new Map();
     for(const [game,snapshotTime] of games){
       const start=Date.parse(game.iso);
       if(seen.has(game.id)||!/^\d+$/.test(game.id)||game.a===game.h||start<=now||dateKey(new Date(start))!==day)continue;
       const books=game.books.flatMap(b=>{
         const checked=b?.checked??snapshotTime;
-        if(!ladderBookAllowed(sport,b?.name)||![b.home,b.away].every(p=>Number.isSafeInteger(p)&&Math.abs(p)>=100)||
+        if(!(alternate?ladderSportsbook(b?.name):ladderBookAllowed(sport,b?.name))||![b.home,b.away].every(p=>ladderEntryPriceAllowed(p,true))||
           !(Date.parse(checked)<=now)||marketStale(checked,now)||sport==='nba'&&!ladderPropQuoteRecent(checked,now))return [];
         const home=impliedProb(b.home),away=impliedProb(b.away);
         return [{...b,checked,homeFair:home/(home+away)}];
       });
-      if(!books.length||sport==='nba'&&books.length!==1)continue;
+      if(!books.length||!alternate&&sport==='nba'&&books.length!==1)continue;
+      if(alternate){
+        const prior=booksByGame.get(game.id)??{game,books:new Map()};
+        for(const book of books){
+          const old=prior.books.get(book.name);
+          if(!old||Date.parse(book.checked)>Date.parse(old.checked))prior.books.set(book.name,book);
+        }
+        booksByGame.set(game.id,prior);
+        continue;
+      }
       seen.add(game.id);
+      addMoneylines(game,books);
+    }
+    for(const {game,books} of booksByGame.values())addMoneylines(game,[...books.values()]);
+    function addMoneylines(game,books){
       const home=books.reduce((sum,b)=>sum+b.homeFair,0)/books.length;
       const rawForecast=marketForecast(sport,model,game);
       const published=Date.parse(collegeSports[sport]?model?.updated:model?.generated_at);
       const forecast=published<=now?rawForecast:null;
       for(const side of ['away','home']){
         const best=books.reduce((a,b)=>impliedProb(a[side])<=impliedProb(b[side])?a:b);
-        const price=best[side],checked=best.checked,book=sport==='nba'?ladderBook:best.name.trim();
-        if(!ladderPriceAllowed(price))continue;
+        const price=best[side],checked=best.checked,book=!alternate&&sport==='nba'?ladderBook:best.name.trim();
+        if(!ladderEntryPriceAllowed(price,alternate))continue;
         const probability=side==='home'?home:1-home, modelChance=forecast==null?null:side==='home'?forecast:1-forecast;
         const payout=ladderReturn(balance,price);
         options.push({key:[sport,game.id,side,book,price,checked].join('|'),sport,id:String(game.id),day,iso:game.iso,
@@ -129,9 +154,26 @@ export function ladderOptions(inputs,day,balance,now=Date.now(),goal=defaultGoal
       }
     }
   }
-  for(const option of [...alternateOptions(alternates,day,now),...ladderSuggestionOptions(alternates,day,now)]){
+  const suggestions=ladderSuggestionOptions(alternates,day,now);
+  const featured=alternate?[]:alternateOptions(alternates,day,now);
+  for(const option of [...featured,...suggestions]){
     const payout=ladderReturn(balance,option.price);
-    options.push({...option,payout,onPace:payout>=target});
+    options.push({...option,payout,onPace:payout>=target,
+      ...(alternate?{referenceOnly:!ladderPropQuoteRecent(option.checked,now)}:{})});
+  }
+  if(alternate){
+    // Compare how today's quote changes the chance of finishing under the study's pricing stress test.
+    const drag=d=>Math.exp(-.08*Math.max(0,Math.log(d/2)));
+    return options.map(option=>{
+      const decimal=1/impliedProb(option.price);
+      const p=(option.legs?.length ? .95/decimal : option.probability)*drag(decimal);
+      const next=alternateLadderPace(dateAdd(day,1),option.payout,goal);
+      const continuation=option.payout>=goal?1:next.rungs?
+        (option.payout/goal)*(.95*drag(next.multiple))**next.rungs:0;
+      return {...option,paceScore:p*continuation,marketBased:!option.legs?.length};
+    }).sort((a,b)=>Number(!!a.referenceOnly)-Number(!!b.referenceOnly)||b.paceScore-a.paceScore||
+      Math.abs(Math.log((1/impliedProb(a.price))/multiple))-Math.abs(Math.log((1/impliedProb(b.price))/multiple))||
+      a.iso.localeCompare(b.iso)||a.key.localeCompare(b.key));
   }
   return options.sort((a,b)=>Number(b.onPace)-Number(a.onPace)||b.probability-a.probability||
     Number(b.sport==='nba')-Number(a.sport==='nba')||
@@ -142,9 +184,9 @@ export const lastLadderRestart=history=>history.findLast(row=>row.kind==='restar
 const activeRun=history=>history.slice(history.findLastIndex(row=>row.kind==='restart')+1);
 export const lastLadderPick=history=>activeRun(history).findLast(row=>row.kind!=='balance');
 
-export function ladderStatus(history){
+export function ladderStatus(history,alternate=false){
   const last=history.at(-1);
-  if(!last)return {balance:startCents,pending:null};
+  if(!last)return {balance:alternate?alternateStartCents:startCents,pending:null};
   if(last.kind==='balance'||last.kind==='restart')return {balance:last.balance,pending:null};
   if(last.result==='lost')return {balance:0,pending:null};
   if(last.result==='won')return {balance:last.payout,pending:null};
@@ -165,39 +207,44 @@ export function restartLadder(history,balance,goal,now=Date.now()){
   return [...history,{kind:'restart',day,at:new Date(now).toISOString(),balance,goal}];
 }
 
-export function saveLadderPick(history,option,now=Date.now(),goal=defaultGoalCents){
-  if(!option||option.estimatedPrice||!ladderPriceAllowed(option.price))return null;
+export function saveLadderPick(history,option,now=Date.now(),goal=defaultGoalCents,alternate=false){
+  if(!option||option.estimatedPrice||!ladderEntryPriceAllowed(option.price,alternate)||
+    alternate&&(option.legs?.length>1||option.priceSource!=='user-entered'))return null;
   const suggestion=option.confirmPrice===true;
   if(suggestion?option.legs?.length!==1||!['nba','nfl'].includes(option.sport)||
       option.book!==option.legs[0].provider||!ladderSuggestionBook(option.book)||option.priceSource!=='user-entered':
-    !ladderOptionBookAllowed(option)||option.legs?.some(leg=>!ladderPriceAllowed(leg.price)))return null;
-  const {balance,pending}=ladderStatus(history), day=dateKey(new Date(now));
+    alternate?option.legs?.length||!ladderSportsbook(option.book):
+      !ladderOptionBookAllowed(option)||option.legs?.some(leg=>!ladderPriceAllowed(leg.price)))return null;
+  const {balance,pending}=ladderStatus(history,alternate), day=dateKey(new Date(now));
   const quoted=Date.parse(option.checked),start=Date.parse(option.iso);
-  if(!balance||balance>=goal||pending||day!==option.day||day<ladderStart||day>ladderEnd||
+  if(!balance||balance>=goal||pending||day!==option.day||day<(alternate?alternateStart:ladderStart)||day>ladderEnd||
     activeRun(history).some(p=>p.kind!=='balance'&&p.day===day)||!(start>now)||dateKey(new Date(start))!==day||
     !(quoted<=now&&quoted<start)||!suggestion&&marketStale(option.checked,now))return null;
-  const payout=ladderReturn(balance,option.price);
+  const payout=alternate&&option.cashReturn!=null?option.cashReturn:ladderReturn(balance,option.price);
+  if(alternate&&payout<=balance)return null;
   if(!Number.isSafeInteger(payout))return null;
   return [...history,{...option,savedAt:new Date(now).toISOString(),stake:balance,payout,result:null}];
 }
 
 export const ladderPickId=pick=>[pick.savedAt,pick.day,pick.key,pick.iso].join('|');
 
-export function updateLadderPrice(history,id,price){
+export function updateLadderPrice(history,id,price,alternate=false,cashReturn=null){
   const last=history.at(-1);
-  if(!last||last.kind||last.result||ladderPickId(last)!==id||!ladderPriceAllowed(price))return null;
-  const payout=ladderReturn(last.stake,price);
+  if(!last||last.kind||last.result||ladderPickId(last)!==id||!ladderEntryPriceAllowed(price,alternate))return null;
+  const payout=alternate&&cashReturn!=null?cashReturn:ladderReturn(last.stake,price);
+  if(alternate&&payout<=last.stake)return null;
   if(!Number.isSafeInteger(payout))return null;
-  return [...history.slice(0,-1),{...last,quotedPrice:last.quotedPrice??last.price,price,payout,priceSource:'user-entered'}];
+  return [...history.slice(0,-1),{...last,quotedPrice:last.quotedPrice??last.price,price,payout,
+    ...(alternate?{cashReturn}:{}),priceSource:'user-entered'}];
 }
 
 export function settleLadderPick(history,id,grade,now=Date.now(),manual=false){
   const last=history.at(-1);
   if(!last||last.kind||ladderPickId(last)!==id||!['won','lost','push','void'].includes(grade?.result)||
     !manual&&last.result)return null;
-  const payout=manual?ladderReturn(last.stake,last.price):grade.payout??last.payout;
+  const payout=manual?last.cashReturn??ladderReturn(last.stake,last.price):grade.payout??last.payout;
   return [...history.slice(0,-1),{...last,payout,result:grade.result,
-    value:manual?null:grade.value??null,settledAt:new Date(now).toISOString(),
+    value:manual?null:grade.value??null,settledAt:last.settledAt??new Date(now).toISOString(),
     resultSource:manual?'Manual':grade.resultSource??'Automatic'}];
 }
 

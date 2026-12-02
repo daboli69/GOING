@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   defaultGoalCents,editLadderBalance,ladderFightGrade,ladderGrade,ladderOptions,ladderParlayGrade,ladderPace,
-  ladderStatus,ladderTracker,lastLadderPick,parseLadderAmount,restartLadder,saveLadderPick,startCents,ladderPickId
+  ladderStatus,ladderTracker,lastLadderPick,parseLadderAmount,restartLadder,saveLadderPick,startCents,ladderPickId,
+  alternateLadderPace,alternateStart,alternateStartCents,alternateDeadline
 } from '../site/christmas-ladder-core.mjs';
 import {ladderBoardProps,ladderNbaAlternateQuotes,ladderNbaMainLegs,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
-import {ladderAction,ladderPage,refreshLadderResult,saveLadderOdds,saveLadderResult} from '../site/christmas-ladder.mjs';
+import {ladderAction,ladderPage,refreshLadderResult,saveLadderAmount,saveLadderOdds,saveLadderRestart,saveLadderResult} from '../site/christmas-ladder.mjs';
 import {current as S} from '../site/ui.mjs';
 import {fanaticsMoneylines,fanaticsPlayerProps} from '../scripts/capture-ladder-fanatics.mjs';
 
@@ -492,4 +493,74 @@ test('an NFL Ladder leg can settle from its matching ESPN final when the tracker
   assert.equal(history()[0].value,65);
   assert.equal(history()[0].result,'won');
   assert.equal(ladderStatus(history()).balance,5600);
+});
+
+test('the alternate pace plans around near-even wins and compresses to one required payout on Christmas',()=>{
+  const opening=alternateLadderPace(alternateStart,alternateStartCents);
+  assert.equal(opening.days,24);
+  assert.equal(opening.rungs,9);
+  assert.ok(Math.abs(opening.multiple**9-500)<1e-9);
+  assert.equal(alternateLadderPace('2026-12-05',4000).rungs,8);
+  assert.deepEqual(alternateLadderPace('2026-12-25',20000),{days:1,rungs:1,multiple:50});
+  assert.deepEqual(alternateLadderPace('2026-12-26',20000),{days:0,rungs:0,multiple:null});
+});
+
+test('alternate mode uses current singles across sportsbooks, independent of the original book filter',()=>{
+  const kickoff='2026-12-02T23:30Z', time=Date.parse('2026-12-02T18:00Z');
+  const stamp=new Date(time).toISOString(), nba=books=>({checked:stamp,through:alternateStart,
+    games:[matchup(books,id,kickoff)]});
+  const inputs={nba:{fanatics:nba([book(-120,105)]),market:nba([book(-110,102,'DraftKings')])}};
+  const poolLeg={...propLeg(id,'102',-130),iso:kickoff,sport:'nba',side:'Over',form:{hits:6,n:10},checked:stamp};
+  const pool={date:alternateStart,pool:[poolLeg,{...poolLeg,player:'103',checked:new Date(time-21*60000).toISOString()}]};
+  const options=ladderOptions(inputs,alternateStart,2000,time,defaultGoalCents,pool,null,true);
+  assert.equal(options.length,4);
+  assert.ok(options.some(o=>o.book==='DraftKings'&&o.price===-110&&o.marketBased));
+  assert.ok(options.some(o=>o.book==='Fanatics'&&o.price===105&&o.marketBased));
+  assert.ok(options.some(o=>o.legs?.[0].player==='102'&&!o.marketBased));
+  assert.ok(options.slice(0,-1).every((o,i)=>!i||o.paceScore<=options[i-1].paceScore));
+  assert.equal(options.at(-1).legs[0].player,'103');
+  assert.equal(options.at(-1).referenceOnly,true);
+  assert.ok(!options.some(o=>o.estimatedPrice));
+  assert.ok(!ladderOptions(inputs,alternateStart,2000,time).some(o=>o.book==='DraftKings'));
+});
+
+test('both Ladder histories survive switching and an alternate cash return settles in the correct log',async t=>{
+  const originalHistory=ladderStorage(t);
+  const alternateHistory=()=>JSON.parse(localStorage.getItem('suite:christmas-ladder-2026-alternate')||'[]');
+  const kickoff='2026-12-02T23:30Z', time=Date.parse('2026-12-02T18:00Z'), checked=new Date(time).toISOString();
+  const data={inputs:{nba:{fanatics:{checked,through:alternateStart,games:[matchup([book(-110,100)],id,kickoff)]}}}};
+  assert.equal(saveLadderAmount('balance','32',time),true);
+  ladderAction('christmasMode','alternate',data,time);
+  let html=ladderPage(data,time);
+  assert.match(html,/Alternate Ladder<\/button>/);
+  assert.match(html,/Reference odds<\/small><strong>-100/);
+  assert.doesNotMatch(html,/>Restart Ladder<\/button>|>Edit rollover balance<\/button>/);
+  assert.equal(saveLadderAmount('balance','200',time),false);
+  assert.equal(saveLadderRestart('20','10000',time),false);
+  const [option]=ladderOptions(data.inputs,alternateStart,2000,time,defaultGoalCents,null,null,true);
+  assert.equal(saveLadderPick([],{...option,estimatedPrice:true,legs:[{},{}],priceSource:'user-entered'},
+    time,defaultGoalCents,true),null);
+  assert.equal(ladderAction('christmasPick',option.key,data,time,'-110','44.35'),true);
+  const [saved]=alternateHistory();
+  assert.equal(saved.stake,2000);
+  assert.equal(saved.payout,4435);
+  assert.equal(saveLadderOdds(ladderPickId(saved),'-105','45.00'),true);
+  const contest=grade({...saved,hId:'30',aId:'27'},'STATUS_FINAL',true,saved.side==='away'?'110':'100',saved.side==='home'?'110':'100');
+  const after=Date.parse(kickoff)+4*3600000;
+  let finish;
+  const settling=refreshLadderResult(after,()=>new Promise(resolve=>{finish=resolve;}),undefined,'alternate');
+  ladderAction('christmasMode','original',data,after);
+  finish(contest);
+  assert.equal(await settling,true);
+  assert.equal(ladderStatus(originalHistory()).balance,3200);
+  assert.equal(ladderStatus(alternateHistory(),true).balance,4500);
+  assert.match(ladderPage(data,after),/>Restart Ladder<\/button>/);
+  S.f={};
+  assert.match(ladderPage(data,after),/\$32/);
+  ladderAction('christmasMode','alternate',data,after);
+  assert.equal(saveLadderResult(ladderPickId(saved),'lost',after),true);
+  assert.match(ladderPage(data,after),/This \$20 run ended with a loss/);
+  assert.equal(saveLadderRestart('20','10000',after),false);
+  assert.equal(ladderStatus(originalHistory()).balance,3200);
+  assert.match(ladderPage(data,alternateDeadline),/Alternate Christmas Ladder/);
 });

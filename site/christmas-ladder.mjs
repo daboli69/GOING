@@ -1,4 +1,4 @@
-import {current as S,box,btn,dateAdd,dateKey,dateLabel,dialog,esc,et,local,keep,pct,select,table,tools,toast} from './ui.mjs';
+import {current as S,action,box,btn,dateAdd,dateKey,dateLabel,dialog,esc,et,local,keep,pct,select,table,tools,toast} from './ui.mjs';
 import {readMarkets,readMarketModels} from './market-watch.mjs';
 import {readJson,readSnapshot} from './pro-refresh.mjs';
 import {americanNumber} from './track-core.mjs';
@@ -6,14 +6,18 @@ import {signed} from './math.mjs';
 import {christmasLadder} from './config.mjs';
 import {ladderBoardProps,ladderLegBookAllowed,ladderNbaAlternateQuotes,ladderPriceAllowed,ladderPropQuoteRecent,ladderScoringMilestone} from './christmas-ladder-alts.mjs';
 import {
-  bandOf,defaultGoalCents,editLadderBalance,ladderEnd,ladderFightGrade,ladderGrade,ladderOptions,ladderPace,ladderSports,ladderStart,ladderStatus,
+  alternateDeadline,alternateLadderPace,alternateStart,bandOf,defaultGoalCents,editLadderBalance,ladderEnd,ladderEntryPriceAllowed,
+  ladderFightGrade,ladderGrade,ladderOptions,ladderPace,ladderSports,ladderStart,ladderStatus,
   ladderNflGrade,ladderParlayGrade,ladderPickId,lastLadderPick,lastLadderRestart,parseLadderAmount,restartLadder,saveLadderPick,
   settleLadderPick,startCents,updateLadderPrice
 } from './christmas-ladder-core.mjs';
 
 const storage='christmas-ladder-2026';
 const targetStorage=storage+'-target';
-const history=()=>local(storage,[]);
+const modeStorage=storage+'-mode';
+const ladderMode=()=>(S.f.christmasMode??local(modeStorage,'original'))==='alternate'?'alternate':'original';
+const ledgerKey=mode=>mode==='alternate'?storage+'-alternate':storage;
+const history=(mode=ladderMode())=>local(ledgerKey(mode),[]);
 const targetKey=rows=>{
   const restart=lastLadderRestart(rows);
   return restart?targetStorage+':'+restart.at:targetStorage;
@@ -34,8 +38,8 @@ const gameTime=iso=>et({iso})+' ET';
 const results={won:'Won',lost:'Lost',push:'Push',void:'Void'};
 const units=Object.entries(ladderSports);
 const scoreEndpoint='https://site.web.api.espn.com/apis/site/v2/sports';
-const save=rows=>{
-  try{keep(storage,rows);return true;}
+const save=(rows,mode=ladderMode())=>{
+  try{keep(ledgerKey(mode),rows);return true;}
   catch{toast('This browser could not save the ladder.');return false;}
 };
 
@@ -54,6 +58,7 @@ function editAmount(kind){
 }
 
 export function saveLadderAmount(kind,value,now=Date.now()){
+  if(ladderMode()==='alternate')return false;
   const editingBalance=kind==='balance';
   const cents=parseLadderAmount(value,{allowZero:editingBalance});
   if(cents==null){toast('Enter a valid dollar amount with up to two decimal places.');return false;}
@@ -88,6 +93,7 @@ function showRestart(now){
 }
 
 export function saveLadderRestart(balance,goal,now=Date.now()){
+  if(ladderMode()==='alternate')return false;
   const x=parseLadderAmount(balance), y=parseLadderAmount(goal);
   if(x==null||y==null||y<=x){toast('Enter a positive starting balance and a larger Christmas goal.');return false;}
   const rows=restartLadder(history(),x,y,now);
@@ -118,8 +124,8 @@ export async function loadLadder(prior={}){
   return {inputs,tracker:tracker??prior.tracker??{},alternates:alternates??prior.alternates,fights:fights??prior.fights,nbaBoard};
 }
 
-export async function refreshLadderResult(now=Date.now(),read=readJson,snapshot=readSnapshot){
-  const {pending}=ladderStatus(history());
+export async function refreshLadderResult(now=Date.now(),read=readJson,snapshot=readSnapshot,mode=ladderMode()){
+  const {pending}=ladderStatus(history(mode),mode==='alternate');
   if(!pending||!Object.hasOwn(ladderSports,pending.sport)||Date.parse(pending.iso)>now)return;
   const path=ladderSports[pending.sport].path;
   const summary=id=>read(scoreEndpoint+'/'+path+'/summary?event='+encodeURIComponent(id));
@@ -133,13 +139,24 @@ export async function refreshLadderResult(now=Date.now(),read=readJson,snapshot=
   }else if(pending.legs)grade=ladderParlayGrade(pending,await Promise.all(pending.legs.map(leg=>
     Date.parse(leg.iso)<=now?summary(leg.id):null)),now);
   else grade={result:ladderGrade(pending,await summary(pending.id)),resultSource:'ESPN final'};
-  const updated=settleLadderPick(history(),ladderPickId(pending),grade,now);
-  return !!updated&&save(updated);
+  const updated=settleLadderPick(history(mode),ladderPickId(pending),grade,now);
+  return !!updated&&save(updated,mode);
 }
 
-function historyPanel(rows,now){
+export async function refreshLadderResults(){
+  const outcomes=await Promise.all(['original','alternate'].map(mode=>refreshLadderResult(Date.now(),readJson,readSnapshot,mode)));
+  return outcomes.some(Boolean);
+}
+
+function modeSwitch(mode){
+  return '<div class="christmas-mode" role="group" aria-label="Choose Ladder mode">'+
+    [['original','Original Ladder'],['alternate','Alternate Ladder']].map(([key,label])=>
+      `<button type="button" class="pill christmas-target-button" ${action('christmasMode',key)} aria-pressed="${mode===key}">${label}</button>`).join('')+'</div>';
+}
+
+function historyPanel(rows,now,alternate=false){
   if(!rows.length)return '';
-  const {pending}=ladderStatus(rows), last=rows.at(-1);
+  const {pending}=ladderStatus(rows,alternate), last=rows.at(-1);
   const actions=last.kind?'':tools((pending?btn('Edit saved odds','christmasPrice',ladderPickId(last),'outline'):'')+
     btn(pending?'Mark result':'Correct result','christmasResult',ladderPickId(last),'outline')+
     (pending&&Date.parse(pending.iso)>now?btn('Remove saved pick','christmasRemove',ladderPickId(last),'outline'):''));
@@ -148,13 +165,14 @@ function historyPanel(rows,now){
       r.kind==='restart'?'New run · '+money(r.goal)+' goal':'Balance adjustment','—','—','—',money(r.balance)]:
       [esc(dateLabel(r.day,true)),r.legs?r.legs.map(leg=>esc(legLabel(leg))).join('<br>'):
       esc(r.team)+' <span class="muted">ML</span>',esc(odds(r.price))+(r.priceSource==='user-entered'?'<br><small>Entered odds</small>':''),
-      money(r.stake),(results[r.result]||'Pending')+(r.resultSource?'<br><small>'+esc(r.resultSource)+'</small>':''),
+      money(r.stake),(results[r.result]||'Pending')+(r.resultSource?'<br><small>'+esc(r.resultSource)+'</small>':'')+
+        (r.cashReturn!=null?'<br><small>Cash return '+money(r.cashReturn)+'</small>':''),
       r.result==='won'?money(r.payout):r.result==='lost'?money(0):r.result?money(r.stake):'—']),{wrap:'box'})+actions+
     (pending?'<p class="subtle">GOING checks the final result automatically. You can also mark the result here to update your balance.</p>':''),
   '', 'christmas-log');
 }
 
-function cards(options,state,tracker){
+function cards(options,state,tracker,alternate=false){
   return `<div class="christmas-options">${options.map(o=>{
     const tracked=o.modelChance>=.5?tracker?.[o.sport]?.[bandOf(o.modelChance)]:null;
     const note=o.modelChance==null?'GOING forecast unavailable':`GOING forecast ${pct(o.modelChance,1)}`;
@@ -173,14 +191,15 @@ function cards(options,state,tracker){
     return `<article class="christmas-option">
       <div class="christmas-option-title"><p class="tiny">${esc(ladderSports[o.sport].label)} · ${gameTime(o.iso)}</p>
         <h3>${esc(o.team)}${o.legs?'':' <span class="muted">ML</span>'}</h3>${details}</div>
-      <div class="christmas-option-numbers"><div><small>${o.estimatedPrice?'Conservative estimate':'Est. win chance'}</small><strong>${pct(o.probability,1)}</strong></div>
+      <div class="christmas-option-numbers"><div><small>${alternate?(o.marketBased?'Market estimate':'GOING context'):
+        o.estimatedPrice?'Conservative estimate':'Est. win chance'}</small><strong>${pct(o.probability,1)}</strong></div>
         <div><small>${o.estimatedPrice?'Est. combined odds':esc(bookLabel(o.book))}</small><strong>${esc(odds(o.price))}</strong></div>
         <div><small>${o.estimatedPrice?'Est. win returns':'Win returns'}</small><strong>${money(o.payout)}</strong></div></div>
       <p class="christmas-option-note tiny">${o.estimatedPrice?esc(o.book)+' legs · Confirm combined odds in your bet slip · ':
-        o.legs?'':esc(note+sample)+' · '}${gameTime(o.checked)} snapshot</p>
+        o.legs||alternate?'':esc(note+sample)+' · '}${gameTime(o.checked)} snapshot</p>
       ${reasons.length?`<details data-christmas-matchup="${esc(o.key)}"><summary>Matchup evidence</summary>${reasons.map(leg=>
         `<p class="tiny"><strong>${esc(leg.name)}</strong> · ${esc(leg.reasons.join(' · '))}</p>`).join('')}</details>`:''}
-      <div class="christmas-option-actions"><span class="${o.onPace?'good':'muted'}">${pace}</span>${state.canSave?btn('Save pick','christmasPick',o.key,'primary'):''}</div>
+      <div class="christmas-option-actions"><span class="${o.onPace?'good':'muted'}">${pace}</span>${state.canSave?btn(alternate?'Use single':'Save pick','christmasPick',o.key,'primary'):''}</div>
     </article>`;
   }).join('')}</div>`;
 }
@@ -231,11 +250,11 @@ function alternatePropBoard(props,onlyAlternates){
     (boards||'<p class="subtle">No current NBA alternate props at −400 or longer.</p>'));
 }
 
-function suggestionPool(options,state,now){
+function suggestionPool(options,state,now,alternate=false){
   const query=(S.f.christmasSearch||'').trim().toLowerCase();
   const limit=S.f.christmasPoolLimit||24;
-  const matches=options.filter(o=>!query||[legLabel(o.legs[0]),o.team,o.legs[0].team,o.book].join(' ').toLowerCase().includes(query))
-    .sort((a,b)=>b.probability-a.probability||a.iso.localeCompare(b.iso));
+  const matches=options.filter(o=>!query||[legLabel(o.legs[0]),o.team,o.legs[0].team,o.book].join(' ').toLowerCase().includes(query));
+  if(!alternate)matches.sort((a,b)=>b.probability-a.probability||a.iso.localeCompare(b.iso));
   const visible=matches.slice(0,limit);
   const list=visible.map(o=>{
     const leg=o.legs[0], kind=leg.builder?'Builder leg':leg.alternate?'Alternate':'Standard line';
@@ -255,7 +274,62 @@ function suggestionPool(options,state,now){
     (matches.length>limit?tools(btn('Show more legs','christmasMore','','outline')):''))+'</div>';
 }
 
+function alternatePage(data,now){
+  const day=dateKey(new Date(now)), rows=history('alternate');
+  const {balance,pending}=ladderStatus(rows,true), last=lastLadderPick(rows);
+  const goal=defaultGoalCents, complete=last?.day===day&&!pending;
+  const {days,rungs,multiple}=alternateLadderPace(complete?dateAdd(day,1):day,balance,goal);
+  const active=day>=alternateStart&&now<alternateDeadline&&balance>0&&balance<goal;
+  const state={canSave:active&&!pending&&!complete};
+  const sport=S.f.christmasSport||'', type=S.f.christmasType||'';
+  const all=state.canSave?ladderOptions(data.inputs,day,balance,now,goal,data.alternates,data.fights,true):[];
+  const options=all.filter(o=>(!sport||o.sport===sport)&&
+    (!type||(type==='moneylines'?!o.legs:type==='props'?!!o.legs:!!o.legs?.[0]?.builder)));
+  const props=options.filter(o=>o.legs?.length);
+  const current=options.filter(o=>!o.referenceOnly);
+  let status='';
+  if(pending)status=now>=alternateDeadline?'Deadline passed. The saved pick can still be settled in the log.':'Pick saved. Your next rung opens after settlement and on a new day.';
+  else if(balance>=goal)status=Date.parse(last?.settledAt)<alternateDeadline?'Target reached by Christmas.':'Target balance recorded after the deadline.';
+  else if(balance===0)status='This $20 run ended with a loss.';
+  else if(now>=alternateDeadline)status='The Christmas deadline has passed.';
+  else if(day<alternateStart)status='The Alternate Ladder opens December 2.';
+  else if(complete)status='Today’s rung is settled. The next one opens tomorrow.';
+  else if(!current.length)status=props.length?'Only earlier prop quotes are available. Enter a current price or skip today.':
+    'No current singles match these filters. You can skip today.';
+  else if(days===1&&!current.some(o=>o.payout>=goal))status='None of the current prices reaches the target in one win.';
+  return `<section class="christmas-hero">
+    <div class="christmas-intro">${modeSwitch('alternate')}
+      <p class="christmas-date">December 2–25, 2026 · Eastern time</p><h1>Alternate Christmas Ladder</h1>
+      <p class="lede">One $20 run toward ${money(goal)}. Singles only, with the option to skip any day.</p>
+      <p class="christmas-restart-note">A loss ends this run. No deposits or restarts. Cash must settle by the end of December 25 Eastern time.</p>
+    </div>
+    <div class="christmas-board">
+      <div><small>Rollover balance</small><strong>${money(balance)}</strong></div>
+      <div><small>Planned wins left</small><strong>${rungs||'—'}</strong></div>
+      <div><small>Reference odds</small><strong>${esc(paceOdds(multiple))}</strong></div>
+      <progress max="100" value="${Math.min(100,balance/goal*100)}" aria-label="Progress toward ${esc(money(goal))}"></progress>
+      <p class="tiny">${days} day${days===1?'':'s'} in the plan. The reference adjusts as your balance and available days change.</p>
+    </div>
+  </section>
+  <section class="christmas-slate">
+    <div class="christmas-slate-head"><h2>${state.canSave?'Today’s singles':'Ladder status'}</h2>
+      ${active||pending?tools((state.canSave?select('Sport','christmasSport',[['','All sports'],...units.map(([key,v])=>[key,v.label])])+
+        select('Bet type','christmasType',[['','All singles'],['moneylines','Moneylines'],['props','Player props'],['alts','Builder legs']])+
+        (props.length?btn('Browse prop singles','christmasPool','','outline'):''):'')+btn('Refresh','christmasRefresh','')):''}</div>
+    ${status?`<p class="christmas-status" role="status">${esc(status)}</p>`:''}
+    ${current.length?cards(current.slice(0,6),state,data.tracker,true):''}
+    ${props.length?suggestionPool(props,state,now,true):''}
+    <details class="subtle christmas-method"><summary>How the alternate plan works</summary>
+      <p>The plan starts near even money and adjusts to the settled balance and days remaining. Ranking uses paired market prices where available, plus a modeled margin and a larger penalty for long odds. GOING prop estimates are shown for context.</p>
+      <p>The research benchmark for nine near-even wins was about 0.126%, or 1 in 793, under the modeled pricing. Actual chances depend on the quotes and outcomes. Enter confirmed cash odds, or the total cash returned on a win if using an eligible boost.</p>
+    </details>
+  </section>
+  ${historyPanel(rows,now,true)}
+  <p class="tiny christmas-foot">The two Ladder logs are saved separately in this browser. The Alternate Ladder uses the full settled balance for each saved single.</p>`;
+}
+
 export function ladderPage(data,now=Date.now()){
+  if(ladderMode()==='alternate')return alternatePage(data,now);
   const day=dateKey(new Date(now)), rows=history(), {balance,pending}=ladderStatus(rows);
   const lastPick=lastLadderPick(rows), goal=target(rows), todayComplete=lastPick?.day===day&&!pending;
   const lostRun=day>=ladderStart&&day<=ladderEnd&&balance===0&&!pending&&lastPick?.result==='lost';
@@ -297,7 +371,7 @@ export function ladderPage(data,now=Date.now()){
   else if(!options[0].onPace)status=day===ladderEnd?'No available option reaches the target in one win.':
     'Today’s options are below the equal-payout pace.';
   return `<section class="christmas-hero">
-    <div class="christmas-intro"><p class="christmas-date">December 1–25, 2026 · Eastern time</p><h1>Christmas Ladder</h1>
+    <div class="christmas-intro">${modeSwitch('original')}<p class="christmas-date">December 1–25, 2026 · Eastern time</p><h1>Christmas Ladder</h1>
       <p class="lede">Roll your balance toward ${money(goal)}. One single or parlay per day.</p>
       <div class="christmas-edit-controls">${btn('Restart Ladder','christmasRestart','','christmas-restart-button')}
         ${lostRun?'':btn('Edit rollover balance','christmasAmount','balance','christmas-target-button')+
@@ -331,24 +405,31 @@ export function ladderPage(data,now=Date.now()){
   <p class="tiny christmas-foot">The rollover log stays in this browser. Each saved pick uses the full available balance. A loss leaves a $0 balance.</p>`;
 }
 
-function confirmedLadderPrice(value){
+function confirmedLadderPrice(value,alternate){
   const price=/^[+-]?\d+$/.test(String(value).trim())?americanNumber(value):null;
-  if(!ladderPriceAllowed(price)){toast('Enter American odds of '+christmasLadder.shortestPrice+' or longer.');return null;}
+  if(!ladderEntryPriceAllowed(price,alternate)){
+    toast(alternate?'Enter valid American odds.':'Enter American odds of '+christmasLadder.shortestPrice+' or longer.');
+    return null;
+  }
   return price;
 }
 
-function priceDialog(pick,mode){
+function priceDialog(pick,mode,alternate=false,now=Date.now()){
   const editing=mode==='saved', parlay=pick.legs?.length>1;
   const title=editing?'Edit saved odds':parlay?'Confirm parlay odds':'Confirm pick odds';
   const key=editing?ladderPickId(pick):pick.key;
-  const prefill=!pick.estimatedPrice&&ladderPriceAllowed(pick.price)?odds(pick.price):'';
+  const earlier=alternate&&!editing&&pick.legs?.length&&!ladderPropQuoteRecent(pick.checked,now);
+  const prefill=!earlier&&!pick.estimatedPrice&&ladderEntryPriceAllowed(pick.price,alternate)?odds(pick.price):'';
   dialog(title,`<form data-christmas-price-form="${mode}">
     <p><strong>${esc(pickLabel(pick))}</strong></p>
     <p class="subtle">${esc((editing?'Saved odds':pick.estimatedPrice?'Combined estimate':bookLabel(pick.book)+' reference')+' '+odds(pick.price))}.
-      Enter the price you got at −400 or longer. This sets the payout used for your rollover.</p>
+      ${earlier?'This quote is from earlier today. ':''}Enter the price you got${alternate?'':' at −400 or longer'}. This sets the payout used for your rollover.</p>
     <input name="key" type="hidden" value="${esc(key)}">
     <label class="field">American odds
       <input name="price" value="${esc(prefill)}" placeholder="+125 or -350" required autofocus></label>
+    ${alternate?`<label class="field">Total cash return if won (optional)
+      <input name="cashReturn" type="number" inputmode="decimal" min="0.01" step="0.01" value="${pick.cashReturn==null?'':pick.cashReturn/100}">
+      </label><p class="tiny">Use the exact cash return, including stake, if the bet slip shows a capped boost or adjusted payout.</p>`:''}
     <p><button class="pill primary" type="submit">${editing?'Update odds':'Save pick'}</button></p>
   </form>`);
 }
@@ -360,23 +441,33 @@ export function saveLadderResult(key,result,now=Date.now()){
   return false;
 }
 
-export function saveLadderOdds(key,value){
-  const price=confirmedLadderPrice(value);
+export function saveLadderOdds(key,value,cash=''){
+  const alternate=ladderMode()==='alternate';
+  const price=confirmedLadderPrice(value,alternate);
   if(price==null)return false;
-  const updated=updateLadderPrice(history(),key,price);
+  const cashReturn=alternate&&cash!==''?parseLadderAmount(cash):null;
+  if(alternate&&cash!==''&&cashReturn==null){toast('Enter a valid total cash return.');return false;}
+  const updated=updateLadderPrice(history(),key,price,alternate,cashReturn);
   if(updated)return save(updated);
   toast('The saved odds can be edited while the pick is pending.');
   return false;
 }
 
-export function ladderAction(act,key,data,now=Date.now(),confirmedOdds=null){
-  if(act==='christmasAmount'){editAmount(key);return;}
-  if(act==='christmasRestart'){showRestart(now);return;}
+export function ladderAction(act,key,data,now=Date.now(),confirmedOdds=null,cash=''){
+  const alternate=ladderMode()==='alternate';
+  if(act==='christmasMode'){
+    if(!['original','alternate'].includes(key))return;
+    Object.assign(S.f,{christmasMode:key,christmasType:'',christmasSearch:'',christmasPoolLimit:24,christmasSelection:null});
+    try{keep(modeStorage,key);}catch{/* The current page still retains the choice. */}
+    return;
+  }
+  if(act==='christmasAmount'){if(!alternate)editAmount(key);return;}
+  if(act==='christmasRestart'){if(!alternate)showRestart(now);return;}
   if(act==='christmasMore'){S.f.christmasPoolLimit=(S.f.christmasPoolLimit||24)+24;return;}
   if(act==='christmasPrice'||act==='christmasResult'){
     const last=history().at(-1);
     if(!last||last.kind||ladderPickId(last)!==key)return;
-    if(act==='christmasPrice'&&!last.result){priceDialog(last,'saved');return;}
+    if(act==='christmasPrice'&&!last.result){priceDialog(last,'saved',alternate);return;}
     if(act==='christmasResult')dialog(last.result?'Correct Ladder result':'Mark Ladder result',
       `<form data-christmas-result-form>
         <p><strong>${esc(pickLabel(last))}</strong></p>
@@ -397,19 +488,21 @@ export function ladderAction(act,key,data,now=Date.now(),confirmedOdds=null){
     return;
   }
   if(act!=='christmasPick')return false;
-  const rows=history(),{balance}=ladderStatus(rows),day=dateKey(new Date(now)),goal=target(rows);
+  const rows=history(),{balance}=ladderStatus(rows,alternate),day=dateKey(new Date(now)),goal=alternate?defaultGoalCents:target(rows);
   const selection=S.f.christmasSelection;
   const option=confirmedOdds!==null&&selection?.key===key?selection:
-    ladderOptions(data.inputs,day,balance,now,goal,data.alternates,data.fights).find(o=>o.key===key);
-  if(option?.legs?.length&&confirmedOdds===null){
+    ladderOptions(data.inputs,day,balance,now,goal,data.alternates,data.fights,alternate).find(o=>o.key===key);
+  if(option&&(alternate||option.legs?.length)&&confirmedOdds===null){
     S.f.christmasSelection=option;
-    priceDialog(option,'new');
+    priceDialog(option,'new',alternate,now);
     return;
   }
-  const price=confirmedOdds===null?option?.price:confirmedLadderPrice(confirmedOdds);
+  const price=confirmedOdds===null?option?.price:confirmedLadderPrice(confirmedOdds,alternate);
   if(confirmedOdds!==null&&price==null)return false;
+  const cashReturn=alternate&&cash!==''?parseLadderAmount(cash):null;
+  if(alternate&&cash!==''&&!(cashReturn>balance)){toast('Total cash return must be greater than the stake.');return false;}
   const updated=saveLadderPick(rows,option&&{...option,price,quotedPrice:option.price,estimatedPrice:false,
-    priceSource:confirmedOdds===null?'single-quote':'user-entered'},now,goal);
+    ...(alternate?{cashReturn}:{}),priceSource:confirmedOdds===null?'single-quote':'user-entered'},now,goal,alternate);
   if(updated&&save(updated)){delete S.f.christmasSelection;return true;}
   if(updated)return false;
   toast('This pick is no longer available. Check today’s updated options.');
