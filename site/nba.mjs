@@ -16,6 +16,8 @@ import {playerTracking} from './nba-tracking-stats.mjs';
 import {showRotations,verifyStarters} from './nba-rotation-view.mjs';
 import {evidenceBody,exactQuoteComparison,formatQuoteTime,legEvidenceButton} from './nba-evidence-view.mjs';
 
+export {nbaJackpotQuotes} from './nba-jackpot-engine.mjs';
+
 const nbaKeys=propStats;
 const positions=['All','PG','SG','SF','PF','C','G','F'];
 const zones=['Restricted Area','Paint','Mid-Range','Corner 3','Above the Break 3'];
@@ -603,7 +605,8 @@ function playerRolePanel({p,logs,absences,without}){
 }
 
 export function parlayData(quotes=S.odds){
-  const memo=reset(), cacheKey=quotes===S.odds?'parlayData':quotes===S.f?.nbaPriceBoard?.builderQuotes?'builderData':null;
+  const memo=reset(), cacheKey=quotes===S.odds?'parlayData':quotes===S.f?.nbaPriceBoard?.builderQuotes?'builderData':
+    quotes===S.f?.nbaJackpotQuotes?'jackpotData':null;
   const previous=cacheKey&&memo[cacheKey];
   if(previous&&previous.games===S.games&&previous.odds===quotes&&previous.injuries===S.injuries)return previous;
   const byPlayer=new Map();
@@ -628,7 +631,8 @@ export function parlayData(quotes=S.odds){
     const status=report.find(x=>nbaName(x.name)===nbaName(player.name))?.status;
     const isOut=x=>/^(out|injured reserve|suspension|suspended)$/i.test(x||'');
     return markets.flatMap(stat=>{
-      const matches=propQuotes(player,stat,[...byPlayer.get('id:'+player.id)||[],...byPlayer.get('name:'+nbaName(player.name))||[]]);
+      const matches=propQuotes(player,stat,[...byPlayer.get('id:'+player.id)||[],...byPlayer.get('name:'+nbaName(player.name))||[]])
+        .filter(quote=>quote.game==null||String(quote.game)===String(game.id));
       if(!matches.length)return [];
       const key=nbaKeys[stat], logs=player.logs.filter(r=>r[5]>0&&Number.isFinite(r[key]));
       const season=logs.map(r=>r[key]), home=logs.filter(r=>r[4]==='home').map(r=>r[key]),
@@ -1072,7 +1076,8 @@ export function nbaAction(act,v,target){
 }
 export function nbaPage(){
   return ({'nba-props':propTable,'nba-roles':()=>roleBoard({...roleData(),tracking:playerTracking(S.f.nbaTrackingStats,S.day),trackingThrough:S.f.nbaTrackingStats?.through}),
-    'nba-jackpot':()=>nbaJackpotPage({rows:parlayData().rows,
+    'nba-jackpot':()=>nbaJackpotPage({rows:S.f.nbaJackpotQuotes?.length?parlayData(S.f.nbaJackpotQuotes).rows:[],
+      referenceRows:parlayData().rows,
       alternates:S.f.nbaPriceBoard?.builderQuotes?.length?parlayData(S.f.nbaPriceBoard.builderQuotes).rows:[],
       logs:source().pg||{}}),
     'nba-parlays':()=>parlayPage({...parlayData(),trendSample,compareQuotes:row=>propQuotes(row.player,row.stat,S.f.nbaPriceBoard?.comparisonQuotes||[]),

@@ -62,7 +62,7 @@ export function fanaticsPlayerProps(slate,providerGames,players,offers,now=Date.
     if(old&&updated===Date.parse(old.checked)&&JSON.stringify(old.prices)!==JSON.stringify(prices)){
       props.set(key,{...old,prices:{}});continue;
     }
-    props.set(key,{game:game.id,iso:game.iso,a:teams(game.a),h:teams(game.h),player:p.first_name+' '+p.last_name,
+    props.set(key,{game:game.id,iso:game.iso,a:teams(game.a),h:teams(game.h),team:teams(p.team.abbreviation),player:p.first_name+' '+p.last_name,
       book:'Fanatics',market:offer.prop_type,line,kind,prices,checked:offer.updated_at});
   }
   return [...props.values()].filter(q=>Object.keys(q.prices).length)

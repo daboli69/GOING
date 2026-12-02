@@ -57,12 +57,15 @@ function ticketCard(ticket){
     return matchup(leg)+' · '+group.hits+'/'+group.n+' prior shared games hit all these lines';
   }).join(' · '))+'</p>':'';
   const builders=builderCount(ticket.legs);
-  return grid(3,[metric('Projected odds',american(1/ticket.decimal),'DraftKings reference'),
+  const references=ticket.legs.filter(leg=>leg.provider==='DraftKings').length;
+  return grid(3,[metric('Estimated combined odds',american(1/ticket.decimal),
+    references?references+' DraftKings '+(references===1?'alternate needs':'alternates need')+' Fanatics verification':'Fanatics leg prices'),
     metric('Estimated hit chance',pct(ticket.chance,1),'All legs'),
     metric('Ticket',ticket.legs.length+' legs',format+(builders?' · '+builders+' builder':''))])+notes+
     '<ol class="parlay-pool">'+ticket.legs.map(leg=>'<li><div class="parlay-pool-row"><div><strong>'+esc(label(leg))+'</strong>'+
       '<div>'+esc(matchup(leg)+' · '+oddsText(leg.price)+' '+leg.provider+
-        (isBuilder(leg)?' · Builder milestone':isAlternate(leg)?' · Plus-money alternate':''))+'</div></div>'+
+        (isBuilder(leg)?' · Builder milestone':isAlternate(leg)?' · Plus-money alternate':'')+
+        (leg.provider==='DraftKings'?' · Check this line at Fanatics':''))+'</div></div>'+
       '<strong>'+pct(leg.chance,1)+'</strong></div>'+
       '<p class="subtle">'+esc('Season '+leg.form.season.hits+'/'+leg.form.season.n+' · L10 '+
         leg.form.last10.hits+'/'+leg.form.last10.n+' · Quoted '+timeLabel(leg.capturedAt))+'</p>'+
@@ -72,19 +75,22 @@ function ticketCard(ticket){
         btn('Block player','nbaJackpotBlockPlayer',JSON.stringify([String(leg.player),leg.name]),'outline'))+'</li>').join('')+'</ol>';
 }
 
-export function nbaJackpotPage({rows,alternates,logs},now=Date.now()){
+export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now()){
   const legs=blocks(legBlocksKey()),players=blocks(playerBlocksKey),state=draft();
-  const props=jackpotProps(rows,alternates,logs,now).filter(leg=>!legs.has(leg.key)&&!players.has(String(leg.player)));
+  const props=jackpotProps(rows,alternates,logs,now,referenceRows).filter(leg=>!legs.has(leg.key)&&!players.has(String(leg.player)));
   let {tickets,limited}=findNbaJackpot(props,{logs,count:3,skip:state.skipped});
   const cycled=state.skipped.size&&!tickets.length&&!limited;
   if(cycled){state.skipped.clear();({tickets,limited}=findNbaJackpot(props,{logs,count:3}));}
   const builders=builderCount(props), plus=props.filter(isAlternate).length-builders;
   const scope=props.length+' eligible player props · '+builders+' builder lines · '+plus+' plus-money alternates';
-  const summary='<p class="subtle">'+esc(scope+(limited?' · Search limit reached. Showing the best results found.':''))+'</p>';
+  const fanatics=props.filter(leg=>leg.provider==='Fanatics').length;
+  const summary='<p class="subtle">'+esc(scope+' · '+fanatics+' Fanatics quotes · '+(props.length-fanatics)+' DraftKings alternate references'+
+    (limited?' · Search limit reached. Showing the best results found.':''))+'</p>';
   const header='<h1>Fanatics NBA Jackpot</h1>'+slate({navOnly:true,date:true})+
     tools(btn('Check for updates','nbaParlayCheck',''))+
     '<p class="subtle">GOING ranks parlays with '+jackpotMinLegs+' or more player props at +2000 or longer by estimated hit chance. '+
-    'DraftKings prices are references. Fanatics sets the actual betslip price and offer eligibility.</p>';
+    'Fanatics supplies the regular props and any matching alternate quotes. DraftKings fills in missing alternates as references. '+
+    'Confirm each reference line, the +2000 minimum and promo eligibility in the Fanatics betslip.</p>';
   const explanation='<p class="subtle">Player legs use Suggested Parlays’ matchup, type, form and lineup checks, with a small adjustment when similar-minute games support it. '+
     'Plus-money milestones use hit rates at the quoted line, with small samples pulled toward the price-implied chance. '+
     'Same-game player combinations use prior shared games to estimate how often the lines hit together.</p>';
