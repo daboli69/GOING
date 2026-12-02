@@ -2,16 +2,16 @@ import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {current as S,dateAdd,dateKey} from '../site/ui.mjs';
 import {christmasLadder,routes} from '../site/config.mjs';
-import {ladderLegBookAllowed,ladderNbaAlternateQuotes,ladderNbaMainLegs,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
+import {ladderLegBookAllowed,ladderNbaAlternateQuotes,ladderNbaMainLegs,ladderSuggestionProps,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
 import {legKey} from '../site/parlay-core.mjs';
 import {trackerFiles} from '../site/tracker-layout.mjs';
 import {ladderStart,ladderEnd} from '../site/christmas-ladder-core.mjs';
 import {parlayData} from '../site/nba.mjs';
 import {nflSuggestedData} from '../site/nfl.mjs';
 import {builderLegs,defaults as nbaDefaults,evaluate as evaluateNba,nbaLegChance} from '../site/nba-parlay-engine.mjs';
-import {defaults as nflDefaults,evaluate as evaluateNfl,nflBuilderLegs} from '../site/nfl-parlay-engine.mjs';
+import {defaults as nflDefaults,evaluate as evaluateNfl,markets as nflMarkets,nflBuilderLegs} from '../site/nfl-parlay-engine.mjs';
 
-async function nbaProps(read,day,year,evidence,now,referenceMain){
+async function nbaProps(read,day,year,evidence,now,pool){
   const [archive,shots,games,main,alts,exchange,injuries,fanatics]=await Promise.all([
     read(`nba-${year+1}.json`),read(`nba-shots-${year+1}.json`),read(`live/slate-nba-${day}.json`),
     read(`live/nba-main-lines-${day}.json`),read(`live/nba-dk-alternate-lines-${day}.json`),
@@ -23,8 +23,6 @@ async function nbaProps(read,day,year,evidence,now,referenceMain){
   const cfg={...nbaDefaults,skipTickets:false};
   const suggestions=evaluateNba(rows,cfg,{now}).eligible;
   const mainLegs=ladderNbaMainLegs(suggestions,fanatics,day,now);
-  const available=new Set(mainLegs.map(legKey));
-  referenceMain.push(...screenedLadderProps(suggestions.filter(l=>!available.has(legKey(l))),'nba',{},now,nbaLegChance));
   const prices=ladderNbaAlternateQuotes(fanatics,games,[alts,exchange],day,now)
     .map(({id,...quote})=>quote);
   const alternateRows=parlayData(prices).rows;
@@ -35,11 +33,15 @@ async function nbaProps(read,day,year,evidence,now,referenceMain){
   const chosen=new Set(builder.map(key));
   const other=evaluateNba(alternateRows,{...cfg,side:'Over',hit:Math.max(cfg.hit,70)},{now}).eligible
     .filter(l=>!chosen.has(key(l))).map(l=>({...l,alternate:true}));
+  const allBuilders=builderLegs(rows,parlayData([...(alts??[]),...(exchange??[])]).rows,cfg,{
+    minPrice:-500,maxPrice:-150,now
+  }).eligible.map(leg=>({...leg,alternate:true,builder:true}));
+  pool.push(...ladderSuggestionProps([...suggestions,...mainLegs,...allBuilders,...builder,...other],'nba',nbaLegChance));
   return [...screenedLadderProps([...mainLegs,...builder],'nba',evidence,now,nbaLegChance),
     ...screenedLadderProps(other,'nba',evidence,now)];
 }
 
-async function nflProps(read,day,year,evidence,now){
+async function nflProps(read,day,year,evidence,now,pool){
   const schedule=await read('nfl-schedule.json');
   const games=schedule?.filter(g=>g.date===day&&g.sa==null);
   if(!games?.length)return [];
@@ -48,14 +50,17 @@ async function nflProps(read,day,year,evidence,now){
     read('live/nfl-availability.json'),read('live/nfl-projections.json'),read(`nfl-qb-history-v2-${year-1}.json`),
     read(`nfl-teammate-history-${year-1}.json`),read('live/odds-nfl.json'),read('models/nfl.json'),read('live/nfl-alternate-lines.json')
   ]);
-  if(!archive||!extra||!availability||!qbHistory||!teammateHistory||!odds?.length)return [];
+  if(!archive||!odds?.length)return [];
   Object.assign(S,{route:routes.find(r=>r.id==='nfl-parlays'),day,year,week:games[0].week,games,data:{...archive,schedule},
-    extra,weather,injuries:availability.teams||{},nflAvailability:availability,nflProjections:projections,
+    extra,weather,injuries:availability?.teams||{},nflAvailability:availability,nflProjections:projections,
     nflQbHistory:qbHistory,nflTeammateHistory:teammateHistory,nflAsOf:now,odds,models,nflAlternates:alts,f:{}});
   const data=nflSuggestedData(),cfg={...nflDefaults,skipTickets:false};
-  const main=evaluateNfl(data.rows,cfg,{now}).eligible;
-  const builder=nflBuilderLegs(data.alternates,cfg,{minPrice:christmasLadder.shortestPrice,maxPrice:10000,now}).eligible;
-  return screenedLadderProps([...main,...builder],'nfl',evidence,now,leg=>leg.chance);
+  const main=evaluateNfl(data.rows,{...cfg,stats:nflMarkets},{now}).eligible;
+  const allBuilders=nflBuilderLegs(data.alternates,cfg,{minPrice:-500,maxPrice:10000,now}).eligible;
+  const fixtures=new Map(games.map(({id,espn,a,h,date,time})=>[id,{espn,a,h,date,time}]));
+  pool.push(...ladderSuggestionProps([...main,...allBuilders],'nfl',leg=>leg.chance,fixtures));
+  return screenedLadderProps([...main,...allBuilders],'nfl',evidence,now,leg=>leg.chance)
+    .map(leg=>({...leg,fixture:fixtures.get(leg.id)}));
 }
 
 async function trackerHistory(dir,read,sport,day,now){
@@ -68,7 +73,7 @@ async function trackerHistory(dir,read,sport,day,now){
     for(const row of await read('tracker/'+file.path+'.json')??[]){
       if(!row.result||!(Date.parse(row.graded)<=now))continue;
       if(sport==='nfl'&&row.date>=ladderStart&&row.date<=ladderEnd&&row.k)
-        settlements[row.k]={result:row.result,value:row.value};
+        settlements[row.k]={result:row.result,value:row.value,graded:row.graded,resultSource:row.resultSource};
       if(row.date>=day||!['Selected','Eligible'].includes(row.decision))continue;
       const {line,side,tip,capturedAt,observedAt,date,game,stat,result,provider,alternate,form,chance,flags,decision,price,cut}=row;
       history.push({line,side,tip,capturedAt,observedAt,date,game,stat,result,provider,alternate,form,chance,flags,decision,price,cut,
@@ -91,14 +96,14 @@ export async function publishChristmasAlternates(dir,read,now=Date.now()){
   const age=now-Date.parse(manifest?.updated);
   const fresh=age>=0&&age<=45*60000, missing=manifest?.missing||[];
   const saved={...S}, year=Number(day.slice(0,4));
-  const legs=[], referenceMain=[];
+  const legs=[], pool=[];
   try{
-    if(fresh&&!missing.includes('injuries nba')&&!missing.includes('slate nba '+day))
-      legs.push(...await nbaProps(read,day,year,nbaEvidence,now,referenceMain));
-    if(fresh&&!missing.includes('injuries nfl'))
-      legs.push(...await nflProps(read,day,year,nflEvidence,now));
+    const nba=await nbaProps(read,day,year,nbaEvidence,now,pool);
+    if(fresh&&!missing.includes('injuries nba')&&!missing.includes('slate nba '+day))legs.push(...nba);
+    const nfl=await nflProps(read,day,year,nflEvidence,now,pool);
+    if(fresh&&!missing.includes('injuries nfl'))legs.push(...nfl);
   }finally{Object.assign(S,saved);}
   await writeFile(join(dir,'tracker','christmas-ladder-alternates.json'),JSON.stringify({date:day,
-    legs:legs.filter(leg=>ladderLegBookAllowed(leg.sport,leg)),referenceMain,
+    legs:legs.filter(leg=>ladderLegBookAllowed(leg.sport,leg)),pool,
     evidence:{nba:Object.keys(nbaEvidence).length,nfl:Object.keys(nflEvidence).length}}));
 }

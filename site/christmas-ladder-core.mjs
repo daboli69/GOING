@@ -4,8 +4,10 @@ import {sportPath} from './feeds.mjs';
 import {dateKey} from './ui.mjs';
 import {impliedProb} from './track-core.mjs';
 import {marketForecast,marketSnapshot,marketStale,teamCode} from './market-watch-data.mjs';
-import {alternateOptions,ladderBook,ladderBookAllowed,ladderOptionBookAllowed,ladderPriceAllowed,ladderPropQuoteRecent} from './christmas-ladder-alts.mjs';
+import {alternateOptions,ladderBook,ladderBookAllowed,ladderOptionBookAllowed,ladderPriceAllowed,ladderPropQuoteRecent,
+  ladderSuggestionBook,ladderSuggestionOptions} from './christmas-ladder-alts.mjs';
 import {gradeNbaParlayLeg,nbaFinalBox} from './nba-parlay-tracking.mjs';
+import {nflBoxGrade,parseNflFinal} from './nfl-finals.mjs';
 import {fightSettlement} from './fights-core.mjs';
 
 export const {start:ladderStart,end:ladderEnd}=christmasLadder;
@@ -127,7 +129,7 @@ export function ladderOptions(inputs,day,balance,now=Date.now(),goal=defaultGoal
       }
     }
   }
-  for(const option of alternateOptions(alternates,day,now)){
+  for(const option of [...alternateOptions(alternates,day,now),...ladderSuggestionOptions(alternates,day,now)]){
     const payout=ladderReturn(balance,option.price);
     options.push({...option,payout,onPace:payout>=target});
   }
@@ -164,26 +166,64 @@ export function restartLadder(history,balance,goal,now=Date.now()){
 }
 
 export function saveLadderPick(history,option,now=Date.now(),goal=defaultGoalCents){
-  if(!option||!ladderOptionBookAllowed(option)||option.estimatedPrice||!ladderPriceAllowed(option.price)||
-    option.legs?.some(leg=>!ladderPriceAllowed(leg.price)))return null;
+  if(!option||option.estimatedPrice||!ladderPriceAllowed(option.price))return null;
+  const suggestion=option.confirmPrice===true;
+  if(suggestion?option.legs?.length!==1||!['nba','nfl'].includes(option.sport)||
+      option.book!==option.legs[0].provider||!ladderSuggestionBook(option.book)||option.priceSource!=='user-entered':
+    !ladderOptionBookAllowed(option)||option.legs?.some(leg=>!ladderPriceAllowed(leg.price)))return null;
   const {balance,pending}=ladderStatus(history), day=dateKey(new Date(now));
-  const age=now-Date.parse(option.checked),start=Date.parse(option.iso);
+  const quoted=Date.parse(option.checked),start=Date.parse(option.iso);
   if(!balance||balance>=goal||pending||day!==option.day||day<ladderStart||day>ladderEnd||
     activeRun(history).some(p=>p.kind!=='balance'&&p.day===day)||!(start>now)||dateKey(new Date(start))!==day||
-    age<0||marketStale(option.checked,now))return null;
-  return [...history,{...option,stake:balance,payout:ladderReturn(balance,option.price),result:null}];
+    !(quoted<=now&&quoted<start)||!suggestion&&marketStale(option.checked,now))return null;
+  const payout=ladderReturn(balance,option.price);
+  if(!Number.isSafeInteger(payout))return null;
+  return [...history,{...option,savedAt:new Date(now).toISOString(),stake:balance,payout,result:null}];
+}
+
+export const ladderPickId=pick=>[pick.savedAt,pick.day,pick.key,pick.iso].join('|');
+
+export function updateLadderPrice(history,id,price){
+  const last=history.at(-1);
+  if(!last||last.kind||last.result||ladderPickId(last)!==id||!ladderPriceAllowed(price))return null;
+  const payout=ladderReturn(last.stake,price);
+  if(!Number.isSafeInteger(payout))return null;
+  return [...history.slice(0,-1),{...last,quotedPrice:last.quotedPrice??last.price,price,payout,priceSource:'user-entered'}];
+}
+
+export function settleLadderPick(history,id,grade,now=Date.now(),manual=false){
+  const last=history.at(-1);
+  if(!last||last.kind||ladderPickId(last)!==id||!['won','lost','push','void'].includes(grade?.result)||
+    !manual&&last.result)return null;
+  const payout=manual?ladderReturn(last.stake,last.price):grade.payout??last.payout;
+  return [...history.slice(0,-1),{...last,payout,result:grade.result,
+    value:manual?null:grade.value??null,settledAt:new Date(now).toISOString(),
+    resultSource:manual?'Manual':grade.resultSource??'Automatic'}];
 }
 
 export function ladderParlayGrade(pick,summaries,now=Date.now()){
   const legs=pick.legs.map((leg,i)=>gradeNbaParlayLeg(
     {...leg,stat:leg.market,side:leg.side||'Over'},nbaFinalBox(summaries[i],leg.id),now
   ));
+  if(legs.length===1){
+    const {result,value,resultSource}=legs[0];
+    return result?{result,value,resultSource}:null;
+  }
   if(legs.some(leg=>leg.result==='lost'))return {result:'lost'};
   if(legs.some(leg=>!leg.result))return null;
   const won=legs.filter(leg=>leg.result==='won');
   if(!won.length)return {result:'void'};
   if(won.length<legs.length)return {result:'won',payout:ladderReturn(pick.stake,won[0].price)};
   return {result:'won'};
+}
+
+export function ladderNflGrade(leg,summary,now=Date.now()){
+  const fixture=leg.fixture;
+  if(!fixture||!/^\d+$/.test(String(fixture.espn)))return null;
+  const game=summary?.header?.competitions?.find(c=>String(c.id)===String(fixture.espn));
+  if(/^STATUS_CANCEL(?:L)?ED$/.test(game?.status?.type?.name||''))
+    return {result:'void',resultSource:'ESPN · Canceled'};
+  return nflBoxGrade(parseNflFinal(summary,fixture),{...leg,player:leg.name},now);
 }
 
 export function ladderGrade(pick,summary){
