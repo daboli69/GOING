@@ -116,30 +116,27 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000
     .map(leg=>({leg,weight:Math.log(leg.decimal),loss:-Math.log(leg.chance)}))
     .sort((a,b)=>b.weight/b.loss-a.weight/a.loss||b.leg.chance-a.leg.chance);
   const n=candidates.length, suffix=Array(n+1).fill(0), target=Math.log(minimum), evidence=groupEvidence(logs);
-  const lastRequired=requiredBook?candidates.findLastIndex(({leg})=>leg.provider===requiredBook):-1;
   for(let i=n-1;i>=0;i--)suffix[i]=suffix[i+1]+candidates[i].weight;
   const selected=[], used=new Set(), groups=new Map();
   const tickets=[];
   let examined=0, limited=false;
   const cutoff=()=>tickets.length===count?tickets[count-1]:null;
-  function walk(start,weight,loss,price,chance,hasRequired){
-    if(!hasRequired&&start>lastRequired)return;
+  function walk(start,weight,loss,price,chance,anchorIndex=-1){
     const worst=cutoff();
-    if(hasRequired&&selected.length>=jackpotMinLegs&&price>=minimum-1e-10&&
+    if(selected.length>=jackpotMinLegs&&price>=minimum-1e-10&&
       (!worst||compareTickets({chance,decimal:price},worst)<0)&&!skip.has(nbaJackpotTicketKey(selected))){
       tickets.push({legs:[...selected],chance,decimal:price,groups:[...groups.values()].map(g=>g.estimated)});
       tickets.sort(compareTickets);
       if(tickets.length>count)tickets.pop();
     }
     for(let i=start;i<n&&n-i+selected.length>=jackpotMinLegs;i++){
-      if(!hasRequired&&i>lastRequired)break;
       const {leg,weight:addedWeight,loss:addedLoss}=candidates[i];
       const remaining=Math.max(0,target-weight);
       if(suffix[i]+1e-12<remaining)break;
       const bound=cutoff()?.chance??0;
       // Even a fractional use of the remaining legs at their best efficiency cannot beat this bound.
       if(Math.exp(-loss-remaining*addedLoss/addedWeight)<bound-1e-12)break;
-      if(used.has(leg.marketKey)||Math.exp(-loss-addedLoss)<bound-1e-12)continue;
+      if(i<anchorIndex&&leg.provider===requiredBook||used.has(leg.marketKey)||Math.exp(-loss-addedLoss)<bound-1e-12)continue;
       if(examined>=limit){limited=true;return;}
       examined++;
       const old=groups.get(leg.game), legs=old?[...old.legs,leg]:[leg], support=evidence(legs);
@@ -150,12 +147,28 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000
       used.add(leg.marketKey);
       walk(i+1,weight+addedWeight,loss+addedLoss,
         price*estimated.decimal/(old?.estimated.decimal??1),chance*estimated.chance/(old?.estimated.chance??1),
-        hasRequired||leg.provider===requiredBook);
+        anchorIndex);
       used.delete(leg.marketKey);selected.pop();
       if(old)groups.set(leg.game,old);else groups.delete(leg.game);
       if(limited)return;
     }
   }
-  walk(0,0,0,1,1,!requiredBook);
+  if(requiredBook){
+    // Start each branch with a required-book leg. Combinations belong to their first such leg in candidate order.
+    for(const [i,{leg,weight,loss}] of candidates.entries()){
+      if(leg.provider!==requiredBook)continue;
+      if(examined>=limit){limited=true;break;}
+      examined++;
+      selected.push(leg);
+      used.add(leg.marketKey);
+      const estimated=pricedGroup([leg],{lift:1});
+      groups.set(leg.game,{legs:[leg],estimated});
+      walk(0,weight,loss,estimated.decimal,estimated.chance,i);
+      selected.pop();
+      used.delete(leg.marketKey);
+      groups.delete(leg.game);
+      if(limited)break;
+    }
+  }else walk(0,0,0,1,1);
   return {ticket:tickets[0]??null,tickets,examined,limited};
 }
