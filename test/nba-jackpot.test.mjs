@@ -44,6 +44,16 @@ test('the bounded search with a Fanatics quote yields the same best cross-game s
   }
 });
 
+test('Fanatics tickets are found even when long-priced DraftKings alternates would exhaust the search first',()=>{
+  const anchor=leg('fanatics','fanatics',.60,1.8,{provider:'Fanatics'});
+  const alternates=Array.from({length:20},(_,i)=>leg('dk'+i,'game'+i,.85,5,{provider:'DraftKings'}));
+  const result=findNbaJackpot([...alternates,anchor],{requiredBook:'Fanatics',limit:4});
+  assert.equal(result.ticket.legs.length,3);
+  assert.ok(result.ticket.legs.includes(anchor));
+  assert.ok(result.ticket.decimal>=21);
+  assert.ok(result.examined<=4);
+});
+
 test('a same-game grouping needs enough earlier shared games and prices positive co-hits conservatively',()=>{
   const one=leg('p1','one',.65,5,{player:'1',team:'ATL',date,stat:'Points',line:8.5,side:'Over'});
   const two=leg('p2','one',.65,5.5,{player:'2',team:'ATL',date,stat:'Rebounds',line:4.5,side:'Over'});
