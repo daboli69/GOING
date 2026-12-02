@@ -5,12 +5,12 @@ import {dirname,join} from 'node:path';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import {dateAdd,dateKey} from '../site/ui.mjs';
 import {ESPN,sportPath} from '../site/feeds.mjs';
-import {bdlGame,espnGame,newTrial,protocol,trialProgress,updateTrial} from './nba-winner-shadow-core.mjs';
+import {bdlGame,espnGame,marketPairs,newTrial,protocol,trialProgress,updateTrial} from './nba-winner-shadow-core.mjs';
 
 const stamp=()=>new Date().toISOString();
 const key=process.env.BALLDONTLIE_API_KEY;
 const address='https://api.balldontlie.io';
-const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:4*1024*1024}).trim();
+const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:20*1024*1024}).trim();
 const statePath=process.argv[3]||'.cache/nba-winner-shadow/ledger.enc';
 const command=process.argv[2]||'capture';
 const partPath=name=>join(dirname(statePath),name+'.enc');
@@ -130,6 +130,17 @@ async function replaceFile(path,buffer){
   await mkdir(dirname(path),{recursive:true});
   await writeFile(path+'.tmp',buffer);
   await rename(path+'.tmp',path);
+}
+
+if(command==='probe'){
+  const first=dateKey(),last=dateAdd(first,1);
+  const upcoming=(await games(first,last)).filter(g=>g.status==='scheduled'&&Date.parse(g.tip)>Date.now());
+  const sample=upcoming.slice(0,12);
+  const prices=sample.length?await bdl('/nba/v2/odds',{'game_ids[]':sample.map(g=>g.id)}):[];
+  const checked=stamp(),paired=sample.map(g=>marketPairs(prices,g,checked));
+  console.log(JSON.stringify({checked,upcoming:upcoming.length,pairedGames:paired.filter(p=>p.length).length,
+    pairedQuotes:paired.reduce((n,p)=>n+p.length,0)}));
+  process.exit(0);
 }
 
 const secret=deriveKey(key), state=await loadState(secret);

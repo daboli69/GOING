@@ -57,3 +57,9 @@ jobs:
             git push origin "$commit:$ref"
           fi
           { printf '### NBA winner shadow trial\n\n```json\n'; cat "$dir/progress.json"; printf '```\n'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify current paired prices without enrolling games
+        if: github.ref_name == 'codex/nba-equal-weights-shadow'
+        env:
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+        run: node scripts/nba-winner-shadow.mjs probe
