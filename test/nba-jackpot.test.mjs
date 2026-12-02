@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {findNbaJackpot,jackpotProps,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
+import {findNbaJackpot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from '../site/nba-jackpot-page.mjs';
 import {current as S} from '../site/ui.mjs';
 
@@ -66,7 +66,7 @@ function propRow(i){
     stat:'Points',avg:11.6,opp:'BOS',spread:4,total:226,reads:[12],type:'A',typeRank:{rank:29,end:29,total:30},
     typeDeltas:[2,2,2,2,2,2],out:false,injuryReport:true,absences:[],
     form:{season:results,last10:results,last5:results.slice(-5),venue:results,home:results,away:[]},
-    quote:{provider:'DraftKings',line:8.5,over:-110,under:-110,capturedAt:date+'T14:00Z'}};
+    quote:{provider:'Fanatics',line:8.5,over:-110,under:-110,capturedAt:date+'T14:45Z'}};
 }
 
 test('player candidates reuse Suggested Parlays and apply a small, supported minutes adjustment',()=>{
@@ -83,8 +83,49 @@ test('player candidates reuse Suggested Parlays and apply a small, supported min
 
 function milestone(i){
   const row=propRow(i);
-  return {...row,quote:{...row.quote,line:5.5,milestone:6,over:-170,under:null}};
+  return {...row,quote:{...row.quote,provider:'DraftKings',line:5.5,milestone:6,over:-170,under:null}};
 }
+
+test('Fanatics quotes require the exact pregame fixture, a current timestamp, and a supported player market',()=>{
+  const game={...propRow(1).game,a:'BOS'}, checked=date+'T14:45Z';
+  const prop={game:game.id,iso:tip,player:'Player 1',team:'ATL',market:'points',book:'Fanatics',checked};
+  const main={...prop,kind:'over_under',line:8.5,prices:{Over:-475,Under:310}};
+  const alternate={...prop,kind:'milestone',line:6,prices:{Yes:-170,No:147}};
+  const data={through:date,checked,props:[main,alternate,{...main,game:'another game'},{...main,iso:date+'T22:00Z'},
+    {...main,line:7},{...main,market:'points_q1'},{...main,checked:date+'T15:01Z'},{...main,checked:date+'T14:14Z'},
+    {...alternate,prices:{No:147}},{...main,book:'DraftKings'},null]};
+  const quotes=nbaJackpotQuotes(data,[game],date,now);
+  assert.deepEqual(quotes.map(({line,over,under,milestone,provider})=>({line,over,under,milestone,provider})),[
+    {line:8.5,over:-475,under:310,milestone:undefined,provider:'Fanatics'},
+    {line:5.5,over:-170,under:undefined,milestone:6,provider:'Fanatics'}
+  ]);
+  assert.deepEqual(nbaJackpotQuotes({...data,checked:date+'T14:14Z'},[game],date,now),[]);
+  assert.deepEqual(nbaJackpotQuotes(data,[{...game,status:'LIVE'}],date,now),[]);
+  assert.deepEqual(nbaJackpotQuotes(data,[game],'2026-11-26',now),[]);
+});
+
+test('Jackpot uses Fanatics for exact over/unders and milestones, with only unmatched DraftKings alternates as references',()=>{
+  const main=propRow(1), dk=milestone(1), backup=milestone(2);
+  const fanatics={...dk,quote:{...dk.quote,provider:'Fanatics',over:-225}};
+  const dkMain={...main,quote:{...main.quote,provider:'DraftKings'}};
+  const kalshi={...milestone(3),quote:{...milestone(3).quote,provider:'Kalshi'}};
+  const pool=(rows,alts)=>jackpotProps(rows,alts,{},now,[dkMain]);
+  assert.deepEqual(pool([main,fanatics,dkMain],[dk,backup,kalshi]).map(x=>[x.name,x.line,x.price,x.provider]),[
+    ['Player 1',5.5,-225,'Fanatics'],['Player 2',5.5,-170,'DraftKings'],['Player 1',8.5,-110,'Fanatics']
+  ]);
+  const equivalent={...fanatics,quote:{...fanatics.quote,milestone:undefined}};
+  assert.deepEqual(pool([equivalent],[dk]).map(x=>x.provider),['Fanatics']);
+  const stale={...fanatics,quote:{...fanatics.quote,capturedAt:date+'T14:10Z'}};
+  assert.deepEqual(pool([stale],[dk]).map(x=>x.provider),['DraftKings']);
+  const underOnly={...equivalent,quote:{...equivalent.quote,over:null,under:-105}};
+  assert.deepEqual(pool([underOnly],[dk]).map(x=>x.provider),['DraftKings']);
+  const underRow={...main,avg:5,reads:[5],typeRank:{rank:2,end:2,total:30},typeDeltas:[-2,-2,-2,-2,-2],
+    form:{...main.form,season:results.map(x=>20-x),last10:results.map(x=>20-x),venue:results.map(x=>20-x)}};
+  const [under]=pool([underRow],[]);
+  assert.equal(under.side,'Under');
+  assert.equal(under.price,underRow.quote.under);
+  assert.deepEqual(pool([dkMain],[dkMain,kalshi]),[]);
+});
 
 test('a seven-leg builder ticket can reach the minimum from verified quotes even when main lines are missing',()=>{
   const alternates=Array.from({length:7},(_,i)=>milestone(i+1));
@@ -103,7 +144,7 @@ test('quoted plus-money alternates can form a three-leg ticket above their main 
   const rows=[propRow(1),propRow(2),propRow(3)];
   const form=[10,10,10,10,10,10,14,14,14,14];
   const alternates=rows.map(row=>({...row,form:{...row.form,season:form,last10:form,venue:form},
-    quote:{...row.quote,line:12.5,milestone:13,over:'+180',under:null}}));
+    quote:{...row.quote,provider:'DraftKings',line:12.5,milestone:13,over:'+180',under:null}}));
   const pool=jackpotProps(rows,alternates,{},now);
   const ticket=findNbaJackpot(pool).ticket;
   assert.equal(ticket.legs.length,3);
@@ -127,6 +168,8 @@ test('the jackpot regenerates after blocking an exact leg or whole player and re
   const alternates=Array.from({length:8},(_,i)=>milestone(i+1));
   const render=()=>nbaJackpotPage({rows:[],alternates,logs:{}},now);
   assert.match(render(),/7 legs/);
+  assert.match(render(),/DraftKings alternates need Fanatics verification/);
+  assert.match(render(),/Check this line at Fanatics/);
   assert.match(render(),/Alternative tickets/);
   const [first]=jackpotProps([],alternates,{},now);
   const shown=html=>html.split('Best estimated +2000 parlay')[1];

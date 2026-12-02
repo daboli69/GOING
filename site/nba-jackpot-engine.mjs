@@ -5,17 +5,47 @@ import {implied} from './math.mjs';
 
 export const jackpotMinimum=21;
 export const jackpotMinLegs=3;
+const fanatics='Fanatics', draftKings='DraftKings';
 const screening={...defaults,spread:14.5,skipTickets:false,minOdds:1,maxOdds:Number.MAX_VALUE};
 const product=values=>values.reduce((value,p)=>value*p,1);
+const fanaticsMarkets=new Map(defaults.stats.map(stat=>[stat.toLowerCase(),stat]));
+const price=value=>Number.isSafeInteger(value)&&Math.abs(value)>=100?value:null;
+const recentFanatics=(stamp,now)=>{
+  const age=now-Date.parse(stamp);
+  return age>=0&&age<=45*60000;
+};
 
-export function jackpotProps(rows,alternates,logs,now){
-  const main=rows.filter(row=>row.quote.provider==='DraftKings'&&!row.uncertain);
-  const milestones=alternates.filter(row=>row.quote.provider==='DraftKings'&&!row.uncertain);
-  const regular=evaluate(main.filter(row=>row.quote.line%1===.5),screening,{now}).eligible;
-  const builders=builderLegs(main,milestones,screening,{now,minPrice:-Number.MAX_SAFE_INTEGER,maxPrice:-100,requireMain:false}).eligible;
+export function nbaJackpotQuotes(board,games,day,now=Date.now()){
+  if(board?.through!==day||!recentFanatics(board.checked,now)||!Array.isArray(board.props))return [];
+  const upcoming=new Map(games.filter(g=>['FUT','PRE'].includes(g.status)&&Date.parse(g.iso)>now)
+    .map(g=>[String(g.id),g]));
+  return board.props.flatMap(q=>{
+    if(q?.book!==fanatics) return [];
+    const game=upcoming.get(String(q.game)), market=fanaticsMarkets.get(q.market);
+    if(!q.player||!market||!game||Date.parse(q.iso)!==Date.parse(game.iso)||
+      !recentFanatics(q.checked,now)||!Number.isFinite(q.line)||q.line<.5)return [];
+    const base={game:String(game.id),a:game.a,h:game.h,player:q.player,team:q.team,market,date:day,provider:fanatics,capturedAt:q.checked};
+    if(q.kind==='milestone'&&Number.isSafeInteger(q.line)&&price(q.prices?.Yes)!=null)
+      return [{...base,over:q.prices.Yes,line:q.line-.5,milestone:q.line}];
+    if(q.kind!=='over_under'||q.line%1!==.5)return [];
+    const over=price(q.prices?.Over), under=price(q.prices?.Under);
+    return over!=null||under!=null?[{...base,line:q.line,over,under}]:[];
+  });
+}
+
+const selection=({date,player,game,stat,quote})=>legKey({date,player:player.id,game:game.id,stat,side:'Over',line:quote.line});
+
+export function jackpotProps(rows,alternates,logs,now,referenceRows=[]){
+  const priced=rows.filter(row=>row.quote.provider===fanatics&&!row.uncertain&&recentFanatics(row.quote.capturedAt,now));
+  const fanaticsOvers=new Set(priced.filter(row=>price(row.quote.over)!=null).map(selection));
+  const regular=evaluate(priced.filter(row=>row.quote.milestone==null&&row.quote.line%1===.5),screening,{now}).eligible;
+  const milestones=[...priced,...alternates.filter(row=>row.quote.provider===draftKings&&!row.uncertain&&!fanaticsOvers.has(selection(row)))]
+    .filter(({quote})=>Number.isSafeInteger(quote.milestone)&&quote.milestone>=1&&quote.milestone===quote.line+.5);
+  const builders=builderLegs(referenceRows,milestones,screening,{
+    now,minPrice:-Number.MAX_SAFE_INTEGER,maxPrice:-100,requireMain:false,providers:[fanatics,draftKings]
+  }).eligible;
   // Higher milestones trade hit chance for price. Keep matchup and sample checks, and rank the exact-line records.
-  const plus=milestones.filter(({quote})=>Number.isSafeInteger(quote.milestone)&&quote.milestone>=1&&
-    quote.milestone===quote.line+.5&&Number.isSafeInteger(Number(quote.over))&&Number(quote.over)>=100);
+  const plus=milestones.filter(({quote})=>Number.isSafeInteger(Number(quote.over))&&Number(quote.over)>=100);
   const longer=evaluate(plus,{...screening,side:'Over'},{now,longerThresholds:true}).eligible;
   const eligible=new Map([...builders,...longer,...regular].map(leg=>[legKey(leg),leg]));
   return [...eligible].map(([key,leg])=>{

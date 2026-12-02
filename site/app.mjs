@@ -12,7 +12,8 @@ import {archiveCache,different,mergeNbaSlate,modelFeed,newerModel,nflDeadlineCha
 // The build adds a modulepreload hint for the page's own section, so this costs no extra round trip.
 const loaders={
   nfl:()=>import('./nfl.mjs').then(m=>({page:m.nflPage,player:m.nflPlayer,action:m.nflAction,result:m.nflResult,tdPrice:m.tdPrice})),
-  nba:()=>import('./nba.mjs').then(m=>({page:m.nbaPage,player:m.nbaPlayer,action:m.nbaAction,result:m.nbaResult,fbPrice:m.fbPrice})),
+  nba:()=>import('./nba.mjs').then(m=>({page:m.nbaPage,player:m.nbaPlayer,action:m.nbaAction,result:m.nbaResult,fbPrice:m.fbPrice,
+    jackpotQuotes:m.nbaJackpotQuotes})),
   nhl:()=>import('./nhl.mjs').then(m=>({page:m.nhlPage,player:m.nhlPlayer,action:m.nhlAction,result:m.nhlResult})),
   mlb:()=>Promise.all([import('./yard.mjs'),import('./yard-engine.mjs'),import('./yard-more.mjs')]).then(([y,e,more])=>({page:y.yardPage,player:y.yardPlayer,
     action:y.yardAction,result:y.yardResult,field:y.yardField,input:y.yardInput,engineViews:y.ENGINE_VIEWS,setYardData:e.setYardData,setPrice:more.setPrice})),
@@ -39,6 +40,7 @@ const isMulti=id=>['endzone','ice','hat','crease'].includes(id);
 const isModel=id=>/-models$/.test(id);
 const nbaTicketView=id=>id==='nba-parlays'||id==='nba-parlay-tracker';
 const nbaDraftPricing=id=>id==='nba-parlays'||id==='nba-jackpot';
+const readFanaticsBoard=()=>readSnapshot('market-watch/ladder-fanatics-nba.json',3500);
 // Path below the site root, e.g. "up/points.html#x"; "index.html" files map to their folder.
 const relPath=()=>decodeURIComponent(location.pathname.startsWith(BASE)?location.pathname.slice(BASE.length):location.pathname.replace(/^\//,'')).replace(/(^|\/)index\.html$/,'$1');
 function route(){
@@ -336,17 +338,22 @@ async function load(){
   }
   try{
     const d=S.day,year=s==='nfl'?S.year:seasonFor(s,d);
-    const [,data,dayGames,injuries,publishedOdds,lineups,models]=await Promise.all([need(s),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)||id==='nfl-td-sweepstakes'}),
+    const [,data,dayGames,injuries,publishedOdds,lineups,models,fanatics]=await Promise.all([need(s),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)||id==='nfl-td-sweepstakes'}),
       s==='nfl'?null:slateFor(s,d).catch(()=>null),
       id==='court'&&d===dateKey()?nbaInjuryReport().then(x=>x??injuriesFor(s)):injuriesFor(s),oddsFor(s,d,id),
       s==='nhl'?get(dataURL('live/nhl-lineups-'+d+'.json'),{}):{},
-      nflLiveViews.has(id)?nflParlayInputs(year,id):id==='basket'?basketInputs():id==='nba-roles'?nbaRoleInputs(d):null]);
+      nflLiveViews.has(id)?nflParlayInputs(year,id):id==='basket'?basketInputs():id==='nba-roles'?nbaRoleInputs(d):null,
+      id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():null]);
     if(token!==req)return;
     const priceBoard=nbaDraftPricing(id)?await nbaDraftPrices(d,dayGames||[],publishedOdds,S.f.nbaPriceBoard):null;
     const propBoard=id==='nba-props'?await nbaPropPrices(d,dayGames||[],publishedOdds,S.f.nbaPropBoard):null;
     if(token!==req)return;
     const odds=priceBoard?.quotes??propBoard?.quotes??publishedOdds;
     if(priceBoard)S.f.nbaPriceBoard=priceBoard;
+    if(id==='nba-jackpot'){
+      S.f.nbaJackpotBoard=fanatics;
+      S.f.nbaJackpotQuotes=M.nba.jackpotQuotes(fanatics,dayGames||[],d);
+    }
     if(propBoard)S.f.nbaPropBoard=propBoard;
     if(s==='nba'){S.hoops=year;S.f.nbaFollowToday??=d===dateKey();}
     if(s==='nhl')S.ice=year;
@@ -757,6 +764,7 @@ const readLive=file=>readSnapshot('live/'+file);
 async function tickNbaInputs(force=false){
   const token=req,state=S.f,d=S.day,now=Date.now();
   const today=dateKey(new Date(now)),draft=S.route.id==='nba-parlays',priceView=nbaDraftPricing(S.route.id);
+  const jackpot=S.route.id==='nba-jackpot';
   const courtToday=S.route.id==='court'&&d===today;
   if(state.nbaChecking||!force&&isEditing())return;
   if(state.nbaFollowToday&&d<today){S.day=today;await load();return;}
@@ -775,14 +783,21 @@ async function tickNbaInputs(force=false){
   try{
     const roleView=S.route.id==='nba-roles'&&d>=today;
     const injuriesRequest=roleView?nbaRoleInjuries():S.route.id==='basket'||courtToday?nbaInjuryReport().then(x=>x??readLive('injuries-nba.json')):readLive('injuries-nba.json');
-    const [published,report,slate]=await Promise.all([roleView?null:readLive(oddsFile('nba',d,S.route.id)),injuriesRequest,
-      priceView?slateFor('nba',d):readLive('slate-nba-'+d+'.json')]);
+    const [published,report,slate,fanatics]=await Promise.all([roleView?null:readLive(oddsFile('nba',d,S.route.id)),injuriesRequest,
+      priceView?slateFor('nba',d):readLive('slate-nba-'+d+'.json'),jackpot&&d===today?readFanaticsBoard():null]);
     if(token!==req)return;
     const games=mergeNbaSlate(S.games,slate), slateChanged=games!==S.games;
     const priceBoard=priceView?await nbaDraftPrices(d,games,published,state.nbaPriceBoard,force):null;
     const propBoard=S.route.id==='nba-props'?await nbaPropPrices(d,games,published,state.nbaPropBoard):null;
     if(token!==req)return;
     if(!force&&(document.visibilityState!=='visible'||isEditing())){state.nbaCheckNext=0;return;}
+    let jackpotChanged=false;
+    if(jackpot){
+      state.nbaJackpotBoard=fanatics??state.nbaJackpotBoard;
+      const quotes=M.nba.jackpotQuotes(state.nbaJackpotBoard,games,d);
+      jackpotChanged=different(quotes,state.nbaJackpotQuotes);
+      if(jackpotChanged)state.nbaJackpotQuotes=quotes;
+    }
     const priorBoard=state.nbaPriceBoard;
     const sourceChanged=priceBoard&&priceBoard.source!==priorBoard?.source;
     const builderChanged=priceBoard&&different(priceBoard.builderQuotes,priorBoard?.builderQuotes);
@@ -806,13 +821,14 @@ async function tickNbaInputs(force=false){
       if(S.game?.id!==previous?.id){S.f.away=S.game?.a;S.f.home=S.game?.h;}
     }
     const draftChanged=force||slateChanged||pricesChanged||sourceChanged||injuriesChanged||expired||remaining!==state.nbaRemaining;
-    if(draftChanged||builderChanged||builderExpired||comparisonChanged||roleView&&report?.checked&&state.nbaRoleView==='Injuries & Lineups'){
+    if(draftChanged||builderChanged||builderExpired||comparisonChanged||jackpotChanged||roleView&&report?.checked&&state.nbaRoleView==='Injuries & Lineups'){
       if(draft&&draftChanged)M.nba.action('parlayRefreshDraft','');
       render({keepPosition:true});
     }
     state.nbaChecked=now;
     state.nbaRemaining=S.games.filter(g=>Date.parse(g.iso)>now&&!final(g)).map(g=>g.id).join('|');
     if(force)toast(courtToday?(object(injuries)?'NBA injury report checked':'NBA injury report unavailable'):
+      jackpot?(state.nbaJackpotQuotes?.length?'Fanatics quotes and DraftKings alternates checked':'No fresh Fanatics quotes for this slate'):
       priceBoard?.source==='mirror'||priceBoard?.source==='published'?'DraftKings main lines checked':
       priceBoard?.source==='partial'?'Some DraftKings markets could not refresh':
       priceBoard?.source==='no-games'?'No upcoming games on this slate':

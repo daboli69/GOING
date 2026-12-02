@@ -158,7 +158,7 @@ jobs:
         continue-on-error: true
         run: node scripts/market-watch.mjs --restore
 
-      - name: Capture Fanatics NBA moneylines for Christmas Ladder
+      - name: Capture Fanatics NBA odds for Christmas Ladder and Jackpot
         continue-on-error: true
         env:
           BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
