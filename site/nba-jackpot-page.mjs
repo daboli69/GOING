@@ -78,9 +78,10 @@ function ticketCard(ticket){
 export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now()){
   const legs=blocks(legBlocksKey()),players=blocks(playerBlocksKey),state=draft();
   const props=jackpotProps(rows,alternates,logs,now,referenceRows).filter(leg=>!legs.has(leg.key)&&!players.has(String(leg.player)));
-  let {tickets,limited}=findNbaJackpot(props,{logs,count:3,skip:state.skipped});
+  const options={logs,count:3,requiredBook:'Fanatics'};
+  let {tickets,limited}=findNbaJackpot(props,{...options,skip:state.skipped});
   const cycled=state.skipped.size&&!tickets.length&&!limited;
-  if(cycled){state.skipped.clear();({tickets,limited}=findNbaJackpot(props,{logs,count:3}));}
+  if(cycled){state.skipped.clear();({tickets,limited}=findNbaJackpot(props,options));}
   const builders=builderCount(props), plus=props.filter(isAlternate).length-builders;
   const scope=props.length+' eligible player props · '+builders+' builder lines · '+plus+' plus-money alternates';
   const fanatics=props.filter(leg=>leg.provider==='Fanatics').length;
@@ -89,7 +90,7 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
   const header='<h1>Fanatics NBA Jackpot</h1>'+slate({navOnly:true,date:true})+
     tools(btn('Check for updates','nbaParlayCheck',''))+
     '<p class="subtle">GOING ranks parlays with '+jackpotMinLegs+' or more player props at +2000 or longer by estimated hit chance. '+
-    'Fanatics supplies the regular props and any matching alternate quotes. DraftKings fills in missing alternates as references. '+
+    'Every ticket uses Fanatics quotes. DraftKings fills in missing alternates as references. '+
     'Confirm each reference line, the +2000 minimum and promo eligibility in the Fanatics betslip.</p>';
   const explanation='<p class="subtle">Player legs use Suggested Parlays’ matchup, type, form and lineup checks, with a small adjustment when similar-minute games support it. '+
     'Plus-money milestones use hit rates at the quoted line, with small samples pulled toward the price-implied chance. '+
@@ -100,7 +101,9 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
   const otherTickets=alternatives.map(ticket=>'<details class="details"><summary>'+esc(ticket.legs.length+' legs · '+
     american(1/ticket.decimal)+' projected · '+pct(ticket.chance,1)+' estimated hit chance')+'</summary>'+ticketCard(ticket)+'</details>').join('');
   const notice=cycled?'<p role="status" class="subtle">No further tickets met +2000. Showing the top tickets again.</p>':'';
+  const unavailable=fanatics?'No +2000 ticket with at least '+jackpotMinLegs+' player props was found with the current prices and blocks.':
+    'No eligible Fanatics legs are available for this slate. Check for updates or review your blocks.';
   return header+blockControls(legs,players)+box('Best estimated +2000 parlay',summary+controls+notice+(best?ticketCard(best):
-    empty('No +2000 ticket with at least '+jackpotMinLegs+' player props was found with the current prices and blocks.'))+explanation)+
+    empty(unavailable))+explanation)+
     (otherTickets?box('Alternative tickets',otherTickets):'');
 }
