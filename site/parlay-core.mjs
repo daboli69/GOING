@@ -3,6 +3,7 @@
 import {implied} from './math.mjs';
 
 export const legKey=leg=>[leg.date,leg.game,leg.player,leg.stat,leg.side,leg.line].join('|');
+export const isAnytimeTdNo=(market,side)=>market==='Anytime TD'&&(side==='Under'||side==='No');
 export const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 export function record(values,line,side){
   if(!Number.isFinite(line))return {hits:0,n:0,pushes:0,rate:null};

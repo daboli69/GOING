@@ -1,4 +1,4 @@
-import {legKey} from './parlay-core.mjs';
+import {isAnytimeTdNo,legKey} from './parlay-core.mjs';
 import {americanNumber,impliedProb} from './track-core.mjs';
 import {christmasLadder} from './config.mjs';
 import {dateKey} from './ui.mjs';
@@ -176,7 +176,7 @@ function ladderProp(leg,sport,probability,calibration=null){
 export function ladderSuggestionProps(legs,sport,estimate,fixtures=new Map()){
   return legs.flatMap(leg=>{
     const probability=estimate(leg);
-    if(leg.cut||!leg.form?.season||!ladderSuggestionBook(leg.provider)||americanNumber(leg.price)==null||
+    if(isAnytimeTdNo(leg.stat,leg.side)||leg.cut||!leg.form?.season||!ladderSuggestionBook(leg.provider)||americanNumber(leg.price)==null||
       !(probability>=0&&probability<=1))return [];
     const fixture=fixtures.get(leg.game);
     return [{...ladderProp(leg,sport,probability),...(fixture?{fixture}:{})}];
@@ -188,7 +188,7 @@ export function ladderSuggestionOptions(source,day,now){
   const options=new Map();
   for(const leg of source.pool){
     const start=Date.parse(leg.iso), checked=Date.parse(leg.checked);
-    if(!['nba','nfl'].includes(leg.sport)||!ladderSuggestionBook(leg.provider)||!['Over','Under'].includes(leg.side)||
+    if(isAnytimeTdNo(leg.market,leg.side)||!['nba','nfl'].includes(leg.sport)||!ladderSuggestionBook(leg.provider)||!['Over','Under'].includes(leg.side)||
       !Number.isFinite(leg.line)||!leg.id||!leg.player||!leg.form||!Number.isSafeInteger(leg.price)||Math.abs(leg.price)<100||
       !(leg.probability>=0&&leg.probability<=1)||!(checked<=now&&start>now&&checked<start)||dateKey(new Date(start))!==day)continue;
     const book=isLadderBook(leg.provider)?ladderBook:leg.provider;
@@ -208,7 +208,7 @@ export function alternateOptions(source,day,now){
   for(const leg of source.legs){
     const start=Date.parse(leg.iso);
     const sport=leg.sport||'nba';
-    if(!['nba','nfl'].includes(sport)||!ladderLegBookAllowed(sport,leg)||!ladderPropQuoteRecent(leg.checked,now)||
+    if(isAnytimeTdNo(leg.market,leg.side)||!['nba','nfl'].includes(sport)||!ladderLegBookAllowed(sport,leg)||!ladderPropQuoteRecent(leg.checked,now)||
       !ladderPriceAllowed(leg.price)||!(start>now)||dateKey(new Date(start))!==day)continue;
     const book=isLadderBook(leg.provider)?ladderBook:leg.provider.trim();
     const offered={...leg,provider:book};

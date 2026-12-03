@@ -5,7 +5,7 @@ import {
   ladderStatus,ladderTracker,lastLadderPick,parseLadderAmount,restartLadder,saveLadderPick,startCents,ladderPickId,
   alternateLadderPace,alternateStart,alternateStartCents,alternateDeadline
 } from '../site/christmas-ladder-core.mjs';
-import {ladderBoardProps,ladderNbaAlternateQuotes,ladderNbaMainLegs,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
+import {ladderBoardProps,ladderNbaAlternateQuotes,ladderNbaMainLegs,ladderSuggestionProps,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
 import {ladderAction,ladderPage,refreshLadderResult,saveLadderAmount,saveLadderOdds,saveLadderRestart,saveLadderResult} from '../site/christmas-ladder.mjs';
 import {current as S} from '../site/ui.mjs';
 import {fanaticsMoneylines,fanaticsPlayerProps} from '../scripts/capture-ladder-fanatics.mjs';
@@ -583,4 +583,22 @@ test('changing the Alternate Ladder goal recalculates pace and progress and pres
   ladderAction('christmasMode','original',data,time);
   assert.match(ladderPage(data,time),/Roll your balance toward \$7,500/);
   assert.deepEqual(history(),[]);
+});
+
+test('old and newly generated pools exclude Anytime TD No in both Christmas modes',()=>{
+  const time=Date.parse('2026-12-02T18:00Z'), checked=new Date(time).toISOString();
+  const leg={...propLeg('2026_13_SF_DAL','wr1',-250),sport:'nfl',market:'Anytime TD',milestone:undefined,side:'Under',
+    iso:'2026-12-03T01:00Z',line:.5,provider:'Kalshi',form:{hits:8,n:10},checked};
+  const yes={...leg,side:'Over',price:220}, receiving={...leg,market:'Receiving',line:45.5};
+  const snapshot={date:alternateStart,legs:[leg,{...leg,side:'No'},yes,receiving],pool:[leg,yes,receiving]};
+  const generated=ladderSuggestionProps([leg,yes,receiving].map(l=>({...l,stat:l.market,game:l.id,tip:l.iso,
+    capturedAt:l.checked,form:{season:l.form}})),'nfl',()=>.6);
+  assert.deepEqual(generated.map(l=>[l.market,l.side]),[['Anytime TD','Over'],['Receiving','Under']]);
+  for(const alternate of [false,true]){
+    const options=ladderOptions({},alternateStart,2000,time,defaultGoalCents,snapshot,null,alternate);
+    assert.ok(options.some(o=>o.legs[0].market==='Anytime TD'&&o.legs[0].side==='Over'));
+    assert.ok(options.some(o=>o.legs[0].market==='Receiving'&&o.legs[0].side==='Under'));
+    assert.ok(!options.some(o=>o.legs[0].market==='Anytime TD'&&o.legs[0].side!=='Over'));
+    assert.equal(saveLadderPick([],{...options[0],price:leg.price,legs:[leg],priceSource:'user-entered'},time,defaultGoalCents,alternate),null);
+  }
 });
