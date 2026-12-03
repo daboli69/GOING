@@ -116,7 +116,7 @@ const nfl=createParlays({
       games?games+' games with inactives reported for both teams':null].filter(Boolean).join(' · ');
     return tools(`<a class="pill" href="${href('long/parlay-tracker.html')}">NFL Leg Tracker</a> <a class="pill" href="${href('long/same-game-parlays.html')}">Same-Game Parlays</a>`+
       btn('Check for updates','nflParlayCheck','')+btn('View Builder Legs','parlayNflBuilderJump','','outline')+`<span class="subtle">${esc(status||'Waiting for a timestamped injury report')}</span>`)+
-      '<p class="subtle">Qualifying legs are ranked by estimated hit chance. Both includes an Over and an Under when the same size ticket can fit them. The draft updates as injuries, projections and published prices change.</p>';
+      '<p class="subtle">Qualifying legs are ranked by estimated hit chance. Both includes an Over and an Under when the same size ticket can fit them. Anytime TD suggestions use the Yes side. The draft updates as injuries, projections and published prices change.</p>';
   },
   recent:{key:'last8',label:'L8'},
   legText,

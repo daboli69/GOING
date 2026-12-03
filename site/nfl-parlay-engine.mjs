@@ -18,7 +18,7 @@
 // 10 Price: hit rates shrink toward 50% harder than GOING UP (8 wins and 8 losses added; touchdown props shrink toward
 //    their price instead, since a fair TD chance is rarely near 50%), and touchdown legs are limited.
 import {implied,mean} from './math.mjs';
-import {buildMixedTicket,clamp,favorable,format,legKey,percent,record,signed} from './parlay-core.mjs';
+import {buildMixedTicket,clamp,favorable,format,isAnytimeTdNo,legKey,percent,record,signed} from './parlay-core.mjs';
 
 export const yardMarkets=new Set(['Receiving','Rushing','Passing']);
 export const volumeMarkets=new Set(['Receptions','Rush Attempts','Pass Attempts','Completions']);
@@ -276,7 +276,7 @@ export function evaluate(rows,cfg,{now=Date.now(),taken=new Set()}={}){
   for(const row of rows){
     if(!cfg.stats.includes(row.stat))continue;
     for(const side of sides){
-      if(row.quote[side==='Over'?'over':'under']==null)continue;
+      if(isAnytimeTdNo(row.stat,side)||row.quote[side==='Over'?'over':'under']==null)continue;
       const leg=assess(row,side,cfg,{now,taken});
       screened.push(leg);
       if(leg.cut)cuts.set(leg.cut,(cuts.get(leg.cut)||0)+1);
@@ -308,7 +308,8 @@ export function correlation(a,b){
 }
 export const ticketRules=cfg=>({
   sameGame:(leg,inGame)=>cfg.stacks&&inGame.every(x=>correlation(leg,x)>0),
-  allow:(leg,ticket)=>!tdMarkets.has(leg.stat)||ticket.filter(x=>tdMarkets.has(x.stat)).length<cfg.tdMax
+  allow:(leg,ticket)=>!isAnytimeTdNo(leg.stat,leg.side)&&
+    (!tdMarkets.has(leg.stat)||ticket.filter(x=>tdMarkets.has(x.stat)).length<cfg.tdMax)
 });
 export const buildNflTicket=(legs,cfg,options={})=>buildMixedTicket(legs,cfg,
   {...options,rules:{...ticketRules(cfg),...options.rules,rank:leg=>leg.chance}});

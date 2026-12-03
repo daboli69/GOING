@@ -1,5 +1,5 @@
 import {mean} from './math.mjs';
-import {favorable,legKey,record} from './parlay-core.mjs';
+import {favorable,isAnytimeTdNo,legKey,record} from './parlay-core.mjs';
 import {assess,correlation,defaults as nflDefaults,tdMarkets} from './nfl-parlay-engine.mjs';
 
 export const sgpDefaults={...nflDefaults,legs:3,perGame:false,skipTickets:false,spread:30};
@@ -120,7 +120,7 @@ export function evaluateSameGame(rows,cfg,{now=Date.now(),taken=new Set()}={}){
   for(const row of rows){
     if(!cfg.stats.includes(row.stat))continue;
     for(const side of sides){
-      if(row.quote[side==='Over'?'over':'under']==null)continue;
+      if(isAnytimeTdNo(row.stat,side)||row.quote[side==='Over'?'over':'under']==null)continue;
       const leg=screen(row,side,cfg,{now,taken});
       screened.push(leg);
       if(leg.cut)cuts.set(leg.cut,(cuts.get(leg.cut)||0)+1);
@@ -133,7 +133,7 @@ export function evaluateSameGame(rows,cfg,{now=Date.now(),taken=new Set()}={}){
 // A bounded search finds full tickets before ranking by score. Locks still have to qualify.
 export function buildSameGame(eligible,cfg,{locked=[],avoid=new Set(),excluded=new Set()}={}){
   const byKey=new Map(eligible.map(leg=>[legKey(leg),leg]));
-  const fit=(leg,ticket)=>leg&&!excluded.has(legKey(leg))&&ticket.every(other=>
+  const fit=(leg,ticket)=>leg&&!isAnytimeTdNo(leg.stat,leg.side)&&!excluded.has(legKey(leg))&&ticket.every(other=>
     leg.game===other.game&&leg.player!==other.player&&correlation(leg,other)>=0)&&
     (!tdMarkets.has(leg.stat)||ticket.filter(other=>tdMarkets.has(other.stat)).length<cfg.tdMax);
   const score=(leg,ticket)=>leg.score-cfg.weights.mix*ticket.filter(other=>other.stat===leg.stat).length-

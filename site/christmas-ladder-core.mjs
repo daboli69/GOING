@@ -9,6 +9,7 @@ import {alternateOptions,ladderBook,ladderBookAllowed,ladderOptionBookAllowed,la
 import {gradeNbaParlayLeg,nbaFinalBox} from './nba-parlay-tracking.mjs';
 import {nflBoxGrade,parseNflFinal} from './nfl-finals.mjs';
 import {fightSettlement} from './fights-core.mjs';
+import {isAnytimeTdNo} from './parlay-core.mjs';
 
 export const {start:ladderStart,end:ladderEnd}=christmasLadder;
 export const startCents=4000;
@@ -209,6 +210,7 @@ export function restartLadder(history,balance,goal,now=Date.now()){
 
 export function saveLadderPick(history,option,now=Date.now(),goal=defaultGoalCents,alternate=false){
   if(!option||option.estimatedPrice||!ladderEntryPriceAllowed(option.price,alternate)||
+    option.legs?.some(leg=>isAnytimeTdNo(leg.market,leg.side))||
     alternate&&(option.legs?.length>1||option.priceSource!=='user-entered'))return null;
   const suggestion=option.confirmPrice===true;
   if(suggestion?option.legs?.length!==1||!['nba','nfl'].includes(option.sport)||

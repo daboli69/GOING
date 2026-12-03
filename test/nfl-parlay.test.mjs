@@ -367,11 +367,11 @@ test('a promoted back cannot qualify from backup numbers, and a supported role c
 
 test('NFL tickets rank by estimated chance and mix sides with the existing game and TD caps',()=>{
   const prop=(player,game,side,chance,score,stat='Rushing')=>({player,game,side,chance,score,stat});
-  const rows=[prop('a','1','Under',.90,1,'Anytime TD'),prop('b','2','Under',.89,2,'Anytime TD'),
-    prop('c','2','Under',.80,2),prop('d','3','Under',.75,7),prop('e','3','Over',.67,1),prop('f','1','Over',.65,9)];
+  const rows=[prop('a','1','Over',.90,1,'Anytime TD'),prop('b','2','Over',.89,2,'Anytime TD'),
+    prop('c','2','Over',.80,2),prop('d','3','Over',.75,7),prop('e','3','Under',.67,1),prop('f','1','Under',.65,9)];
   const cfg={...defaults,legs:3};
   assert.deepEqual(buildNflTicket(rows,cfg).ticket.map(x=>x.player),['a','c','e']);
-  assert.deepEqual(buildNflTicket(rows,{...cfg,side:'Under'}).ticket.map(x=>x.player),['a','c','d']);
+  assert.deepEqual(buildNflTicket(rows.filter(leg=>leg.side==='Over'),{...cfg,side:'Over'}).ticket.map(x=>x.player),['a','c','d']);
   assert.deepEqual(buildNflTicket(rows,cfg,{locked:[legKey(rows[0])]}).ticket.map(x=>x.player),['a','c','e']);
 });
 
@@ -497,6 +497,21 @@ test('touchdown props shrink toward their price, not toward 50%',()=>{
   const leg=assess(td,'Over',{...defaults,hit:0},{now,taken:new Set()});
   assert.ok(leg.chance<.15,'0 for 5 stays below the 15% price');
   assert.equal(leg.checks.Value,'Shrunk hit rate below the price');
+});
+
+test('NFL suggestion pools and ticket locks exclude Anytime TD No while keeping other Unders',()=>{
+  const td=row({stat:'Anytime TD',quote:{...row().quote,line:.5,over:220,under:-260}});
+  for(const [screen,cfg] of [[evaluate,defaults],[evaluateSameGame,sgpDefaults]]){
+    const both=screen([td,row()],cfg,{now});
+    assert.deepEqual(both.screened.filter(leg=>leg.stat==='Anytime TD').map(leg=>leg.side),['Over']);
+    const unders=screen([td,row()],{...cfg,side:'Under'},{now});
+    assert.deepEqual(unders.screened.map(leg=>[leg.stat,leg.side]),[['Receiving','Under']]);
+  }
+  const no={...run(td,'Under'),chance:.9,score:10};
+  for(const build of [buildNflTicket,buildSameGame]){
+    assert.deepEqual(build([no],defaults).ticket,[]);
+    assert.equal(build([no],defaults,{locked:[legKey(no)]}).invalidLock,true);
+  }
 });
 
 test('same-game screening supports an Under against a strong defense and withholds stale or unavailable legs',()=>{
