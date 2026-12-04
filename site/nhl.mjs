@@ -1,6 +1,6 @@
 import {menus,href} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,american,implied,signed,poissonTail,leaderShares} from './math.mjs';
-import {current as S,esc,box,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gamesFor,gameDay,final,liveGame,dialog,badge,et,action} from './ui.mjs';
+import {current as S,esc,box,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,propQuotes,gamesFor,gameDay,final,liveGame,dialog,badge,et,action} from './ui.mjs';
 
 const archive=()=>S.data;
 const nowData=()=>archive().teamRows||{};
@@ -110,6 +110,27 @@ function propModel(p,m,g){
   const sample=p.logs.filter(x=>m!=='Saves'||x[11]),recent=mean(sample.slice(-5),r=>getLog(r,m));
   const proj=avg==null?null:(.82*avg+.18*(recent??avg))*base;
   return {avg,proj,recent,opp:o,match:base};
+}
+
+export function nhlLadderProps(now){
+  return people().flatMap(p=>{
+    const game=gamesFor(p.team), tip=Date.parse(game?.iso);
+    if(!(tip>now)||!['FUT','PRE'].includes(game.status)||p.gp<3||p.goal&&!getLine(p))return [];
+    return mlist.flatMap(m=>{
+      if((m==='Saves')!==p.goal)return [];
+      const proj=propModel(p,m,game).proj;
+      if(!(proj>0))return [];
+      return propQuotes(p,m,S.odds).flatMap(quote=>{
+        const {line,capturedAt,provider}=quote;
+        if(!Number.isFinite(line)||quote.a!==game.a||quote.h!==game.h)return [];
+        const over=poissonTail(proj,Math.floor(line)+1), under=1-poissonTail(proj,Math.ceil(line));
+        const push=Math.max(0,1-over-under);
+        return [['Over',quote.over,over],['Under',quote.under,under]].flatMap(([side,price,probability])=>
+          !price||m==='Anytime Goals'&&side==='Under'?[]:[{sport:'nhl',id:game.id,iso:game.iso,a:game.a,h:game.h,
+            team:p.team,player:p.id,name:p.name,market:m,side,line,price,probability,push,provider,checked:capturedAt,form:{n:p.gp}}]);
+      });
+    });
+  });
 }
 function propsPage(){
   const name=mNames[S.route.title],best=name==='Best Plays',goals=name==='Anytime Goals',saves=name==='Saves',shots=name==='Shots on Goal',adv=S.f.advanced;

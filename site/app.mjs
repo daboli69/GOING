@@ -19,6 +19,7 @@ const loaders={
     action:y.yardAction,result:y.yardResult,field:y.yardField,input:y.yardInput,engineViews:y.ENGINE_VIEWS,setYardData:e.setYardData,setPrice:more.setPrice})),
   gta:()=>import('./gta-special.mjs'),
   christmasLadder:()=>import('./christmas-ladder.mjs'),
+  goingLadders:()=>import('./going-ladders.mjs'),
   models:()=>import('./models.mjs'),
   marketWatch:()=>import('./market-watch.mjs'),
   college:()=>import('./college.mjs'),
@@ -77,6 +78,7 @@ function render(options={}){
   const matchupDetails=S.route.id==='christmas-ladder'?new Set(
     [...main.querySelectorAll('details[data-christmas-matchup][open]')].map(panel=>panel.dataset.christmasMatchup)):null;
   const ladderHelpOpen=S.route.id==='christmas-ladder'&&!!main.querySelector('.christmas-method[open]');
+  const goingPoolOpen=S.route.id==='going-ladders'&&!!main.querySelector('[data-ladders-pool][open]');
   const active=document.activeElement;
   const field=main.contains(active)?['field','parlay'].find(key=>active.dataset[key]):null;
   const focus=field?{selector:`[data-${field}="${CSS.escape(active.dataset[field])}"]`,
@@ -84,7 +86,7 @@ function render(options={}){
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML=box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
-    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
+    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(opened)for(const panel of main.querySelectorAll(nbaDetails))panel.open=opened.has(panel.dataset.parlayTicket??'');
@@ -96,6 +98,7 @@ function render(options={}){
     panel.open=matchupDetails.has(panel.dataset.christmasMatchup);
   }
   if(ladderHelpOpen)main.querySelector('.christmas-method')?.setAttribute('open','');
+  if(goingPoolOpen)main.querySelector('[data-ladders-pool]')?.setAttribute('open','');
   const next=main.querySelector('.matchup-row');
   if(next){next.scrollLeft=scroll;if(options.scrollGame)next.querySelector('.game.on')?.scrollIntoView({block:'nearest',inline:'nearest'});}
   if(focus){
@@ -244,6 +247,17 @@ async function load(){
   if(id==='gta-special'){
     try{await need('gta');const data=await M.gta.loadGta();if(token!==req)return;S.gta=data;S.loaded=true;render();}
     catch(e){if(token!==req)return;S.error='The frozen research snapshot could not load.';console.error(e);render();}
+    return;
+  }
+  if(id==='going-ladders'){
+    try{
+      await need('goingLadders');
+      const data=await M.goingLadders.loadGoingOffers();
+      if(token!==req)return;
+      S.goingLadders=data;S.loaded=true;S.f.laddersNext=Date.now()+60000;
+      render();
+      if(await M.goingLadders.gradeGoingLadders()&&token===req&&!$('main [data-going-ladder=settings]'))render({keepPosition:true});
+    }catch(e){if(token===req)proLoadFailed('GOING Ladders could not load.');console.error(e);}
     return;
   }
   if(id==='christmas-ladder'){
@@ -583,6 +597,11 @@ document.addEventListener('click',e=>{
   if(act==='step'){changePeriod(+v);return;}
   if(act==='retry'){S.error=null;load();return;}
   if(act==='gtaMore'&&S.route.id==='gta-special'){S.f.gtaLimit=(S.f.gtaLimit||30)+30;render();return;}
+  if(S.route.id==='going-ladders'&&act.startsWith('ladders')){
+    if(act==='laddersRefresh'){S.f.laddersNext=0;void tickScores();return;}
+    if(M.goingLadders.goingLaddersAction(act,v,S.goingLadders))render({keepPosition:true});
+    return;
+  }
   if(S.route.id==='christmas-ladder'&&act.startsWith('christmas')){
     if(act==='christmasRefresh'){S.f.christmasNext=0;void tickScores();return;}
     if(act==='christmasPool'){
@@ -673,6 +692,14 @@ document.addEventListener('click',e=>{
     render({keepPosition:act.startsWith('parlayTarget')||act==='parlayNflBuilderRange'});
 });
 document.addEventListener('submit',e=>{
+  if(S.route.id==='going-ladders'&&e.target.matches('[data-going-ladder]')){
+    e.preventDefault();
+    if(M.goingLadders.goingLaddersSubmit(e.target,S.goingLadders)){
+      $('#dialog').close();
+      render({keepPosition:true});
+    }
+    return;
+  }
   if(S.route.id==='christmas-ladder'&&e.target.matches('[data-christmas-price-form]')){
     e.preventDefault();
     const {key,price,cashReturn}=e.target.elements;
@@ -993,6 +1020,17 @@ async function tickNbaTicketResults(token){
   }catch(e){console.warn('NBA ticket results could not be checked.',e);}
 }
 async function tickOpenView(s,token){
+  if(S.route.id==='going-ladders'){
+    if(!navigator.onLine||Date.now()<S.f.laddersNext)return;
+    const previous=S.goingLadders;
+    S.f.laddersNext=Date.now()+60000;
+    const [data,graded]=await Promise.all([M.goingLadders.loadGoingOffers(previous),M.goingLadders.gradeGoingLadders()]);
+    if(token!==req)return;
+    S.goingLadders=data;
+    if(!graded&&different(previous,data))S.f.laddersChange='Refreshed the priced menu and expected settlement windows.';
+    if(!$('#dialog').open&&!$('main [data-going-ladder=settings]'))render({keepPosition:true});
+    return;
+  }
   if(S.route.id==='christmas-ladder'){
     if(navigator.onLine&&Date.now()>=S.f.christmasNext){
       S.f.christmasNext=Date.now()+120000;

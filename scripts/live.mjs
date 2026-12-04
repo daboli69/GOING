@@ -75,6 +75,15 @@ await Promise.all(days.map(async d=>{
   }else slates.nhl[d]=await backup(nhlFile,'slate nhl '+d);
 }));
 
+// Capture the paired prices the standard NFL and MLB schedule feeds omit.
+const ladderGameLines={};
+await Promise.all(Object.entries({nfl:sportPath.nfl,mlb:'baseball/mlb'}).map(async ([sport,path])=>{
+  const range=[today,add(today,sport==='nfl'?7:2)].map(d=>d.replaceAll('-','')).join('-');
+  const board=await json(`${ESPN}/${path}/scoreboard?dates=${range}&limit=100`,5000);
+  if(Array.isArray(board?.events))ladderGameLines[sport]={checked:new Date().toISOString(),games:scoreboard(board,sport)};
+}));
+if(Object.keys(ladderGameLines).length)await save('ladder-game-lines.json',ladderGameLines);
+
 // Injuries
 let nflInjuryPayload=null;
 await Promise.all(Object.keys(sportPath).map(async s=>{
