@@ -11,6 +11,7 @@ import { compactNbaParlays } from './nba-parlay-archive.mjs';
 import { publishTrackerHistory } from './tracker-history.mjs';
 import { nbaModelAccuracy } from '../site/nba-model-accuracy.mjs';
 import { ladderTracker } from '../site/christmas-ladder-core.mjs';
+import { goingWinnerEvidence } from '../site/going-ladders-evidence.mjs';
 import { publishChristmasAlternates } from './christmas-ladder-data.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -34,6 +35,9 @@ for(const month of trackerIndex?.months||[]){
 }
 if(nba)await writeFile(join(dataDir,'models','nba-accuracy.json'),JSON.stringify(nbaModelAccuracy(nba,modelPicks.filter(row=>row.sport==='nba'))));
 if(trackerIndex)await writeFile(join(dataDir,'tracker','christmas-ladder.json'),JSON.stringify(ladderTracker(modelPicks)));
+if(trackerIndex)await writeFile(join(dataDir,'tracker','going-ladders-winners.json'),JSON.stringify({
+  updated:new Date().toISOString(),bins:goingWinnerEvidence(modelPicks,Date.now())
+}));
 await publishChristmasAlternates(dataDir,optionalArchive);
 for(const file of dataFiles){
   const year=file.match(/^nfl-(\d{4})\.json$/)?.[1];
@@ -63,11 +67,12 @@ const deps={};
 for(const f of code.filter(f=>f.endsWith('.mjs')))deps[f]=[...(await readFile(join(site,f),'utf8')).matchAll(/\bfrom\s*['"]\.\/([\w.-]+\.mjs)['"]/g)].map(m=>m[1]);
 const tree=(...roots)=>{const seen=new Set(),walk=f=>{if(seen.has(f)||!deps[f])return;seen.add(f);deps[f].forEach(walk);};roots.forEach(walk);return [...seen];};
 const core=tree('app.mjs');
-const sectionCode=r=>r.id==='gta-special'?['gta-special.mjs']:r.id==='christmas-ladder'?['christmas-ladder.mjs']:r.id==='market-watch'?['market-watch.mjs']:r.id==='tracker'?['tracker.mjs']:r.id==='nba-parlay-tracker'?['nba-parlay-tracker.mjs']:r.id==='nfl-parlay-tracker'?['nfl-parlay-tracker.mjs']:/-models$/.test(r.id)?['models.mjs']:
+const sectionCode=r=>r.id==='gta-special'?['gta-special.mjs']:r.id==='christmas-ladder'?['christmas-ladder.mjs']:r.id==='going-ladders'?['going-ladders.mjs']:r.id==='market-watch'?['market-watch.mjs']:r.id==='tracker'?['tracker.mjs']:r.id==='nba-parlay-tracker'?['nba-parlay-tracker.mjs']:r.id==='nfl-parlay-tracker'?['nfl-parlay-tracker.mjs']:/-models$/.test(r.id)?['models.mjs']:
   isCollege(r.sport)?['college.mjs']:{nfl:['nfl.mjs'],nba:['nba.mjs'],nhl:['nhl.mjs'],mlb:['yard.mjs','yard-engine.mjs','yard-more.mjs'],ufc:['fights.mjs']}[r.sport]||[];
 const preload=r=>tree(...core,...sectionCode(r)).filter(f=>f!=='app.mjs').map(f=>`<link rel="modulepreload" href="${f}?v=${v}">`).join('\n');
 const describe=r=>{
   if(r.id==='christmas-ladder')return 'Roll $40 toward your Christmas payout target with ranked singles, NBA alternate parlays, and a rollover log.';
+  if(r.id==='going-ladders')return 'Create a custom ladder, protect cash and track settled wagers against your cash target.';
   const sec=sections[r.sport];
   return sec?`${sec.name}: ${r.title} for ${sec.league==='CBB'||sec.league==='CWB'||sec.league==='FBS'?sec.sport.toLowerCase():sec.league} research, refreshed through the day.`:
     'GOING: models and matchup dashboards for the NBA, NFL, NHL, MLB, UFC and college basketball and football.';

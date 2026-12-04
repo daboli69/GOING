@@ -46,11 +46,19 @@ export async function verifyArtifact(dir,{previous,priorModels,now=Date.now()}={
     }
   }
   for(const file of assets)await access(join(dir,file)).catch(()=>errors.push('Bundle references missing '+file));
-  const [live,archive,health]=await Promise.all(['data/live/manifest.json','data/archive.json','data/health.json'].map(json));
+  const [live,archive,health,ladderProps,ladderWinners]=await Promise.all([
+    'data/live/manifest.json','data/archive.json','data/health.json',
+    'data/tracker/going-ladders-props.json','data/tracker/going-ladders-winners.json'
+  ].map(json));
   const problem=manifestProblem(live,previous,now);
   if(problem)errors.push(problem);
   if(!timestamp(archive?.updated))errors.push('The season archive has no valid timestamp.');
   if(!timestamp(health?.checked)||!Array.isArray(health?.problems))errors.push('The health report is incomplete.');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(ladderProps?.date)||ladderProps.updated!==live?.updated||!Array.isArray(ladderProps.pool))
+    errors.push('GOING Ladders prop data does not match the live snapshot.');
+  if(!timestamp(ladderWinners?.updated)||Date.parse(ladderWinners.updated)>now+120000||
+    !ladderWinners?.bins||typeof ladderWinners.bins!=='object'||Array.isArray(ladderWinners.bins))
+    errors.push('GOING Ladders winner evidence is incomplete.');
   if(priorModels?.nfl||priorModels?.nba){
     const [summary,nfl,nba]=await Promise.all(['summary','nfl','nba'].map(key=>json('data/models/'+key+'.json')));
     if(!Object.hasOwn(nfl||{},'games')||!Object.hasOwn(nba||{},'days')||!summary?.nfl||!summary?.nba)

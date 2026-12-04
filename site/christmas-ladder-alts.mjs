@@ -112,7 +112,7 @@ export function ladderScreen(leg,sport){
 
 // Select one pregame observation per game, market, side and form band.
 // The later slates are held out. A failing band cannot rank live picks.
-export function propEvidence(rows,sport){
+export function propEvidence(rows,sport,{includeSlates=false}={}){
   const byCell=new Map(), dates=new Set();
   for(const row of rows){
     if(!['won','lost'].includes(row.result)||!['Selected','Eligible'].includes(row.decision)||!ladderScreen(row,sport))continue;
@@ -140,7 +140,8 @@ export function propEvidence(rows,sport){
     const brier=mean(test,x=>(x.won-Math.min(x.rate,probability))**2), baseline=mean(test,x=>(x.won-x.baseline)**2);
     if(brier>baseline||Math.abs(mean(test,x=>x.won)-probability)>.12||probability<.6)continue;
     result[key]={probability,n:train.length,testN:test.length,testWins:test.reduce((sum,x)=>sum+x.won,0),brier,baseline,
-      provider:key.split('|')[0],formBand:key.split('|').at(-1),cutoff};
+      provider:key.split('|')[0],formBand:key.split('|').at(-1),cutoff,
+      ...(includeSlates?{trainSlates:new Set(train.map(x=>x.date)).size,testSlates:new Set(test.map(x=>x.date)).size}:{})};
   }
   return result;
 }
@@ -173,13 +174,15 @@ function ladderProp(leg,sport,probability,calibration=null){
       roleAttempts:context.roleAttempts,assistRead:context.assistRead}:null};
 }
 
-export function ladderSuggestionProps(legs,sport,estimate,fixtures=new Map()){
+export function ladderSuggestionProps(legs,sport,estimate,fixtures=new Map(),evidence=null){
   return legs.flatMap(leg=>{
     const probability=estimate(leg);
     if(isAnytimeTdNo(leg.stat,leg.side)||leg.cut||!leg.form?.season||!ladderSuggestionBook(leg.provider)||americanNumber(leg.price)==null||
       !(probability>=0&&probability<=1))return [];
     const fixture=fixtures.get(leg.game);
-    return [{...ladderProp(leg,sport,probability),...(fixture?{fixture}:{})}];
+    const test=evidence&&ladderScreen(leg,sport)&&!leg.flags?.includes('Player injury report unavailable')?
+      evidence[leg.provider+'|'+bucket(leg)]??evidence[leg.provider+'|'+bucket(leg,'all')]:null;
+    return [{...ladderProp(leg,sport,probability),...(fixture?{fixture}:{}),...(test?{ladderEvidence:test}:{})}];
   });
 }
 

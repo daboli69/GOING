@@ -56,6 +56,7 @@ export const routes=[
   ...Object.entries(menus).flatMap(([sport,groups])=>Object.entries(groups).flatMap(([group,entries])=>entries.map(([title,path,id])=>({group,title,path,id,sport})))),
   {group:'',title:'GTA 6 Special',path:'gta6-special.html',id:'gta-special',sport:'going'},
   {group:'',title:'Christmas Ladder',path:christmasLadder.path,id:'christmas-ladder',sport:'going'},
+  {group:'',title:'GOING Ladders',path:'ladders/',id:'going-ladders',sport:'going'},
   {group:'',title:'My Plays',path:'plays.html',id:'myplays',sport:'going'},
   {group:'',title:'Pick Tracker',path:'tracker.html',id:'tracker',sport:'going'}
 ];
