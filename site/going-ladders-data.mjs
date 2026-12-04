@@ -8,12 +8,13 @@ import {isAnytimeTdNo} from './parlay-core.mjs';
 import {wagerDay} from './going-ladders-core.mjs';
 import {freshQuote} from './going-ladders-plan.mjs';
 import {nhlFinalGrade,parseNhlFinal} from './nhl-finals.mjs';
+import {goingOfferEvidence,sportPriority} from './going-ladders-evidence.mjs';
 
 export const sports={...ladderSports,mlb:{label:'MLB',path:'baseball/mlb'}};
 export const markets={prop:'Player props',builder:'Builder legs',moneyline:'Moneylines',spread:'Spreads',total:'Totals'};
 export const standardBooks=['Fanatics','DraftKings','FanDuel','BetMGM','Caesars','BetRivers','ESPN BET','Kalshi'];
 export const bookName=name=>typeof name==='string'?standardBooks.find(b=>
-  b.toLowerCase().replaceAll(' ','')===name.trim().toLowerCase().replaceAll(' ',''))??name.trim():'';
+  b.toLowerCase().replaceAll(' ','')===name.trim().toLowerCase().replace(/ sportsbook$/,'').replaceAll(' ',''))??name.trim():'';
 const hours={nba:3,nfl:4,nhl:3,mlb:4,cbb:3,cwb:3,fbs:4,ufc:6};
 const validPrice=raw=>{const p=americanNumber(raw);return Number.isSafeInteger(p)?p:null;};
 const probability=p=>Number.isFinite(p)&&p>0&&p<1;
@@ -28,17 +29,18 @@ export async function loadGoingOffers(previous={}) {
   const slateFiles=[0,1,2,3].flatMap(n=>['nba','nhl'].map(sport=>({
     sport,day:dateAdd(today,n),file:'live/slate-'+sport+'-'+dateAdd(today,n)+'.json'
   })));
-  const [bySport,gameLines,manifest,propFeed,fights,slates,fanatics,yardPrices]=await Promise.all([
+  const [bySport,gameLines,manifest,propFeed,fights,slates,fanatics,yardPrices,winners]=await Promise.all([
     Promise.all(marketSport.map(async sport=>[sport,await Promise.all([readMarkets(sport),readMarketModels(sport)])])),
     readSnapshot('live/ladder-game-lines.json'),readSnapshot('live/manifest.json'),readSnapshot('tracker/going-ladders-props.json'),
     readSnapshot('fights/board.json'),
     Promise.all(slateFiles.map(async x=>({...x,games:await readSnapshot(x.file)}))),
-    readSnapshot('market-watch/ladder-fanatics-nba.json'),readSnapshot('yard/odds.json')
+    readSnapshot('market-watch/ladder-fanatics-nba.json'),readSnapshot('yard/odds.json'),
+    readSnapshot('tracker/going-ladders-winners.json')
   ]);
   return {inputs:Object.fromEntries(bySport.map(([sport,[market,models]])=>[sport,{
     market:market??previous.inputs?.[sport]?.market,models:models??previous.inputs?.[sport]?.models
   }])),gameLines:gameLines??previous.gameLines,manifest,propFeed:propFeed??previous.propFeed,fights:fights??previous.fights,slates,
-    fanatics:fanatics??previous.fanatics,yardPrices:yardPrices??previous.yardPrices};
+    fanatics:fanatics??previous.fanatics,yardPrices:yardPrices??previous.yardPrices,winners:winners??previous.winners};
 }
 
 function yardProps(board,prices,now){
@@ -80,7 +82,8 @@ function yardProps(board,prices,now){
 
 export function collectGoingOffers(data,now=Date.now()){
   const rows=new Map();
-  const coverage={unpriced:0,stale:0,integerGameLines:0,missingBooks:[],props:!!data?.propFeed?.updated,verifiedTickets:0};
+  const coverage={unpriced:0,stale:0,integerGameLines:0,missingBooks:[],props:!!data?.propFeed?.updated,verifiedTickets:0,
+    evidenceExcluded:0,qualified:{}};
   function add(row){
     const {sport,kind,id,side,line,price,checked,tip}=row;
     if(!row.book||!price||!probability(row.probability)||!(tip>now)||!Number.isFinite(checked))return;
@@ -96,7 +99,8 @@ export function collectGoingOffers(data,now=Date.now()){
     if(!(tip>now)||!book||!/^\d+$/.test(String(g.id)))return;
     if(!freshQuote({checked,tip},now)){coverage.stale++;return;}
     const source=Date.parse(models?.generated_at??models?.updated);
-    const home=source<=now?marketForecast(sport,models,g):null;
+    const home=source<=now&&now-source<=2*86400000?marketForecast(sport,models,g):null;
+    const version=['cbb','cwb','fbs'].includes(sport)?models?.games?.find(row=>String(row.id)===String(g.id))?.forecast?.version:null;
     const base={sport,book,tip,checked,id:String(g.id),a:g.a,h:g.h,aId:g.aId,hId:g.hId,iso:g.iso,
       matchup:(g.aName??g.a)+' @ '+(g.hName??g.h)};
     function pair(kind,left,right,prices,lines,labels,p){
@@ -106,7 +110,7 @@ export function collectGoingOffers(data,now=Date.now()){
       for(const [i,side] of [left,right].entries()){
         add({...base,kind,side,line:lines[i],price:i?b:a,label:labels[i],
           probability:probability(p)?(i?p:1-p):(i?1-noVig:noVig),
-          benchmark:i?1-noVig:noVig,
+          benchmark:i?1-noVig:noVig,modelProbability:probability(p),modelVersion:version,
           source:probability(p)?'GOING game-winner model':'Paired book prices, with the vig removed'});
       }
     }
@@ -190,7 +194,7 @@ export function collectGoingOffers(data,now=Date.now()){
         add({sport:'ufc',kind:'moneyline',id:bout.id,side:fighter.id,event:card.id,cardStart:tip,tip,
           price:prices[index],book:bookName(market.provider),checked:Date.parse(market.checked),label:fighter.name+' ML',
           a:a.id,h:h.id,matchup:a.name+' vs '+h.name,probability:probability(p)?p:yes[index]/(yes[0]+yes[1]),
-          benchmark:yes[index]/(yes[0]+yes[1]),
+          benchmark:yes[index]/(yes[0]+yes[1]),modelProbability:probability(p),modelVersion:bout.forecast?.version,
           source:probability(p)?'GOING FIGHTS ensemble':'Paired book prices, with the vig removed'});
       });
     }
@@ -198,18 +202,29 @@ export function collectGoingOffers(data,now=Date.now()){
   // Large model disagreements can dominate a target optimizer even when the model is uncalibrated
   // at those odds. Retain the raw probability and cap the policy estimate by the available market benchmark.
   const exactGroup=o=>[o.sport,o.id,o.leg?.player,o.leg?.market,o.line,o.book,o.checked].join('|');
-  const propPairs=new Map();
+  const propPairs=new Map(), winnerBooks=new Map();
+  const winnerSide=o=>[o.sport,o.id,o.side].join('|');
   for(const row of rows.values()){
+    if(row.kind==='moneyline'&&row.benchmark>=.82&&sportPriority(row.sport)===2){
+      const key=winnerSide(row), books=winnerBooks.get(key)??new Set();
+      books.add(row.book);
+      winnerBooks.set(key,books);
+    }
     if(!row.leg)continue;
     const key=exactGroup(row), sides=propPairs.get(key)??{};
     sides[row.side]=row.priceProbability;
     propPairs.set(key,sides);
   }
+  const published=Date.parse(data.winners?.updated);
+  const winnerBins=published<=now&&now-published<=3*86400000?data.winners.bins:null;
   const offers=[...rows.values()].map(o=>{
     const offered=propPairs.get(exactGroup(o)), paired=offered?.Over>0&&offered?.Under>0;
     const market=o.benchmark??(paired?o.priceProbability/(offered.Over+offered.Under):o.priceProbability)*(1-(o.refund??0));
-    return {...o,rawProbability:o.probability,probability:Math.min(o.probability,market),
-      benchmark:market,benchmarkSource:o.benchmark!=null||paired?'paired no-vig':'one-sided break-even'};
+    const row={...o,rawProbability:o.probability,benchmark:market,benchmarkSource:o.benchmark!=null||paired?'paired no-vig':'one-sided break-even'};
+    const quality=goingOfferEvidence(row,winnerBins,winnerBooks.get(winnerSide(row))?.size??0);
+    if(quality)coverage.qualified[o.sport]=(coverage.qualified[o.sport]??0)+1;
+    else coverage.evidenceExcluded++;
+    return {...row,quality,recommendable:!!quality,probability:Math.min(o.probability,market,quality?.rate??1)};
   });
   return {offers,coverage};
 }

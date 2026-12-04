@@ -11,6 +11,7 @@ import { compactNbaParlays } from './nba-parlay-archive.mjs';
 import { publishTrackerHistory } from './tracker-history.mjs';
 import { nbaModelAccuracy } from '../site/nba-model-accuracy.mjs';
 import { ladderTracker } from '../site/christmas-ladder-core.mjs';
+import { goingWinnerEvidence } from '../site/going-ladders-evidence.mjs';
 import { publishChristmasAlternates } from './christmas-ladder-data.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -34,6 +35,9 @@ for(const month of trackerIndex?.months||[]){
 }
 if(nba)await writeFile(join(dataDir,'models','nba-accuracy.json'),JSON.stringify(nbaModelAccuracy(nba,modelPicks.filter(row=>row.sport==='nba'))));
 if(trackerIndex)await writeFile(join(dataDir,'tracker','christmas-ladder.json'),JSON.stringify(ladderTracker(modelPicks)));
+if(trackerIndex)await writeFile(join(dataDir,'tracker','going-ladders-winners.json'),JSON.stringify({
+  updated:new Date().toISOString(),bins:goingWinnerEvidence(modelPicks,Date.now())
+}));
 await publishChristmasAlternates(dataDir,optionalArchive);
 for(const file of dataFiles){
   const year=file.match(/^nfl-(\d{4})\.json$/)?.[1];

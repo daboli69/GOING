@@ -1,16 +1,20 @@
 import {dateAdd} from './ui.mjs';
 import {easternTime,goalBalance,goalReached,pendingOf,resolveWager,stakeChoices,wagerDay} from './going-ladders-core.mjs';
+import {sportPriority} from './going-ladders-evidence.mjs';
 
 const matching=(selected,value)=>!selected.length||selected.includes(value);
 export const quoteMaxAge=45*60000;
 export const freshQuote=(offer,now)=>offer.checked<=now&&now-offer.checked<=quoteMaxAge&&offer.checked<offer.tip;
 export function eligibleOffers(offers,rules,now){
-  return offers.filter(o=>freshQuote(o,now)&&o.tip>Math.max(now,rules.from)&&o.settle<=rules.until&&
+  return offers.filter(o=>o.recommendable!==false&&freshQuote(o,now)&&o.tip>Math.max(now,rules.from)&&o.settle<=rules.until&&
     matching(rules.books,o.book)&&matching(rules.sports,o.sport)&&matching(rules.markets,o.kind));
 }
 
-const bestFirst=(a,b)=>b.chance-a.chance||a.stake-b.stake||b.offer.probability-a.offer.probability||
+const evidenceFirst=(a,b)=>Number(b.chance>0)-Number(a.chance>0)||a.priority-b.priority||b.chance-a.chance;
+const bestFirst=(a,b)=>evidenceFirst(a,b)||a.stake-b.stake||b.offer.probability-a.offer.probability||
   a.offer.tip-b.offer.tip||a.offer.key.localeCompare(b.offer.key);
+const noAction={chance:0,priority:Infinity};
+export const prefersWait=(wait,best)=>wait?.chance>0&&(!best||evidenceFirst(wait,best)<0);
 const nextDay=time=>easternTime(dateAdd(wagerDay(time),1)+'T00:00');
 const after=(bank,offer,stake,result,rules)=>resolveWager({...bank,available:bank.available-stake},
   {stake,price:offer.price},result,rules);
@@ -21,7 +25,7 @@ function sampleContinuations(offers){
   if(offers.length<=24)return offers;
   const candidates=new Map();
   for(const offer of offers){
-    const key=[wagerDay(offer.tip),Math.ceil(offer.settle/3600000),Math.floor(8*Math.log2(1/offer.priceProbability))].join('|');
+    const key=[sportPriority(offer.sport),wagerDay(offer.tip),Math.ceil(offer.settle/3600000),Math.floor(8*Math.log2(1/offer.priceProbability))].join('|');
     const prior=candidates.get(key);
     if(!prior||offer.probability>prior.probability)candidates.set(key,offer);
   }
@@ -85,39 +89,46 @@ export function planLadder(run,offers,now=Date.now(),{steps=5,compareProtection=
       const p=offer.probability, r=offer.refund??0;
       if(left===1)return goalBalance(win,settings)>=settings.goal?p:0;
       const lose=after(bank,offer,stake,'lost',settings);
-      return p*value(win,time,left-1)+(1-p-r)*value(lose,time,left-1)+(r?r*value(bank,time,left-1):0);
+      return p*value(win,time,left-1).chance+(1-p-r)*value(lose,time,left-1).chance+(r?r*value(bank,time,left-1).chance:0);
     };
     function value(bank,time,left){
-      if(goalBalance(bank,settings)>=settings.goal)return 1;
-      if(left<=0||time>=settings.until||bank.available<=0)return 0;
+      if(goalBalance(bank,settings)>=settings.goal)return {chance:1,priority:0};
+      if(left<=0||time>=settings.until||bank.available<=0)return noAction;
       // Advance over empty dates. Preserve the next tip's last pregame instant for a future decision.
       const tip=nextWindow(sorted,time);
-      if(!tip)return 0;
+      if(!tip)return noAction;
       time=Math.max(time,tip-1);
       const key=[bank.available,bank.protected,bank.recovered,time,left].join('|');
       if(memo.has(key))return memo.get(key);
       const tomorrow=dayAfter(time);
       const later=nextWindow(sorted,tomorrow-1);
-      let best=later?value(bank,Math.max(tomorrow,later-1),left):0;
+      let best=later?value(bank,Math.max(tomorrow,later-1),left):noAction;
       const available=choicesFor(offersByDay.get(dayFor(time))??[],time);
       for(const offer of available){
-        for(const stake of stakeChoices(bank.available,settings))best=Math.max(best,finish(bank,offer,stake,left));
+        for(const stake of stakeChoices(bank.available,settings)){
+          const candidate={chance:finish(bank,offer,stake,left),priority:sportPriority(offer.sport)};
+          if(evidenceFirst(candidate,best)<0)best=candidate;
+        }
       }
       memo.set(key,best);
       return best;
     }
     const actions=usedDay?[]:current.flatMap(offer=>stakeChoices(initial.available,settings).map(stake=>({
-      offer,stake,chance:finish(initial,offer,stake,horizon),
+      offer,stake,priority:sportPriority(offer.sport),chance:finish(initial,offer,stake,horizon),
       win:after(initial,offer,stake,'won',settings),loss:after(initial,offer,stake,'lost',settings)
     }))).sort(bestFirst);
     const later=usedDay?dayAfter(start):(current.length?Math.min(...current.map(o=>o.tip)):start);
     const tip=nextWindow(allSorted,later), time=tip?Math.max(later,tip-1):null;
-    let waitChance=time==null?0:value(initial,time,horizon);
+    let waitChoice=time==null?noAction:value(initial,time,horizon);
     if(time!=null)for(const offer of choicesFor(menu,time)){
-      for(const stake of stakeChoices(initial.available,settings))waitChance=Math.max(waitChance,finish(initial,offer,stake,horizon));
+      for(const stake of stakeChoices(initial.available,settings)){
+        const candidate={chance:finish(initial,offer,stake,horizon),priority:sportPriority(offer.sport)};
+        if(evidenceFirst(candidate,waitChoice)<0)waitChoice=candidate;
+      }
     }
-    const wait={time,chance:waitChance};
-    return {actions,wait,best:Math.max(actions[0]?.chance??0,wait.chance)};
+    const wait={time,...waitChoice};
+    const best=prefersWait(wait,actions[0])?wait:actions[0]??noAction;
+    return {actions,wait,best:best.chance};
   }
   const estimate=projection(rules);
   const less=estimate.actions.find(a=>a.stake<stakeChoices(run.bank.available,rules)[0])??null;

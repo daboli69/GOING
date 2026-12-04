@@ -5,11 +5,12 @@ import {dateAdd} from '../site/ui.mjs';
 import {newLadder,wagerDay,weekendPreset} from '../site/going-ladders-core.mjs';
 import {collectGoingOffers,gradeGoingWager,sports} from '../site/going-ladders-data.mjs';
 import {planLadder} from '../site/going-ladders-plan.mjs';
+import {goingWinnerEvidence} from '../site/going-ladders-evidence.mjs';
 
-const [dir,asOf,finalsPath]=process.argv.slice(2);
+const [dir,asOf,finalsPath,propsPath]=process.argv.slice(2);
 const now=Date.parse(asOf);
 if(!dir||!Number.isFinite(now)){
-  console.error('Usage: node scripts/replay-going-ladders.mjs ARCHIVE_DATA_DIR AS_OF_ISO [OFFICIAL_FINALS_JSON_GZ]');
+  console.error('Usage: node scripts/replay-going-ladders.mjs ARCHIVE_DATA_DIR AS_OF_ISO [OFFICIAL_FINALS_JSON_GZ] [REBUILT_PROP_JSON]');
   process.exit(1);
 }
 const read=path=>readFile(join(dir,path+'.json'),'utf8').then(JSON.parse).catch(error=>{
@@ -18,7 +19,10 @@ const read=path=>readFile(join(dir,path+'.json'),'utf8').then(JSON.parse).catch(
 });
 const date=wagerDay(now);
 const manifest=await read('live/manifest');
-const propFeed=await read('tracker/going-ladders-props')??await read('tracker/christmas-ladder-alternates');
+const propFeed=propsPath?JSON.parse(await readFile(propsPath,'utf8')):
+  await read('tracker/going-ladders-props')??await read('tracker/christmas-ladder-alternates');
+const tracker=await read('tracker/index');
+const picks=(await Promise.all((tracker?.months??[]).map(m=>read('tracker/picks-'+m)))).flatMap(rows=>rows??[]);
 const inputs=Object.fromEntries(await Promise.all(Object.keys(sports).filter(s=>s!=='ufc').map(async sport=>{
   const models=['nba','nfl'].includes(sport)?'models/'+sport:['cbb','cwb','fbs'].includes(sport)?'college/'+sport:sport==='mlb'?'yard/board':null;
   return [sport,{market:await read('market-watch/'+sport),models:models?await read(models):null}];
@@ -29,7 +33,7 @@ const slates=await Promise.all([0,1,2,3].flatMap(n=>['nba','nhl'].map(async spor
 })));
 const data={inputs,slates,manifest,propFeed:propFeed&&{...propFeed,updated:propFeed.updated??manifest?.updated},
   fanatics:await read('market-watch/ladder-fanatics-nba'),gameLines:await read('live/ladder-game-lines'),
-  fights:await read('fights/board'),yardPrices:await read('yard/odds')};
+  fights:await read('fights/board'),yardPrices:await read('yard/odds'),winners:{updated:asOf,bins:goingWinnerEvidence(picks,now)}};
 const {offers,coverage}=collectGoingOffers(data,now);
 const finals=finalsPath?JSON.parse(gunzipSync(await readFile(finalsPath))).raw:{};
 const report={asOf,coverage,counts:{},scenarios:{}};

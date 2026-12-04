@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {amendSettings,canPlace,confirmWagerPrice,easternInput,easternTime,goalReached,newLadder,recordWager,
   resolveWager,settleWager,stakeChoices,weekendPreset} from '../site/going-ladders-core.mjs';
 import {collectGoingOffers,gradeGoingGame,gradeGoingWager} from '../site/going-ladders-data.mjs';
-import {planLadder} from '../site/going-ladders-plan.mjs';
+import {planLadder,prefersWait} from '../site/going-ladders-plan.mjs';
+import {goingOfferEvidence,goingWinnerEvidence} from '../site/going-ladders-evidence.mjs';
 
 const now=Date.parse('2026-12-04T17:00:00Z'), hour=3600000;
 const settings=(edits={})=>({...weekendPreset(now),from:now-hour,until:now+56*hour,goal:8000,...edits});
@@ -124,7 +125,8 @@ test('collects exact same-book prices and rejects stale, missing-side, whole, an
   assert.equal(offers.find(o=>o.book==='DraftKings'&&o.side==='home').price,-155);
   assert.deepEqual([coverage.stale,coverage.unpriced,coverage.integerGameLines],[1,1,1]);
   const plan=planLadder(newLadder(settings({books:['Fanatics'],markets:['total']}),now),offers,now);
-  assert.equal(plan.menu.length,2);
+  assert.equal(plan.menu.length,0);
+  assert.equal(coverage.evidenceExcluded,6);
 });
 
 test('auto-grading verifies the original game and grades exact spread and total including pushes',async()=>{
@@ -150,4 +152,52 @@ test('a large model disagreement is retained for review and capped for ladder ra
   assert.equal(row.rawProbability,.55);
   assert.equal(row.benchmarkSource,'paired no-vig');
   assert.ok(row.probability<.044);
+  assert.equal(row.recommendable,false);
+});
+
+test('ladder ranks feasible NBA paths before NFL, then uses high-agreement fallbacks',()=>{
+  const s=settings({goal:4000});
+  const run=newLadder(s,now);
+  const nba=offer('nba',1,4,{probability:.65,recommendable:true});
+  const nfl=offer('nfl',2,6,{sport:'nfl',probability:.73,recommendable:true});
+  const other=offer('cbb',2,6,{sport:'cbb',probability:.89,recommendable:true});
+  const rejected=offer('nhl',2,6,{sport:'nhl',probability:.99,recommendable:false});
+  assert.equal(planLadder(run,[other,nfl,nba,rejected],now).best.offer.key,'nba');
+  assert.equal(planLadder(run,[other,nfl,rejected],now).best.offer.key,'nfl');
+  assert.equal(planLadder(run,[other,rejected],now).best.offer.key,'cbb');
+  const lateNba={...nba,tip:now+27*hour,settle:now+30*hour};
+  const waiting=planLadder(run,[nfl,lateNba],now);
+  assert.ok(prefersWait(waiting.wait,waiting.best));
+  assert.equal(waiting.bestChance,.65);
+});
+
+test('secondary sports require a matching version, two books, historical depth and live agreement',()=>{
+  const row={kind:'moneyline',sport:'cbb',modelVersion:'college-v1',modelProbability:true,rawProbability:.89,benchmark:.86};
+  const bins={'cbb|college-v1|80+':{n:60,wins:53,slates:14,rate:53/60,lower:.77,average:.88}};
+  assert.equal(goingOfferEvidence(row,bins,2)?.n,60);
+  assert.equal(goingOfferEvidence(row,bins,1),null);
+  assert.equal(goingOfferEvidence({...row,modelVersion:'college-v2'},bins,2),null);
+  assert.equal(goingOfferEvidence({...row,modelProbability:false},bins,2),null);
+  assert.equal(goingOfferEvidence({...row,benchmark:.64},bins,2),null);
+  assert.equal(goingOfferEvidence(row,{'cbb|college-v1|80+':{...bins['cbb|college-v1|80+'],slates:3}},2),null);
+});
+
+test('NBA props require same-book later-slate results and a current model and market check',()=>{
+  const test={provider:'DraftKings',n:30,trainSlates:8,testN:15,testSlates:4,testWins:12,brier:.18,baseline:.2,probability:.75};
+  const row={kind:'prop',sport:'nba',rawProbability:.75,benchmark:.72,leg:{provider:'DraftKings',ladderEvidence:test}};
+  assert.equal(goingOfferEvidence(row,{},0)?.n,15);
+  assert.equal(goingOfferEvidence({...row,leg:{...row.leg,provider:'Fanatics'}},{},0),null);
+  assert.equal(goingOfferEvidence({...row,benchmark:.4},{},0),null);
+  assert.equal(goingOfferEvidence({...row,sport:'nhl'},{},0),null);
+});
+
+test('winner evidence deduplicates revisions and rejects late predictions and unsettled outcomes',()=>{
+  const iso=t=>new Date(t).toISOString();
+  const rows=[0,1,2].map(i=>({sport:'nba',game:String(i),date:'2026-12-03',market:'Winner',
+    at:iso(now-26*hour),start:iso(now-25*hour),graded:iso(now-22*hour),result:'won',tools:{'nba-model':{prob:.75}}}));
+  const valid=[rows[0],{...rows[0],at:iso(now-25.5*hour),result:'lost'},
+    {...rows[1],at:iso(now-24*hour)},{...rows[2],graded:iso(now+hour)}];
+  const bins=goingWinnerEvidence(valid,now);
+  assert.equal(bins['nba||70–79'].n,1);
+  assert.equal(bins['nba||70–79'].wins,0);
 });

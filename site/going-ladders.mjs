@@ -3,7 +3,7 @@ import {href} from './config.mjs';
 import {amendSettings,canPlace,confirmWagerPrice,easternInput,easternTime,goalBalance,newLadder,outcomes,
   payout,pendingOf,recordWager,resolveWager,settleWager,validateSettings,wagerDay,weekendPreset} from './going-ladders-core.mjs';
 import {collectGoingOffers,gradeGoingWager,loadGoingOffers,markets,sports,standardBooks} from './going-ladders-data.mjs';
-import {eligibleOffers,planLadder} from './going-ladders-plan.mjs';
+import {eligibleOffers,planLadder,prefersWait} from './going-ladders-plan.mjs';
 export {loadGoingOffers};
 
 const storage='going-ladders-v1';
@@ -92,7 +92,8 @@ function playCard(choice,label,placeable){
       ['Cash remaining on loss',money(loss.available+loss.protected)],['Estimated win chance',chance(o.probability)],
       ['Modeled ladder completion',chance(choice.chance)]])}
     <p class="subtle">${esc(o.source)} · Quote ${esc(stamp(o.checked))} · Expected settlement by ${esc(stamp(o.settle))}
-      ${o.rawProbability>o.probability?` · Raw forecast ${chance(o.rawProbability)} · Estimated chance capped at the ${esc(o.benchmarkSource)} benchmark`:''}</p>
+      ${o.rawProbability>o.probability?` · Raw forecast ${chance(o.rawProbability)} · Market benchmark ${chance(o.benchmark)}`:''}</p>
+    ${o.quality?`<p class="subtle">${esc(o.quality.label)} · ${o.quality.wins}/${o.quality.n} historical wins${o.quality.slates?` across ${o.quality.slates} slates`:''}</p>`:''}
     ${reasons.length?`<details><summary>Why this line</summary><ul>${reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details>`:''}
     ${placeable?btn('Record wager','laddersRecord',JSON.stringify([o.key,stake]),'primary'):''}
   </article>`;
@@ -121,9 +122,9 @@ function planPanel(run,plan,coverage,now){
   if(plan.status==='pending')return pendingCard(run,plan,now);
   const {best,less,wait,menu,choices}=plan, placeable=canPlace(run,now);
   const later=wait?.time!=null;
-  const waitBetter=later&&wait.chance>(best?.chance??0);
+  const waitBetter=prefersWait(wait,best);
   const before=now<run.settings.from;
-  const leading=best?.chance>0?playCard(best,waitBetter?'Best wager if placing now':before?'Best wager at your start':'Highest modeled completion',placeable):'';
+  const leading=best?.chance>0?playCard(best,waitBetter?'Best qualifying wager now':before?'Best wager at your start':'Top qualifying ladder path',placeable):'';
   const comparison=best===less?plan.configured:less;
   const alternative=comparison?playCard(comparison,best===less?'Configured stake comparison':'Smaller stake comparison',placeable):'';
   const waitNote=later?`<p class="subtle">${waitBetter?'Waiting leads in this scenario. ':''}Wait until ${esc(stamp(wait.time))} · ${chance(wait.chance)} modeled completion at the prices in this snapshot.</p>`:
@@ -131,23 +132,29 @@ function planPanel(run,plan,coverage,now){
   const next=plan.usedDay?'<p class="subtle">Today’s wager slot is used. The next possible action is on a later Eastern date.</p>':'';
   const limit=S.f.laddersLimit??20;
   const canReview=['path','noPath'].includes(plan.status);
-  return box('Ladder plan',`<p class="subtle">${esc(S.f.laddersChange??'Ranked by modeled chance of reaching this ladder’s cash goal.')}</p>
+  const displayed=[...new Set(choices.map(c=>c.offer.key))].slice(0,limit);
+  const ranked=new Map([...choices].reverse().map(c=>[c.offer.key,c]));
+  return box('Ladder plan',`<p class="subtle">NBA first, then NFL. Other sports require strong agreement from the model, two books, and recorded results.</p>
+    ${S.f.laddersChange?`<p class="subtle">${esc(S.f.laddersChange)}</p>`:''}
+    ${canReview&&!menu.length?`<p class="subtle">No offers met the evidence and timing requirements for your settings.</p>`:''}
     ${statusText[plan.status]?`<p class="going-ladder-status">${statusText[plan.status]}</p>`:''}
     ${before?`<p class="subtle">Scheduled to start ${esc(stamp(run.settings.from))}. Offers can change before then.</p>`:''}
     ${next}
     ${plan.unprotected!=null?`<p class="subtle">Configured cash protection · ${chance(plan.bestChance)}. Without the new protection sweeps${run.wagers.length?' (cash already protected stays set aside)':' or upfront reserve'} · ${chance(plan.unprotected)}.</p>`:''}
     ${canReview?`<div class="going-ladder-options">${leading}${alternative}</div>${waitNote}`:''}
-    ${canReview?`<details data-ladders-pool><summary>Review the priced pool · ${menu.length} eligible offers</summary>
+    ${canReview?`<details data-ladders-pool><summary>Review qualified offers · ${menu.length}</summary>
       <p class="subtle">Showing one row per exact offer ready in this decision window. Later settlement windows enter the wait comparison.</p>
-      <div class="going-ladder-history">${[...new Map([...choices].reverse().map(c=>[c.offer.key,c])).values()].sort((a,b)=>b.chance-a.chance).slice(0,limit).map(c=>
+      <div class="going-ladder-history">${displayed.map(key=>ranked.get(key)).map(c=>
         `<article><strong>${esc(c.offer.label)}</strong><span>${esc(titleCase(c.offer.sport)+' · '+c.offer.book+' '+price(c.offer.price))} · ${chance(c.offer.probability)} win · ${chance(c.chance)} completion</span>
         ${placeable?btn('Record','laddersRecord',JSON.stringify([c.offer.key,c.stake])):''}</article>`).join('')}</div>
       ${new Set(choices.map(c=>c.offer.key)).size>limit?btn('Show more offers','laddersMore',''):''}</details>`:''}
     <details><summary>How the estimate works</summary>
-      <p>GOING uses exact-line models where available. Win estimates are capped at the paired no-vig chance, or the quoted side’s break-even chance when the other side is missing. The plan examines current offers and up to ${plan.steps??3} sequential wagers in the posted menu. On large menus it groups similar future payouts. Later quote availability, game duration, and independence across sequential outcomes are modeling assumptions. Unpriced future events can change the plan.</p>
+      <p>NBA and NFL player props need to pass the matchup and availability screen and have later-slate results for the same book, market, side, and line type. Moneylines need current model and market agreement plus a comparable recorded winner cohort. Other sports require at least 82% agreement from the model and two books, with at least 50 historical games across 12 slates and a conservative historical win-rate check.</p>
+      <p>The win estimate uses the lowest of the raw model, the market benchmark, and the observed comparable rate. The plan considers up to ${plan.steps??3} sequential wagers in the posted menu. Later quote availability, game duration, and independence across sequential outcomes are modeling assumptions.</p>
       <p>Prices expire after 45 minutes. NBA and NHL settlement windows use three hours, NFL and MLB four, and UFC uses six hours from the card start. Whole-number spreads and totals are excluded from recommendations when the feed cannot estimate push probability. Recorded pushes and voids return the stake. Auto-grading uses the first verified final time when an official end time is unavailable.</p>
       <p>${coverage.props?'GOING’s published prop snapshot is available.':'GOING’s published prop snapshot is unavailable.'}
         ${coverage.stale} stale rows and ${coverage.unpriced} rows without paired prices excluded. ${coverage.integerGameLines} whole-number game lines excluded.
+        ${coverage.evidenceExcluded} priced offers excluded by the evidence rules.
         ${coverage.missingBooks.length?'Game-quote snapshots unavailable for '+esc(coverage.missingBooks.map(titleCase).join(', '))+'. ':''}
         Verified full-ticket parlay prices available in these feeds: ${coverage.verifiedTickets}.</p>
     </details>`);
