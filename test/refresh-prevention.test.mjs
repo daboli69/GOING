@@ -41,6 +41,8 @@ test('deployment rejects a timestamp regression and a broken tracker or bundle',
   await write('app.mjs','');await write('style.css','');
   await json('live/manifest',{updated:ago(4),missing:[]});await json('archive',{updated:ago(240)});
   await json('health',{checked:ago(1),problems:[]});
+  await json('tracker/going-ladders-props',{date:'2026-11-15',updated:ago(4),pool:[]});
+  await json('tracker/going-ladders-winners',{updated:ago(1),bins:{}});
   for(const index of ['index','parlay-legs-index','nfl-parlay-legs-index','first-basket-index','td-board-index'])
     await json('tracker/'+index,{updated:ago(3),count:0,months:[]});
   assert.deepEqual(await verifyArtifact(dir,{now,previous:{updated:ago(10)}}),[]);
@@ -48,9 +50,13 @@ test('deployment rejects a timestamp regression and a broken tracker or bundle',
   assert.equal(manifestProblem({updated:ago(1),missing:[]},{updated:ago(-20)},now),null);
   await json('tracker/td-board-index',{updated:ago(3),count:1,months:['2026-11']});
   await write('long/index.html',html.replace('style.css?v=1234567890','style.css?v=0987654321'));
+  await json('tracker/going-ladders-props',{date:'2026-11-15',updated:ago(90),pool:[]});
+  await json('tracker/going-ladders-winners',{updated:ago(1),bins:[]});
   const errors=await verifyArtifact(dir,{now});
   assert.ok(errors.some(e=>e.includes('bundle in long/index.html')));
   assert.ok(errors.some(e=>e.includes('tracker/td-board-2026-11.json')));
+  assert.ok(errors.some(e=>e.includes('prop data does not match')));
+  assert.ok(errors.some(e=>e.includes('winner evidence is incomplete')));
 });
 
 test('tracker timestamps cannot hide a grading backlog for confirmed finals',()=>{
