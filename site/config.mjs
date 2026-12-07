@@ -22,7 +22,7 @@ export const menus={
   fbs:{Previews:[['Game Previews','fbs/','college-slate'],['Playoff Bracket','fbs/playoff.html','fbs-playoff'],['Team Stats','fbs/team-stats.html','college-teams'],['Game Lines','fbs/game-lines.html','college-lines'],['Market Watch','fbs/market-watch.html','market-watch']]},
   nfl:{
     Models:[['Ensemble Forecasts','long/','nfl-models']],
-    Previews:[['Game Previews','long/game-previews.html','nfl-preview'],['Market Watch','long/market-watch.html','market-watch'],['TD Data','long/td-data.html','td'],['Opening Drive Tool','long/opening-drives.html','drives']],
+    Previews:[['Game Previews','long/game-previews.html','nfl-preview'],['Market Watch','long/market-watch.html','market-watch'],['TD Data','long/td-data.html','td'],['Opening Drive Tool','long/opening-drives.html','drives'],['Trends','long/trends.html','nfl-trends']],
     Props:[['Best Plays','long/best-plays.html','nfl-best'],['Receiving','long/player-props.html#receiving','nfl-props'],['Rushing','long/player-props.html#rushing','nfl-props'],['Passing','long/player-props.html#passing','nfl-props'],['TD Board','long/td-board.html','nfl-tdboard']],
     Parlays:[['Suggested Parlays','long/suggested-parlays.html','nfl-parlays'],['Target Odds Parlay','long/target-odds.html','nfl-target-odds'],
       ['Same-Game Parlays','long/same-game-parlays.html','nfl-sgp'],['NFL Leg Tracker','long/parlay-tracker.html','nfl-parlay-tracker']],
@@ -69,6 +69,7 @@ export const viewDefaults={
   'nba-roles':{nbaRoleView:'Workload',nbaRoleWindow:'5',nbaRoleGame:'all',nbaInjuryFilter:'All',nbaRoleStat:'PRA'},
   'nfl-td-jackpot':{jackpotDay:'Sunday',jackpotDefense:'rush',jackpotOpp:'',jackpotMinChance:'0',jackpotQuestionable:'No'},
   'nfl-td-sweepstakes':{sweepstakesRank:'either'},
+  'nfl-trends':{trendsView:'This Week',trendsFrom:'1999',trendIds:''},
   'nfl-tdboard':{tdMarket:'Anytime TD',tdPos:'All',tdMinEdge:'4',tdMinOdds:'',tdMaxOdds:'',tdMinRz:'0',tdMinSnap:'0',tdMaxSpread:'20',tdMinTotal:'0',
     tdWeather:'Any',tdNoQ:'No',tdDue:'No',tdDst:'Yes',tdHold:'20',tdShow:'Top 40',tdLegs:'3',tdPerGame:'Yes',tdStack:'No'},
   basket:{fbHistory:'Season',fbMinEdge:'2',fbRatio:'1.2',fbHold:'30',fbRR:'3',fbBy:'2',fbShow:'Top 30'},

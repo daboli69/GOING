@@ -133,6 +133,11 @@ jobs:
         if: steps.mode.outputs.mode == 'full'
         run: node scripts/refresh.mjs ${{ steps.mode.outputs.deep }} || echo "::warning::Archive refresh had errors; deploying the data that did load."
 
+      # GOING LONG Trends: every NFL game since 1999 from nflverse's free games.csv. Graded weeks are reused from the
+      # last saved file, so a normal run only re-mines the current week.
+      - name: Refresh NFL trends
+        run: node scripts/nfl-trends.mjs || echo "::warning::NFL trends could not refresh; keeping the last published trends."
+
       # Run the regression suite with the same archived data the site will publish.
       - name: Run tests
         run: npm test

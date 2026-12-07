@@ -20,6 +20,7 @@ const loaders={
   gta:()=>import('./gta-special.mjs'),
   christmasLadder:()=>import('./christmas-ladder.mjs'),
   goingLadders:()=>import('./going-ladders.mjs'),
+  nflTrends:()=>import('./nfl-trends.mjs'),
   models:()=>import('./models.mjs'),
   marketWatch:()=>import('./market-watch.mjs'),
   college:()=>import('./college.mjs'),
@@ -86,7 +87,7 @@ function render(options={}){
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML=box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
-    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
+    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(opened)for(const panel of main.querySelectorAll(nbaDetails))panel.open=opened.has(panel.dataset.parlayTicket??'');
@@ -247,6 +248,15 @@ async function load(){
   if(id==='gta-special'){
     try{await need('gta');const data=await M.gta.loadGta();if(token!==req)return;S.gta=data;S.loaded=true;render();}
     catch(e){if(token!==req)return;S.error='The frozen research snapshot could not load.';console.error(e);render();}
+    return;
+  }
+  if(id==='nfl-trends'){
+    try{
+      await need('nflTrends');
+      const data=await M.nflTrends.loadTrends();
+      if(token!==req)return;
+      S.nflTrends=data;S.loaded=true;S.f.trendsNext=Date.now()+300000;render();
+    }catch(e){if(token===req)proLoadFailed('NFL Trends could not load.');console.error(e);}
     return;
   }
   if(id==='going-ladders'){
@@ -597,6 +607,7 @@ document.addEventListener('click',e=>{
   if(act==='step'){changePeriod(+v);return;}
   if(act==='retry'){S.error=null;load();return;}
   if(act==='gtaMore'&&S.route.id==='gta-special'){S.f.gtaLimit=(S.f.gtaLimit||30)+30;render();return;}
+  if(S.route.id==='nfl-trends'&&act.startsWith('trends')){if(M.nflTrends.trendsAction(act,v))render();return;}
   if(S.route.id==='going-ladders'&&act.startsWith('ladders')){
     if(act==='laddersRefresh'){S.f.laddersNext=0;void tickScores();return;}
     if(M.goingLadders.goingLaddersAction(act,v,S.goingLadders))render({keepPosition:true});
@@ -1029,6 +1040,13 @@ async function tickOpenView(s,token){
       S.data=next;
       render({keepPosition:true});
     }
+    return;
+  }
+  if(S.route.id==='nfl-trends'){
+    if(!navigator.onLine||Date.now()<(S.f.trendsNext??0)||isEditing())return;
+    S.f.trendsNext=Date.now()+300000;
+    const next=await M.nflTrends.loadTrends().catch(()=>null);
+    if(token===req&&next&&next.trends.updated!==S.nflTrends?.trends.updated){S.nflTrends=next;render({keepPosition:true});}
     return;
   }
   if(S.route.id==='going-ladders'){

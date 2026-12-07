@@ -367,3 +367,12 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .christmas-pool-row .pill{justify-self:start;min-height:44px}
 @media(max-width:540px){.christmas-pool-row{grid-template-columns:minmax(0,1fr) auto}.christmas-pool-row>div:first-child{grid-column:1/-1}}
 @media(max-width:680px){.christmas-hero{grid-template-columns:minmax(0,1fr);gap:16px}.christmas-home{padding-inline:16px}}
+/* GOING LONG Trends */
+.nfl-trend-week{margin:6px 0 12px}.nfl-trend-metrics{margin-bottom:16px}.nfl-trend-game .nfl-trend-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.nfl-trend-game h2{display:flex;align-items:center;gap:8px}.nfl-trend-game h2 img{width:28px;height:28px}
+.nfl-trend-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}.nfl-trend{background:var(--cell);border:1px solid var(--edge);border-radius:10px;padding:10px 12px}
+.nfl-trend-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.nfl-trend-top .badge{font-size:12px;padding:3px 7px}.nfl-trend-open{margin-left:auto;font-size:12px;padding:4px 10px}
+.nfl-trend-text{margin:7px 0 4px;font-weight:600}.nfl-trend-record,.nfl-trend-meta{margin:3px 0}.nfl-trend-games summary{margin-top:6px}.nfl-trend-games .tablewrap{margin-top:6px}
+.nfl-trend-atoms{margin:12px 0}.nfl-trend-atoms h3{margin-bottom:7px;color:var(--sub);font-size:13px}.nfl-trend-atoms .pill{font-size:13px;padding:5px 11px}
+.nfl-trend-sentence{font:700 18px var(--heading);letter-spacing:.02em;margin:0 0 12px}
+@media (max-width:760px){.nfl-trend-metrics.grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}.nfl-trend-open{margin-left:0}}
