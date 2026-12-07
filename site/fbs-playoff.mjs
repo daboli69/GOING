@@ -26,7 +26,7 @@ function bracketCard(g,byId,byKey){
   return `<article class="cfp-game" data-cfp-game="${esc(g.key)}"><div class="cfp-game-top">
     <h3>${esc(name)}</h3>${g.start?`<span class="tiny">${esc(eastern(g.start))}</span>`:''}</div>
     <ul aria-label="${g.result?'Final scores':'Win chance by team'}">${teams}</ul>
-    <p class="cfp-game-status"><span>${slotTitle}</span>${g.pick?`<span>${g.result?'Advances':tie?'Toss-up · path pick':'Pick'} · ${pickName(byId.get(g.pick))}</span>`:''}</p>
+    <p class="cfp-game-status"><span>${slotTitle}</span>${g.pick?`<span>${g.result?'Advances':g.scenario?'Scenario result':tie?'Toss-up · path pick':'Pick'} · ${pickName(byId.get(g.pick))}</span>`:''}</p>
     ${origins.length?`<p class="tiny cfp-feeds">From ${esc(origins.join(' and '))}</p>`:''}</article>`;
 }
 
@@ -55,11 +55,39 @@ function matchupEvidence(g,byId){
     '<p class="tiny">EPA is expected points added per play. Lower EPA allowed is better for the defense. Profile dates can differ by team.</p>';
 }
 
+function firstRoundOutlook(outlook,byId){
+  if(!outlook)return '';
+  const {counts,title,contender}=outlook, team=byId.get(contender);
+  const bestCount=counts?.indexOf(Math.max(...counts));
+  const semifinalists=n=>n===1?'first-round team in the semifinals':'first-round teams in the semifinals';
+  const history=`<details class="cfp-method"><summary>Playoff history · First-round teams won 7 of 8 quarterfinals</summary>
+    <ul class="cfp-history">
+      <li><strong>2024–25.</strong> All four bye teams lost in the quarterfinals. No. 8 Ohio State beat No. 7 Notre Dame for the title.</li>
+      <li><strong>2025–26.</strong> Only No. 1 Indiana won its quarterfinal among the bye teams. Indiana beat No. 10 Miami for the title.</li>
+    </ul>
+    <p class="tiny">The 2024–25 byes went to conference champions. In 2025–26 they went to the four highest-ranked teams.
+    The model uses the current teams and matchups. <a href="https://collegefootballplayoff.com/sports/2019/5/22/history">Official results</a> ·
+    <a href="https://collegefootballplayoff.com/news/2025/5/22/2526-seeding-rev">Bye rule change</a></p></details>`;
+  return box('First-round upset outlook',
+    `${counts?`<p><strong>${chance(1-counts[0])}</strong> chance of at least one first-round team reaching the semifinals
+      ${Number.isFinite(title)?`· <strong>${chance(title)}</strong> chance a first-round team wins the title`:''}</p>`:
+      '<p class="subtle">Waiting for complete quarterfinal probabilities.</p>'}
+    ${team?`<p class="subtle">Best chance among first-round teams to reach the semifinals · <strong>${esc(team.name)} ${chance(team.advance[1])}</strong></p>`:''}
+    ${counts?`<details class="cfp-method"><summary>How many first-round teams reach the semifinals?</summary>
+      <p class="tiny">Most likely count · ${bestCount} ${semifinalists(bestCount)} (${chance(counts[bestCount])}). All four bye teams advancing is ${chance(counts[0])}.</p>
+      ${table(['First-round teams in the semifinals','Model chance'],counts.map((p,i)=>[i,chance(p)]),{cls:'compact'})}</details>`:''}
+    ${history}`);
+}
+
 export function fbsPlayoffPage(playoff){
   const head='<h1>College Football Playoff</h1>';
   if(!playoff)return head+box('',empty('Playoff projections will appear when GOING has the official bracket for this season.'));
-  const {teams,rounds,updated,champion,validation,source,schedule,season}=playoff;
+  const {teams,updated,validation,source,schedule,season,firstRoundRun,outlook}=playoff;
   const byId=new Map(teams.map(t=>[t.id,t]));
+  if(!firstRoundRun||S.f.cfpView!=='firstRound')S.f.cfpView='favorites';
+  const scenario=S.f.cfpView==='firstRound'?firstRoundRun:null;
+  const {rounds,champion}=scenario??playoff;
+  const scenarioTeam=byId.get(firstRoundRun?.team);
   const games=rounds.flatMap(r=>r.games);
   const byKey=new Map(games.map(g=>[g.key,g]));
   const selected=byKey.get(S.f.cfpGame)??games[0];
@@ -75,13 +103,17 @@ export function fbsPlayoffPage(playoff){
     Log loss ${fmt(validation.matchup.logLoss,3)} matchup / ${fmt(validation.baseline.logLoss,3)} Elo.
     ${validation.selected?'The bracket uses the matchup model where inputs are available.':'The bracket uses season Elo based on this comparison.'}</p>`:'';
   return `${head}<div class="cfp-leaders">
-    <section class="panel cfp-leader"><h2>${finished?'National champion':'Projected bracket winner'}</h2>
-    <strong>${pickName(byId.get(champion))}</strong><p class="subtle">${finished?'Official final result':'Follows the winner projected in each game'}.</p></section>
+    <section class="panel cfp-leader"><h2>${finished?'National champion':scenario?'Scenario bracket winner':'Projected bracket winner'}</h2>
+    <strong>${pickName(byId.get(champion))}</strong><p class="subtle">${finished?'Official final result':scenario?
+      'If '+esc(scenarioTeam.name)+' reaches the semifinals':'Follows the winner projected in each game'}.</p></section>
     <section class="panel cfp-leader"><h2>Highest title probability</h2>
     <strong>${leader?pickName(leader)+' · '+chance(leader.advance.at(-1)):'Awaiting full field coverage'}</strong>
     <p class="subtle">Accounts for every possible opponent.</p></section></div>
     <p class="subtle">Season ${esc(season)} · Model updated ${esc(eastern(updated))} ·
     <a href="${esc(source)}">Official bracket</a> · <a href="${esc(schedule)}">CFP schedule</a></p>`+
+    firstRoundOutlook(outlook,byId)+
+    (scenarioTeam?tools(select('Bracket view','cfpView',[['favorites','Game-by-game favorites'],['firstRound',scenarioTeam.name+' reaches the semifinals']])):'')+
+    (scenario?`<p class="subtle">This view advances ${esc(scenarioTeam.name)} through the quarterfinal. Game percentages still show the model estimates for each matchup.</p>`:'')+
     bracket+
     box('Advancement probabilities',table(['Team','Reach quarters','Reach semis','Reach final','Win title'],
       ranked.map(t=>[teamName(t),t.seed<=4?'Bye':chance(t.advance[0]),...t.advance.slice(1).map(chance)]),{cls:'compact cfp-odds-table'})+
