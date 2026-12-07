@@ -74,6 +74,8 @@ function render(options={}){
     new Set([...main.querySelectorAll('details[data-cbb-forecast][open]')].map(x=>x.dataset.cbbForecast)):null;
   const injuryDetails=main.querySelector('details[data-nfl-injuries]');
   if(injuryDetails&&S.route.id==='nfl-parlays')S.f.nflInjuriesOpen=injuryDetails.open;
+  const milestoneDetails=main.querySelector('details[data-nfl-milestones]');
+  if(milestoneDetails&&S.route.id==='nfl-parlays')S.f.nflMilestonesOpen=milestoneDetails.open;
   const targetDetails=S.route.id==='nfl-target-odds'?new Set(
     [...main.querySelectorAll('details[data-nfl-target-detail][open]')].map(panel=>panel.dataset.nflTargetDetail)):null;
   const matchupDetails=S.route.id==='christmas-ladder'?new Set(

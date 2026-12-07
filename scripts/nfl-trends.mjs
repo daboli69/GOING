@@ -6,7 +6,7 @@
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {buildIndex,compactGames,gameTrends,parseCsv,played,slateWeeks,COLS,TRENDS_VERSION} from '../site/nfl-trends-core.mjs';
+import {buildIndex,compactGames,fieldContext,gameTrends,parseCsv,played,slateWeeks,COLS,TRENDS_VERSION} from '../site/nfl-trends-core.mjs';
 
 export const SOURCE='https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv';
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -39,7 +39,8 @@ const label=g=>g.type==='REG'?'Week '+g.week:({WC:'Wild Card',DIV:'Divisional',C
 const slim=game=>({...game,trends:game.trends.map(({games,...t})=>t)});
 
 export async function publish({csv,now=eastern(new Date()),previous=null,log=console.log}={}){
-  const compact=compactGames(parseCsv(csv));
+  const parsed=parseCsv(csv);
+  const compact=compactGames(parsed);
   if(compact.length<5000)throw new Error('games.csv has only '+compact.length+' games');
   const index=buildIndex(compact);
   const games=index.games.map((g,gi)=>({...g,gi}));
@@ -78,7 +79,7 @@ export async function publish({csv,now=eastern(new Date()),previous=null,log=con
   const latest=games.filter(played).at(-1);
   return {
     trends:{version:TRENDS_VERSION,updated,source:SOURCE,through:latest?.date??null,first:compact[0][0],
-      gamesCounted:index.n/2,season,slate,last,weeks,mined},
+      gamesCounted:index.n/2,season,slate,last,weeks,mined,field:fieldContext(parsed)},
     games:{version:TRENDS_VERSION,updated,cols:COLS,games:compact}
   };
 }

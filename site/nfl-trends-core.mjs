@@ -404,3 +404,34 @@ export function slateWeeks(index,now=new Date().toISOString().slice(0,10)){
   const recent=last?done.filter(g=>key(g)===key(last)):[];
   return {upcoming,recent};
 }
+
+// ---------- Home field and weather, for GOING LONG Suggested Parlays ----------
+// Home-field edge by stadium owner since `from`: how home teams did against the spread and by how many points they
+// beat the closing line on average. Weather buckets use outdoor games with a recorded temperature and wind.
+export function fieldContext(csvRows,from=2015){
+  const rows=csvRows.filter(r=>r.home_score!==''&&r.away_score!==''&&r.spread_line!==''&&+r.season>=from);
+  const blank=()=>({n:0,su:[0,0],ats:[0,0,0],beat:0,ou:[0,0],pts:0});
+  const add=(s,r)=>{
+    const m=r.home_score-r.away_score, line=+r.spread_line, total=+r.home_score+ +r.away_score;
+    s.n++;if(m>0)s.su[0]++;else if(m<0)s.su[1]++;
+    s.ats[m>line?0:m<line?1:2]++;s.beat+=m-line;
+    if(r.total_line!==''){const d=total-r.total_line;if(d>0)s.ou[0]++;else if(d<0)s.ou[1]++;s.pts+=d;}
+  };
+  const venues={},league=blank();
+  for(const r of rows){
+    if(r.location!=='Home'||r.game_type!=='REG')continue;
+    const t=franchise(r.home_team);
+    add(venues[t]??=blank(),r);add(league,r);
+  }
+  const done=s=>({n:s.n,su:s.su,ats:s.ats,beat:+(s.beat/(s.n||1)).toFixed(2),ou:s.ou,pts:+(s.pts/(s.n||1)).toFixed(2)});
+  const buckets={wind15:'15+ mph wind',wind10:'10–14 mph wind',calm:'Under 10 mph wind',freezing:'32°F or colder',cold:'33–45°F'};
+  const weather=Object.fromEntries(Object.keys(buckets).map(k=>[k,blank()]));
+  for(const r of rows){
+    if(r.roof!=='outdoors'||r.wind===''||r.temp==='')continue;
+    const w=+r.wind,t=+r.temp;
+    add(weather[w>=15?'wind15':w>=10?'wind10':'calm'],r);
+    if(t<=32)add(weather.freezing,r);else if(t<=45)add(weather.cold,r);
+  }
+  return {from,league:done(league),venues:Object.fromEntries(Object.entries(venues).map(([k,v])=>[k,done(v)])),
+    weather:Object.fromEntries(Object.entries(weather).map(([k,v])=>[k,{label:buckets[k],...done(v)}]))};
+}

@@ -18,6 +18,7 @@ import {kickoff,nflInjuryContext,nflName} from './nfl-availability.mjs';
 import {nflOut as outNow,nflReplacementGames,nflTeammateGames,nflTeammateSplit,nflWorkload} from './nfl-workload.mjs';
 import {expectedQuarterback,qbReceiving,quarterbackHistory,quarterbackProjection,receiverWithQuarterback,starterRushing} from './nfl-quarterbacks.mjs';
 import {neutralEarlyDowns,rainCarryBudget,rainRushingProjection,rushingProp} from './nfl-rushing.mjs';
+import {whoGetsWork,targetMix} from './nfl-usage.mjs';
 export {kickoff} from './nfl-availability.mjs';
 export {playerRole} from './nfl-defense-targets.mjs';
 
@@ -457,7 +458,8 @@ export function nflParlayData(quotes=S.odds){
   const key=[S.data,S.extra,S.week,S.year,quotes,S.injuries,S.nflAvailability?.games,S.nflProjections,S.nflQbHistory,
     S.nflTeammateHistory,S.games,S.models,S.weather,S.nflAsOf];
   if(parlayMemo.dataKey&&parlayMemo.dataKey.length===key.length&&parlayMemo.dataKey.every((x,i)=>x===key[i]))return parlayMemo.data;
-  const L=league(), schedule=new Map(allGames().map(g=>[g.id,g])), rows=[], changes=[], roster=new Map(), quarterbacks=[], injuryUpdates=[];
+  const L=league(), schedule=new Map(allGames().map(g=>[g.id,g])), rows=[], changes=[], roster=new Map(), quarterbacks=[], injuryUpdates=[], work=[];
+  const scheme=targetMix(L.byTeam);
   const now=S.nflAsOf??Date.now();
   const today=dateKey(new Date(now));
   if(qbArchive!==S.data){
@@ -507,6 +509,9 @@ export function nflParlayData(quotes=S.odds){
       const lastGame=teamGames.at(-1), qb=players.filter(p=>p.pos==='QB').map(p=>[p,p.logs.find(x=>x.game===lastGame)?.pass||0]).sort((a,b)=>b[1]-a[1])[0]?.[0];
       const qbOut=qb&&outNow(statusOf(qb))?qb.name:null;
       const olOut=L.olStarters[t].filter(n=>listedOut(report,n));
+      // Who absorbed each key absence's work in games he missed (or the depth chart when he has not missed any).
+      const teamWork=[...missing,...(qbOut?[qb]:[])].map(a=>({team:t,game:g.id,...whoGetsWork(a,players,qbGames)}));
+      if(Date.parse(iso)>now)work.push(...teamWork);
       const cbOut=L.cbStarters[opp].filter(n=>listedOut(oppReport,n));
       const teamTotals=k=>new Map(teamGames.map(id=>[id,total(players,p=>p.logs.find(r=>r.game===id)?.[k]||0)]));
       const targets=teamTotals('targets'), carries=teamTotals('rush'), redZone=teamTotals('rz');
@@ -610,6 +615,8 @@ export function nflParlayData(quotes=S.odds){
           const ryoe=['Rushing','Rush Attempts'].includes(m)?[L.ryoePlayer.get(p.id),L.ryoeDef[opp]].filter(x=>x!=null):[];
           roster.set(p.id,{id:p.id,name:p.name,team:t});
           for(const quote of matches)rows.push({date:g.date,player:p,game,opp,stat:m,quote,home,avg,recentAvg,usage:usageProj,projection,
+            work:teamWork.flatMap(w=>{const gain=w.gainers.find(x=>x.id===p.id);return gain?[{absent:w.absent,unit:w.unit,clarity:w.clarity,note:w.note,gain,withoutN:w.withoutN}]:[];}),
+            scheme:scheme.mix[t]?{team:scheme.mix[t],league:scheme.league}:null,
             gameLog:logs.map(x=>{const past=schedule.get(x.game);return {game:x.game,date:past?.date??null,
               opp:past?past.h===t?past.a:past.h:null,home:past?.h===t,value:x[k]||0};}),
             form:{season:values,last8:values.slice(-8),last5:values.slice(-5),venue:venueValues,
@@ -634,7 +641,7 @@ export function nflParlayData(quotes=S.odds){
       }
     }
   }
-  const data={rows,changes,quarterbacks,injuryUpdates,roster:[...roster.values()],games:S.games};
+  const data={rows,changes,quarterbacks,injuryUpdates,work,roster:[...roster.values()],games:S.games};
   parlayMemo.dataKey=key;parlayMemo.data=data;
   return data;
 }

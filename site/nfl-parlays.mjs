@@ -1,5 +1,5 @@
 // GOING LONG Suggested Parlays: the shared parlay page (parlay-ui.mjs) with the NFL engine and filters.
-import {current as S,slate,tools,btn,esc,box,local,keep,playCheck,table,round,teamName,today,dialog} from './ui.mjs';
+import {current as S,slate,tools,btn,esc,box,local,keep,playCheck,table,round,teamName,today,dialog,select} from './ui.mjs';
 import {href} from './config.mjs';
 import {nflInjuryContext} from './nfl-availability.mjs';
 import {nflOut} from './nfl-workload.mjs';
@@ -7,7 +7,7 @@ import {buildNflTicket,defaults,evaluate,nflBuilderLegs,markets,weights,ticketRu
 import {createParlays,parlayPool,parlayPoolSummary} from './parlay-ui.mjs';
 import {legKey} from './parlay-core.mjs';
 import {quarterbackBoard} from './nfl-quarterback-ui.mjs';
-import {scorecard,evidenceCell,whyButton,whyPanel,findRow,nflLegText} from './nfl-leg-evidence.mjs';
+import {scorecard,evidenceCell,whyButton,whyPanel,findRow,nflLegText,milestoneGrid,MILESTONES} from './nfl-leg-evidence.mjs';
 
 // Legs drawn on the page, so Why this leg? opens the same assessment the page shows.
 const shown=new Map();
@@ -15,7 +15,7 @@ const why=leg=>{shown.set(JSON.stringify([leg.player,leg.stat,leg.side,leg.line,
 
 const legText=nflLegText;
 const fullList=(data,report,ticket)=>parlayPool(report,ticket,{
-  why:leg=>scorecard(leg,data.trends),actions:why,
+  why:leg=>scorecard(leg,data),actions:why,
   chance:leg=>leg.chance,legText,tag:leg=>leg.context.role,
   form:({form:{season,last8},context})=>`${context.formSource==='same-quarterback'?'Same QB':context.formSource==='qb-starts'?'Prior starts':context.formSource==='comparable-role'?'Comparable role':context.formSource==='teammate-out'?'Teammate out':'Season'} ${season.hits}/${season.n} · Last 8 ${last8.hits}/${last8.n}`,
   note:'Every qualifying leg appears here, including legs left off the ticket. Small samples are adjusted toward 50%, or toward the quoted chance for touchdown legs.'+
@@ -30,11 +30,14 @@ function builderPool(data,cfg,taken){
   const controls=tools(Object.entries(builderRanges).map(([key,[min,max]])=>
     btn(min+' to '+max,'parlayNflBuilderRange',key,key===range?'on':'')).join(''));
   return '<div id="nfl-builder-legs" tabindex="-1">'+parlayPool(report,[],{
-    title:'Builder Legs',chance:leg=>leg.chance,legText,tag:leg=>'Reference '+leg.referenceLine,why:leg=>scorecard(leg,data.trends),
+    title:'Builder Legs',chance:leg=>leg.chance,legText,tag:leg=>'Reference '+leg.referenceLine,why:leg=>scorecard(leg,data),
     form:leg=>'Current role '+leg.form.season.hits+'/'+leg.form.season.n+' · Last 8 '+leg.form.last8.hits+'/'+leg.form.last8.n,
     note:'Estimated probabilities reflect the exact alternate threshold. Kalshi prices are exchange quotes.',
     intro:'<p class="subtle">Alternate overs only. Every leg uses the same matchup, lineup and weather checks and clears the '+
-      Math.max(70,cfg.hit)+'% season and last-8 floors.</p>'+controls,
+      Math.max(70,cfg.hit)+'% season and last-8 floors.</p>'+controls+
+      `<details data-nfl-milestones ${S.f.nflMilestonesOpen?'open':''}><summary>Milestone hit rates</summary>`+
+      tools(select('Milestone stat','nflMilestoneStat',Object.keys(MILESTONES)))+milestoneGrid(data,MILESTONES[S.f.nflMilestoneStat]?S.f.nflMilestoneStat:'Receiving')+
+      '<p class="subtle">Games this season at or above each milestone. A price shows when an alternate line is posted at that exact threshold.</p></details>',
     emptyText:report.priced?'No alternate overs in this range pass the current matchup and form checks.':
       'No current alternate overs in this range are easier than the reference lines.',
     actions:leg=>why(leg)+`<p><label class="field">${playCheck({sport:'nfl',date:leg.date,game:leg.game,id:leg.player,
@@ -84,6 +87,20 @@ function workloadChanges(data,report,ticket){
     'For a material workload change, the screening record uses verified games without the same teammates. Both sides need at least four comparable results or your higher minimum.','nfl-workload');
 }
 
+// Who absorbed each key absence's work: shares in games with him vs without, or the depth chart when he has not missed one.
+const clarityLabel={clear:'Clear successor',spread:'Spread out',projected:'No games without him yet'};
+function workBox(data){
+  const list=(data.work||[]).filter(w=>w.gainers.length||w.clarity==='projected');
+  if(!list.length)return '';
+  const pctTxt=x=>x==null?'—':Math.round(100*x)+'%';
+  const rows=list.map(w=>[esc(w.team),esc(w.absent.name+' ('+w.absent.pos+')'),pctTxt(w.absent.share)+' '+esc(w.unit),
+    esc(clarityLabel[w.clarity])+`<br><small class="muted">${w.withN} with · ${w.withoutN} without</small>`,
+    w.gainers.length?w.gainers.map(g=>esc(g.name+' '+g.pos)+(g.delta==null?' · next on depth chart':` · ${pctTxt(g.with)} → ${pctTxt(g.without)}`)).join('<br>'):'—',
+    esc(w.note)]);
+  return box('Who gets the work',table(['Team','Out','His share','Hand-off','Who gained','What to expect'],rows,{wrap:'box'}),
+    'Shares of the team’s targets (receivers), carries (backs) or pass attempts (quarterbacks) in games each player played vs games he missed this season. A clear successor took at least half of the missing share. Backups at QB and RB are usually clear; WR1 and TE work tends to spread out.');
+}
+
 function injuryReport(){
   const rows=S.games.filter(g=>g.date>=today).flatMap(g=>[g.a,g.h].flatMap(team=>{
     const opponent=team===g.a?g.h:g.a;
@@ -110,8 +127,8 @@ const nfl=createParlays({
     (f.tdMax??1)+' max TD legs',f.stacks?'correlated stacks allowed':'',f.weather===false?'weather cut off':''].filter(Boolean),
   period:()=>S.year+'-'+S.week,periodLabel:()=>S.year+' Week '+S.week,
   nav:()=>slate({navOnly:true}),
-  evidenceCell,legAction:why,
-  afterTicket:(data,report,ticket,cfg,taken)=>fullList(data,report,ticket)+builderPool(data,cfg,taken)+quarterbackBoard(data.quarterbacks)+workloadChanges(data,report,ticket)+injuryReport(),
+  evidenceCell:leg=>evidenceCell(leg,pageData),legAction:why,
+  afterTicket:(data,report,ticket,cfg,taken)=>fullList(data,report,ticket)+builderPool(data,cfg,taken)+quarterbackBoard(data.quarterbacks)+workBox(data)+workloadChanges(data,report,ticket)+injuryReport(),
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Kickoff'),
   intro:()=>{
     const availability=S.nflAvailability;
@@ -137,7 +154,8 @@ const nfl=createParlays({
     'Line vs projection':'Most lines sit above the projection this week; try Unders or more stat types.',
     'Wind or rain':'Turn off the weather cut to keep passing-game Overs in bad weather.'},
 });
-export const nflParlayPage=data=>nfl.page(data);
+let pageData=null;
+export const nflParlayPage=data=>{pageData=data;return nfl.page(data);};
 export function nflParlayAction(act,value,data,target){
   if(act==='parlayNflBuilderRange'&&Object.hasOwn(builderRanges,value)){keep(builderKey,value);return true;}
   if(act==='parlayNflWhy'){

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assess,defaults} from '../site/nfl-parlay-engine.mjs';
-import {legTrends,trendRecord,scorecard,evidenceCell,whyPanel,findRow} from '../site/nfl-leg-evidence.mjs';
+import {legTrends,trendRecord,scorecard,evidenceCell,whyPanel,findRow,enrich,milestoneGrid} from '../site/nfl-leg-evidence.mjs';
+import {whoGetsWork,targetMix} from '../site/nfl-usage.mjs';
+import {fieldContext} from '../site/nfl-trends-core.mjs';
 import {parlayPool} from '../site/parlay-ui.mjs';
 
 const now=Date.parse('2026-11-14T12:00:00Z');
@@ -51,18 +53,20 @@ const feed={weeks:[{games:[{trends:[{result:1},{result:-1},{result:1}]}]}],slate
 test('game trends line up with the leg: a total trend backs or cuts against player Overs', ()=>{
   const t=legTrends(feed,leg());
   assert.equal(t[0].tone,-1);assert.match(t[0].relation,/Cuts against a player Over/);
-  assert.equal(t[1].tone,0);assert.equal(t[1].relation,'Backs SF');
+  // A trend backing SF says SF should lead: fewer late throws, so it cuts against a receiving Over and backs a rushing Over.
+  assert.equal(t[1].tone,-1);assert.match(t[1].relation,/SF expected to lead \(fewer late throws\)/);
+  assert.equal(legTrends(feed,leg({stat:'Rushing'}))[1].tone,1);
   assert.equal(legTrends(feed,leg({},'Under'))[0].tone,1);
   assert.deepEqual(trendRecord(feed),{w:2,l:1,rate:2/3});
 });
 
 test('the scorecard, ticket cell and panel draw from the same evidence', ()=>{
   const l=leg();
-  const card=scorecard(l,feed);
+  const data={rows:[row()],alternates:[],trends:feed,similar:()=>[{opponent:'PHI',date:'2026-10-01',value:75}]};
+  const card=scorecard(l,data);
   assert.equal((card.match(/class="nfl-ev-row"/g)||[]).length,6);
   assert.match(card,/Game trends/);
-  assert.match(evidenceCell(l),/support this leg/);
-  const data={rows:[row()],alternates:[],trends:feed,similar:()=>[{opponent:'PHI',date:'2026-10-01',value:75}]};
+  assert.match(evidenceCell(l,data),/support this leg/);
   const r=findRow(data,[l.player,l.stat,l.side,l.line,l.game]);
   assert.ok(r);
   const panel=whyPanel(l,r,data);
@@ -75,4 +79,65 @@ test('GOING UP keeps its Why it qualifies text when no evidence hook is passed',
   const html=parlayPool({eligible:[l]},[],{chance:x=>x.chance,legText:()=>'x',tag:()=>'t',form:()=>'f',note:''});
   assert.match(html,/<strong>Why it qualifies<\/strong> A · B/);
   assert.match(html,/<strong>Watch<\/strong> C/);
+});
+
+const log=(game,o)=>({game,targets:0,rush:0,pass:0,...o});
+const games=['g1','g2','g3','g4','g5','g6'];
+test('an RB1 absence shows a clear successor; a WR1 absence spreads out', ()=>{
+  const rb1={id:'rb1',name:'RB One',pos:'RB',logs:games.slice(0,4).map(g=>log(g,{rush:18}))};
+  const rb2={id:'rb2',name:'RB Two',pos:'RB',logs:games.map((g,i)=>log(g,{rush:i<4?4:19}))};
+  const qb={id:'qb',name:'QB',pos:'QB',logs:games.map(g=>log(g,{pass:35,rush:3}))};
+  const rb=whoGetsWork(rb1,[rb1,rb2,qb],games);
+  assert.equal(rb.clarity,'clear');assert.equal(rb.gainers[0].name,'RB Two');assert.equal(rb.withoutN,2);
+  const wr1={id:'w1',name:'WR One',pos:'WR',logs:games.slice(0,4).map(g=>log(g,{targets:10}))};
+  const mates=['a','b','c','d'].map(k=>({id:k,name:'R'+k,pos:k==='d'?'TE':'WR',logs:games.map((g,i)=>log(g,{targets:i<4?5:7.5}))}));
+  const wr=whoGetsWork(wr1,[wr1,...mates],games);
+  assert.equal(wr.clarity,'spread');assert.ok(wr.gainers.length>=3);
+  // With no games missed, the depth chart names the next player and says how predictable the position is.
+  const te={id:'t1',name:'TE One',pos:'TE',logs:games.map(g=>log(g,{targets:6}))};
+  const te2={id:'t2',name:'TE Two',pos:'TE',logs:games.map(g=>log(g,{targets:2}))};
+  const projected=whoGetsWork(te,[te,te2],games);
+  assert.equal(projected.clarity,'projected');assert.equal(projected.gainers[0].name,'TE Two');assert.match(projected.note,/TE2 and the slot/);
+  const qbOut=whoGetsWork({...qb,logs:qb.logs},[qb,{id:'b',name:'Backup',pos:'QB',logs:[log('g1',{pass:1})]}],games);
+  assert.match(qbOut.note,/One backup: Backup/);
+});
+
+test('target mix compares each offense with the league', ()=>{
+  const byTeam=new Map([['SF',[{pos:'TE',logs:[{targets:30}]},{pos:'WR',logs:[{targets:50}]},{pos:'RB',logs:[{targets:20}]}]],
+    ['DAL',[{pos:'TE',logs:[{targets:10}]},{pos:'WR',logs:[{targets:80}]},{pos:'FB',logs:[{targets:10}]}]]]);
+  const {mix,league}=targetMix(byTeam);
+  assert.equal(mix.SF.TE,.3);assert.equal(mix.DAL.RB,.1);assert.equal(league.TE,.2);
+});
+
+test('home field and weather records come from completed regular-season games', ()=>{
+  const g=(o)=>({season:'2020',game_type:'REG',location:'Home',home_team:'PIT',away_team:'CLE',home_score:'24',away_score:'10',spread_line:'3',total_line:'40',roof:'outdoors',wind:'16',temp:'30',...o});
+  const f=fieldContext([g(),g({home_score:'13',away_score:'20'}),g({home_team:'OAK',wind:'4',temp:'70'}),g({season:'2010'}),g({home_score:''})]);
+  assert.equal(f.venues.PIT.n,2);assert.deepEqual(f.venues.PIT.ats,[1,1,0]);assert.equal(f.venues.PIT.beat,((14-3)+(-7-3))/2);
+  assert.equal(f.venues.LV.n,1);
+  assert.equal(f.weather.wind15.n,2);assert.equal(f.weather.calm.n,1);assert.equal(f.weather.freezing.n,2);
+});
+
+test('situation evidence: work gained, scheme, home field and weather history join the right groups', ()=>{
+  const field={from:2015,league:{beat:0},venues:{DAL:{n:80,ats:[45,35,0],beat:1.2}},
+    weather:{wind15:{label:'15+ mph wind',n:200,ou:[90,110],pts:-1.9}}};
+  const r=row({work:[{absent:{name:'Star WR',pos:'WR'},unit:'target share',clarity:'spread',note:'',withoutN:3,gain:{with:.18,without:.26,delta:.08}}],
+    scheme:{team:{WR:.7,TE:.15,RB:.15},league:{WR:.6,TE:.2,RB:.2}},weather:{roof:'outdoors',wind:17,temp:50}});
+  const l=leg({});
+  const ev=enrich(l,{rows:[r],alternates:[],trends:{field}});
+  const by=Object.fromEntries(ev.map(c=>[c.key,c]));
+  assert.ok(by.lineup.items.some(x=>x.tone===1&&/target share 18% → 26% in 3 games without him/.test(x.text)));
+  assert.match(by.lineup.head,/without Star WR/);
+  assert.ok(by.matchup.items.some(x=>x.tone===1&&/SF throws 70% of targets to WRs \(league 60%\)/.test(x.text)));
+  assert.ok(by.context.items.some(x=>/Home field at DAL: home teams 45-35 ATS/.test(x.text)));
+  assert.ok(by.context.items.some(x=>x.tone===-1&&/15\+ mph wind since 2015: overs 90-110/.test(x.text)));
+  // The engine's verdict for each group is unchanged.
+  assert.deepEqual(ev.map(c=>c.key==='lineup'?null:c.tone),l.evidence.map(c=>c.key==='lineup'?null:c.tone));
+});
+
+test('builder milestones count season games at each threshold and show posted alternate prices', ()=>{
+  const r=row();
+  const alt={...row(),quote:{line:49.5,over:-250,under:null,provider:'Kalshi',alternate:true}};
+  const html=milestoneGrid({rows:[r],alternates:[alt]},'Receiving');
+  assert.match(html,/50\+/);assert.match(html,/7\/8/);assert.match(html,/-250 Kalshi/);
+  assert.match(milestoneGrid({rows:[r]},'Anytime TD'),/Milestones cover/);
 });
