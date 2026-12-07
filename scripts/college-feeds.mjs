@@ -110,8 +110,9 @@ export function footballForm(rows){
   for(const r of rows){
     const start=Date.parse(r.start_date),offEpa=number(r.off_epa);
     if(!r.team_id||offEpa==null||!Number.isFinite(start))continue;
-    const profile={start,id:r.team_id,offEpa,defEpa:number(r.def_epa),offSuccess:number(r.off_success_rate),defSuccess:number(r.def_success_rate),
-      pass:number(r.off_pass_epa),rush:number(r.off_rush_epa),pace:number(r.off_plays_per_game)};
+    const profile={start,id:r.team_id,game:r.game_id,offEpa,defEpa:number(r.def_epa),offSuccess:number(r.off_success_rate),defSuccess:number(r.def_success_rate),
+      pass:number(r.off_pass_epa),rush:number(r.off_rush_epa),defPass:number(r.def_pass_epa),defRush:number(r.def_rush_epa),
+      pace:number(r.off_plays_per_game)};
     (teams[r.team_id]??=[]).push(profile);
   }
   for(const rows of Object.values(teams))rows.sort((a,b)=>b.start-a.start);

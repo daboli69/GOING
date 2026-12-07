@@ -1020,6 +1020,17 @@ async function tickNbaTicketResults(token){
   }catch(e){console.warn('NBA ticket results could not be checked.',e);}
 }
 async function tickOpenView(s,token){
+  if(S.route.id==='fbs-playoff'){
+    if(!navigator.onLine||Date.now()<(S.f.cfpNext??0)||isEditing())return;
+    S.f.cfpNext=Date.now()+120000;
+    const next=await readSnapshot('college/fbs.json');
+    const prior=Date.parse(S.data?.updated)||0;
+    if(token===req&&next?.sport==='fbs'&&Array.isArray(next.games)&&Date.parse(next.updated)>prior){
+      S.data=next;
+      render({keepPosition:true});
+    }
+    return;
+  }
   if(S.route.id==='going-ladders'){
     if(!navigator.onLine||Date.now()<S.f.laddersNext)return;
     const previous=S.goingLadders;
