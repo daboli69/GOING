@@ -2,6 +2,7 @@ import {current as S,esc,get,dataURL,today,dateLabel,et,tools,select,search,tabl
 import {sections,href} from './config.mjs';
 import {collegePicks,collegePickLabel,collegeMarketReads,collegeHomeElo,minCbbMarketGap,minCollegeGames} from './college-core.mjs';
 import {americanNumber} from './track-core.mjs';
+import {fbsPlayoffPage} from './fbs-playoff.mjs';
 
 export const collegeLoad=(s,id)=>get(dataURL('college/'+s+(id==='college-players'?'-players':'')+'.json'),null);
 const fmt=(v,d=1)=>v==null?'—':round(v,d);
@@ -190,6 +191,7 @@ export function collegePage(){
   const {sport,id}=S.route,fbs=sport==='fbs',section=sections[sport],snapshot=S.data;
   const head=`<h1>${esc(S.route.title)} <span class="muted">· ${esc(section.league)}</span></h1>`;
   if(!snapshot)return head+box('',empty('College data has not been published yet.'));
+  if(id==='fbs-playoff')return fbsPlayoffPage(snapshot.playoff);
   const q=(S.f.search||'').trim().toLowerCase();
   if(id==='college-players')return head+playerPage(snapshot,q);
   const dates=Object.keys(snapshot.coverage).sort(),day=S.f.collegeDay??=(dates.includes(today)?today:dates.at(-1));

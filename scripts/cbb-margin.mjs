@@ -1,12 +1,9 @@
 import {minCollegeGames} from '../site/college-core.mjs';
 
-const homePoints=3;
-const shrinkage=2;
-const venue=g=>g.neutral===false?homePoints:0;
-
 // Fit signed game margins as home strength minus away strength plus venue.
 // The ridge penalty shrinks small samples toward zero rather than treating a team's schedule as average.
-export function fitCbbMargins(games){
+export function fitCollegeMargins(games,{homePoints=3,shrinkage=2}={}){
+  const venue=g=>g.neutral===false?homePoints:0;
   const teams=new Map();
   const get=id=>{
     if(!teams.has(id))teams.set(id,{rating:0,games:[]});
@@ -36,3 +33,5 @@ export function fitCbbMargins(games){
     return h.rating-a.rating+venue(g);
   };
 }
+
+export const fitCbbMargins=fitCollegeMargins;

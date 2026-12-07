@@ -4,6 +4,7 @@ import {collegeSports,collegeSeason,collegeHistory,collegeForecast} from '../sit
 import {collegeScoreboard,collegeResultRow,csvObjects,basketballFinals,basketballPlayers,playerFields,easternDate,footballForm} from './college-feeds.mjs';
 import {ESPN} from '../site/feeds.mjs';
 import {fitCbbMargins} from './cbb-margin.mjs';
+import {makeFbsPlayoff} from './fbs-playoff.mjs';
 
 const cache=new URL('../.cache/college/',import.meta.url),out=new URL('../site/data/college/',import.meta.url);
 await Promise.all([mkdir(cache,{recursive:true}),mkdir(out,{recursive:true})]);
@@ -41,8 +42,8 @@ async function footballArchive(year){
     weeks.push(w);
   }
   const items=await Promise.all(weeks.map(w=>scoreboard('fbs',year+'-week-'+w,`dates=${year}&seasontype=2&week=${w}`,6*hour)));
-  const post=weeks.length>=15?await scoreboard('fbs',year+'-post',`dates=${year}&seasontype=3`,6*hour):null;
-  return items.concat(post).flatMap(item=>item?.data.filter(g=>g.status==='final')||[]);
+  const post=weeks.length>=15?await scoreboard('fbs',year+'-post',`dates=${year}&seasontype=3`,hour/2):null;
+  return {finals:items.concat(post).flatMap(item=>item?.data.filter(g=>g.status==='final')||[]),post:post?.data??[]};
 }
 async function make(s){
   const year=collegeSeason(s,today),config=collegeSports[s];
@@ -50,12 +51,12 @@ async function make(s){
   const [slates,raw,form,players]=await Promise.all([
     Promise.all(days.map(d=>scoreboard(s,d,'dates='+d.replaceAll('-',''),d<add(today,-1)?6*hour:0))),
     s==='fbs'?footballArchive(year):archive(s+'-box-'+year,`${config.archive}_team_boxscores/team_box_${year}.csv`,basketballFinals),
-    s==='fbs'?archive('fbs-form-'+year,`cfb_matchup_features/cfb_matchup_features_${year}.csv`,footballForm):null,
+    s==='fbs'?archive('fbs-form-v2-'+year,`cfb_matchup_features/cfb_matchup_features_${year}.csv`,footballForm):null,
     s!=='fbs'?archive(s+'-player-rows-'+year,`${config.archive}_player_boxscores/player_box_${year}.csv`,rows=>rows
       .filter(r=>r.athlete_id&&Number(r.minutes)>0).map(r=>Object.fromEntries(playerFields.map(k=>[k,r[k]])))):null
   ]);
   const matches=new Map(),finals=new Map();
-  for(const g of (s==='fbs'?raw:raw?.data)||[])if(Date.parse(g.start)<now)finals.set(g.id,g);
+  for(const g of (s==='fbs'?raw?.finals:raw?.data)||[])if(Date.parse(g.start)<now)finals.set(g.id,g);
   for(const item of slates)for(const g of item?.data||[]){
     if(g.status==='final'&&g.aScore!=null&&g.hScore!=null&&Date.parse(g.start)<now){
       finals.set(g.id,{...finals.get(g.id),...g});
@@ -87,6 +88,11 @@ async function make(s){
   const snapshot={sport:s,season:year,updated,coverage,games,teams:Object.values(history.teams),
     archiveAt:s==='fbs'?null:raw?.at??null,formAt:form?.at??null,
     results:[...completed,...games.filter(g=>['canceled','postponed'].includes(g.status))].map(collegeResultRow)};
+  if(s==='fbs'){
+    const playoffGames=new Map(raw.post.map(g=>[g.id,g]));
+    for(const g of games)if(!playoffGames.has(g.id)||playoffGames.get(g.id).status!=='final')playoffGames.set(g.id,g);
+    snapshot.playoff=makeFbsPlayoff(year,completed,form?.data??{},[...playoffGames.values()],updated);
+  }
   if(!slates.some(Boolean))throw new Error('No scoreboard snapshots');
   await write(new URL(s+'.json',out),JSON.stringify(snapshot));
   return [s,{date:today,games:games.filter(g=>g.date===today).length,available:coverage[today]!=null,updated:coverage[today]}];

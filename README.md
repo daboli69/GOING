@@ -9,7 +9,7 @@ One site for the ensemble models and the sports dashboards.
 | GOING GOAL | Hockey (NHL) | Game previews, line matchups, props, crease, icebreaker and hat-trick promos |
 | GOING CBB | Men’s college basketball | Slate standouts, matchup keys, team stats and player leaderboards |
 | GOING CWB | Women’s college basketball | Slate standouts, matchup keys, team stats and player leaderboards |
-| GOING FBS | College football (FBS) | Game previews, team stats, EPA and success rates, moneyline, spread and game totals |
+| GOING FBS | College football (FBS) | Game previews, playoff bracket, team stats, EPA and success rates, moneyline, spread and game totals |
 | GOING FIGHTS | Mixed martial arts (UFC) | Fight cards, Tale of the Tape, fighter stats, moneylines and round totals |
 | GOING YARD | Baseball (MLB) | The Going Yard home run model: HR Board, Top Plays, Top Picks, Daily Card, Signal Convergence, Game Scan, pitchers and bullpens, Team vs Pitch Mix, Split Overlaps, target teams, weather and parks, hits and H+R+RBI, King of the Bases, strikeouts, game totals, Edge Finder, Price Research, Alt Line Finder, parlays and jackpots, Parlay Builder, Parlay Scanner, Ladder Challenge, Model Record, HR Calendar, HR Patterns, My Bets, CLV, Guide |
 
@@ -142,6 +142,8 @@ The Pages refresh workflow refreshes the college sections with `npm run college`
 CBB and CWB provide basketball matchup and player research without betting markets. FBS markets cover full-game moneylines, spreads and totals. The college winner baseline starts with equal Elo ratings each season, updates with completed games, and applies a home-field or home-court adjustment to forecasts at non-neutral sites. Projected scores blend team points scored and opponent points allowed, with both averages pulled toward the league scoring average. Forecasts require three completed games per team. The winner percentages are uncalibrated, and the projected scores and winner ratings can disagree.
 
 Filter Pick Tracker by CBB, CWB or FBS to follow results by tool and market. The FBS spread and total tools also break results out by the size of the projected difference from the line. The tracker freezes the last valid pregame capture, grades by final score, and calculates hypothetical flat-stake ROI only where it captured a price. Canceled games are voided. Missing results stay pending. The record starts at deployment, with no retrospective picks.
+
+The FBS Playoff Bracket shows the official 2026–27 field and projected winners through the championship. It fits a ridge logistic model using season Elo, schedule-adjusted margins, venue, and passing and rushing EPA on offense and defense. The snapshot compares the model with season Elo on the same later-season games using information available before each game's kickoff. Elo fills in when matchup inputs or validation are insufficient. Bracket advancement percentages sum over all possible opponents and update as verified finals are published. The displayed bracket follows the projected game winners. The season-specific field and bowl paths are recorded in scripts/cfp-brackets.mjs.
 
 ```bash
 npm run college

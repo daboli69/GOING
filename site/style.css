@@ -201,6 +201,39 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .cbb-forecast-card summary{cursor:pointer;color:var(--accent-text);font-weight:700}
 .board.cbb-forecast-evidence{font-size:.83rem}
 .board.cbb-forecast-evidence td{white-space:normal}
+.cfp-leaders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cfp-leader{border-top:3px solid var(--accent);margin-bottom:2px}
+.cfp-leader h2{font-size:16px;margin-bottom:4px;color:var(--sub)}
+.cfp-leader strong{font:700 clamp(24px,3vw,38px)/1.15 var(--heading)}
+.cfp-leader p{margin:5px 0 0}
+.cfp-bracket{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.cfp-round{min-width:0;border:1px solid var(--edge);border-radius:14px;background:var(--panel);padding:12px;display:flex;flex-direction:column}
+.cfp-round>h2{font-size:17px;margin:0 0 10px}
+.cfp-round-games{display:flex;flex:1;flex-direction:column;justify-content:space-around;gap:10px}
+.cfp-game{min-width:0;border:1px solid var(--edge);border-radius:10px;background:var(--cell);padding:9px}
+.cfp-game-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 6px;margin-bottom:7px}
+.cfp-game-top h3{font-size:14px}
+.cfp-game ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.cfp-slot{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:4px 6px;border-radius:6px;color:var(--sub)}
+.cfp-slot strong{flex:none;font-variant-numeric:tabular-nums}
+.cfp-slot.cfp-advances{background:var(--green-bg);color:var(--fg);box-shadow:inset 0 0 0 1px var(--green-bd)}
+.cfp-team{display:inline-flex;align-items:center;gap:5px;min-width:0}
+.cfp-team img{flex:none}
+.cfp-team span{overflow-wrap:anywhere}
+.cfp-seed{font-variant-numeric:tabular-nums;min-width:1.45em;color:var(--sub)}
+.cfp-game-status{display:flex;justify-content:space-between;gap:4px 9px;flex-wrap:wrap;margin:7px 0 0;font-size:12px;color:var(--sub)}
+.cfp-game-status span+span{font-weight:700;color:var(--fg)}
+.cfp-feeds{margin:4px 0 0}
+.cfp-method{margin-top:12px;border-top:1px solid var(--edge);padding-top:8px}
+.cfp-method summary{font-weight:700;color:var(--accent-text)}
+@media(max-width:1050px){
+  .cfp-bracket{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cfp-round-games{justify-content:start}
+}
+@media(max-width:570px){
+  .cfp-bracket,.cfp-leaders{grid-template-columns:minmax(0,1fr)}
+  .cfp-leaders{gap:8px}
+}
 
 .gta-board .gta-subject{min-width:10rem}
 .gta-board .gta-price{min-width:6.5rem}
