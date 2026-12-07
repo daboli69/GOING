@@ -179,9 +179,11 @@ const nflParlayInputs=(year,id)=>Promise.all([nflModelViews.has(id)?readSnapshot
     .then(([live,backtest])=>({live,backtest})):null,
   nflParlayViews.has(id)?readSnapshot('nfl-qb-history-v2-'+(year-1)+'.json').then(x=>x??readSnapshot('nfl-qb-history-'+(year-1)+'.json')):null,
   ['nfl-target-odds','nfl-parlays'].includes(id)?readSnapshot('live/nfl-alternate-lines.json'):null,
-  nflParlayViews.has(id)?readSnapshot('nfl-teammate-history-'+(year-1)+'.json'):null])
-  .then(([models,extra,weather,availability,projections,tdLog,qbHistory,nflAlternates,teammateHistory])=>
-    ({models,extra,weather,tdLog,injuries:availability?.teams,availability,projections,qbHistory,nflAlternates,teammateHistory}));
+  nflParlayViews.has(id)?readSnapshot('nfl-teammate-history-'+(year-1)+'.json'):null,
+  // GOING LONG Trends for the Suggested Parlays evidence panel.
+  id==='nfl-parlays'?readSnapshot('nfl-trends.json'):null])
+  .then(([models,extra,weather,availability,projections,tdLog,qbHistory,nflAlternates,teammateHistory,trends])=>
+    ({models,extra,weather,tdLog,injuries:availability?.teams,availability,projections,qbHistory,nflAlternates,teammateHistory,trends}));
 const injuriesFor=s=>readSnapshot('live/injuries-'+s+'.json').then(x=>object(x)?x:
   readJson(`${ESPN}/${sportPath[s]}/injuries`).then(j=>Array.isArray(j?.injuries)?compactInjuries(j):{}));
 const oddsFile=(s,d,id)=>nbaDraftPricing(id)?'nba-main-lines-'+d+'.json':'odds-'+s+(s==='nfl'?'':'-'+d)+'.json';
@@ -390,6 +392,7 @@ async function load(){
     S.nflQbHistory=models?.qbHistory||null;
     S.nflAlternates=models?.nflAlternates||null;
     S.nflTeammateHistory=models?.teammateHistory||null;
+    S.nflTrendsFeed=models?.trends||null;
     if(Object.keys(models?.injuries||{}).length)S.injuries=models.injuries;
     if(id==='nba-roles'){S.f.nbaRoleInjuryChecked=models?.checked||null;S.f.nbaTrackingStats=models?.tracking||null;}
     S.fbLog=models?.fbLog||null;S.tdLog=models?.tdLog||null;

@@ -1,19 +1,25 @@
 // GOING LONG Suggested Parlays: the shared parlay page (parlay-ui.mjs) with the NFL engine and filters.
-import {current as S,slate,tools,btn,esc,box,local,keep,playCheck,table,round,teamName,today} from './ui.mjs';
+import {current as S,slate,tools,btn,esc,box,local,keep,playCheck,table,round,teamName,today,dialog} from './ui.mjs';
 import {href} from './config.mjs';
 import {nflInjuryContext} from './nfl-availability.mjs';
 import {nflOut} from './nfl-workload.mjs';
-import {buildNflTicket,defaults,evaluate,nflBuilderLegs,markets,weights,yardMarkets,tdMarkets,ticketRules,warnings,PRIOR} from './nfl-parlay-engine.mjs';
+import {buildNflTicket,defaults,evaluate,nflBuilderLegs,markets,weights,ticketRules,warnings,PRIOR} from './nfl-parlay-engine.mjs';
 import {createParlays,parlayPool,parlayPoolSummary} from './parlay-ui.mjs';
 import {legKey} from './parlay-core.mjs';
 import {quarterbackBoard} from './nfl-quarterback-ui.mjs';
+import {scorecard,evidenceCell,whyButton,whyPanel,findRow,nflLegText} from './nfl-leg-evidence.mjs';
 
-const legText=leg=>tdMarkets.has(leg.stat)?leg.stat+' · '+(leg.side==='Over'?'Yes':'No'):
-  leg.side+' '+leg.line+' '+leg.stat+(yardMarkets.has(leg.stat)?' yds':'');
-const fullList=(report,ticket)=>parlayPool(report,ticket,{
+// Legs drawn on the page, so Why this leg? opens the same assessment the page shows.
+const shown=new Map();
+const why=leg=>{shown.set(JSON.stringify([leg.player,leg.stat,leg.side,leg.line,leg.game]),leg);return whyButton(leg);};
+
+const legText=nflLegText;
+const fullList=(data,report,ticket)=>parlayPool(report,ticket,{
+  why:leg=>scorecard(leg,data.trends),actions:why,
   chance:leg=>leg.chance,legText,tag:leg=>leg.context.role,
   form:({form:{season,last8},context})=>`${context.formSource==='same-quarterback'?'Same QB':context.formSource==='qb-starts'?'Prior starts':context.formSource==='comparable-role'?'Comparable role':context.formSource==='teammate-out'?'Teammate out':'Season'} ${season.hits}/${season.n} · Last 8 ${last8.hits}/${last8.n}`,
-  note:'Every qualifying leg appears here, including legs left off the ticket. Small samples are adjusted toward 50%, or toward the quoted chance for touchdown legs.'
+  note:'Every qualifying leg appears here, including legs left off the ticket. Small samples are adjusted toward 50%, or toward the quoted chance for touchdown legs.'+
+    ' ✓ backs the leg, ✕ works against it, • is neutral.'
 });
 const builderRanges={core:[-300,-200],wider:[-400,-150],heavier:[-500,-300]};
 const builderKey='nfl-builder-range';
@@ -24,14 +30,14 @@ function builderPool(data,cfg,taken){
   const controls=tools(Object.entries(builderRanges).map(([key,[min,max]])=>
     btn(min+' to '+max,'parlayNflBuilderRange',key,key===range?'on':'')).join(''));
   return '<div id="nfl-builder-legs" tabindex="-1">'+parlayPool(report,[],{
-    title:'Builder Legs',chance:leg=>leg.chance,legText,tag:leg=>'Reference '+leg.referenceLine,
+    title:'Builder Legs',chance:leg=>leg.chance,legText,tag:leg=>'Reference '+leg.referenceLine,why:leg=>scorecard(leg,data.trends),
     form:leg=>'Current role '+leg.form.season.hits+'/'+leg.form.season.n+' · Last 8 '+leg.form.last8.hits+'/'+leg.form.last8.n,
     note:'Estimated probabilities reflect the exact alternate threshold. Kalshi prices are exchange quotes.',
     intro:'<p class="subtle">Alternate overs only. Every leg uses the same matchup, lineup and weather checks and clears the '+
       Math.max(70,cfg.hit)+'% season and last-8 floors.</p>'+controls,
     emptyText:report.priced?'No alternate overs in this range pass the current matchup and form checks.':
       'No current alternate overs in this range are easier than the reference lines.',
-    actions:leg=>`<p><label class="field">${playCheck({sport:'nfl',date:leg.date,game:leg.game,id:leg.player,
+    actions:leg=>why(leg)+`<p><label class="field">${playCheck({sport:'nfl',date:leg.date,game:leg.game,id:leg.player,
       team:leg.team,market:leg.stat,side:leg.side,line:leg.line,odds:leg.price,provider:leg.provider,
       title:leg.name+' · '+leg.stat})} Save to My Plays</label></p>`
   })+'</div>';
@@ -104,7 +110,8 @@ const nfl=createParlays({
     (f.tdMax??1)+' max TD legs',f.stacks?'correlated stacks allowed':'',f.weather===false?'weather cut off':''].filter(Boolean),
   period:()=>S.year+'-'+S.week,periodLabel:()=>S.year+' Week '+S.week,
   nav:()=>slate({navOnly:true}),
-  afterTicket:(data,report,ticket,cfg,taken)=>fullList(report,ticket)+builderPool(data,cfg,taken)+quarterbackBoard(data.quarterbacks)+workloadChanges(data,report,ticket)+injuryReport(),
+  evidenceCell,legAction:why,
+  afterTicket:(data,report,ticket,cfg,taken)=>fullList(data,report,ticket)+builderPool(data,cfg,taken)+quarterbackBoard(data.quarterbacks)+workloadChanges(data,report,ticket)+injuryReport(),
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Kickoff'),
   intro:()=>{
     const availability=S.nflAvailability;
@@ -116,7 +123,8 @@ const nfl=createParlays({
       games?games+' games with inactives reported for both teams':null].filter(Boolean).join(' · ');
     return tools(`<a class="pill" href="${href('long/parlay-tracker.html')}">NFL Leg Tracker</a> <a class="pill" href="${href('long/same-game-parlays.html')}">Same-Game Parlays</a>`+
       btn('Check for updates','nflParlayCheck','')+btn('View Builder Legs','parlayNflBuilderJump','','outline')+`<span class="subtle">${esc(status||'Waiting for a timestamped injury report')}</span>`)+
-      '<p class="subtle">Qualifying legs are ranked by estimated hit chance. Both includes an Over and an Under when the same size ticket can fit them. Anytime TD suggestions use the Yes side. The draft updates as injuries, projections and published prices change.</p>';
+      '<p class="subtle">Qualifying legs are ranked by estimated hit chance. Both includes an Over and an Under when the same size ticket can fit them. Anytime TD suggestions use the Yes side. The draft updates as injuries, projections and published prices change.</p>'+
+      '<p class="subtle">Every leg is checked five ways: its hit rate at this exact line, the matchup against this defense, injuries and who’s out, the projection and price, and game script and weather. ✓ backs the leg, ✕ works against it, • is neutral. Why this leg? shows the game-by-game results, records against similar defenses and this week’s GOING LONG Trends for the game.</p>';
   },
   recent:{key:'last8',label:'L8'},
   legText,
@@ -132,6 +140,11 @@ const nfl=createParlays({
 export const nflParlayPage=data=>nfl.page(data);
 export function nflParlayAction(act,value,data,target){
   if(act==='parlayNflBuilderRange'&&Object.hasOwn(builderRanges,value)){keep(builderKey,value);return true;}
+  if(act==='parlayNflWhy'){
+    const leg=shown.get(value);
+    if(leg)dialog(leg.name+' · '+nflLegText(leg),whyPanel(leg,findRow(data,JSON.parse(value)),data),true);
+    return false;
+  }
   if(act==='parlayNflBuilderJump'){
     const panel=document.getElementById('nfl-builder-legs');
     panel?.focus({preventScroll:true});

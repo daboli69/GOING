@@ -376,3 +376,17 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .nfl-trend-atoms{margin:12px 0}.nfl-trend-atoms h3{margin-bottom:7px;color:var(--sub);font-size:13px}.nfl-trend-atoms .pill{font-size:13px;padding:5px 11px}
 .nfl-trend-sentence{font:700 18px var(--heading);letter-spacing:.02em;margin:0 0 12px}
 @media (max-width:760px){.nfl-trend-metrics.grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}.nfl-trend-open{margin-left:0}}
+/* GOING LONG parlay evidence */
+.nfl-ev{list-style:none;margin:6px 0 8px;padding:0;display:grid;gap:4px}.nfl-ev-row{display:grid;grid-template-columns:1.3rem 11.5rem minmax(0,1fr);gap:6px;align-items:baseline;font-size:14px}
+.nfl-ev-label{font-weight:700}.nfl-ev-head{color:var(--fg)}
+.nfl-ev-mark{display:inline-grid;place-items:center;width:1.15rem;height:1.15rem;border-radius:50%;font-size:11px;font-weight:800;line-height:1;background:var(--high);color:var(--sub)}
+.nfl-ev-mark.pos{background:var(--green-bg);color:#65db94}.nfl-ev-mark.neg{background:var(--red-bg);color:var(--red)}
+[data-theme=light] .nfl-ev-mark.pos{color:#126337}
+.nfl-ev-cell{text-align:left;min-width:240px}.nfl-ev-marks{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}.nfl-ev-marks span{display:inline-flex;align-items:center;gap:3px}
+.nfl-ev-marks small{font-size:10.5px;color:var(--sub)}.nfl-ev-cell .tiny{line-height:1.3}
+.nfl-ev-metrics{margin:8px 0 14px}.nfl-ev-section{margin:14px 0}.nfl-ev-section h3{display:flex;align-items:center;gap:7px;margin-bottom:4px}.nfl-ev-section>p{margin:4px 0}
+.nfl-ev-items{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px;font-size:14px}.nfl-ev-items li{display:flex;gap:6px;align-items:baseline}
+@media (max-width:760px){.nfl-ev-row{grid-template-columns:1.3rem minmax(0,1fr)}.nfl-ev-row .nfl-ev-head{grid-column:2}}
+.parlay-pool li .nfl-ev-row{margin:0;padding:0;border:0;background:none;border-radius:0}
+.nfl-ev-chart li{grid-template-columns:7.2rem minmax(3rem,1fr) 2.4rem 2.6rem}
+@media (max-width:760px){.nfl-ev-chart li{grid-template-columns:5.8rem minmax(2rem,1fr) 2.2rem 2.6rem}}

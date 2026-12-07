@@ -12,7 +12,8 @@ const oddsText=price=>Number(price)>0?'+'+Number(price):String(price);
 export const toAmerican=d=>d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));
 export const fromAmerican=a=>Math.abs(a)<100?2:a>0?1+a/100:1+100/-a;
 const americanText=d=>oddsText(toAmerican(d));
-export function parlayPool({eligible},ticket,{chance,legText,tag,form,note,actions,title='Full List',intro='',emptyText='No priced legs pass the current filters.'}){
+// why(leg), when given, replaces the Why it qualifies and Watch lines (GOING LONG's evidence scorecard).
+export function parlayPool({eligible},ticket,{chance,legText,tag,form,note,actions,why,title='Full List',intro='',emptyText='No priced legs pass the current filters.'}){
   if(!eligible.length)return box(title,intro+empty(emptyText));
   const onTicket=new Set(ticket.map(legKey));
   const ranked=eligible.map(leg=>({leg,chance:chance(leg)}))
@@ -21,8 +22,8 @@ export function parlayPool({eligible},ticket,{chance,legText,tag,form,note,actio
     <div>${esc(legText(leg)+' · '+oddsText(leg.price)+' '+leg.provider)} ${badge(esc(tag(leg)))} ${onTicket.has(legKey(leg))?badge('On ticket','g'):''}</div></div>
     <strong>${pct(chance,1)}</strong></div>
     <p class="subtle">${esc(form(leg))}</p>
-    <p><strong>Why it qualifies</strong> ${esc(leg.reasons.join(' · '))}</p>
-    ${leg.flags.length?`<p class="subtle"><strong>Watch</strong> ${esc(leg.flags.join(' · '))}</p>`:''}
+    ${why?why(leg):`<p><strong>Why it qualifies</strong> ${esc(leg.reasons.join(' · '))}</p>
+    ${leg.flags.length?`<p class="subtle"><strong>Watch</strong> ${esc(leg.flags.join(' · '))}</p>`:''}`}
     ${actions?.(leg)||''}</li>`);
   return box(title,intro+`<p class="subtle">${ranked.length} eligible ${ranked.length===1?'leg':'legs'}, ranked by estimated hit chance. ${esc(note)}</p>
     <ol class="parlay-pool">${rows.join('')}</ol>`);
@@ -163,11 +164,13 @@ export function createParlays(opts){
 
   function ticketTable(ticket,locked){
     const sampleLabel=ticket.some(leg=>leg.context?.formSource==='comparable-role')?'Sample hit rate':'Season';
-    return table(['Player','Game','Leg','Quote',...(opts.rankByChance?['Est. hit chance']:[]),opts.recent.label,sampleLabel,'Reasons','Flags',''],ticket.map(leg=>{
+    // opts.evidenceCell, when given, replaces the Reasons and Flags columns with one evidence column.
+    const evidence=opts.evidenceCell;
+    return table(['Player','Game','Leg','Quote',...(opts.rankByChance?['Est. hit chance']:[]),opts.recent.label,sampleLabel,...(evidence?['Evidence']:['Reasons','Flags']),''],ticket.map(leg=>{
       const key=legKey(leg), pinned=locked.includes(key);
       return [esc(leg.name+' · '+leg.team),esc(leg.team+' vs '+leg.opp+' · '+et({iso:leg.tip})+' ET'),esc(legText(leg)),
         esc(oddsText(leg.price)+' · '+leg.provider)+`<small class="muted"><br>Last updated ${esc(timeLabel(leg.capturedAt))}</small>`,
-        ...(opts.rankByChance?[pct(opts.chance(leg),1)]:[]),pct(leg.form[opts.recent.key]?.rate),pct(leg.form.season.rate),tagList(leg.reasons),tagList(leg.flags),
+        ...(opts.rankByChance?[pct(opts.chance(leg),1)]:[]),pct(leg.form[opts.recent.key]?.rate),pct(leg.form.season.rate),...(evidence?[evidence(leg)]:[tagList(leg.reasons),tagList(leg.flags)]),
         (opts.legAction?.(leg)||'')+btn(pinned?'Unlock':'Lock','parlayLock',key,pinned?'on':'outline')+(pinned?'':btn('Swap','parlaySwap',key,'outline'))];
     }),{wrap:'box'});
   }

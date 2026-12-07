@@ -443,7 +443,8 @@ function targetParlayData(){
 }
 export function nflSuggestedData(){
   const data=targetParlayData();
-  return {...data,rows:data.rows.filter(row=>!row.quote.alternate),alternates:data.rows.filter(row=>row.quote.alternate)};
+  return {...data,rows:data.rows.filter(row=>!row.quote.alternate),alternates:data.rows.filter(row=>row.quote.alternate),
+    similar:row=>similarDefenseGames(nflDefenseProfiles(),row,marketValue[row.stat]),trends:S.nflTrendsFeed||null};
 }
 function nflDefenseProfiles(){
   if(sgpArchive!==S.data){
@@ -609,6 +610,8 @@ export function nflParlayData(quotes=S.odds){
           const ryoe=['Rushing','Rush Attempts'].includes(m)?[L.ryoePlayer.get(p.id),L.ryoeDef[opp]].filter(x=>x!=null):[];
           roster.set(p.id,{id:p.id,name:p.name,team:t});
           for(const quote of matches)rows.push({date:g.date,player:p,game,opp,stat:m,quote,home,avg,recentAvg,usage:usageProj,projection,
+            gameLog:logs.map(x=>{const past=schedule.get(x.game);return {game:x.game,date:past?.date??null,
+              opp:past?past.h===t?past.a:past.h:null,home:past?.h===t,value:x[k]||0};}),
             form:{season:values,last8:values.slice(-8),last5:values.slice(-5),venue:venueValues,
               home:logs.filter(x=>schedule.get(x.game)?.h===t).map(x=>x[k]||0),away:logs.filter(x=>schedule.get(x.game)?.h!==t).map(x=>x[k]||0)},
             reads:tdMarkets.has(m)?[]:[mean(values.slice(-3)),recentAvg,mean(values.slice(-8)),avg,mean(venueValues),projection,allowedPerPlayer].filter(x=>x!=null),

@@ -72,6 +72,11 @@ export function assess(row,side,cfg,context){
     capturedAt:quote.capturedAt||null,reasons:[],flags:[],score:0};
   const checks={};
   const check=(rule,reason)=>{checks[rule]=reason;};
+  // Evidence by category for the page: say() also keeps the flat reasons list, warn() the flags; against() is page-only.
+  const ev={form:[],matchup:[],lineup:[],projection:[],context:[]};
+  const say=(cat,text,tone=1)=>{leg.reasons.push(text);ev[cat].push({text,tone});};
+  const warn=(cat,text)=>{leg.flags.push(text);ev[cat].push({text,tone:-1});};
+  const against=(cat,text)=>ev[cat].push({text,tone:-1});
   const overlap=context.taken.has(legKey(leg));
   const start=Date.parse(game.iso);
   if(overlap)leg.flags.push('On an existing ticket');
@@ -87,32 +92,32 @@ export function assess(row,side,cfg,context){
   const w=row.weather;
   if(passingGame.has(stat)){
     check('Weather',cfg.weather&&over&&badWeather(w)?'Wind or rain':null);
-    if(badWeather(w))leg.flags.push('Forecast '+[w.wind!=null?w.wind+' mph wind':'',w.rain?w.rain+' in rain':''].filter(Boolean).join(', '));
+    if(badWeather(w))warn('context','Forecast '+[w.wind!=null?w.wind+' mph wind':'',w.rain?w.rain+' in rain':''].filter(Boolean).join(', '));
   }
   check('Availability',row.out?(row.inactive?'Confirmed inactive':'Player listed out'):null);
   if(qbSplit){
     const minPairGames=materialShift?minRoleGames:2;
     check('Quarterback',qb.uncertain?'Expected quarterback uncertain':qbGames.length<minPairGames?
       'Too few comparable games with the expected quarterback':null);
-    if(qb.name)leg.reasons.push(qb.name+' · '+qb.source);
+    if(qb.name)say('lineup',qb.name+' · '+qb.source,0);
     const matchup=record((qb.comparisons||[]).map(g=>g.value),leg.line,side);
     check('Quarterback vs similar defenses',matchup.n>=3&&matchup.rate<=1/3?'Same-QB results vs similar defenses conflict':null);
-    if(matchup.n)leg.reasons.push(matchup.hits+'/'+matchup.n+' with '+qb.name+' vs similar defenses');
+    if(matchup.n)say('matchup',matchup.hits+'/'+matchup.n+' with '+qb.name+' vs similar defenses',matchup.rate>=.5?1:-1);
   }
   if(qb?.changed&&player.pos==='QB'){
     check('Quarterback',qb.uncertain?'Expected quarterback uncertain':qb.id!==player.id?'Player is not the expected starting QB':null);
-    if(!checks.Quarterback)leg.reasons.push(qb.name+' expected to start · '+qb.source);
+    if(!checks.Quarterback)say('lineup',qb.name+' expected to start · '+qb.source,0);
   }
   if(priorStarts){
     check('QB starts',priorStarts.length<cfg.sample?'Too few prior starts with a starting workload':null);
-    if(priorStarts.length)leg.reasons.push(priorStarts.length+' prior starts · '+format(row.qbRush.attempts)+
+    if(priorStarts.length)say('form',priorStarts.length+' prior starts · '+format(row.qbRush.attempts)+
       ' carries · '+format(row.qbRush.yards)+' rushing yards per start');
   }
   if(row.status){
-    leg.flags.push(row.status+(row.inactivesPosted?' · check final status':': re-check after inactives'));
-    if(!row.inactivesPosted&&Number.isFinite(start)&&start-context.now<=90*60000)leg.flags.push('Game-day inactives pending');
+    warn('lineup',row.status+(row.inactivesPosted?' · check final status':': re-check after inactives'));
+    if(!row.inactivesPosted&&Number.isFinite(start)&&start-context.now<=90*60000)warn('lineup','Game-day inactives pending');
   }
-  if(!row.injuryReport)leg.flags.push('Injury report unavailable');
+  if(!row.injuryReport)warn('lineup','Injury report unavailable');
   const captured=Date.parse(leg.capturedAt);
   if(!Number.isFinite(captured)||captured>context.now)leg.flags.push('Quote time unknown');
   else if(context.now-captured>90*60000)leg.flags.push('Stale quote');
@@ -130,8 +135,8 @@ export function assess(row,side,cfg,context){
     check('Defense vs role',favorable(d.rank,over)?null:'Defense rank vs role');
     if(favorable(d.rank,over)){
       matchup=1+clamp(direction*(d.value-d.league)/Math.max(Math.abs(d.league),d.scale||1),0,1);
-      leg.reasons.push(row.opp+' ranks '+rankText(d.rank)+' vs '+d.role+' ('+d.label+')');
-    }
+      say('matchup',row.opp+' ranks '+rankText(d.rank)+' vs '+d.role+' ('+d.label+')');
+    }else against('matchup',row.opp+' ranks '+rankText(d.rank)+' vs '+d.role+' ('+d.label+')');
   }else check('Defense vs role','Defense sample vs role');
 
   // 5: line against the projection.
@@ -141,7 +146,8 @@ export function assess(row,side,cfg,context){
     if(row.projection!=null){
       gap=direction*(row.projection-leg.line);
       check('Line vs projection',gap<0?'Line vs projection':null);
-      if(gap>=0)leg.reasons.push('Line '+leg.line+' vs projection '+format(row.projection)+
+      if(gap<0)against('projection','Line '+leg.line+' vs projection '+format(row.projection));
+      if(gap>=0)say('projection','Line '+leg.line+' vs projection '+format(row.projection)+
         (priorStarts?' (prior-start average '+format(mean(form.season))+')':
         useComparable?(form.last5.length?' (role L5 '+format(mean(form.last5))+')':''):
           ' (L5 '+format(row.recentAvg)+(row.usage!=null?', usage '+format(row.usage):'')+')'));
@@ -150,11 +156,12 @@ export function assess(row,side,cfg,context){
 
   // 6: hit rates on the last 8, venue, reads, and agreement with the role edge.
   if(!checks['Games played']&&!limitedRole)check('Hit rate',last8.rate==null||last8.rate<cfg.hit/100?'Last 8 hit rate':null);
-  if(last8.n)leg.reasons.push('Cleared '+leg.line+' in '+last8.hits+' of '+last8.n+(qbSplit?' with '+qb.name:
+  if(last8.n)say('form','Cleared '+leg.line+' in '+last8.hits+' of '+last8.n+(qbSplit?' with '+qb.name:
     priorStarts?' prior starts':injuryForm?' (verified games with the teammate out)':useComparable?' (recent comparable games)':' (last 8)'));
   if(venue.n>=3){
     check('Venue split',venue.rate<.5?'Home or away split':null);
-    if(!checks['Venue split'])leg.reasons.push((row.home?'Home':'Away')+' '+percent(venue.rate)+' ('+venue.hits+'/'+venue.n+')');
+    if(checks['Venue split'])against('form',(row.home?'Home':'Away')+' '+percent(venue.rate)+' ('+venue.hits+'/'+venue.n+')');
+    else say('form',(row.home?'Home':'Away')+' '+percent(venue.rate)+' ('+venue.hits+'/'+venue.n+')');
   }
   if(!td&&reads.length){
     const forSide=reads.filter(x=>direction*(x-leg.line)>0).length, against=reads.filter(x=>direction*(x-leg.line)<0).length;
@@ -167,83 +174,90 @@ export function assess(row,side,cfg,context){
   const chance=limitedRole||checks.Quarterback||checks['QB starts']?null:shrunk(season,PRIOR,td&&prob!=null?prob:.5), edge=chance==null||prob==null?null:chance-prob;
   if(edge!=null){
     check('Value',cfg.requireValue!==false&&edge<0?'Shrunk hit rate below the price':null);
-    if(edge>=0)leg.reasons.push('Shrunk chance '+percent(chance)+' vs '+percent(prob)+' implied');
+    if(edge<0)against('projection','Shrunk chance '+percent(chance)+' vs '+percent(prob)+' implied');
+    if(edge>=0)say('projection','Shrunk chance '+percent(chance)+' vs '+percent(prob)+' implied');
   }
 
   // 7: usage. A part-time snap share removes yardage and volume Overs.
   if(!td&&player.pos!=='QB'&&snaps!=null){
     check('Snap share',over&&snaps<.5?'Snap share under 50%':null);
-    if(snaps>=.5)leg.reasons.push('Snaps '+percent(snaps)+(useComparable?' in comparable games':' L3'));
+    if(snaps<.5)against('projection','Snaps '+percent(snaps));
+    if(snaps>=.5)say('projection','Snaps '+percent(snaps)+(useComparable?' in comparable games':' L3'));
   }
 
   // 8: context.
   let impact=0;
-  const lift=(x,limit,text)=>{const v=clamp(x,-limit,limit);impact+=direction*v;if(text&&direction*v>=limit/3)leg.reasons.push(text);};
+  const lift=(x,limit,text)=>{const v=clamp(x,-limit,limit);impact+=direction*v;
+    if(text&&direction*v>=limit/3)say('context',text);else if(text&&direction*v<=-limit/3)against('context',text);};
+  const liftIn=(cat,x,limit,text)=>{const v=clamp(x,-limit,limit);impact+=direction*v;
+    if(direction*v>=limit/3)say(cat,text);else if(direction*v<=-limit/3)against(cat,text);};
   if(row.script!=null){
     // Positive script means the team is expected to lead: more runs late, fewer throws.
     const s=row.script/14;
     lift(rushingGame.has(stat)?s:passingGame.has(stat)?-s:0,.4,(row.script>0?player.team+' favored by '+format(row.script):player.team+' underdog by '+format(-row.script))+' (game script)');
   }
   if(row.teamTotal!=null)lift((row.teamTotal-22.5)/(td?10:25),.5,'Team total '+format(row.teamTotal));
-  if(row.model)leg.reasons.push('Model: '+player.team+' '+percent(row.model.p)+' to win');
+  if(row.model)say('projection','Model: '+player.team+' '+percent(row.model.p)+' to win',0);
   if(row.proe!=null){
     const p=passingGame.has(stat)?row.proe:rushingGame.has(stat)?-row.proe:0;
     lift(p*4,.3,player.team+' pass rate over expected '+signed(row.proe*100)+'%');
   }
   if(row.pace!=null&&(volume||yards))lift((row.pace-row.leaguePace)/12,.3,'Pace '+format(row.pace)+' plays per game');
   if(w){
-    if(w.roof==='dome')leg.reasons.push('Dome');
+    if(w.roof==='dome')say('context','Dome',0);
     else if(passingGame.has(stat)){
       if((w.wind??0)>=10&&(w.wind??0)<15)lift(-.15,.15);
-      if(w.temp!=null&&w.temp<=25){lift(-.15,.15);leg.flags.push(w.temp+'°F');}
+      if(w.temp!=null&&w.temp<=25){lift(-.15,.15);warn('context',w.temp+'°F');}
       if((w.rainChance??0)>=60&&!badWeather(w))lift(-.1,.1);
-      if(w.roof==='retractable')leg.flags.push('Retractable roof');
+      if(w.roof==='retractable'){leg.flags.push('Retractable roof');ev.context.push({text:'Retractable roof',tone:0});}
     }
   }
   if(row.rain?.extraCarries>0){
-    leg.reasons.push('Rain scenario +'+row.rain.extraCarries.toFixed(2)+' projected carries · '+
+    say('context','Rain scenario +'+row.rain.extraCarries.toFixed(2)+' projected carries · '+
       format(row.rain.baseline)+' before adjustment · '+format(row.rain.value)+' after');
   }
   if(!materialShift&&row.share!=null&&row.recentShare!=null&&row.share>0){
     const t=(row.recentShare-row.share)/row.share;
     impact+=direction*clamp(t,-.3,.3);
-    if(Math.abs(t)>=.15)leg.reasons.push(row.shareLabel+' L3 '+percent(row.recentShare)+' vs '+percent(row.share)+' season');
+    if(Math.abs(t)>=.15)say('projection',row.shareLabel+' L3 '+percent(row.recentShare)+' vs '+percent(row.share)+' season',Math.sign(direction*t));
   }
   if(td){
-    if(row.rzShare!=null){impact+=direction*clamp((row.rzShare-.2)*2,-.3,.4);leg.reasons.push('Red-zone share '+percent(row.rzShare));}
-    if(stat==='First TD'&&row.firstRate!=null){impact+=direction*clamp(row.firstRate-.5,-.3,.3);leg.reasons.push(player.team+' scored first in '+percent(row.firstRate));}
+    if(row.rzShare!=null){impact+=direction*clamp((row.rzShare-.2)*2,-.3,.4);say('projection','Red-zone share '+percent(row.rzShare),row.rzShare>=.2?1:-1);}
+    if(stat==='First TD'&&row.firstRate!=null){impact+=direction*clamp(row.firstRate-.5,-.3,.3);say('context',player.team+' scored first in '+percent(row.firstRate),row.firstRate>=.5?1:-1);}
   }
   if(row.ryoe!=null&&rushingGame.has(stat)){
-    lift(row.ryoe/2,.4,(row.ryoe>=0?'Rush yards over expected ':'Rush yards under expected ')+signed(row.ryoe)+' per carry (player and defense)');
+    liftIn('matchup',row.ryoe/2,.4,(row.ryoe>=0?'Rush yards over expected ':'Rush yards under expected ')+signed(row.ryoe)+' per carry (player and defense)');
   }
   if(row.cbRoom!=null&&catchMarkets.has(stat)&&player.pos!=='RB'){
-    lift((row.cbRoom-row.cbLeague)/4,.3,row.opp+' starting corners allow '+format(row.cbRoom)+' yards per target');
+    liftIn('matchup',(row.cbRoom-row.cbLeague)/4,.3,row.opp+' starting corners allow '+format(row.cbRoom)+' yards per target');
   }
   if(row.cbOut?.length&&catchMarkets.has(stat)&&player.pos==='WR'){
-    lift(.2*row.cbOut.length,.4);leg.reasons.push(row.opp+' CB out: '+row.cbOut.join(', '));
+    lift(.2*row.cbOut.length,.4);say('matchup',row.opp+' CB out: '+row.cbOut.join(', '));
   }
   if(row.qbOut&&player.pos!=='QB'&&passingGame.has(stat)){
     if(!qbSplit)lift(-.4,.4);
-    leg.flags.push('Starting QB '+row.qbOut+' out');
+    warn('lineup','Starting QB '+row.qbOut+' out');
   }
   if(row.olOut?.length&&(passingGame.has(stat)||rushingGame.has(stat))){
-    lift(-.12*row.olOut.length,.4);leg.flags.push(row.olOut.length+' starting OL out');
+    lift(-.12*row.olOut.length,.4);warn('lineup',row.olOut.length+' starting OL out');
   }
   for(const absent of row.absences){
-    leg.reasons.push(absent.name+' out'+(absent.delta==null?'':' · '+signed(absent.delta)+' in '+absent.n+' games without'));
+    say('lineup',absent.name+' out'+(absent.delta==null?'':' · '+signed(absent.delta)+' in '+absent.n+' games without'),
+      absent.delta==null?0:Math.sign(direction*absent.delta));
   }
   if(row.absenceAdjustment){
     impact+=clamp(direction*row.absenceAdjustment/Math.max(row.avg||1,1),-.3,.3);
-    leg.reasons.push('Projection '+signed(row.absenceAdjustment)+' from teammate-out splits');
+    say('lineup','Projection '+signed(row.absenceAdjustment)+' from teammate-out splits',Math.sign(direction*row.absenceAdjustment));
   }
-  if(row.workload?.usageShift||materialShift)leg.reasons.push('Workload shift with '+row.workload.absences.join(', ')+' out');
-  if(useComparable&&comparable.length)leg.reasons.push('Form from '+comparable.length+' games without '+row.workload.absences.join(', '));
-  if(limitedRole)leg.flags.push(season.n+' of '+minRoleGames+' comparable workload games needed');
-  else if(!useComparable&&row.workload?.usageShift)leg.flags.push('Limited comparable-role history');
-  if(row.workload?.sleeper!=null)leg.reasons.push('RotoWire via Sleeper '+format(row.workload.sleeper));
+  if(row.workload?.usageShift||materialShift)say('lineup','Workload shift with '+row.workload.absences.join(', ')+' out');
+  if(useComparable&&comparable.length)say('form','Form from '+comparable.length+' games without '+row.workload.absences.join(', '));
+  if(limitedRole)warn('form',season.n+' of '+minRoleGames+' comparable workload games needed');
+  else if(!useComparable&&row.workload?.usageShift)warn('form','Limited comparable-role history');
+  if(row.workload?.sleeper!=null)say('projection','RotoWire via Sleeper '+format(row.workload.sleeper),
+    td||row.workload.sleeper===leg.line?0:Math.sign(direction*(row.workload.sleeper-leg.line)));
   if(row.rest!=null){
-    if(row.rest<=5){impact-=.1;leg.flags.push('Short week ('+row.rest+' days)');}
-    else if(row.rest>=13){impact+=.1;leg.reasons.push('Off a bye');}
+    if(row.rest<=5){impact-=.1;warn('context','Short week ('+row.rest+' days)');}
+    else if(row.rest>=13){impact+=.1;say('context','Off a bye');}
   }
   if(row.status)impact-=.25;
 
@@ -252,6 +266,8 @@ export function assess(row,side,cfg,context){
   leg.recentAvg=qbSplit||priorStarts||useComparable||injuryForm?mean(form.last5):row.recentAvg;
   leg.projection=row.projection;leg.edge=edge;leg.chance=chance;
   leg.checks=checks;
+  leg.evidence=evidenceSummary({ev,leg,row,side,d,season,last8,venue,form,qbSplit,qb,priorStarts,injuryForm,useComparable,limitedRole,
+    chance,prob,gap,impact,td,direction});
   leg.context={role:row.role,defense:d?{rank:d.rank,value:d.value,league:d.league,label:d.label}:null,spread:row.spread,script:row.script,total:row.total,
     teamTotal:row.teamTotal,model:row.model,weather:w||null,proe:row.proe,pace:row.pace,snaps,share:row.share,recentShare:row.recentShare,
     rzShare:row.rzShare,ryoe:row.ryoe,cbRoom:row.cbRoom,cbOut:row.cbOut,qbOut:row.qbOut,olOut:row.olOut,rest:row.rest,
@@ -268,6 +284,40 @@ export function assess(row,side,cfg,context){
     if(!leg.cut)leg.score=cfg.weights.form*formScore+cfg.weights.matchup*matchup+cfg.weights.line*value+cfg.weights.context*impact;
   }
   return leg;
+}
+
+const sourceLabel=(f,qb)=>({'same-quarterback':'with '+(qb?.name||'the expected QB'),'qb-starts':'in prior starts',
+  'comparable-role':'in comparable-role games','teammate-out':'with the same teammates out','limited-role':'in comparable-role games'})[f]||'in the last 8';
+const tone=x=>x>0?1:x<0?-1:0;
+// One line per category for the page: what the evidence says and whether it backs the leg (1), works against it (-1) or is neutral.
+function evidenceSummary({ev,leg,row,side,d,season,last8,venue,qbSplit,qb,priorStarts,injuryForm,useComparable,limitedRole,chance,prob,gap,impact,td,direction}){
+  const source=qbSplit?'same-quarterback':priorStarts?'qb-starts':limitedRole?'limited-role':useComparable?'comparable-role':injuryForm?'teammate-out':'full-season';
+  const sample=qbSplit||priorStarts||useComparable||injuryForm;
+  const formHead=last8.n?`${last8.hits}/${last8.n} ${sourceLabel(source,qb)}`+(sample?'':` · season ${season.hits}/${season.n}`)+
+    (venue.n>=3?` · ${row.home?'home':'away'} ${venue.hits}/${venue.n}`:''):'No games at this line yet';
+  const fav=d?.rank&&favorable(d.rank,side==='Over');
+  const unfav=d?.rank&&favorable(d.rank,side!=='Over');
+  const similar=ev.matchup.find(x=>/vs similar defenses/.test(x.text));
+  const matchupHead=d?.rank?`${row.opp} ranks ${rankText(d.rank)} vs ${d.role} · ${d.label}`:'Not enough games to rank '+row.opp+' vs this role';
+  const absences=row.absences||[];
+  const lineupTone=tone(ev.lineup.reduce((a,x)=>a+x.tone,0));
+  const lineupHead=absences.length?absences.map(a=>a.name+' out'+(a.delta==null?'':' ('+signed(a.delta)+' without)')).join(' · '):
+    row.qbOut?'Starting QB '+row.qbOut+' out':row.status?leg.name+' '+row.status:'No key teammates ruled out';
+  const projHead=td?(chance!=null&&prob!=null?`Estimated ${percent(chance)} vs ${percent(prob)} implied by the price`:'No projection for touchdown props'):
+    row.projection==null?'Projection unavailable':`Projects ${format(row.projection)} vs line ${leg.line} (${signed(row.projection-leg.line)})`;
+  // Why the script matters for this stat: leading teams run more late, trailing teams throw more.
+  const scriptEffect=row.script==null||Math.abs(row.script)<3||td?'':rushingGame.has(leg.stat)?(row.script>0?' (leads mean more runs)':' (trailing means fewer runs)'):
+    passingGame.has(leg.stat)?(row.script>0?' (leads mean fewer throws)':' (trailing means more throws)'):'';
+  const ctx=[row.script==null?null:(row.script>0?leg.team+' favored by '+format(row.script):row.script<0?leg.team+' underdog by '+format(-row.script):'Even game')+scriptEffect,
+    row.teamTotal==null?null:'team total '+format(row.teamTotal),
+    row.weather?.roof==='dome'?'dome':row.weather?.wind!=null?row.weather.wind+' mph wind':null].filter(Boolean).join(' · ');
+  return [
+    {key:'form',label:'Hit rate at this line',head:formHead,tone:last8.rate==null?0:last8.rate>=.6?1:last8.rate<.5?-1:0,items:ev.form},
+    {key:'matchup',label:'Matchup vs '+row.opp,head:matchupHead+(similar?' · '+similar.text:''),tone:fav?1:unfav?-1:0,items:ev.matchup},
+    {key:'lineup',label:'Injuries and who’s out',head:lineupHead,tone:lineupTone,items:ev.lineup},
+    {key:'projection',label:'Projection and price',head:projHead,tone:td?tone((chance??0)-(prob??0)):gap==null?0:tone(gap),items:ev.projection},
+    {key:'context',label:'Game script and weather',head:ctx||'No game-line context',tone:Math.abs(impact)<.1?0:tone(impact),items:ev.context}
+  ];
 }
 
 export function evaluate(rows,cfg,{now=Date.now(),taken=new Set()}={}){
