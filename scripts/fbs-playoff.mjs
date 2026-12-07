@@ -16,7 +16,7 @@ function propagate(a,h,predict){
   return advanced;
 }
 
-export function projectPlayoff(bracket,events,predict){
+export function projectPlayoff(bracket,events,predict,pathTeam=null){
   const seeds=new Map(bracket.teams.map(t=>[t.seed,t.id]));
   const seedById=new Map(bracket.teams.map(t=>[t.id,t.seed]));
   const slate=new Map(events.map(g=>[g.id,g]));
@@ -36,11 +36,12 @@ export function projectPlayoff(bracket,events,predict){
       const projected=match?actual:[a.pick,h.pick];
       const evidence=!final&&projected.every(Boolean)?forecast(...projected):null;
       const winner=final?actual[Number(scores[1]>scores[0])]:null;
-      const pick=winner??(evidence?projected[evidence.pHome===.5?
+      const scenario=Boolean(!winner&&evidence&&rounds.length<2&&projected.includes(pathTeam));
+      const pick=winner??(scenario?pathTeam:evidence?projected[evidence.pHome===.5?
         Number(seedById.get(projected[1])<seedById.get(projected[0])):Number(evidence.pHome>.5)]:null);
       const state=winner?known(winner):{possible,probabilities:propagate(a,h,forecast),pick};
       slots.set(spec.key,{...state,all});
-      return {key:spec.key,bowl:spec.bowl,start:event?.start??null,teams:projected,pick,evidence,
+      return {key:spec.key,bowl:spec.bowl,start:event?.start??null,teams:projected,pick,evidence,scenario,
         result:final?scores:null,confirmed:match||spec.sources.every(Number.isInteger),live:match&&event.status==='live',neutral,
         sources:spec.sources.map(src=>typeof src==='number'?null:src)};
     });
@@ -55,10 +56,33 @@ export function projectPlayoff(bracket,events,predict){
   return {rounds,teams,champion:rounds.at(-1)?.games[0]?.pick??null};
 }
 
+export function projectPlayoffViews(bracket,events,predict){
+  const board=projectPlayoff(bracket,events,predict);
+  const byes=board.teams.filter(t=>t.seed<=4),first=board.teams.filter(t=>t.seed>4);
+  // Each quarterfinal has one bye slot and one first-round slot in this bracket.
+  // Convolve their four independent paths to count first-round semifinalists.
+  const counts=byes.length===4&&byes.every(t=>Number.isFinite(t.advance[1]))?byes.reduce((mass,t)=>{
+    const bye=Math.min(1,Math.max(0,t.advance[1]));
+    return Array.from({length:mass.length+1},(_,i)=>(mass[i]??0)*bye+(mass[i-1]??0)*(1-bye));
+  },[1]):null;
+  const title=first.every(t=>Number.isFinite(t.advance.at(-1)))?first.reduce((p,t)=>p+t.advance.at(-1),0):null;
+  const ranked=first.filter(t=>Number.isFinite(t.advance[1])).sort((a,b)=>b.advance[1]-a.advance[1]||a.seed-b.seed);
+  const contender=ranked.length===first.length&&ranked[0]?.advance[1]>0?ranked[0]:null;
+  const allByePicks=board.rounds[1].games.every(g=>byes.some(t=>t.id===g.pick));
+  let firstRoundRun=null;
+  if(contender&&allByePicks){
+    const path=projectPlayoff(bracket,events,predict,contender.id);
+    if(path.rounds[1].games.some(g=>g.scenario&&g.pick===contender.id)){
+      firstRoundRun={team:contender.id,rounds:path.rounds,champion:path.champion};
+    }
+  }
+  return {...board,firstRoundRun,outlook:{counts,title,contender:contender?.id??null}};
+}
+
 export function makeFbsPlayoff(season,finals,form,events,updated){
   const bracket=cfpBrackets[season];
   if(!bracket)return null;
   const model=fbsPlayoffModel(finals,form,season,Date.parse(updated));
-  return {...projectPlayoff(bracket,events,model.predict),source:bracket.source,schedule:bracket.schedule,
+  return {...projectPlayoffViews(bracket,events,model.predict),source:bracket.source,schedule:bracket.schedule,
     season,updated,version:model.version,validation:model.validation};
 }

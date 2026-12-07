@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cfpBrackets} from '../scripts/cfp-brackets.mjs';
-import {makeFbsPlayoff,projectPlayoff} from '../scripts/fbs-playoff.mjs';
+import {makeFbsPlayoff,projectPlayoff,projectPlayoffViews} from '../scripts/fbs-playoff.mjs';
 import {fbsPlayoffModel} from '../scripts/fbs-playoff-model.mjs';
 import {footballForm} from '../scripts/college-feeds.mjs';
 import {collegePage} from '../site/college.mjs';
@@ -56,6 +56,34 @@ test('the model re-evaluates alternate opponents and passes through a verified u
   }
 });
 
+test('the outlook counts first-round semifinalists across all branches and sums their title chances',()=>{
+  const board=projectPlayoffViews(bracket,[],balanced);
+  assert.deepEqual(board.outlook.counts,[1,4,6,4,1].map(n=>n/16));
+  assert.equal(board.outlook.title,.5);
+  assert.equal(board.outlook.contender,'251');
+});
+
+test('the first-round run follows the strongest non-bye path without changing win probabilities',()=>{
+  const predict=g=>({...balanced(),pHome:g.id==='401874299'?.53:g.neutral?.6:.72});
+  const board=projectPlayoffViews(bracket,[],predict), alternative=board.firstRoundRun;
+  assert.equal(board.outlook.contender,'2390');
+  assert.equal(alternative.team,'2390');
+  assert.deepEqual(game(board,'q2').teams,game(alternative,'q2').teams);
+  assert.equal(game(board,'q2').pick,'254');
+  assert.equal(game(alternative,'q2').pick,'2390');
+  assert.equal(game(alternative,'q2').evidence.pHome,game(board,'q2').evidence.pHome);
+  assert.ok(game(alternative,'q2').scenario);
+  assert.deepEqual(game(alternative,'s2').teams,['87','2390']);
+  const actual=projectPlayoffViews(bracket,[item('401874298','2641','2390',17,31),
+    item('401874299','2390','254',36,30)],predict);
+  assert.equal(actual.firstRoundRun,null);
+  assert.equal(actual.outlook.counts[0],0);
+  assert.equal(game(actual,'q2').pick,'2390');
+  const missing=projectPlayoffViews(bracket,[],g=>g.away.id==='84'?null:predict(g));
+  assert.equal(missing.outlook.counts,null);
+  assert.equal(missing.firstRoundRun,null);
+});
+
 test('a neutral bowl can reverse feed slots and missing model inputs do not look like zero odds',()=>{
   const bowl=item('401874342','61','84',14,17);
   const board=projectPlayoff(bracket,[item('401874295','84','252',10,7),bowl],balanced);
@@ -92,7 +120,7 @@ test('the FBS route renders every round, the game picker and the chances table',
   try{
     const route=routes.find(r=>r.id==='fbs-playoff');
     assert.equal(route.path,'fbs/playoff.html');
-    const board={...projectPlayoff(bracket,[],balanced),updated:'2026-12-07T17:00:00Z',
+    const board={...projectPlayoffViews(bracket,[],balanced),updated:'2026-12-07T17:00:00Z',
       season:2026,source:bracket.source,schedule:bracket.schedule};
     Object.assign(S,{route,data:{playoff:board},f:{cfpGame:'final'}});
     const html=collegePage();
@@ -100,6 +128,9 @@ test('the FBS route renders every round, the game picker and the chances table',
     assert.match(html,/data-field="cfpGame"/);
     assert.match(html,/Highest title probability/);
     assert.match(html,/Advancement probabilities/);
+    assert.match(html,/First-round upset outlook/);
     assert.match(html,/Passing EPA allowed/);
+    S.f.cfpView='firstRound';
+    assert.match(collegePage(),/Scenario result · Texas/);
   }finally{Object.assign(S,prior);}
 });

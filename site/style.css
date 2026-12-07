@@ -226,6 +226,8 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .cfp-feeds{margin:4px 0 0}
 .cfp-method{margin-top:12px;border-top:1px solid var(--edge);padding-top:8px}
 .cfp-method summary{font-weight:700;color:var(--accent-text)}
+.cfp-history{padding-inline-start:20px;margin:8px 0;color:var(--sub)}
+.cfp-history li+li{margin-top:5px}
 @media(max-width:1050px){
   .cfp-bracket{grid-template-columns:repeat(2,minmax(0,1fr))}
   .cfp-round-games{justify-content:start}
