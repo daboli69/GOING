@@ -1,6 +1,6 @@
 import {action,box,btn,current as S,dialog,esc,et,keep,local,toast} from './ui.mjs';
 import {href} from './config.mjs';
-import {amendSettings,canPlace,confirmWagerPrice,easternInput,easternTime,goalBalance,newLadder,outcomes,
+import {amendSettings,canPlace,confirmWagerPrice,easternInput,easternTime,fairCeiling,goalBalance,newLadder,outcomes,
   payout,pendingOf,recordWager,resolveWager,settleWager,validateSettings,wagerDay,weekendPreset} from './going-ladders-core.mjs';
 import {collectGoingOffers,gradeGoingWager,loadGoingOffers,markets,sports,standardBooks} from './going-ladders-data.mjs';
 import {eligibleOffers,planLadder,prefersWait} from './going-ladders-plan.mjs';
@@ -48,7 +48,9 @@ function settingsForm(settings,books,editing){
       ${field('Start (Eastern)',textInput('from','datetime-local',easternInput(s.from),'required'))}
       ${field('Deadline (Eastern)',textInput('until','datetime-local',easternInput(s.until),'required'))}
       ${field('Wager pacing',select('frequency',{daily:'One wager per Eastern day',sequential:'Multiple, after each settles'},s.frequency))}
+      ${field('Offers the plan may use',select('offers',{evidence:'Evidence-backed only',market:'Also market-priced offers (no GOING edge)'},s.offers??'evidence'))}
     </div>
+    <p class="subtle">Evidence-backed offers are rare, often one or two a day. Market-priced offers use the sportsbook’s own odds as the win chance, which matched results on GOING’s graded bets, so the plan can still pace stakes toward your goal. They carry no edge.</p>
     <h3>Stakes and cash protection</h3>
     <div class="going-ladder-fields">
       ${field('Stake rule',select('stakeMode',{full:'Full rollover',fixed:'Fixed dollar stake',percent:'Percentage of available cash'},s.stakeMode))}
@@ -74,7 +76,8 @@ function settingsFrom(form,base){
     stakeMode:take('stakeMode'),stakeValue:take('stakeMode')==='fixed'?asDollars(take('stakeValue')):Number(take('stakeValue')),
     upfront:editing?base.upfront:asDollars(take('upfront')),protectMode:take('protectMode'),
     protectValue:take('protectMode')==='profit-fixed'?asDollars(take('protectValue')):Number(take('protectValue')),
-    countProtected:take('countProtected')==='yes',books:f.getAll('books'),sports:f.getAll('sports'),markets:f.getAll('markets')};
+    countProtected:take('countProtected')==='yes',books:f.getAll('books'),sports:f.getAll('sports'),markets:f.getAll('markets'),
+    offers:take('offers')==='market'?'market':'evidence'};
 }
 
 function metrics(entries){
@@ -91,6 +94,7 @@ function playCard(choice,label,placeable){
     ${metrics([['Stake',money(stake)],['Gross return if won',money(win.returned)],['Set aside on win',money(win.saved)],
       ['Cash remaining on loss',money(loss.available+loss.protected)],['Estimated win chance',chance(o.probability)],
       ['Modeled ladder completion',chance(choice.chance)]])}
+    ${o.marketOnly?'<p class="subtle">Market price only. GOING has no evidence of an edge on this offer; the win chance is the price’s own.</p>':''}
     <p class="subtle">${esc(o.source)} · Quote ${esc(stamp(o.checked))} · Expected settlement by ${esc(stamp(o.settle))}
       ${o.rawProbability>o.probability?` · Raw forecast ${chance(o.rawProbability)} · Market benchmark ${chance(o.benchmark)}`:''}</p>
     ${o.quality?`<p class="subtle">${esc(o.quality.label)} · ${o.quality.wins}/${o.quality.n} historical wins${o.quality.slates?` across ${o.quality.slates} slates`:''}</p>`:''}
@@ -134,9 +138,12 @@ function planPanel(run,plan,coverage,now){
   const canReview=['path','noPath'].includes(plan.status);
   const displayed=[...new Set(choices.map(c=>c.offer.key))].slice(0,limit);
   const ranked=new Map([...choices].reverse().map(c=>[c.offer.key,c]));
-  return box('Ladder plan',`<p class="subtle">NBA first, then NFL. Other sports require strong agreement from the model, two books, and recorded results.</p>
+  const ceiling=fairCeiling(run.bank,run.settings.goal);
+  const reality=plan.status!=='reached'&&ceiling<1?`<p class="subtle">Goal check · Even at fair odds with no sportsbook margin, no betting plan turns ${money(run.bank.available+run.bank.protected)} into ${money(run.settings.goal)} more than ${chance(ceiling)} of the time. Each bet’s margin lowers that further.</p>`:'';
+  return box('Ladder plan',`<p class="subtle">NBA first, then NFL. Other sports require strong agreement from the model, two books, and recorded results.${run.settings.offers==='market'?' Market-priced offers are included at their own odds.':''}</p>
+    ${reality}
     ${S.f.laddersChange?`<p class="subtle">${esc(S.f.laddersChange)}</p>`:''}
-    ${canReview&&!menu.length?`<p class="subtle">No offers met the evidence and timing requirements for your settings.</p>`:''}
+    ${canReview&&!menu.length?`<p class="subtle">No offers met the evidence and timing requirements for your settings.${run.settings.offers==='market'?'':' Edit settings to include market-priced offers.'}</p>`:''}
     ${statusText[plan.status]?`<p class="going-ladder-status">${statusText[plan.status]}</p>`:''}
     ${before?`<p class="subtle">Scheduled to start ${esc(stamp(run.settings.from))}. Offers can change before then.</p>`:''}
     ${next}
@@ -145,12 +152,12 @@ function planPanel(run,plan,coverage,now){
     ${canReview?`<details data-ladders-pool><summary>Review qualified offers · ${menu.length}</summary>
       <p class="subtle">Showing one row per exact offer ready in this decision window. Later settlement windows enter the wait comparison.</p>
       <div class="going-ladder-history">${displayed.map(key=>ranked.get(key)).map(c=>
-        `<article><strong>${esc(c.offer.label)}</strong><span>${esc(titleCase(c.offer.sport)+' · '+c.offer.book+' '+price(c.offer.price))} · ${chance(c.offer.probability)} win · ${chance(c.chance)} completion</span>
+        `<article><strong>${esc(c.offer.label)}</strong><span>${esc(titleCase(c.offer.sport)+' · '+c.offer.book+' '+price(c.offer.price))} · ${chance(c.offer.probability)} win · ${chance(c.chance)} completion${c.offer.marketOnly?' · market price only':''}</span>
         ${placeable?btn('Record','laddersRecord',JSON.stringify([c.offer.key,c.stake])):''}</article>`).join('')}</div>
       ${new Set(choices.map(c=>c.offer.key)).size>limit?btn('Show more offers','laddersMore',''):''}</details>`:''}
     <details><summary>How the estimate works</summary>
       <p>NBA and NFL player props need to pass the matchup and availability screen and have later-slate results for the same book, market, side, and line type. Moneylines need current model and market agreement plus a comparable recorded winner cohort. Other sports require at least 82% agreement from the model and two books, with at least 50 historical games across 12 slates and a conservative historical win-rate check.</p>
-      <p>The win estimate uses the lowest of the raw model, the market benchmark, and the observed comparable rate. The plan considers up to ${plan.steps??3} sequential wagers in the posted menu. Later quote availability, game duration, and independence across sequential outcomes are modeling assumptions.</p>
+      <p>NBA prop estimates start from the price, less a small margin, because on GOING’s graded legs prices matched results better than season hit rates. The win estimate uses the lowest of that estimate, the market benchmark, and the observed comparable rate. Market-priced offers, when you include them, use the benchmark alone. The plan considers up to ${plan.steps??3} sequential wagers in the posted menu. Later quote availability, game duration, and independence across sequential outcomes are modeling assumptions.</p>
       <p>Prices expire after 45 minutes. NBA and NHL settlement windows use three hours, NFL and MLB four, and UFC uses six hours from the card start. Whole-number spreads and totals are excluded from recommendations when the feed cannot estimate push probability. Recorded pushes and voids return the stake. Auto-grading uses the first verified final time when an official end time is unavailable.</p>
       <p>${coverage.props?'GOING’s published prop snapshot is available.':'GOING’s published prop snapshot is unavailable.'}
         ${coverage.stale} stale rows and ${coverage.unpriced} rows without paired prices excluded. ${coverage.integerGameLines} whole-number game lines excluded.

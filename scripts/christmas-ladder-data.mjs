@@ -9,7 +9,7 @@ import {ladderStart,ladderEnd} from '../site/christmas-ladder-core.mjs';
 import {parlayData} from '../site/nba.mjs';
 import {nflSuggestedData} from '../site/nfl.mjs';
 import {nhlLadderProps} from '../site/nhl.mjs';
-import {builderLegs,defaults as nbaDefaults,evaluate as evaluateNba,nbaLegChance} from '../site/nba-parlay-engine.mjs';
+import {builderLegs,defaults as nbaDefaults,evaluate as evaluateNba,nbaLegEstimate} from '../site/nba-parlay-engine.mjs';
 import {defaults as nflDefaults,evaluate as evaluateNfl,markets as nflMarkets,nflBuilderLegs} from '../site/nfl-parlay-engine.mjs';
 
 async function nbaProps(read,day,year,evidence,now,pool,christmas,qualityPool,qualityEvidence){
@@ -38,10 +38,10 @@ async function nbaProps(read,day,year,evidence,now,pool,christmas,qualityPool,qu
     minPrice:-500,maxPrice:-150,now
   }).eligible.map(leg=>({...leg,alternate:true,builder:true}));
   const candidates=[...suggestions,...mainLegs,...allBuilders,...builder,...other];
-  if(christmas)pool.push(...ladderSuggestionProps(candidates,'nba',nbaLegChance));
-  qualityPool.push(...ladderSuggestionProps(candidates,'nba',nbaLegChance,new Map(),qualityEvidence));
+  if(christmas)pool.push(...ladderSuggestionProps(candidates,'nba',nbaLegEstimate));
+  qualityPool.push(...ladderSuggestionProps(candidates,'nba',nbaLegEstimate,new Map(),qualityEvidence));
   if(!christmas)return [];
-  return [...screenedLadderProps([...mainLegs,...builder],'nba',evidence,now,nbaLegChance),
+  return [...screenedLadderProps([...mainLegs,...builder],'nba',evidence,now,nbaLegEstimate),
     ...screenedLadderProps(other,'nba',evidence,now)];
 }
 

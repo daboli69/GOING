@@ -224,7 +224,7 @@ export function collectGoingOffers(data,now=Date.now()){
     const quality=goingOfferEvidence(row,winnerBins,winnerBooks.get(winnerSide(row))?.size??0);
     if(quality)coverage.qualified[o.sport]=(coverage.qualified[o.sport]??0)+1;
     else coverage.evidenceExcluded++;
-    return {...row,quality,recommendable:!!quality,probability:Math.min(o.probability,market,quality?.rate??1)};
+    return {...row,quality,recommendable:!!quality,probability:Math.min(o.probability,market,quality?.rate??1),marketProbability:market};
   });
   return {offers,coverage};
 }
