@@ -1,0 +1,35 @@
+// Builds the Fanatics Jackpot track record from the graded leg trackers. The trackers are too large to
+// load in the browser, so this writes a small summary next to them.
+import {readFile,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {readNbaTracker} from './nba-tracker-storage.mjs';
+import {nbaJackpotRecord,nflJackpotRecord} from '../site/jackpot-record.mjs';
+import {nbaLegChance} from '../site/nba-parlay-engine.mjs';
+import {implied} from '../site/math.mjs';
+
+const dir=process.env.TRACKER_DIR||fileURLToPath(new URL('../site/data/tracker/',import.meta.url));
+const read=name=>readFile(join(dir,name),'utf8').then(JSON.parse).catch(()=>null);
+// The jackpot's previous estimate: the season hit rate pulled toward 50%, or toward the price for plus-money milestones.
+const previousNba=leg=>{
+  const plus=leg.milestone!=null&&Number(leg.price)>0;
+  return Math.min(.999,Math.max(.001,nbaLegChance(leg,plus?implied(leg.price):.5)));
+};
+
+const output={updated:new Date().toISOString()};
+try{
+  const {store}=await readNbaTracker(dir);
+  output.nba=nbaJackpotRecord([...store.values()],{modelChance:previousNba});
+}catch(error){console.warn('NBA jackpot record skipped:',error.message);}
+try{
+  const index=await read('nfl-parlay-legs-index.json'), boardIndex=await read('td-board-index.json');
+  const legs=(await Promise.all((index?.months||[]).map(m=>read(`nfl-parlay-legs-${m}.json`)))).flat().filter(Boolean);
+  const boards=(await Promise.all((boardIndex?.months||[]).map(m=>read(`td-board-${m}.json`)))).flat().filter(Boolean);
+  output.nfl=nflJackpotRecord(legs,boards);
+}catch(error){console.warn('NFL jackpot record skipped:',error.message);}
+await writeFile(join(dir,'jackpot-record.json'),JSON.stringify(output));
+for(const sport of ['nba','nfl'])if(output[sport]){
+  const {record,previous,calibration}=output[sport];
+  console.log(`${sport.toUpperCase()} jackpot: ${record.won}/${record.slates} replayed tickets hit (${previous.won}/${previous.slates} with the previous estimate); `+
+    `${calibration.n} graded legs, market log loss ${calibration.market.logLoss.toFixed(4)} vs model ${calibration.model.logLoss.toFixed(4)}.`);
+}

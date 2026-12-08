@@ -3,6 +3,7 @@ import {nflOut} from './nfl-workload.mjs';
 import {impliedChance,offenseTd} from './nfl-td.mjs';
 import {final} from './ui.mjs';
 import {thursdayOdds} from './nfl-td-jackpot-estimates.mjs';
+import {marketChance,marketMargin} from './market-chance.mjs';
 
 const jackpotQuoteAge=120*60_000;
 export const jackpotSlates={Sunday:{weekday:0,minimumOdds:2000},Thursday:{weekday:4,minimumOdds:1000}};
@@ -100,15 +101,23 @@ export function jackpotCandidates(rows,quotes,entered,now,day='Sunday'){
   }).sort((a,b)=>b.anytime-a.anytime||a.p.name.localeCompare(b.p.name));
 }
 
+// The Kalshi price, less a small margin, predicted graded Anytime TDs better than the TD model, so it sets
+// the hit chance when a Kalshi quote exists. The model fills in players without one.
+export function tdChance(row){
+  const price=jackpotPrice(row.reference?.over);
+  const market=price==null?null:marketChance(price,marketMargin.nfl);
+  return market==null?{chance:row.anytime,basis:'model'}:{chance:market,basis:'market'};
+}
 export function jackpotLegs(rows,source,{blocked=new Set(),minimum=0,questionable=false,exactAsk=false}={}){
   return rows.flatMap(row=>{
     const price=jackpotPrice(row[source]?.over);
     const available=!row.status||questionable&&/^questionable$/i.test(row.status);
-    if(price==null||!available||blocked.has(String(row.id))||row.anytime<minimum)return [];
+    const {chance,basis}=tdChance(row);
+    if(price==null||!available||blocked.has(String(row.id))||chance<minimum)return [];
     const ask=row[source]?.yes;
     const implied=exactAsk&&typeof ask==='number'&&ask>0&&ask<1?ask:impliedChance(price);
-    return [{row,price,decimal:1/implied}];
-  }).sort((a,b)=>b.row.anytime-a.row.anytime);
+    return [{row,price,decimal:1/implied,chance,basis}];
+  }).sort((a,b)=>b.chance-a.chance);
 }
 export const jackpotLegKey=leg=>jackpotKey(leg.row);
 export const jackpotTicketKey=legs=>legs.map(jackpotLegKey).sort().join('~');
@@ -127,7 +136,7 @@ export function makeJackpotTicket(legs,minimumOdds=jackpotSlates.Sunday.minimumO
   if(aGame===bGame||aGame===cGame||bGame===cGame)return null;
   const decimal=legs.reduce((value,leg)=>value*leg.decimal,1);
   if(!meetsMinimum(decimal,minimumOdds))return null;
-  return {legs,decimal,chance:legs.reduce((value,leg)=>value*leg.row.anytime,1)};
+  return {legs,decimal,chance:legs.reduce((value,leg)=>value*leg.chance,1)};
 }
 
 export const compareJackpotTickets=(a,b)=>b.chance-a.chance||b.decimal-a.decimal;
@@ -140,11 +149,11 @@ export function findJackpotTickets(eligible,{limit=4,skip=new Set(),minimumOdds=
     for(let j=i+1;j<eligible.length-1;j++){
       const b=eligible[j], sameGame=a.row.game.id===b.row.game.id;
       if((!coScoring&&sameGame)||String(a.row.id)===String(b.row.id))continue;
-      const pairChance=a.row.anytime*b.row.anytime;
+      const pairChance=a.chance*b.chance;
       for(let k=j+1;k<eligible.length;k++){
         const c=eligible[k];
         // A change in game shape can change the dependence adjustment, so search all Thursday combinations.
-        if(!coScoring&&tickets.length===limit&&pairChance*c.row.anytime<tickets.at(-1).chance)break;
+        if(!coScoring&&tickets.length===limit&&pairChance*c.chance<tickets.at(-1).chance)break;
         const ticket=makeJackpotTicket([a,b,c],minimumOdds,coScoring);
         if(!ticket||skip.size&&skip.has(jackpotTicketKey(ticket.legs)))continue;
         tickets.push(ticket);

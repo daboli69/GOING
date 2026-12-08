@@ -295,6 +295,9 @@ jobs:
       - name: Capture and grade NFL parlay legs
         run: node scripts/track-nfl-parlays.mjs || echo "::warning::NFL parlay tracker failed; the previous record is still published."
 
+      - name: Build Fanatics Jackpot record
+        run: node --max-old-space-size=6144 scripts/jackpot-record.mjs || echo "::warning::Jackpot record failed; the previous record is still published."
+
       - name: Save pick record
         run: |
           set -e

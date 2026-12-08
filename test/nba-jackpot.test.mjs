@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {marketChance,marketMargin} from '../site/market-chance.mjs';
 import assert from 'node:assert/strict';
 import {findNbaJackpot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from '../site/nba-jackpot-page.mjs';
@@ -80,12 +81,14 @@ function propRow(i){
     quote:{provider:'Fanatics',line:8.5,over:-110,under:-110,capturedAt:date+'T14:45Z'}};
 }
 
-test('player candidates reuse Suggested Parlays and apply a small, supported minutes adjustment',()=>{
+test('player candidates reuse Suggested Parlays and keep the minutes adjustment in the model estimate only',()=>{
   const row=propRow(1);
   const history=results.map((points,i)=>['prior'+i,'2026-11-'+String(i+1).padStart(2,'0'),'ATL','BOS','home',i<5?20:30,points]);
   const [adjusted]=jackpotProps([row],[],{1:history},now);
   const [base]=jackpotProps([row],[],{},now);
-  assert.ok(adjusted.chance>base.chance&&adjusted.chance-base.chance<=.025);
+  assert.ok(adjusted.modelChance>base.modelChance&&adjusted.modelChance-base.modelChance<=.025);
+  assert.equal(adjusted.chance,base.chance);
+  assert.ok(Math.abs(base.chance-marketChance(row.quote.over,marketMargin.nba))<1e-12);
   assert.match(adjusted.reasons.join(' '),/Recent minutes 30\.0 vs 20\.0/);
   assert.ok(adjusted.reasons.some(reason=>reason.includes('5/5 at similar minutes')));
   assert.deepEqual(jackpotProps([{...row,out:true}],[],{1:history},now),[]);
@@ -161,7 +164,8 @@ test('quoted plus-money alternates can form a three-leg ticket above their main 
   assert.equal(ticket.legs.length,3);
   assert.ok(ticket.decimal>=21);
   assert.ok(ticket.legs.every(leg=>leg.price==='+180'&&leg.line===12.5&&leg.milestone===13));
-  assert.ok(ticket.legs.every(leg=>Math.abs(leg.chance-(4+10/2.8)/20)<1e-10));
+  assert.ok(ticket.legs.every(leg=>Math.abs(leg.chance-marketChance('+180',marketMargin.nba))<1e-10&&leg.basis==='DraftKings'));
+  assert.ok(ticket.legs.every(leg=>Math.abs(leg.modelChance-(4+10/2.8)/20)<1e-10));
   const stale={...alternates[0],quote:{...alternates[0].quote,capturedAt:date+'T12:59Z'}};
   assert.deepEqual(jackpotProps([],[stale],{},now),[]);
 });

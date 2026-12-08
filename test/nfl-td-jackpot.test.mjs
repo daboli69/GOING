@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {marketChance,marketMargin} from '../site/market-chance.mjs';
 import assert from 'node:assert/strict';
 import {findJackpotTickets,jackpotCandidates,jackpotLegKey,jackpotLegs,jackpotPrice,makeJackpotTicket,jackpotReplacements,jackpotTicketKey,jackpotBeforeKickoff,jackpotSlates,tdDefenseProfile} from '../site/nfl-td-jackpot.mjs';
 
@@ -9,6 +10,7 @@ import {current as S} from '../site/ui.mjs';
 
 const jackpotTickets=(rows,source)=>findJackpotTickets(jackpotLegs(rows,source));
 const now=Date.parse('2026-11-21T18:00Z');
+const priceFor=p=>p>=.5?String(-Math.round(100*p/(1-p))):'+'+Math.round(100*(1-p)/p);
 const sunday={id:'2026_11_BUF_MIA',date:'2026-11-22',time:'20:20',a:'BUF',h:'MIA'};
 const row=(id,game=sunday,anytime=.3)=>({id,p:{name:'Player '+id},team:game.a,game,anytime});
 const fixture=(id)=>({...sunday,id,a:'Away '+id,h:'Home '+id});
@@ -91,14 +93,14 @@ test('the jackpot page switches days without mixing drafts and labels Thursday a
 
 test('Thursday ranks every supported format by estimated hit chance at the +1000 reference floor',()=>{
   const candidates=Array.from({length:9},(_,i)=>({...row(String(i),thanksgiving[Math.floor(i/3)],.72-i*.06),
-    reference:{over:'+190',yes:.35}}));
+    reference:{over:priceFor(.72-i*.06),yes:.35}}));
   const coScoring={games:20,factors:{'2 team':1.10,'3 team':1.15}};
   const pool=jackpotLegs(candidates,'reference',{exactAsk:true});
   const picks=findJackpotTickets(pool,{minimumOdds:1000,coScoring,limit:100});
   assert.deepEqual(new Set(picks.map(t=>t.format)),new Set(['SGP','SGPx','One per game']));
   assert.ok(picks.every((t,i)=>t.decimal>=11&&(!i||picks[i-1].chance>=t.chance)));
   assert.equal(picks[0].format,'SGP');
-  assert.ok(Math.abs(picks[0].chance-.72*.66*.60)<1e-12);
+  assert.ok(Math.abs(picks[0].chance-[.72,.66,.60].reduce((p,x)=>p*marketChance(priceFor(x),marketMargin.nfl),1))<1e-12);
   assert.ok(Math.abs(picks[0].decimal-1/(.35**3*1.15))<1e-12);
   assert.equal(makeJackpotTicket([pool[0],pool[0],pool[1]],1000,coScoring),null);
 
@@ -133,14 +135,14 @@ test('Thursday renders one automatic board without game, format or manual price 
     const game=thanksgiving[Math.floor(i/3)];
     return {...row('scorer'+i,game,.72-i*.06),counts:{},opp:game.h};
   });
-  const quotes=rows.map(p=>quote(p,{over:'+186',yes:.35,capturedAt:'2026-11-25T17:30Z'}));
+  const quotes=rows.map(p=>quote(p,{over:priceFor(p.anytime),yes:.35,capturedAt:'2026-11-25T17:30Z'}));
   try{
     Object.assign(S,{year:2026,week:12,route:{sport:'nfl'},f:{jackpotDay:'Thursday'},odds:quotes,data:{schedule:[]},
       tdLog:{live:Array.from({length:10},(_,i)=>priorBoard(i))}});
     const html=tdJackpotPage({rows});
     const tickets=markup=>markup.split('Top Thursday TD parlays')[1].split('Thursday scorers')[0];
     assert.match(tickets(html),/projected odds · SGP/);
-    assert.match(tickets(html),/model estimate for all three to score/);
+    assert.match(tickets(html),/estimated chance all three score/);
     assert.match(tickets(html),/Scorer0/i);
     assert.doesNotMatch(html,/data-field="jackpotPrice:|jackpotSlipPrice|jackpotFormat|jackpotGame/);
     S.odds=quotes.slice(1);

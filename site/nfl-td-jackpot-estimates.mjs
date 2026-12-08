@@ -87,5 +87,5 @@ export function thursdayOdds(legs,coScoring){
     // Discount estimated payout for positive dependence. Negative lift never lengthens a reference price.
     ask*=joint(group.map(leg=>1/leg.decimal),Math.max(1,lift));
   }
-  return {chance:product(legs.map(leg=>leg.row.anytime)),decimal:1/ask,format:groups.size===1?'SGP':groups.size===2?'SGPx':'One per game'};
+  return {chance:product(legs.map(leg=>leg.chance??leg.row.anytime)),decimal:1/ask,format:groups.size===1?'SGP':groups.size===2?'SGPx':'One per game'};
 }

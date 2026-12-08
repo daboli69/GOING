@@ -366,13 +366,16 @@ async function load(){
   }
   try{
     const d=S.day,year=s==='nfl'?S.year:seasonFor(s,d);
-    const [,data,dayGames,injuries,publishedOdds,lineups,models,fanatics]=await Promise.all([need(s),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)||id==='nfl-td-sweepstakes'}),
+    const [,data,dayGames,injuries,publishedOdds,lineups,models,fanatics,jackpotRecord]=await Promise.all([need(s),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)||id==='nfl-td-sweepstakes'}),
       s==='nfl'?null:slateFor(s,d).catch(()=>null),
       id==='court'&&d===dateKey()?nbaInjuryReport().then(x=>x??injuriesFor(s)):injuriesFor(s),oddsFor(s,d,id),
       s==='nhl'?get(dataURL('live/nhl-lineups-'+d+'.json'),{}):{},
       nflLiveViews.has(id)?nflParlayInputs(year,id):id==='basket'?basketInputs():id==='nba-roles'?nbaRoleInputs(d):null,
-      id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():null]);
+      id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():null,
+      // Graded Fanatics Jackpot record, built from the leg trackers at deploy time.
+      id==='nba-jackpot'||id==='nfl-td-jackpot'?readSnapshot('tracker/jackpot-record.json',20000):null]);
     if(token!==req)return;
+    S.jackpotRecord=jackpotRecord||S.jackpotRecord||null;
     const priceBoard=nbaDraftPricing(id)?await nbaDraftPrices(d,dayGames||[],publishedOdds,S.f.nbaPriceBoard):null;
     const propBoard=id==='nba-props'?await nbaPropPrices(d,dayGames||[],publishedOdds,S.f.nbaPropBoard):null;
     if(token!==req)return;

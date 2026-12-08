@@ -2,6 +2,7 @@ import {builderLegs,defaults,evaluate,nbaLegChance} from './nba-parlay-engine.mj
 import {currentStint,propValue,roleTrend} from './nba-role-data.mjs';
 import {clamp,legKey,record} from './parlay-core.mjs';
 import {implied} from './math.mjs';
+import {marketChance,marketMargin} from './market-chance.mjs';
 
 export const jackpotMinimum=21;
 export const jackpotMinLegs=3;
@@ -35,7 +36,29 @@ export function nbaJackpotQuotes(board,games,day,now=Date.now()){
 
 const selection=({date,player,game,stat,quote})=>legKey({date,player:player.id,game:game.id,stat,side:'Over',line:quote.line});
 
+// Kalshi and DraftKings prices for the same Over line. On graded legs these predicted results better than
+// season hit rates, and adding the hit-rate model to the price did not help on later dates.
+function referencePrices(...lists){
+  const prices=new Map();
+  for(const row of lists.flat()){
+    const over=price(Number(row?.quote?.over));
+    if(over==null||row.quote.provider===fanatics||!row.player?.id||!Number.isFinite(row.quote.line))continue;
+    const key=[row.player.id,row.stat,row.quote.line].join('|');
+    if(!prices.has(key))prices.set(key,[]);
+    prices.get(key).push({price:over,provider:row.quote.provider});
+  }
+  return prices;
+}
+export function legChance(leg,references){
+  const quotes=(references.get([leg.player,leg.stat,leg.line].join('|'))||[]).filter(q=>q.provider!==leg.provider||leg.provider!==fanatics);
+  const chances=quotes.map(q=>marketChance(q.price,marketMargin.nba)).filter(Number.isFinite);
+  if(chances.length)return {chance:chances.reduce((a,b)=>a+b,0)/chances.length,basis:[...new Set(quotes.map(q=>q.provider))].join(' and ')};
+  const own=marketChance(leg.price,marketMargin.nba);
+  return {chance:own,basis:leg.provider};
+}
+
 export function jackpotProps(rows,alternates,logs,now,referenceRows=[]){
+  const references=referencePrices(referenceRows,alternates);
   const priced=rows.filter(row=>row.quote.provider===fanatics&&!row.uncertain&&fanaticsQuoteRecent(row.quote.capturedAt,now));
   const fanaticsOvers=new Set(priced.filter(row=>price(row.quote.over)!=null).map(selection));
   const regular=evaluate(priced.filter(row=>row.quote.milestone==null&&row.quote.line%1===.5),screening,{now}).eligible;
@@ -58,7 +81,9 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[]){
     const minutesNote=Number.isFinite(minutes)?'Recent minutes '+minutes.toFixed(1)+
       (trend.comparable?' vs '+trend.prior.minutes.toFixed(1)+' earlier in this team stint':''):'Minutes sample unavailable';
     const impliedChance=implied(leg.price), prior=leg.milestone!=null&&Number(leg.price)>0?impliedChance:.5;
-    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(nbaLegChance(leg,prior)+change,.001,.999),
+    const {chance,basis}=legChance(leg,references);
+    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,
+      modelChance:clamp(nbaLegChance(leg,prior)+change,.001,.999),
       decimal:1/impliedChance,reasons:[...leg.reasons,minutesNote,
         ...(comparable?.n>=5?[comparable.hits+'/'+comparable.n+' at similar minutes']:[])]};
   });

@@ -3,7 +3,8 @@ import {american,pct,round,signed} from './math.mjs';
 import {impliedChance} from './nfl-td.mjs';
 import {nflTeams} from './config.mjs';
 import {compareJackpotTickets,findJackpotTickets,jackpotCandidates,jackpotSlates,jackpotKey,jackpotLegKey,jackpotLegs,jackpotPrice,jackpotReplacements,
-  jackpotTicketKey,makeJackpotTicket,tdDefenseMetrics,tdDefenseProfile} from './nfl-td-jackpot.mjs';
+  jackpotTicketKey,makeJackpotTicket,tdChance,tdDefenseMetrics,tdDefenseProfile} from './nfl-td-jackpot.mjs';
+import {jackpotRecordBox} from './jackpot-record-view.mjs';
 import {fitTdCoScoring} from './nfl-td-jackpot-estimates.mjs';
 
 const odds=value=>value>0?'+'+value:String(value);
@@ -106,9 +107,10 @@ function saveBlocks(blocks){
   S.f.jackpotBlocks=entries;
   try{keep(blockKey,entries);}catch{toast('Player blocks apply for this visit. Browser storage is unavailable.');}
 }
-function priceEdge(row,price){
-  return signed((row.anytime-impliedChance(price))*100,1)+' pts vs quoted break-even';
+function priceEdge(chance,price){
+  return signed((chance-impliedChance(price))*100,1)+' pts vs quoted break-even';
 }
+const basisText=basis=>basis==='market'?'from the Kalshi price':'from the TD model (no Kalshi price)';
 export function tdJackpotAction(act,value,data){
   if(!['tdJackpotBlock','tdJackpotUnblock','tdJackpotClear','tdJackpotRegenerate','tdJackpotSwap','tdJackpotChoose'].includes(act))return false;
   const {rows,blocks,prefs}=inputs(data);
@@ -168,7 +170,7 @@ export function tdJackpotAction(act,value,data){
   dialog('Swap '+previous.row.p.name,note+'<p class="subtle">'+swapNote+'</p>'+
     table(['Player','Price','Ticket odds','TD chance','Matchup',''],replacements.map(({leg,ticket:next})=>{
       const row=leg.row;
-      return [esc(row.p.name+' · '+row.team),odds(leg.price),american(1/next.decimal),pct(row.anytime,1),esc(reasons(row,profile).slice(0,4).join(' · ')),
+      return [esc(row.p.name+' · '+row.team),odds(leg.price),american(1/next.decimal),pct(leg.chance,1),esc(reasons(row,profile).slice(0,4).join(' · ')),
         nextAction('Use '+esc(row.p.name),'tdJackpotChoose',[source,key,oldLeg,jackpotLegKey(leg)])];
     }),{wrap:'box',empty:'No new replacement meets the current prices, player rules and '+minimumLabel+' minimum.'}),true);
   return true;
@@ -196,13 +198,14 @@ function tickets(rows,source,profile,prefs){
     'Fanatics sets the actual betslip price.':
     (fanatics?'Confirm the combined odds in the Fanatics betslip.':
       'Market comparison using Kalshi asks. Enter Fanatics prices to compare ticket odds.')+
-    ' The model estimate multiplies the three individual TD chances.';
+    ' The estimate multiplies the three TD chances. Each comes from the Kalshi price less a small margin, which predicted graded TDs better than the TD model; players without a Kalshi price use the model.';
   return box(label,controls+'<p class="subtle">'+esc(note)+'</p>'+grid(2,picks.map(ticket=>'<div class="card"><h3>'+
     american(1/ticket.decimal)+(thursday?' projected odds · '+esc(ticket.format):' estimated combined odds')+'</h3>'+
-    '<p class="subtle">'+pct(ticket.chance,1)+' model estimate for all three to score</p>'+
-    '<ul class="jackpot-legs">'+ticket.legs.map(({row,price})=>'<li><strong>'+esc(row.p.name)+'</strong> '+odds(price)+
+    '<p class="subtle">'+pct(ticket.chance,1)+' estimated chance all three score · fair odds '+american(ticket.chance)+
+      ' · pays '+(ticket.chance*ticket.decimal>=1?pct(ticket.chance*ticket.decimal-1,1)+' more':pct(1-ticket.chance*ticket.decimal,1)+' less')+' than fair</p>'+
+    '<ul class="jackpot-legs">'+ticket.legs.map(({row,price,chance,basis})=>'<li><strong>'+esc(row.p.name)+'</strong> '+odds(price)+
       (thursday?' Kalshi':'')+' · '+esc(row.team+' vs '+row.opp)+
-      '<br><small>'+esc([pct(row.anytime,1)+' TD chance',priceEdge(row,price),...reasons(row,profile)].join(' · '))+'</small>'+
+      '<br><small>'+esc([pct(chance,1)+' TD chance '+basisText(basis),'TD model '+pct(row.anytime,1),priceEdge(chance,price),...reasons(row,profile)].join(' · '))+'</small>'+
       tools(nextAction('Swap '+esc(row.p.name),'tdJackpotSwap',[source,cardKey(ticket),jackpotKey(row)])+
         btn('Block '+esc(row.p.name),'tdJackpotBlock',String(row.id),'outline'),'tight')+'</li>').join('')+'</ul></div>')));
 }
@@ -230,8 +233,10 @@ export function tdJackpotPage(data){
   const candidates=rows.length?box(day+' scorers · '+esc(dates.map(date=>dateLabel(date,true)).join(' / ')),
     tools(select('Opponent','jackpotOpp',[['','All defenses'],...opponents])+
       '<input type="search" data-field="search" aria-label="Find a scorer" placeholder="Find a scorer" value="'+esc(S.f.search||'')+'">')+
-    table(['Player','Opponent','TD chance','Matchup and usage','Kalshi',...(thursday?[]:['Fanatics price']),'Ticket pool'],visible.map(row=>{
-      const blocked=blocks.has(String(row.id)), cells=[person(row.p),team(row.opp),pct(row.anytime,1),
+    table(['Player','Opponent','TD chance','TD model','Matchup and usage','Kalshi',...(thursday?[]:['Fanatics price']),'Ticket pool'],visible.map(row=>{
+      const estimate=tdChance(row);
+      const blocked=blocks.has(String(row.id)), cells=[person(row.p),team(row.opp),
+        cell(pct(estimate.chance,1)+(estimate.basis==='market'?'':'<br><small class="muted">model</small>')),pct(row.anytime,1),
         esc(reasons(row,profile).join(' · ')),priceText(row.reference)];
       if(!thursday){
         const key=jackpotKey(row),raw=S.f['jackpotPrice:'+key]||'',invalid=raw&&jackpotPrice(raw)==null;
@@ -259,5 +264,5 @@ export function tdJackpotPage(data){
   const ticketPanels=thursday?tickets(rows,'thursday',profile,prefs):
     games.size>=3?tickets(rows,'fanatics',profile,prefs)+tickets(rows,'reference',profile,prefs):
       games.size?box('Ticket builder',empty('Building a ticket requires three pregame Sunday games. Browse the scorers below.')):'';
-  return header+options+ticketPanels+candidates+defenses;
+  return header+options+ticketPanels+candidates+defenses+jackpotRecordBox(S.jackpotRecord,{sport:'nfl'});
 }
