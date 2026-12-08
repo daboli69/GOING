@@ -17,8 +17,9 @@ export const nbaLegChance=(leg,priorChance=.5)=>clamp(adjustedLegChance(leg,5,pr
 // Graded legs (Nov 13 to Dec 6, 2026) hit about as often as their prices implied, and the hit-rate model ran
 // 10 to 20 points off at the extremes, so the estimate comes from the price less a small margin.
 export const nbaLegEstimate=leg=>marketChance(leg.price,marketMargin.nba)??nbaLegChance(leg);
-// Qualifying legs priced from -700 to -190 (66% to 87.5% implied) beat their prices in both halves of the
-// sample. Tickets fill from that window first, most likely to hit first, and reach outside it only when needed.
+// Qualifying legs priced from -700 to -190 (66% to 87.5% implied) have done best against their prices: about
+// break-even in the first half of the sample and +1.3% a bet in the second. That is not a proven edge. Tickets fill
+// from that window first, most likely to hit first, and reach outside it only when needed.
 export const nbaTicketWindow={min:.655,max:.875};
 export const inTicketWindow=leg=>{
   const p=implied(leg.price);
