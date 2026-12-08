@@ -42,3 +42,30 @@ test('King of the Court boosts favorable matchup components within both projecti
   const field=courtField(players,slate,courtDefense(players),{scoringType:()=>evidence});
   assert.ok(field.rows.every(row=>row.matchup.boost>0&&Math.abs(row.projected-row.base-row.matchup.boost)<1e-10));
 });
+
+test('King of the Court projects per-minute PRA at recent minutes and widens the spread',async()=>{
+  const {courtRecentGames,courtSpread}=await import('../site/nba-court.mjs');
+  const logs=[...Array(10)].map((_,i)=>['g'+i,`2026-11-${String(i+1).padStart(2,'0')}`,'MIN','POR','home',i<5?20:40,i<5?10:20,0,5,5]);
+  const role={id:'role',name:'Role',pos:'SG',team:'MIN',min:30,logs};
+  const {rows:[row]}=courtField([role],slate,courtDefense([role]));
+  assert.equal(row.recentMinutes,40);
+  assert.equal(row.seasonMinutes,30);
+  assert.ok(Math.abs(row.base-row.perMinute*40)<1e-10&&row.base>row.av);
+  assert.equal(courtRecentGames,5);
+  const sd=Math.sqrt(logs.map(pra).reduce((s,v)=>s+(v-row.av)**2,0)/logs.length);
+  assert.ok(Math.abs(row.sd-Math.max(4,courtSpread*sd))<1e-10);
+});
+
+test('King of the Court track record replays past slates with only earlier stats',async()=>{
+  const {courtRecord}=await import('../site/nba-court.mjs');
+  const log=(date,opp,where,min,p,a,r)=>['g-'+date+opp,date,where==='home'?'MIN':'POR',opp,where,min,p,0,a,r];
+  const star={id:'s',name:'Star',pos:'SF',team:'MIN',min:36,logs:[log('2026-11-01','POR','home',36,30,5,8),log('2026-11-03','POR','home',36,22,4,6)]};
+  const bench={id:'b',name:'Bench',pos:'SG',team:'MIN',min:20,logs:[log('2026-11-01','POR','home',20,8,2,2),log('2026-11-03','POR','home',20,30,6,10)]};
+  const [day]=courtRecord([star,bench],{before:'2026-11-05',slates:1,runs:500});
+  assert.equal(day.date,'2026-11-03');
+  assert.equal(day.pick.name,'Star');
+  assert.equal(day.pick.value,32);
+  assert.deepEqual(day.leaders.map(x=>[x.name,x.value,x.rank]),[['Bench',46,2]]);
+  assert.equal(day.won,false);
+  assert.equal(day.top5,true);
+});

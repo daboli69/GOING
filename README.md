@@ -177,6 +177,8 @@ After the game, the pick is graded with the same result functions My Plays uses.
 
 The record is committed to the `tracker` branch, so it survives cache resets. GOING YARD picks (Heat 70+ and Top Plays to homer, hits, H+R+RBI and pitcher strikeouts) are graded from the official MLB box score. Promo tools (King of the Court and the others) rank players rather than pick lines, so they are not graded yet.
 
+King of the Court has its own Track Record box. It replays the last 10 slates using only stats from before each date and the players who actually played, then shows the top pick, the actual PRA leader and where the leader ranked. Projected PRA is the player's PRA per minute this season times his average minutes over his last five games, adjusted for the opponent. Testing on this season's slates showed this beats the plain season average, because it catches players whose roles have grown or shrunk. Lead shares also use a 30% wider range of outcomes than a player's raw game-to-game swings, since the narrower range was overconfident: its top picks expected about 15 wins and got 11 over 37 slates. Fair Odds turn Lead % into American odds with no margin, so you can compare them with a promo's payout.
+
 ## Local preview
 
 Node.js 22 or newer.

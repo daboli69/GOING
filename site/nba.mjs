@@ -1,7 +1,7 @@
 import {nbaPropTabs,href} from './config.mjs';
-import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone} from './math.mjs';
+import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone,american} from './math.mjs';
 import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,keep,et,dateKey,dateAdd} from './ui.mjs';
-import {courtDefense,courtField,courtThresholds,pra} from './nba-court.mjs';
+import {courtDefense,courtField,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
 import {parlayPage,parlayAction} from './nba-parlays.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from './nba-jackpot-page.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
@@ -886,22 +886,42 @@ function kotc(){
   const coverage=current?reports?'Today’s injury report is applied. Questionable and day-to-day players remain provisional.':
     'Today’s injury report is unavailable. Lead shares will appear after it loads.':'Availability is unverified for the selected date.';
   const thresholds=courtThresholds.map(n=>n+'+');
-  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Lead % is the estimated share of 10,000 simulations won across the full field, with ties split.')}</h1>`+
+  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Projected PRA is the player’s PRA per minute this season times his average minutes over the last '+courtRecentGames+' games, adjusted for the opponent. Lead % is the estimated share of 10,000 simulations won across the full field, with ties split. Fair odds convert Lead % to American odds with no margin; a promo or market paying more than that is a better-than-fair price.')}</h1>`+
     tools(btn('Historical Data','history','NBA')+(current?btn('Check injuries','nbaCourtCheck',''):'')+btn('Save image','export','King of the Court','primary right'))+slate({navOnly:true})+
     `<p class="subtle">${rows.length} players in the PRA field. ${coverage} Matchup boosts add up to 1.0 PRA before simulation.</p>`+
     (excluded.length?`<details><summary>${excluded.length} players removed for availability</summary><p class="subtle">${esc(excluded.join(', '))}</p></details>`:'')+
-    table(['#','Player','Lead %','Proj PRA','Matchup Boost','Avg PRA',...thresholds,'Opp','Opp Top PRA','Vs Pos','Total','Spread'],
-      rows.slice(0,cutoff).map((p,i)=>[i+1,person(p),cell(pct(p.lead,1),heat(p.lead,.065,.035)),cell(round(p.projected),heat(p.projected,26,10)),
+    table(['#','Player','Lead %','Fair Odds','Proj PRA','Min L'+courtRecentGames,'Matchup Boost','Avg PRA',...thresholds,'Opp','Opp Top PRA','Vs Pos','Total','Spread'],
+      rows.slice(0,cutoff).map((p,i)=>[i+1,person(p),cell(pct(p.lead,1),heat(p.lead,.065,.035)),american(p.lead),cell(round(p.projected),heat(p.projected,26,10)),
+        cell(round(p.recentMinutes)+minuteTrend(p),Math.abs(p.recentMinutes-p.seasonMinutes)>=2?heat(p.recentMinutes-p.seasonMinutes,0,2):''),
         cell((p.type?'Type '+esc(p.type):'Type unavailable')+(p.matchup.boost?
           `<details class="court-boost"><summary>+${round(p.matchup.boost)} PRA</summary><small class="muted">Base ${round(p.base)} PRA · ${esc(p.matchup.reasons.join(' · '))}</small></details>`:'<br>—')),
         round(p.av),...p.counts.map(c=>cell(c,heat(c,1,.5))),team(p.opp),round(p.oppTop),signed((p.mod-1)*100,0)+'%',
         p.g.odds?.total??'—',esc(p.g.odds?.details??'—')]),{sort:'kotc',cls:'compact',empty:'No eligible players to project for this slate.'})+
     (rows.length>25?tools(btn(S.f.more?'Show less':'Show all '+rows.length,'flip','more')):'')+
+    courtTrackRecord()+
     box('Defense Board',tools(btn(S.f.todayTeams?'Show All Teams':'Hide Teams Not Playing','flip','todayTeams')+btn('Save image','export','Defense Board','primary'))+
     table(['Team','Tonight',...thresholds,'Top Opp PRA','vs PG','vs SG','vs SF','vs PF','vs C','GP'],defBoard,{sort:'kotc-defense'}),
     'Position columns show PRA allowed per 48 player minutes.')+
     box('Nightly Leaders',nightly(16)+tools(btn('Show more','history','NBA')))+box('Leader Trends',tools(toggles(['Pregame Rank','Spread & Total'],'trend')+btn('Save image','export','Leader Trends','primary'))+
       (S.f.trend==='Spread & Total'?table(['Game','Spread','Total'],S.games.map(g=>[versus(g),esc(g.odds?.details||'—'),g.odds?.total??'—'])):nightly(8)));
+}
+const minuteTrend=p=>{
+  const change=p.recentMinutes-p.seasonMinutes;
+  return Math.abs(change)>=2?`<br><small class="muted">${signed(change,0)} vs season</small>`:'';
+};
+function courtTrackRecord(){
+  const memo=reset(), record=memo.courtRecord??=courtRecord(players(),{before:S.day,slates:10});
+  if(!record.length)return '';
+  const wins=record.filter(day=>day.won).length, top5=record.filter(day=>day.top5).length;
+  const expected=record.reduce((sum,day)=>sum+day.pick.lead,0);
+  const who=row=>`${esc(row.name)} <small class="muted">${esc(row.team)}</small>`;
+  return box('Track Record',`<p class="subtle">The last ${record.length} slates replayed as the model would have seen them: stats from before each date and the players who actually played. The top pick won ${wins} of ${record.length} (its lead shares added up to ${round(expected,1)} expected wins). The actual leader ranked in the top five ${top5} times.</p>`+
+    table(['Date','Games','Top Pick','Lead %','His PRA','Actual Leader','PRA','Leader’s Rank','Leader’s Lead %'],[...record].reverse().map(day=>[
+      esc(day.date),day.games,who(day.pick),pct(day.pick.lead,1),day.pick.value??'—',
+      cell(day.leaders.map(who).join('<br>'),'player-cell'),day.leaders[0].value,
+      cell(day.leaders.map(row=>row.rank?'#'+row.rank:'—').join('<br>'),day.won?'good':''),
+      day.leaders.map(row=>pct(row.lead,1)).join('<br>')]),{sort:'kotc-record',cls:'compact'}),
+    'Ties for the lead list every tied player. The small scoring-type boost is left out of the replay. Knowing who played makes the replay a little easier than a live pick.');
 }
 function nightly(n=40){
   const map=new Map();
