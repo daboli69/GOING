@@ -1,4 +1,5 @@
 import {implied,mean} from './math.mjs';
+import {marketChance,marketMargin} from './market-chance.mjs';
 import {legKey,clamp,record,allowedRanks,favorable,format,signed,percent,buildTicket,buildMixedTicket,ticketMath,adjustedLegChance} from './parlay-core.mjs';
 import {lineupEffect,lineupReason} from './nba-lineup-splits.mjs';
 export {legKey,record,allowedRanks,buildTicket,ticketMath};
@@ -11,9 +12,21 @@ export const defaults={legs:6,stats:markets,side:'Both',hit:60,sample:5,spread:6
 const active=g=>['FUT','PRE'].includes(g.status);
 const typed=stat=>stat==='Points'||stat==='Threes';
 
+// The hit-rate model: season record pulled toward 50%, plus any teammate-split adjustment. Kept for reference.
 export const nbaLegChance=(leg,priorChance=.5)=>clamp(adjustedLegChance(leg,5,priorChance)+(leg.context?.lineup?.adjustment??0),0,1);
+// Graded legs (Nov 13 to Dec 6, 2026) hit about as often as their prices implied, and the hit-rate model ran
+// 10 to 20 points off at the extremes, so the estimate comes from the price less a small margin.
+export const nbaLegEstimate=leg=>marketChance(leg.price,marketMargin.nba)??nbaLegChance(leg);
+// Qualifying legs priced from -700 to -190 (66% to 87.5% implied) beat their prices in both halves of the
+// sample. Tickets fill from that window first, most likely to hit first, and reach outside it only when needed.
+export const nbaTicketWindow={min:.655,max:.875};
+export const inTicketWindow=leg=>{
+  const p=implied(leg.price);
+  return p>=nbaTicketWindow.min&&p<=nbaTicketWindow.max;
+};
+export const nbaTicketRank=leg=>nbaLegEstimate(leg)+(inTicketWindow(leg)?1:0);
 export function buildNbaTicket(legs,cfg,options={}){
-  return buildMixedTicket(legs,cfg,{...options,rules:{...options.rules,rank:nbaLegChance}});
+  return buildMixedTicket(legs,cfg,{...options,rules:{...options.rules,rank:nbaTicketRank}});
 }
 
 export function assess(row,side,cfg,context){

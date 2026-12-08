@@ -7,6 +7,7 @@ import {chooseQuotes} from '../scripts/market-data.mjs';
 import {gradeNbaPropSettlement,loadNbaPropSettlements} from '../scripts/nba-prop-settlement.mjs';
 import {parlayAction,parlayPage,savedParlayTickets} from '../site/nba-parlays.mjs';
 import {current as S} from '../site/ui.mjs';
+import {marketChance,marketMargin} from '../site/market-chance.mjs';
 
 const now=Date.parse('2026-11-12T16:00Z');
 const lows={rank:2,end:2,total:30}, highs={rank:28,end:28,total:30};
@@ -104,7 +105,7 @@ test('Builder Legs use only alternate overs below the main line and keep the mat
   assert.deepEqual(evaluateRows([mainUnder],undersOnly).eligible.map(l=>[l.side,l.line]),[['Under',6.5]]);
 });
 
-test('Full List ranks the entire eligible pool by adjusted hit rate, even when games repeat',t=>{
+test('Full List ranks the entire eligible pool by price-based hit chance, even when games repeat',t=>{
   t.mock.method(Date,'now',()=>now);
   const {f,route,day}=S;
   const sample=[4,4,...Array(18).fill(9)];
@@ -129,8 +130,8 @@ test('Full List ranks the entire eligible pool by adjusted hit rate, even when g
     const pool=/<ol class="parlay-pool">([\s\S]*?)<\/ol>/.exec(mainSection)?.[1];
     assert.ok(pool);
     assert.equal([...pool.matchAll(/<li>/g)].length,14);
-    assert.ok(pool.indexOf('Long sample 0')<pool.indexOf('Short sample'));
-    assert.match(pool,/76\.7%/);
+    assert.ok(pool.indexOf('Short sample')<pool.indexOf('Long sample 0')); // -110 outranks +120 despite the longer record.
+    assert.ok(pool.includes((marketChance('+120',marketMargin.nba)*100).toFixed(1)+'%'));
     assert.match(pool,/\+120 Kalshi/);
     assert.match(pool,/Type A edge/);
     assert.match(pool,/>Type A<\/span>/);

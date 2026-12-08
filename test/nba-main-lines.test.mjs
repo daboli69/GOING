@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {draftKingsMainLines,draftKingsMilestones,missingNbaPropMarkets,nbaMainLineBoard,nbaPropMarketKey} from '../site/nba-main-lines.mjs';
-import {buildNbaTicket,defaults,legKey} from '../site/nba-parlay-engine.mjs';
+import {buildNbaTicket,defaults,legKey,nbaLegEstimate} from '../site/nba-parlay-engine.mjs';
+import {marketChance,marketMargin} from '../site/market-chance.mjs';
 
 const now=Date.parse('2026-11-17T23:15Z');
 const game={id:'401910006',a:'UTAH',h:'LAC',iso:'2026-11-18T03:30Z',date:'2026-11-17',status:'FUT'};
@@ -142,22 +143,24 @@ test('an expired branch response is replaced using the current repository conten
   assert.deepEqual(fromRaw.quotes,[line]);
 });
 
-test('the NBA builder prefers estimated chance over price and matchup score, while keeping the game cap',()=>{
+test('the NBA builder fills from the -190 to -700 price window first, then by price-based chance, keeping the game cap',()=>{
   const leg=(player,game,hits,price,score)=>({player,game,stat:'Points',line:5.5,side:'Over',price,score,form:{season:{hits,n:20}}});
-  const lower=leg('1','42',12,'-250',10);
-  const higher=leg('2','42',16,'+110',5);
-  const other=leg('3','43',14,'-150',8);
-  const {ticket}=buildNbaTicket([lower,higher,other],{...defaults,legs:2});
-  assert.deepEqual(ticket.map(l=>l.player),['2','3']);
+  const inWindow=leg('1','42',12,'-250',5);
+  const strongRecord=leg('2','42',19,'+110',10); // A better season record no longer outranks the price.
+  const heavy=leg('3','43',14,'-900',8), other=leg('4','44',14,'-150',8);
+  const {ticket}=buildNbaTicket([inWindow,strongRecord,heavy,other],{...defaults,legs:3});
+  assert.deepEqual(ticket.map(l=>l.player),['1','3','4']);
+  assert.ok(Math.abs(nbaLegEstimate(heavy)-marketChance('-900',marketMargin.nba))<1e-12);
 });
 
-const mixLeg=(player,game,side,hits)=>({player,game,stat:'Points',line:5.5,side,price:'-110',score:3,form:{season:{hits,n:90}}});
+// Price set from the hit count, so a higher count means a shorter price (all inside the ticket window here).
+const mixLeg=(player,game,side,hits)=>({player,game,stat:'Points',line:5.5,side,price:String(-Math.round(100*hits/(100-hits))),score:3,form:{season:{hits,n:90}}});
 test('Both chooses the highest-chance mixed NBA ticket at the available size',()=>{
   const settings={...defaults,legs:4};
   const under=[mixLeg('1','a','Under',85),mixLeg('2','b','Under',75),mixLeg('3','c','Under',70)];
-  const over=[mixLeg('4','a','Over',61),mixLeg('5','b','Over',60),mixLeg('6','c','Over',50)];
+  const over=[mixLeg('4','a','Over',71),mixLeg('5','b','Over',74),mixLeg('6','c','Over',68)];
   const {ticket}=buildNbaTicket([...under,...over],settings);
-  assert.deepEqual(ticket.map(x=>x.player),['1','3','5']);
+  assert.deepEqual(ticket.map(x=>x.player),['1','5','3']);
   assert.equal(new Set(ticket.map(x=>x.game)).size,3);
   assert.deepEqual(buildNbaTicket(under,{...settings,side:'Under'}).ticket,under);
 });

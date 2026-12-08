@@ -76,3 +76,25 @@ export function nflJackpotRecord(legs,boards,{slates=6}={}){
   const current=replay(leg=>marketChance(leg.price,marketMargin.nfl)), previous=replay(leg=>model.get(leg.game+'|'+leg.player));
   return {calibration:calibration(rows),replay:current,record:summary(current),previous:summary(previous)};
 }
+
+// GOING UP Suggested Parlays: how each pool decision held up against its prices. Ticket legs from the date the
+// price-window ranking started are reported on their own so the change can be judged.
+export const nbaPoolChange='2026-12-08';
+export function nbaPoolRecord(legs,{modelChance,window={min:.655,max:.875}}){
+  const usable=legs.filter(leg=>graded(leg)&&implied(leg.price)>0&&implied(leg.price)<1&&leg.form?.season?.n>0);
+  const group=(label,rows)=>rows.length?{label,n:rows.length,hit:rows.filter(leg=>leg.result==='won').length/rows.length,
+    price:rows.reduce((sum,leg)=>sum+implied(leg.price),0)/rows.length,
+    estimate:rows.reduce((sum,leg)=>sum+marketChance(leg.price,marketMargin.nba),0)/rows.length,
+    model:rows.reduce((sum,leg)=>sum+modelChance(leg),0)/rows.length,
+    roi:rows.reduce((sum,leg)=>sum+(leg.result==='won'?1/implied(leg.price)-1:-1),0)/rows.length}:null;
+  const pool=usable.filter(leg=>leg.decision!=='Rejected');
+  const inWindow=leg=>implied(leg.price)>=window.min&&implied(leg.price)<=window.max;
+  const dates=[...new Set(usable.map(leg=>leg.date))].sort();
+  return {from:dates[0]??null,through:dates.at(-1)??null,change:nbaPoolChange,groups:[
+    group('Ticket legs since the price-window change',usable.filter(leg=>leg.decision==='Selected'&&leg.date>=nbaPoolChange)),
+    group('Ticket legs before the change',usable.filter(leg=>leg.decision==='Selected'&&leg.date<nbaPoolChange)),
+    group('Pool legs priced −190 to −700',pool.filter(inWindow)),
+    group('Pool legs at other prices',pool.filter(leg=>!inWindow(leg))),
+    group('Rejected legs',usable.filter(leg=>leg.decision==='Rejected'))
+  ].filter(Boolean)};
+}

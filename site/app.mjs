@@ -373,7 +373,7 @@ async function load(){
       nflLiveViews.has(id)?nflParlayInputs(year,id):id==='basket'?basketInputs():id==='nba-roles'?nbaRoleInputs(d):null,
       id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():null,
       // Graded Fanatics Jackpot record, built from the leg trackers at deploy time.
-      id==='nba-jackpot'||id==='nfl-td-jackpot'?readSnapshot('tracker/jackpot-record.json',20000):null]);
+      ['nba-jackpot','nfl-td-jackpot','nba-parlays'].includes(id)?readSnapshot('tracker/jackpot-record.json',20000):null]);
     if(token!==req)return;
     S.jackpotRecord=jackpotRecord||S.jackpotRecord||null;
     const priceBoard=nbaDraftPricing(id)?await nbaDraftPrices(d,dayGames||[],publishedOdds,S.f.nbaPriceBoard):null;

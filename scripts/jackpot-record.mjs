@@ -4,7 +4,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {readNbaTracker} from './nba-tracker-storage.mjs';
-import {nbaJackpotRecord,nflJackpotRecord} from '../site/jackpot-record.mjs';
+import {nbaJackpotRecord,nbaPoolRecord,nflJackpotRecord} from '../site/jackpot-record.mjs';
 import {nbaLegChance} from '../site/nba-parlay-engine.mjs';
 import {implied} from '../site/math.mjs';
 
@@ -19,7 +19,9 @@ const previousNba=leg=>{
 const output={updated:new Date().toISOString()};
 try{
   const {store}=await readNbaTracker(dir);
-  output.nba=nbaJackpotRecord([...store.values()],{modelChance:previousNba});
+  const legs=[...store.values()];
+  output.nba=nbaJackpotRecord(legs,{modelChance:previousNba});
+  output.nbaPool=nbaPoolRecord(legs,{modelChance:leg=>Math.min(.999,Math.max(.001,nbaLegChance(leg)))});
 }catch(error){console.warn('NBA jackpot record skipped:',error.message);}
 try{
   const index=await read('nfl-parlay-legs-index.json'), boardIndex=await read('td-board-index.json');

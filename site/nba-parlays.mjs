@@ -1,7 +1,8 @@
 // GOING UP Suggested Parlays: the shared parlay page (parlay-ui.mjs) with the NBA engine and filters.
 import {current as S,box,btn,esc,keep,local,playCheck,select,slate,tools} from './ui.mjs';
 import {href} from './config.mjs';
-import {builderLegs,buildNbaTicket,defaults,evaluate,markets,nbaLegChance,weights} from './nba-parlay-engine.mjs';
+import {builderLegs,buildNbaTicket,defaults,evaluate,markets,nbaLegEstimate,weights} from './nba-parlay-engine.mjs';
+import {poolRecordBox} from './jackpot-record-view.mjs';
 import {createParlays,parlayPool,parlayPoolSummary,timeLabel} from './parlay-ui.mjs';
 import {nbaTicketsKey,resolveNbaTicketLeg} from './nba-parlay-results.mjs';
 import {discrepancyTable,legEvidenceButton,milestoneGrid} from './nba-evidence-view.mjs';
@@ -9,11 +10,11 @@ export {toAmerican,fromAmerican} from './parlay-ui.mjs';
 
 const poolDisplay={
   actions:legEvidenceButton,
-  chance:nbaLegChance,
+  chance:nbaLegEstimate,
   legText:leg=>leg.side+' '+leg.line+' '+leg.stat,
   tag:leg=>leg.context.type&&leg.context.type!=='—'?'Type '+leg.context.type:'Type unavailable',
   form:({form:{season,last10}})=>`Season ${season.hits}/${season.n} · Last 10 ${last10.hits}/${last10.n}`,
-  note:'Season rates are pulled toward 50% for small samples. A qualifying teammate split can move the estimate by up to 3 percentage points. Future results can differ.'
+  note:'Estimated hit chance comes from the quoted price less a small margin. On graded legs that matched results, while season hit rates ran 10 to 20 points off at the extremes. Future results can differ.'
 };
 const poolIds={main:'nba-main-legs',builder:'nba-builder-legs'};
 const poolSection=(name,body)=>'<div class="nba-parlay-pool-section" id="'+poolIds[name]+'" tabindex="-1">'+body+'</div>';
@@ -76,15 +77,16 @@ const nba=createParlays({
   intro:()=>tools(`<a class="pill" href="${href('up/parlay-tracker.html')}">Parlay Leg Tracker</a>`+
     btn('Check for updates','nbaParlayCheck','')+
     btn('View Full List','parlayPoolJump','main','outline')+btn('View Builder Legs','parlayPoolJump','builder','outline'))+
-    '<p class="subtle">DraftKings main lines · Qualifying legs are ranked by estimated hit chance. Both includes an Over and an Under when they fit the same ticket.</p>'+
+    '<p class="subtle">DraftKings main lines · Each leg’s hit chance comes from its price less a small margin. Tickets fill first with qualifying legs priced −190 to −700, most likely to hit first, because legs in that range beat their prices on graded results. Both includes an Over and an Under when they fit the same ticket.</p>'+
     (S.f.nbaPriceBoard?.source==='mirror'&&S.odds.length?'<p class="subtle">Main lines loaded from the separate NBA price feed.</p>':
       ['partial','unavailable'].includes(S.f.nbaPriceBoard?.source)&&S.odds.length?
         '<p class="subtle">Some DraftKings markets could not refresh. Recent verified main lines are shown where available.</p>':''),
   afterTicket:(data,report,ticket,cfg,taken)=>fullList(data,report,ticket)+builderPool(data,cfg,taken)+box('Same-Line Price Comparison',
-    '<details data-parlay-ticket="same-line-prices"><summary>Compare available sources</summary>'+discrepancyTable(data.rows,data.compareQuotes)+'</details>'),
+    '<details data-parlay-ticket="same-line-prices"><summary>Compare available sources</summary>'+discrepancyTable(data.rows,data.compareQuotes)+'</details>')+
+    poolRecordBox(S.jackpotRecord),
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Tip time'),
-  chance:nbaLegChance,
-  chanceNote:'Sample-adjusted season rates with lineup context',
+  chance:nbaLegEstimate,
+  chanceNote:'From leg prices, less a small margin',
   recent:{key:'last10',label:'L10'},
   noRows:()=>S.f.nbaPriceBoard?.source==='no-games'?'No upcoming NBA games on this slate.':
     S.f.nbaPriceBoard?.source==='unavailable'||S.f.nbaPriceBoard?.source==='partial'?

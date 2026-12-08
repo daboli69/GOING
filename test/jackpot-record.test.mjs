@@ -47,3 +47,16 @@ test('the NBA replay uses only graded Over legs and reports both methods',()=>{
   assert.ok(r.replay[0].decimal>=21&&r.replay[0].legs.length>=3);
   assert.equal(r.previous.slates,1);
 });
+
+test('the parlay pool record splits ticket legs at the change date and pool legs by the price window',async()=>{
+  const {nbaPoolRecord}=await import('../site/jackpot-record.mjs');
+  const {poolRecordBox}=await import('../site/jackpot-record-view.mjs');
+  const leg=(date,decision,price,result)=>({date,decision,price,result,side:'Over',form:{season:{hits:6,n:10}}});
+  const r=nbaPoolRecord([leg('2026-12-01','Selected','-150','won'),leg('2026-12-09','Selected','-300','won'),
+    leg('2026-12-09','Eligible','-300','lost'),leg('2026-12-09','Eligible','-1000','won'),leg('2026-12-09','Rejected','+100','lost'),
+    leg('2026-12-09','Eligible','-300',undefined)],{modelChance:()=>.6});
+  assert.deepEqual(r.groups.map(g=>[g.label,g.n]),[['Ticket legs since the price-window change',1],['Ticket legs before the change',1],
+    ['Pool legs priced −190 to −700',2],['Pool legs at other prices',2],['Rejected legs',1]]);
+  assert.ok(Math.abs(r.groups[2].roi-((100/300)-1)/2)<1e-9);
+  assert.match(poolRecordBox({nbaPool:r}),/Track Record[\s\S]*Ticket legs since/);
+});

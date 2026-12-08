@@ -31,3 +31,15 @@ export function jackpotRecordBox(record,{sport}){
   return box('Track Record',intro+bands+summary+slates,
     note+' At +2000 any ticket hits about 1 time in 21 before the book’s margin, so expect long losing runs.');
 }
+
+// GOING UP Suggested Parlays: graded pool decisions against their prices.
+export function poolRecordBox(record){
+  const r=record?.nbaPool;
+  if(!r?.groups?.length)return box('Track Record',empty('The graded record is not available yet.'));
+  const rows=r.groups.map(g=>[esc(g.label),g.n.toLocaleString('en-US'),pct(g.hit,1),pct(g.price,1),pct(g.estimate,1),
+    cell(pct(g.model,1),Math.abs(g.model-g.hit)>.05?'bad':''),cell((g.roi>=0?'+':'')+pct(g.roi,1),g.roi>=0?'good':g.roi<=-.03?'bad':'')]);
+  return box('Track Record','<p class="subtle">'+esc(`Graded legs from ${r.from} through ${r.through}. Return per bet is the average profit or loss on a one-unit single at the tracked price. `+
+    `Estimated hit chance now comes from the price; the season hit-rate estimate it replaced is shown for comparison.`)+'</p>'+
+    table(['Legs','Count','Actually hit','Price implied','Estimated chance','Old hit-rate estimate','Return per bet'],rows,{cls:'compact'}),
+    'Every leg gets a decision when GOING checks prices. Ticket legs since '+r.change+' use the −190 to −700 price window. Small samples swing a lot, so give the new rows a few weeks.');
+}
