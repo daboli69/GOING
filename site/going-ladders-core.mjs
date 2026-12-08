@@ -15,7 +15,7 @@ export function weekendPreset(now=Date.now()){
   const friday=dateAdd(day,weekday===6?-1:weekday===0?-2:5-weekday);
   return {name:'Weekend ladder',initial:2000,goal:100000,from:easternTime(friday+'T00:00'),
     until:easternTime(dateAdd(friday,2)+'T23:59')+59999,frequency:'daily',stakeMode:'full',stakeValue:100,
-    upfront:0,protectMode:'none',protectValue:0,countProtected:true,sports:[],books:[],markets:[]};
+    upfront:0,protectMode:'none',protectValue:0,countProtected:true,sports:[],books:[],markets:[],offers:'evidence'};
 }
 
 const eastern=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',
@@ -33,6 +33,7 @@ export function validateSettings(s){
   if(!integer(s.initial,1,maxCash)||!integer(s.goal,1,maxCash))return 'Enter a starting bankroll and target between $0.01 and $1,000,000.';
   if(!integer(s.upfront,0,s.initial))return 'Upfront protection must fit inside the starting bankroll.';
   if(!Number.isFinite(s.from)||!Number.isFinite(s.until)||s.until<=s.from)return 'Choose valid Eastern times and put the deadline after the start.';
+  if(s.offers!=null&&!['evidence','market'].includes(s.offers))return 'Choose which offers the plan may use.';
   if(!['daily','sequential'].includes(s.frequency)||!staking.includes(s.stakeMode)||!protection.includes(s.protectMode))return 'Choose valid ladder rules.';
   if(s.stakeMode==='fixed'&&!integer(s.stakeValue,1,maxCash)||s.stakeMode==='percent'&&!integer(s.stakeValue,1,100))return 'Enter a positive stake amount or a whole percentage from 1 to 100.';
   if(s.protectMode==='profit-fixed'&&!integer(s.protectValue,0,maxCash)||
@@ -47,6 +48,8 @@ export function newLadder(settings,now=Date.now(),id=String(now)){
 }
 
 export const pendingOf=run=>run.wagers.find(w=>!w.result);
+// At fair prices total cash is a martingale, so no betting plan reaches the goal more often than cash/goal.
+export const fairCeiling=(bank,goal)=>Math.min(1,(bank.available+bank.protected)/goal);
 export const goalBalance=(bank,settings)=>bank.available+(settings.countProtected?bank.protected:0);
 const easternDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 export const wagerDay=time=>easternDate.format(time);

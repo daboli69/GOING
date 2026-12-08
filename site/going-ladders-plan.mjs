@@ -5,9 +5,16 @@ import {sportPriority} from './going-ladders-evidence.mjs';
 const matching=(selected,value)=>!selected.length||selected.includes(value);
 export const quoteMaxAge=45*60000;
 export const freshQuote=(offer,now)=>offer.checked<=now&&now-offer.checked<=quoteMaxAge&&offer.checked<offer.tip;
+// With market offers on, offers without GOING evidence join at their market probability: the paired no-vig
+// price, or the one-sided break-even. Graded GOING legs hit about as often as those prices implied.
 export function eligibleOffers(offers,rules,now){
-  return offers.filter(o=>o.recommendable!==false&&freshQuote(o,now)&&o.tip>Math.max(now,rules.from)&&o.settle<=rules.until&&
-    matching(rules.books,o.book)&&matching(rules.sports,o.sport)&&matching(rules.markets,o.kind));
+  const market=rules.offers==='market';
+  return offers.flatMap(o=>{
+    const evidence=o.recommendable!==false, priced=market&&o.marketProbability>0&&o.marketProbability<1;
+    if(!(evidence||priced)||!(freshQuote(o,now)&&o.tip>Math.max(now,rules.from)&&o.settle<=rules.until&&
+      matching(rules.books,o.book)&&matching(rules.sports,o.sport)&&matching(rules.markets,o.kind)))return [];
+    return [evidence?o:{...o,probability:o.marketProbability,marketOnly:true,source:'Market price only · no GOING edge'}];
+  });
 }
 
 const evidenceFirst=(a,b)=>Number(b.chance>0)-Number(a.chance>0)||a.priority-b.priority||b.chance-a.chance;
