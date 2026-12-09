@@ -11,7 +11,7 @@ import { current as S } from '../site/ui.mjs';
 import { routes, viewSetup } from '../site/config.mjs';
 import { nflPage, nflResult } from '../site/nfl.mjs';
 import { nbaPage, nbaResult } from '../site/nba.mjs';
-import { nhlPage, nhlResult } from '../site/nhl.mjs';
+import { nhlPage, nhlResult, nhlPromoSnapshot } from '../site/nhl.mjs';
 import { outcome, leanOf, impliedProb, mlbStat } from '../site/track-core.mjs';
 import { collegeSports, isCollege, collegePicks, collegeCaptureKey, collegeScheduleChange, collegeSettlement } from '../site/college-core.mjs';
 import { collegeResultRow, fetchCollegeResults } from './college-feeds.mjs';
@@ -96,13 +96,20 @@ async function setDay(s,d){
   if(complete(s)&&odds?.length)for(const id of games.keys())scope.add(s+'|'+id);
   return games;
 }
+const promos=await read('tracker/goal-promos.json')||{days:{}};let promosChanged=false;
 for(const d of [today,add(today,1)]){
   let games=await setDay('nba',d);
   if(games?.size)for(const p of render('nba','nba-props','All Props'))record('nba','nba-props',p,games);
   games=await setDay('nhl',d);
   if(games?.size)for(const [title,tool] of [['Best Plays','nhl-best'],['Shots','nhl-shots'],['Goals','nhl-goals'],['Points','nhl-points'],['Saves','nhl-saves']])
     for(const p of render('nhl','nhl-props',title))record('nhl',tool,p,games);
+  // GOING GOAL promos: the day's Icebreaker, Hat Trick and Crease numbers, kept from the last run before the
+  // first puck drop of the day, for the promo forward tests.
+  if(d===today&&games?.size&&S.data?.model&&S.games.every(g=>Date.parse(g.iso)>now)){
+    try{promos.days[d]={at:nowIso,...nhlPromoSnapshot()};promosChanged=true;}catch(e){console.warn('Could not log NHL promos: '+e.message);}
+  }
 }
+if(promosChanged)await writeFile(join(out,'goal-promos.json'),JSON.stringify(promos));
 { // NFL: the week of the next unplayed game.
   const schedule=await read('nfl-schedule.json')||[];
   const next=schedule.filter(g=>g.sa==null&&g.date>=today).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
