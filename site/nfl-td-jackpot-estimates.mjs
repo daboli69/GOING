@@ -75,10 +75,12 @@ export function thursdayOdds(legs,coScoring){
     group.push(leg);
     groups.set(game,group);
   }
-  let ask=1;
+  let ask=1,chance=1;
+  const own=leg=>leg.chance??leg.row.anytime;
   for(const group of groups.values()){
     if(group.length===1){
       ask/=group[0].decimal;
+      chance*=own(group[0]);
       continue;
     }
     const sameTeam=group.every(leg=>leg.row.team===group[0].row.team);
@@ -86,6 +88,8 @@ export function thursdayOdds(legs,coScoring){
     if(lift==null)return null;
     // Discount estimated payout for positive dependence. Negative lift never lengthens a reference price.
     ask*=joint(group.map(leg=>1/leg.decimal),Math.max(1,lift));
+    // The hit chance takes the measured dependence both ways: teammates split TDs, opponents trade them.
+    chance*=joint(group.map(own),lift);
   }
-  return {chance:product(legs.map(leg=>leg.chance??leg.row.anytime)),decimal:1/ask,format:groups.size===1?'SGP':groups.size===2?'SGPx':'One per game'};
+  return {chance,decimal:1/ask,format:groups.size===1?'SGP':groups.size===2?'SGPx':'One per game'};
 }
