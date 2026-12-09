@@ -2,7 +2,7 @@
 import {readFile,readdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {goalRecord,promoRecord} from '../site/goal-forward.mjs';
+import {goalRecord,promoRecord,ensembleRecord} from '../site/goal-forward.mjs';
 
 const dir=process.env.TRACKER_DIR||fileURLToPath(new URL('../site/data/tracker/',import.meta.url));
 const files=(await readdir(dir).catch(()=>[])).filter(f=>/^picks-\d{4}-\d\d\.json$/.test(f));
@@ -10,9 +10,11 @@ const picks=(await Promise.all(files.map(f=>readFile(join(dir,f),'utf8').then(JS
 const promos=await readFile(join(dir,'goal-promos.json'),'utf8').then(JSON.parse).catch(()=>null);
 const y=new Date().getUTCFullYear(),season=new Date().getUTCMonth()>=6?`${y}${y+1}`:`${y-1}${y}`;
 const archive=await readFile(fileURLToPath(new URL(`../site/data/nhl-${season}.json`,import.meta.url)),'utf8').then(JSON.parse).catch(()=>null);
-const record={updated:new Date().toISOString(),...goalRecord(picks),promos:promoRecord(promos,archive)};
+const ensembleLog=await readFile(join(dir,'nhl-ensemble.json'),'utf8').then(JSON.parse).catch(()=>null);
+const record={updated:new Date().toISOString(),...goalRecord(picks),promos:promoRecord(promos,archive),ensemble:ensembleRecord(ensembleLog,archive)};
 await writeFile(join(dir,'goal-record.json'),JSON.stringify(record));
 const {legs,tests,before}=record;
-const pr=record.promos;
+const pr=record.promos,en=record.ensemble;
+console.log(`GOING GOAL ensemble: ${en.games.n} graded games; betting test ${en.tests.betting.status}.`);
 console.log(`GOING GOAL promos: Icebreaker ${pr.ice.days} days (${pr.ice.status}), Hat Trick ${pr.hat.n} skater-games (${pr.hat.status}), Crease ${pr.crease.days} days (${pr.crease.status}).`);
 console.log(`GOING GOAL record: ${legs.n} graded priced legs since ${record.start} (${before.n} before); betting test ${tests.betting.status}, closing-line test ${tests.clv.status}.`);

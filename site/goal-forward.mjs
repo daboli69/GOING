@@ -103,3 +103,28 @@ export function promoRecord(promos,archive,{start=goalForwardStart}={}){
     hat:{n:hat.length,expected,actual,low:range[0],high:range[1],status:status(hat.length>=10000,actual>=range[0]&&actual<=range[1])},
     crease:{days:crease.length,...crD,status:status(crease.length>=60,crD.low>0)}};
 }
+
+// NHL Ensemble Forecasts forward tests, written on 2026-12-09 before the games they grade. Inputs: the last pregame
+// capture of each game in tracker/nhl-ensemble.json and the final score in the NHL archive (overtime and shootout
+// included). Only games from goalForwardStart with a posted moneyline count.
+//
+//  8. Calibration: over 400+ games, the ensemble's average home-win chance is within 3 points of the home win rate.
+//  9. Accuracy: over 400+ games, the ensemble's log loss is lower than the market's (moneyline, margin removed).
+// 10. Betting: sides where the ensemble is 3+ points above the price's implied chance, bought at that price.
+//     Passes when, over 300+ bets, the 95% range of the return (resampling games) is above zero.
+export function ensembleRecord(log,archive,{start=goalForwardStart}={}){
+  const finals=new Map();
+  for(const list of Object.values(archive?.schedule||{}))for(const g of list)if(g.sa!=null&&g.sh!=null&&['OFF','FINAL'].includes(g.status))finals.set(String(g.id),g);
+  const rows=[];
+  for(const [id,x] of Object.entries(log?.games||{})){
+    const f=finals.get(id);if(!f||x.date<start||!(x.market>0&&x.market<1)||f.sa===f.sh)continue;
+    rows.push({game:id,y:Number(f.sh>f.sa),ensemble:x.ensemble,market:x.market,am:implied(x.am),hm:implied(x.hm)});
+  }
+  const n=rows.length,avg=k=>n?rows.reduce((s,r)=>s+r[k],0)/n:null;
+  const loss=k=>n?-rows.reduce((s,r)=>s+Math.log(clamp(r.y?r[k]:1-r[k])),0)/n:null;
+  const bets=rows.flatMap(r=>[[r.ensemble,r.hm,r.y===1],[1-r.ensemble,r.am,r.y===0]].filter(([p,a])=>a>0&&a<1&&p>=a+.03).map(([,a,won])=>({game:r.game,ret:won?1/a-1:-1})));
+  const roi=clustered(bets,b=>b.ret);
+  const games={n,ensemble:avg('ensemble'),actual:avg('y'),llEnsemble:loss('ensemble'),llMarket:loss('market')};
+  return {start,games,tests:{calibration:status(n>=400,Math.abs(games.ensemble-games.actual)<=.03),
+    accuracy:status(n>=400,games.llEnsemble<games.llMarket),betting:{...roi,status:status(roi.n>=300,roi.low>0)}}};
+}

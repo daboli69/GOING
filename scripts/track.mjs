@@ -11,7 +11,7 @@ import { current as S } from '../site/ui.mjs';
 import { routes, viewSetup } from '../site/config.mjs';
 import { nflPage, nflResult } from '../site/nfl.mjs';
 import { nbaPage, nbaResult } from '../site/nba.mjs';
-import { nhlPage, nhlResult, nhlPromoSnapshot } from '../site/nhl.mjs';
+import { nhlPage, nhlResult, nhlPromoSnapshot, nhlEnsembleRows } from '../site/nhl.mjs';
 import { outcome, leanOf, impliedProb, mlbStat } from '../site/track-core.mjs';
 import { collegeSports, isCollege, collegePicks, collegeCaptureKey, collegeScheduleChange, collegeSettlement } from '../site/college-core.mjs';
 import { collegeResultRow, fetchCollegeResults } from './college-feeds.mjs';
@@ -97,6 +97,7 @@ async function setDay(s,d){
   return games;
 }
 const promos=await read('tracker/goal-promos.json')||{days:{}};let promosChanged=false;
+const ensemble=await read('tracker/nhl-ensemble.json')||{games:{}};let ensembleChanged=false;
 for(const d of [today,add(today,1)]){
   let games=await setDay('nba',d);
   if(games?.size)for(const p of render('nba','nba-props','All Props'))record('nba','nba-props',p,games);
@@ -105,11 +106,23 @@ for(const d of [today,add(today,1)]){
     for(const p of render('nhl','nhl-props',title))record('nhl',tool,p,games);
   // GOING GOAL promos: the day's Icebreaker, Hat Trick and Crease numbers, kept from the last run before the
   // first puck drop of the day, for the promo forward tests.
+  // NHL Ensemble Forecasts: every pregame game, keeping the first and the latest pregame moneyline and chances.
+  if(games?.size&&S.data?.model){
+    try{
+      for(const r of nhlEnsembleRows()){
+        const g=r.g,id=String(g.id);if(!games.has(id))continue;
+        const now_={at:nowIso,market:r.market,am:g.odds?.am??null,hm:g.odds?.hm??null,ensemble:+r.ensemble.toFixed(4),elo:+r.elo.toFixed(4),goal:+r.goal.toFixed(4)};
+        const old=ensemble.games[id];
+        ensemble.games[id]={date:d,a:g.a,h:g.h,start:g.iso,...now_,first:old?.first??now_};ensembleChanged=true;
+      }
+    }catch(e){console.warn('Could not log NHL ensemble: '+e.message);}
+  }
   if(d===today&&games?.size&&S.data?.model&&S.games.every(g=>Date.parse(g.iso)>now)){
     try{promos.days[d]={at:nowIso,...nhlPromoSnapshot()};promosChanged=true;}catch(e){console.warn('Could not log NHL promos: '+e.message);}
   }
 }
 if(promosChanged)await writeFile(join(out,'goal-promos.json'),JSON.stringify(promos));
+if(ensembleChanged)await writeFile(join(out,'nhl-ensemble.json'),JSON.stringify(ensemble));
 { // NFL: the week of the next unplayed game.
   const schedule=await read('nfl-schedule.json')||[];
   const next=schedule.filter(g=>g.sa==null&&g.date>=today).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];

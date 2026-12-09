@@ -23,12 +23,16 @@ export const nhlFit={
   // Shots on goal: Poisson regression on ice time x shrunk shots per hour and both teams' shot rates; spread is negative binomial.
   sog:[.41435,.76939,1.08651,.04391,-.06167,.03307,.24771],sogPrior:{F:7.20717,D:4.24578},sogNb:20,
   hatNb:10,
+  // Game winner: Elo (goal margin, overtime and shootout results count half, 40% regression between seasons).
+  elo:{K:10,home:35,carry:.6,otWeight:.5},
+  // Ensemble: logit(home win) = a + b*logit(Elo) + c*logit(GOING GOAL Poisson) + d*rest edge, fitted on 2022-23 to 2025-26.
+  ensemble:[-.0371,.0983,1.0931,.3633],
   // logit(chance) = a + b*logit(Kalshi midpoint) + c*logit(model), fitted on 2026-27 games through Dec 8.
   blend:{goal:[-.012,.413,.551],goal2:[-.059,.561,.355],ast:[.092,.545,.508],pts:[.056,.638,.385],pts2:[.219,.512,.556],sv:[.039,1.131,.215],first:[.246,.383,.668]}
 };
 
 const keep=400;
-export const emptyState=()=>({through:null,season:null,players:{},teams:{},goalies:{},league:{gf:[],sa:[],sv:[]}});
+export const emptyState=()=>({through:null,season:null,players:{},teams:{},goalies:{},league:{gf:[],sa:[],sv:[]},elo:{season:null,r:{}},last:{}});
 const roll=(list,v)=>{list.push(v);if(list.length>keep)list.shift();};
 const scale=(x,f,skip=[])=>{for(const k of Object.keys(x))if(typeof x[k]==='number'&&!skip.includes(k))x[k]*=f;};
 
@@ -58,6 +62,7 @@ export function updateState(state,day,season){
     t.gf+=side.gf;t.ga+=opp.gf;t.sf+=side.sf;t.sa+=opp.sf;t.n+=1;
   }
   for(const g of games.values())for(const side of g.values())roll(state.league.gf,side.gf);
+  updateElo(state,day,games,season);
   for(const r of [...day.goal].sort((a,b)=>a.gameId-b.gameId)){
     const x=state.goalies[r.playerId]??={n:0,sa:0,sv:0};
     scale(x,.995);x.sa+=r.shotsAgainst||0;x.sv+=r.saves||0;x.n+=1;x.name=r.goalieFullName;x.team=r.teamAbbrev;
@@ -65,6 +70,31 @@ export function updateState(state,day,season){
   }
   state.through=day.date;state.season=season;
   return state;
+}
+
+// Elo from the goalie rows (the winning team's goalie has the win; an overtime or shootout loss is an OT loss)
+// and the skater goal totals for the margin.
+function updateElo(state,day,games,season){
+  const {K,home,carry,otWeight}=nhlFit.elo;
+  state.elo??={season:null,r:{}};state.last??={};
+  const E=state.elo.r;
+  if(state.elo.season!==season){
+    const v=Object.values(E),m=v.length?v.reduce((a,b)=>a+b,0)/v.length:1500;
+    for(const t of Object.keys(E))E[t]=m+(E[t]-m)*carry;
+    state.elo.season=season;
+  }
+  const res=new Map();
+  for(const r of day.goal){const x=res.get(r.gameId)??new Map();res.set(r.gameId,x);const t=x.get(r.teamAbbrev)??{w:0,ot:0,home:r.homeRoad==='H'};x.set(r.teamAbbrev,t);t.w+=r.wins||0;t.ot+=r.otLosses||0;}
+  for(const [gid,x] of [...res].sort((a,b)=>a[0]-b[0])){
+    const sides=[...x];if(sides.length!==2)continue;
+    const [h,hr]=sides.find(([,t])=>t.home)||[],[a,ar]=sides.find(([,t])=>!t.home)||[];
+    if(!h||!a||hr.w+ar.w!==1)continue;
+    const g=games.get(gid),margin=Math.max(1,Math.abs((g?.get(h)?.gf??0)-(g?.get(a)?.gf??0)));
+    const rh=E[h]??1500,ra=E[a]??1500,d=rh+home-ra,p=1/(1+10**(-d/400)),y=hr.w;
+    let k=K*Math.log(margin+1)*2.2/(Math.abs(d)*.001+2.2);if(hr.ot+ar.ot>0)k*=otWeight;
+    E[h]=rh+k*(y-p);E[a]=ra-k*(y-p);
+  }
+  for(const g of games.values())for(const t of g.keys())state.last[t]=day.date;
 }
 
 // ---- predictions
@@ -117,6 +147,23 @@ export function goalieSaves(state,id,team,opp,home){
   return sa*(x.sv+nhlFit.svK*L.sv)/(x.sa+nhlFit.svK);
 }
 
+// ---- game winner (home team's chance; overtime and shootout included)
+const lgt=p=>Math.log(p/(1-p));
+export function eloChance(state,home,away,season=state.season){
+  const E=state.elo?.r||{},v=Object.values(E),m=v.length?v.reduce((a,b)=>a+b,0)/v.length:1500;
+  const f=t=>{const r=E[t]??1500;return state.elo?.season!==season?m+(r-m)*nhlFit.elo.carry:r;};
+  return 1/(1+10**(-(f(home)+nhlFit.elo.home-f(away))/400));
+}
+export function restDays(state,team,date){
+  const last=state.last?.[team];return last?Math.max(0,Math.min(4,(Date.parse(date)-Date.parse(last))/864e5)):4;
+}
+// Members and the stacked ensemble. muHome and muAway default to the team model's expected goals.
+export function gameMembers(state,home,away,date,{muHome,muAway,season=state.season}={}){
+  const mh=muHome??teamMu(state,home,away,true),ma=muAway??teamMu(state,away,home,false);
+  const elo=eloChance(state,home,away,season),goal=winChance(mh,ma),rh=restDays(state,home,date),ra=restDays(state,away,date);
+  const w=nhlFit.ensemble,x=w[0]+w[1]*lgt(elo)+w[2]*lgt(goal)+w[3]*(Math.log(rh+.5)-Math.log(ra+.5));
+  return {elo,goal,restHome:rh,restAway:ra,ensemble:1/(1+Math.exp(-x)),muHome:mh,muAway:ma};
+}
 // ---- probabilities
 // Split a game's expected goals between the teams so the first team's win chance (regulation plus half of ties,
 // since overtime is close to a coin flip) matches a market win chance. On 2026-27 games, splitting the model's total

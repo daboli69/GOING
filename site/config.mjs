@@ -40,6 +40,7 @@ export const menus={
   nhl:{
     Previews:[['Game Previews','goal/','nhl-preview'],['Line Matchups','goal/lines.html','nhl-lines'],['Market Watch','goal/market-watch.html','market-watch']],
     Props:[['Best Plays','goal/best.html','nhl-props'],['Shots','goal/shots.html','nhl-props'],['Goals','goal/goals.html','nhl-props'],['Points','goal/points.html','nhl-props'],['Saves','goal/saves.html','nhl-props']],
+    Models:[['Ensemble Forecasts','goal/models.html','nhl-ensemble']],
     Promos:[['King of the Crease','goal/promo-tools.html','crease'],['Icebreaker','goal/promo-tools.html#icebreaker','ice'],['King of the Hat Trick','goal/promo-tools.html#hattrick','hat']]
   },
   mlb:{

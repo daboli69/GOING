@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {emptyState,updateState,teamMu,teamSkaters,skaterShots,splitByMoneyline,winChance,goalieSaves,poissonAtLeast,nbAtLeast,blendChance,blendKey,kalshiMid,nhlFit} from '../site/nhl-model.mjs';
-import {goalRecord,clustered,promoRecord} from '../site/goal-forward.mjs';
+import {emptyState,updateState,teamMu,teamSkaters,skaterShots,splitByMoneyline,winChance,eloChance,gameMembers,goalieSaves,poissonAtLeast,nbAtLeast,blendChance,blendKey,kalshiMid,nhlFit} from '../site/nhl-model.mjs';
+import {goalRecord,clustered,promoRecord,ensembleRecord} from '../site/goal-forward.mjs';
 
 const seed=JSON.parse(readFileSync(new URL('../scripts/data/nhl-model-seed.json',import.meta.url)));
 
@@ -111,4 +111,37 @@ test('promo record grades Icebreaker, Hat Trick and Crease from the day snapshot
   assert.equal(r.hat.n,3);assert.equal(r.hat.actual,1);assert.ok(Math.abs(r.hat.expected-.045)<1e-9);
   assert.equal(r.crease.days,1);assert.ok(Math.abs(r.crease.mean-(Math.log(.7)-Math.log(.5)))<1e-9);
   assert.equal(r.ice.status,'Collecting');
+});
+
+test('Elo updates from goalie decisions, with overtime results counting half',()=>{
+  const day=(date,gid,hw,ot)=>({date,sum:[{playerId:1,gameId:gid,positionCode:'C',teamAbbrev:'AAA',opponentTeamAbbrev:'BBB',skaterFullName:'A',goals:hw?3:1,assists:0,ppGoals:0,ppPoints:0,shots:3,timeOnIcePerGame:1000},
+      {playerId:2,gameId:gid,positionCode:'C',teamAbbrev:'BBB',opponentTeamAbbrev:'AAA',skaterFullName:'B',goals:hw?1:3,assists:0,ppGoals:0,ppPoints:0,shots:3,timeOnIcePerGame:1000}],toi:[],
+    goal:[{playerId:8,gameId:gid,teamAbbrev:'AAA',homeRoad:'H',wins:hw?1:0,otLosses:!hw&&ot?1:0,gamesStarted:1,shotsAgainst:20,saves:19},
+      {playerId:9,gameId:gid,teamAbbrev:'BBB',homeRoad:'R',wins:hw?0:1,otLosses:hw&&ot?1:0,gamesStarted:1,shotsAgainst:20,saves:19}]});
+  const a=emptyState();updateState(a,day('2026-10-10',1,true,false),20262027);
+  const b=emptyState();updateState(b,day('2026-10-10',1,true,true),20262027);
+  assert.ok(a.elo.r.AAA>1500&&a.elo.r.BBB<1500);
+  assert.ok(Math.abs((a.elo.r.AAA-1500)-2*(b.elo.r.AAA-1500))<1e-9);
+  assert.equal(a.last.AAA,'2026-10-10');
+  const m=gameMembers(a,'AAA','BBB','2026-10-12');
+  assert.equal(m.restHome,2);assert.ok(m.elo>.5&&m.ensemble>0&&m.ensemble<1);
+  assert.ok(Math.abs(eloChance(emptyState(),'X','Y')-1/(1+10**(-35/400)))<1e-12);
+});
+
+test('seed carries Elo for every team and sensible ensemble chances',()=>{
+  const st=structuredClone(seed);
+  assert.ok(Object.keys(st.elo.r).length>=32);
+  const m=gameMembers(st,'TOR','MTL','2026-12-10');
+  assert.ok(m.ensemble>.3&&m.ensemble<.75,String(m.ensemble));
+});
+
+test('ensemble record grades the last pregame capture against final scores',()=>{
+  const archive={schedule:{AAA:[{id:'1',sa:2,sh:3,status:'OFF'},{id:'2',sa:4,sh:1,status:'OFF'}]}};
+  const log={games:{1:{date:'2026-12-11',ensemble:.6,market:.55,am:'+120',hm:'-140'},2:{date:'2026-12-11',ensemble:.5,market:.52,am:'+130',hm:'-150'},
+    3:{date:'2026-12-11',ensemble:.5,market:.5,am:'+100',hm:'-110'}}};
+  const r=ensembleRecord(log,archive,{start:'2026-12-10'});
+  assert.equal(r.games.n,2);assert.equal(r.games.actual,.5);
+  // Game 2 only: away 50% against +130 (43.5%) is 3+ points over; the away team won, returning 1.3 units.
+  assert.equal(r.tests.betting.n,1);assert.ok(Math.abs(r.tests.betting.mean-1.3)<1e-9);
+  assert.equal(r.tests.accuracy,'Collecting');
 });

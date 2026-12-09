@@ -227,6 +227,22 @@ Promo forward tests, also written down on 2026-12-09. `scripts/track.mjs` logs e
 
 Before v2, the earlier formula's Kalshi-priced legs from November 12 to December 9 averaged a 38.6% chance and hit 32.3% of the time, with log loss 0.566 against Kalshi's 0.546.
 
+**GOING GOAL Ensemble Forecasts** (`goal/models.html`; `gameMembers` in `site/nhl-model.mjs`, tests in `site/goal-forward.mjs`). Each game's chance that the home team wins, overtime and shootout included.
+
+- **Members.** Elo (K 10, home ice 35 points, goal margin counts, overtime and shootout results count half, 40% regression between seasons), the GOING GOAL Poisson model (each team's expected goals turned into a win chance, with ties split evenly for overtime), and days of rest. They are stacked by logistic regression fitted on 2022-23 through 2025-26. Elo and each team's last game date are kept in the model state, so they replay with the same code as everything else.
+- **What the page shows.** The win chance is the market's: the ESPN moneyline with the margin removed. The ensemble and each member are shown beside it, and the ensemble stands in only where no moneyline is posted. Gap (ensemble minus market) is a signal, not a play.
+
+What the tests showed:
+
+- **Members.** Fitted on 2022-25 and scored on 2025-26 (log loss; always picking the home team scores 0.6930): Elo 0.6908, GOING GOAL 0.6871, and the stack with rest 0.6882. The stack's chances were calibrated in every band. Adding the starting goalies' save rates did not help. A measure of who is out of the lineup helped slightly on 2025-26 (0.6885) and not at all against the market, and production only knows projected lineups, so it is left out.
+- **Against Kalshi, 2026-27.** On 464 games with a Kalshi price an hour before puck drop, Kalshi's log loss was 0.6515 against 0.6628 for the ensemble. Fitting a blend on the first half of the season and scoring the second made the price worse (+0.0106, 95% range +0.0024 to +0.0192). Betting where the ensemble was 2+ points above the price lost 14.6% (95% range −26.9% to −1.9%). That is why the page shows the market's chance.
+
+Forward tests, written down on 2026-12-09 and graded on games from 2026-12-10. `scripts/track.mjs` logs every pregame game to `tracker/nhl-ensemble.json`, keeping the first and the latest moneyline and chances, and `scripts/goal-record.mjs` grades them into `tracker/goal-record.json`:
+
+8. Calibration: over 400+ games, the ensemble's average home-win chance is within 3 points of the home win rate.
+9. Accuracy: over 400+ games, the ensemble's log loss is lower than the market's.
+10. Betting: sides where the ensemble is 3+ points above the price's implied chance, bought at that price. Passes when the 95% range of the return over 300+ bets is above zero.
+
 **Fanatics TD price archive and jackpot forward tests.** Each deploy fetches Fanatics' Anytime TD prices from the balldontlie NFL API (`scripts/capture-fanatics-nfl-td.mjs`, secret `BALLDONTLIE_API_KEY`). The current prices go to `market-watch/fanatics-nfl-td.json`, which the TD Jackpot page uses as its Fanatics quotes. Every price change goes to a monthly archive, `tracker/fanatics-nfl-td-YYYY-MM.json`, because the API keeps no history. Five forward tests, written down on 2026-12-09, grade only games from 2026-12-10 on (`site/jackpot-forward.mjs`). Their pass rules are fixed in that file, and the Track Record box shows every result, failures included.
 
 1. Leg chances (Kalshi price less 0.10 log-odds) pass if the average estimate is within 2 points of the hit rate over 400 or more legs.

@@ -1,5 +1,5 @@
 import {menus,href} from './config.mjs';
-import {nhlFit,teamMu,splitByMoneyline,teamSkaters,skaterRates,skaterShots,goalieSaves,poissonAtLeast,nbAtLeast,blendKey,kalshiMid,blendChance} from './nhl-model.mjs';
+import {nhlFit,teamMu,splitByMoneyline,gameMembers,teamSkaters,skaterRates,skaterShots,goalieSaves,poissonAtLeast,nbAtLeast,blendKey,kalshiMid,blendChance} from './nhl-model.mjs';
 import {total,mean,round,pct,div,rate,heat,american,implied,signed,poissonTail,leaderShares} from './math.mjs';
 import {current as S,esc,box,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,propQuotes,gamesFor,gameDay,final,liveGame,dialog,badge,et,action} from './ui.mjs';
 
@@ -388,7 +388,40 @@ export function nhlPlayer(id){
     table(p.goal?['Date','Opp','TOI','Saves','SA','SV%']:['Date','Opp','TOI','G','A','PTS','SOG'],[...p.logs].reverse().map(r=>[esc(r[1]),team(r[3]),round(div(r[5],60)),...(p.goal?[r[9],r[10],pct(div(r[9],r[10]),1)]:[r[6],r[7],r[6]+r[7],r[8]])])),true);
 }
 export function nhlAction(act,v){if(act==='history'){dialog('Historical Data',history(v,100),true);return true;}return false;}
-export function nhlPage(){return ({'nhl-preview':hPreview,'nhl-lines':hLines,'nhl-props':propsPage,crease,ice:()=>iceAndHat(true),hat:()=>iceAndHat(false)})[S.route.id]();}
+// ---- Ensemble Forecasts: who wins each game (overtime and shootout included).
+// The shown chance is the market's: the moneyline with the margin removed, which was the most accurate number in
+// testing. The ensemble (Elo, the GOING GOAL Poisson model and rest days) is shown beside it, and stands in only
+// where no moneyline is posted. Forward tests in site/goal-forward.mjs decide whether it ever earns weight.
+const restLabel=d=>d>=4?'4+':String(Math.round(d));
+function marketHome(g){const a=implied(g?.odds?.am),h=implied(g?.odds?.hm);return a>0&&h>0?h/(a+h):null;}
+export function nhlEnsembleRows(games=S.games){
+  const st=modelState();if(!st)return [];
+  return games.map(g=>{const m=gameMembers(st,g.h,g.a,g.date||S.day),market=marketHome(g);
+    return {g,...m,market,shown:market??m.ensemble};});
+}
+function nhlModels(){
+  const rows=nhlEnsembleRows();
+  const how=`<details class="details"><summary>How the forecast is made, and how far to trust it</summary><p class="subtle">${esc('Win chance is the home team’s chance to win, overtime and shootout included. Market is the moneyline with the bookmaker’s margin removed. Ensemble combines three members fitted on the 2022-23 to 2025-26 seasons: Elo (goal margin counts, overtime and shootout results count half), the GOING GOAL Poisson model (each team’s expected goals, turned into a win chance), and days of rest. On 2025-26, which the fit did not use, the ensemble was better than Elo alone. On 2026-27 games through December 8, Kalshi’s price an hour before puck drop was clearly more accurate than the ensemble (log loss 0.652 against 0.663). Mixing the ensemble into the price made it worse, and betting where the two disagreed lost money. So the shown chance is the market’s, and Gap is a signal only. The ensemble stands in where no moneyline is posted.')}</p></details>`;
+  if(!rows.length)return slate({date:true,tall:true})+box('Ensemble Forecasts',how+empty('Forecasts cover today’s and later games. Earlier days are graded in the Track Record below.'))+ensembleRecordBox();
+  const side=(p,g)=>p==null?'—':p>=.5?logo(g.h)+' '+pct(p):logo(g.a)+' '+pct(1-p);
+  const body=rows.map(r=>{const {g}=r,done=final(g);
+    const result=done?(g.sh>g.sa?logo(g.h):logo(g.a))+` ${g.sa}–${g.sh}`:liveGame(g)?'Live':'—';
+    const gap=r.market==null?null:r.ensemble-r.market;
+    return {cls:done||liveGame(g)?'dim':'',cells:[versus(g),et(g),cell(side(r.shown,g),heat(Math.abs(r.shown-.5),0,.12)),r.market==null?'—':pct(r.market),pct(r.ensemble),pct(r.elo),pct(r.goal),`${round(r.muAway,2)}–${round(r.muHome,2)}`,`${restLabel(r.restAway)} / ${restLabel(r.restHome)}`,gap==null?'—':signed(gap*100,1),esc(g.odds?.provider||'—'),result]};
+  });
+  return slate({date:true,tall:true})+box('Ensemble Forecasts',how+table(['Game','Puck Drop','Win Chance','Market (home)','Ensemble (home)','Elo','GOING GOAL','Expected Goals (away–home)','Rest Days (away / home)','Gap (signal)','Line','Result'],body,{sort:'nhl-ensemble',cls:'compact'}),'Market and member columns are the home team’s chance. Gap = ensemble minus market, in points.')+ensembleRecordBox();
+}
+function ensembleRecordBox(){
+  const r=S.goalRecord?.ensemble;if(!r)return '';
+  const t=r.tests,tone=x=>x==='Pass'?'good':x==='Fail'?'bad':'',ll=x=>x==null?'—':x.toFixed(4);
+  const range=(x,unit)=>x.n?`${signed(x.mean*100,1)}${unit} (95% range ${signed(x.low*100,1)}${unit} to ${signed(x.high*100,1)}${unit})`:'—';
+  const rows=[['Calibration',r.games.n+' games',r.games.n?`${pct(r.games.ensemble,1)} average ensemble chance, ${pct(r.games.actual,1)} won`:'—','Within 3 points, 400+ games',t.calibration],
+    ['Accuracy against the market',r.games.n+' games',r.games.n?`Log loss ${ll(r.games.llEnsemble)} vs ${ll(r.games.llMarket)}`:'—','Lower than the market, 400+ games',t.accuracy],
+    ['Betting 3+ point gaps at the posted price',t.betting.n+' bets',t.betting.n?range(t.betting,'%')+' return':'—','Range above zero, 300+ bets',t.betting.status]];
+  return box('Track Record',`<p class="subtle">${esc(`Forward tests written down on December 9, 2026, before the games they grade. Only games from ${r.start} count, at the last moneyline GOING saw before puck drop. A failed test stays here.`)}</p>`+
+    table(['Test','Sample','So far','Pass rule','Status'],rows.map(([a,b,c,d,e])=>[esc(a),esc(b),esc(c),esc(d),cell(esc(e),tone(e))]),{cls:'compact'}));
+}
+export function nhlPage(){return ({'nhl-preview':hPreview,'nhl-lines':hLines,'nhl-props':propsPage,crease,'nhl-ensemble':nhlModels,ice:()=>iceAndHat(true),hat:()=>iceAndHat(false)})[S.route.id]();}
 export function nhlResult(p){
   const row=(archive().logs?.[p.id]||[]).find(x=>x[0]===p.game);
   return row?getLog(row,p.market)??null:null;
