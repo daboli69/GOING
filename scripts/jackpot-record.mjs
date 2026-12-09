@@ -34,7 +34,8 @@ try{
   const index=await read('nfl-parlay-legs-index.json'), boardIndex=await read('td-board-index.json');
   const legs=(await Promise.all((index?.months||[]).map(m=>read(`nfl-parlay-legs-${m}.json`)))).flat().filter(Boolean);
   const boards=(await Promise.all((boardIndex?.months||[]).map(m=>read(`td-board-${m}.json`)))).flat().filter(Boolean);
-  output.nfl=nflJackpotRecord(legs,boards);
+  const fanatics=(await Promise.all((index?.months||[]).map(m=>read(`fanatics-nfl-td-${m}.json`)))).flat().filter(Boolean);
+  output.nfl=nflJackpotRecord(legs,boards,{fanatics});
 }catch(error){console.warn('NFL jackpot record skipped:',error.message);}
 await writeFile(join(dir,'jackpot-record.json'),JSON.stringify(output));
 for(const sport of ['nba','nfl'])if(output[sport]){

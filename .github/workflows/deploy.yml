@@ -295,6 +295,14 @@ jobs:
       - name: Capture and grade NFL parlay legs
         run: node scripts/track-nfl-parlays.mjs || echo "::warning::NFL parlay tracker failed; the previous record is still published."
 
+      - name: Capture Fanatics NFL Anytime TD prices
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
+        run: node scripts/capture-fanatics-nfl-td.mjs
+
       - name: Build Fanatics Jackpot record
         run: node --max-old-space-size=6144 scripts/jackpot-record.mjs || echo "::warning::Jackpot record failed; the previous record is still published."
 
