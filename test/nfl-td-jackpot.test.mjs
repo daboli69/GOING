@@ -6,6 +6,7 @@ import {findJackpotTickets,jackpotCandidates,jackpotLegKey,jackpotLegs,jackpotPr
 import {tdBoardData} from '../site/nfl.mjs';
 import {tdJackpotAction,tdJackpotPage} from '../site/nfl-td-jackpot-page.mjs';
 import {fitTdCoScoring} from '../site/nfl-td-jackpot-estimates.mjs';
+import {sameGameChance} from '../site/nfl-td-joint.mjs';
 import {current as S} from '../site/ui.mjs';
 
 const jackpotTickets=(rows,source)=>findJackpotTickets(jackpotLegs(rows,source));
@@ -99,19 +100,31 @@ test('Thursday ranks every supported format by estimated hit chance at the +1000
   const picks=findJackpotTickets(pool,{minimumOdds:1000,coScoring,limit:100});
   assert.deepEqual(new Set(picks.map(t=>t.format)),new Set(['SGP','SGPx','One per game']));
   assert.ok(picks.every((t,i)=>t.decimal>=11&&(!i||picks[i-1].chance>=t.chance)));
-  assert.equal(picks[0].format,'SGP');
-  // Same-team legs carry the measured lift in the hit chance as well as the payout.
-  assert.ok(Math.abs(picks[0].chance-1.15*[.72,.66,.60].reduce((p,x)=>p*marketChance(priceFor(x),marketMargin.nfl),1))<1e-12);
-  const split=makeJackpotTicket(pool.slice(0,3),1000,{factors:{'3 team':.8}}),plain=makeJackpotTicket(pool.slice(0,3),1000,{factors:{'3 team':1}});
-  assert.ok(Math.abs(split.chance-.8*plain.chance)<1e-12); // Teammates who split TDs lower the chance and leave the payout alone.
+  // Three teammates split TDs, so a ticket across games now outranks the same-team SGP.
+  assert.notEqual(picks[0].format,'SGP');
+  // Same-game chances come from the joint TD model: three teammates split TDs, so the chance falls below the product
+  // and the payout stays at the reference price.
+  const chances=[.72,.66,.60].map(x=>marketChance(priceFor(x),marketMargin.nfl)),g=pool[0].row.game;
+  const modeled=sameGameChance(chances.map(chance=>({team:g.a,chance})),[g.a,g.h],{});
+  const sgp=makeJackpotTicket(pool.slice(0,3),1000,coScoring);
+  assert.ok(Math.abs(sgp.chance-modeled)<1e-12);
+  assert.ok(sgp.chance<chances.reduce((p,x)=>p*x,1));
+  assert.ok(Math.abs(sgp.decimal-1/.35**3)<1e-12);
+  // Without both teams the fitted factors still apply.
+  const loose=pool.slice(0,3).map(leg=>({...leg,row:{...leg.row,game:{...leg.row.game,a:undefined,h:undefined}}}));
+  const split=makeJackpotTicket(loose,1000,{factors:{'3 team':.8}}),plain=makeJackpotTicket(loose,1000,{factors:{'3 team':1}});
+  assert.ok(Math.abs(split.chance-.8*plain.chance)<1e-12);
   assert.ok(Math.abs(split.decimal-plain.decimal)<1e-12);
-  assert.ok(Math.abs(picks[0].decimal-1/(.35**3*1.15))<1e-12);
   assert.equal(makeJackpotTicket([pool[0],pool[0],pool[1]],1000,coScoring),null);
 
-  const nearCut=[{...pool[0],decimal:1/.4},{...pool[1],decimal:1/.4},{...pool[3],decimal:1/.55}];
+  const unplaced=leg=>({...leg,row:{...leg.row,game:{...leg.row.game,a:undefined,h:undefined}}});
+  const nearCut=[{...unplaced(pool[0]),decimal:1/.4},{...unplaced(pool[1]),decimal:1/.4},{...pool[3],decimal:1/.55}];
   assert.ok(makeJackpotTicket(nearCut,1000,{factors:{'2 team':1}}));
   assert.equal(makeJackpotTicket(nearCut,1000,coScoring),null); // Positive dependence shortens the payout.
   assert.equal(makeJackpotTicket(nearCut,1000,{factors:{}}),null);
+  // With both teams known, teammates split TDs: no payout cut, and the pair's chance falls below the product.
+  const placed=makeJackpotTicket([{...pool[0],decimal:1/.4},{...pool[1],decimal:1/.4},{...pool[3],decimal:1/.55}],1000,coScoring);
+  assert.ok(placed&&Math.abs(placed.decimal-1/(.4*.4*.55))<1e-9);
   assert.ok(makeJackpotTicket([pool[0],pool[3],pool[6]],1000,{factors:{}}));
 });
 

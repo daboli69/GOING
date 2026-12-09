@@ -69,7 +69,7 @@ const timeLabel=value=>Number.isFinite(Date.parse(value))?new Intl.DateTimeForma
 function inputs(data){
   const entered=slateDay()==='Sunday'?Object.fromEntries(Object.entries(S.f).filter(([key])=>key.startsWith('jackpotPrice:'))
     .map(([key,value])=>[key.slice(13),value])):{};
-  const rows=jackpotCandidates(data.rows,S.odds||[],entered,Date.now(),slateDay());
+  const rows=jackpotCandidates(data.rows,[...(S.odds||[]),...(S.fanaticsTd||[])],entered,Date.now(),slateDay());
   const saved=S.f.jackpotBlocks??local(blockKey,[]);
   const blocks=new Map((Array.isArray(saved)?saved:[]).filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string'));
   return {rows,blocks,prefs:{blocked:new Set(blocks.keys()),minimum:Number(S.f.jackpotMinChance)/100||0,questionable:S.f.jackpotQuestionable==='Yes'}};

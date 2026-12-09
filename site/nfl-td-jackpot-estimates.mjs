@@ -1,3 +1,5 @@
+import {sameGameChance} from './nfl-td-joint.mjs';
+import {impliedPoints} from './nfl-td.mjs';
 const minGames=8;
 const bin=p=>Math.min(4,Math.floor(p*5));
 const key=(size,sameTeam)=>size+(sameTeam?' team':' mixed');
@@ -68,6 +70,16 @@ function joint(probabilities,lift){
   return Math.max(low,Math.min(Math.min(...probabilities),product(probabilities)*lift));
 }
 
+// Both teams' implied points for a game: from its lines when present, else from the legs' own scoring inputs.
+function gamePoints(group){
+  const g=group[0].row.game||{},points={};
+  if(Number.isFinite(g.total)&&Number.isFinite(g.spread)&&g.a&&g.h){
+    points[g.h]=impliedPoints(g.total,-g.spread);points[g.a]=impliedPoints(g.total,g.spread);
+  }
+  for(const leg of group)if(points[leg.row.team]==null&&Number.isFinite(leg.row.scoring?.implied))points[leg.row.team]=leg.row.scoring.implied;
+  return {teams:[g.a,g.h],points};
+}
+
 export function thursdayOdds(legs,coScoring){
   const groups=new Map();
   for(const leg of legs){
@@ -84,12 +96,16 @@ export function thursdayOdds(legs,coScoring){
       continue;
     }
     const sameTeam=group.every(leg=>leg.row.team===group[0].row.team);
-    const lift=coScoring.factors[key(group.length,sameTeam)];
+    // The joint model (nfl-td-joint.mjs) gives the same-game chance from the legs' chances and the game's lines.
+    const {teams,points}=gamePoints(group);
+    const modeled=sameGameChance(group.map(leg=>({team:leg.row.team,chance:own(leg)})),teams,points);
+    const independent=product(group.map(own));
+    const lift=modeled!=null&&independent>0?modeled/independent:coScoring.factors[key(group.length,sameTeam)];
     if(lift==null)return null;
     // Discount estimated payout for positive dependence. Negative lift never lengthens a reference price.
     ask*=joint(group.map(leg=>1/leg.decimal),Math.max(1,lift));
-    // The hit chance takes the measured dependence both ways: teammates split TDs, opponents trade them.
-    chance*=joint(group.map(own),lift);
+    chance*=modeled??joint(group.map(own),lift);
   }
   return {chance,decimal:1/ask,format:groups.size===1?'SGP':groups.size===2?'SGPx':'One per game'};
 }
+

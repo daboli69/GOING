@@ -43,6 +43,8 @@ const isModel=id=>/-models$/.test(id);
 const nbaTicketView=id=>id==='nba-parlays'||id==='nba-parlay-tracker';
 const nbaDraftPricing=id=>id==='nba-parlays'||id==='nba-jackpot'||id==='nba-sgp';
 const readFanaticsBoard=()=>readSnapshot('market-watch/ladder-fanatics-nba.json',3500);
+// Fanatics Anytime TD prices captured at deploy for the GOING LONG jackpot.
+const readFanaticsTd=()=>readSnapshot('market-watch/fanatics-nfl-td.json',3500).then(x=>Array.isArray(x?.quotes)?x.quotes:null).catch(()=>null);
 // Path below the site root, e.g. "up/points.html#x"; "index.html" files map to their folder.
 const relPath=()=>decodeURIComponent(location.pathname.startsWith(BASE)?location.pathname.slice(BASE.length):location.pathname.replace(/^\//,'')).replace(/(^|\/)index\.html$/,'$1');
 function route(){
@@ -371,7 +373,7 @@ async function load(){
       id==='court'&&d===dateKey()?nbaInjuryReport().then(x=>x??injuriesFor(s)):injuriesFor(s),oddsFor(s,d,id),
       s==='nhl'?get(dataURL('live/nhl-lineups-'+d+'.json'),{}):{},
       nflLiveViews.has(id)?nflParlayInputs(year,id):id==='basket'?basketInputs():id==='nba-roles'?nbaRoleInputs(d):null,
-      id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():null,
+      id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():id==='nfl-td-jackpot'?readFanaticsTd():null,
       // Graded Fanatics Jackpot record, built from the leg trackers at deploy time.
       ['nba-jackpot','nfl-td-jackpot','nba-parlays'].includes(id)?readSnapshot('tracker/jackpot-record.json',20000):null,
       // Research Log measurements; the Same-Game Pricer takes its nightly correlations from them.
@@ -384,6 +386,7 @@ async function load(){
     if(token!==req)return;
     const odds=priceBoard?.quotes??propBoard?.quotes??publishedOdds;
     if(priceBoard)S.f.nbaPriceBoard=priceBoard;
+    if(id==='nfl-td-jackpot')S.fanaticsTd=fanatics||S.fanaticsTd||[];
     if(id==='nba-jackpot'){
       S.f.nbaJackpotBoard=fanatics;
       S.f.nbaJackpotQuotes=M.nba.jackpotQuotes(fanatics,dayGames||[],d);
@@ -943,13 +946,14 @@ async function refreshNflInputs(force,quiet){
   try{
     const fetchProjections=nflProjectionViews.has(id)&&games.length&&(force||!state.nflProjectionNext||state.nflProjectionNext<=now);
     if(fetchProjections)state.nflProjectionNext=now+8*60000;
-    const [availability,odds,projections,weather,model,alternates]=await Promise.all([
+    const [availability,odds,projections,weather,model,alternates,fanaticsTd]=await Promise.all([
       refreshNflAvailability(games,{...S.nflAvailability,teams:S.injuries},{now}),
       readLive('odds-nfl.json'),
       fetchProjections?fetchSleeperNfl(S.year,S.week):null,
       nflModelViews.has(id)?readLive('weather-nfl.json'):null,
       nflModelViews.has(id)?newerModel('nfl',S.models):null,
-      builder?readLive('nfl-alternate-lines.json'):null
+      builder?readLive('nfl-alternate-lines.json'):null,
+      jackpot?readFanaticsTd():null
     ]);
     if(token!==req)return;
     if(!state.nflParlayApply&&(document.visibilityState!=='visible'||!target&&isEditing())){
@@ -965,6 +969,7 @@ async function refreshNflInputs(force,quiet){
     const latestProjections=mergeSleeperNfl(S.nflProjections,projections);
     if(latestProjections!==S.nflProjections){S.nflProjections=latestProjections;changed=true;}
     if(Array.isArray(odds)&&JSON.stringify(odds)!==JSON.stringify(S.odds)){S.odds=odds;changed=true;}
+    if(Array.isArray(fanaticsTd)&&JSON.stringify(fanaticsTd)!==JSON.stringify(S.fanaticsTd)){S.fanaticsTd=fanaticsTd;changed=true;}
     if(Array.isArray(alternates)&&different(alternates,S.nflAlternates)){S.nflAlternates=alternates;changed=true;}
     if(availability){
       if((jackpot||sweepstakes||target)&&availability.reportAt!==S.nflAvailability?.reportAt)changed=true;

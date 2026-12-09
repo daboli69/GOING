@@ -2,6 +2,7 @@
 // Tested on graded GOING legs (Nov–Dec 2026): Kalshi and DraftKings prices predicted results better than
 // the hit-rate and TD models, and adding either model to the price did not help on later dates. The price
 // slightly overstates the chance, so a small margin comes off on the log-odds scale (fit on earlier dates).
+import {nflForwardTests,tdForwardStart} from './jackpot-forward.mjs';
 import {implied} from './math.mjs';
 import {marketChance,marketMargin} from './market-chance.mjs';
 import {findNbaJackpot} from './nba-jackpot-engine.mjs';
@@ -59,7 +60,7 @@ export function nbaJackpotRecord(legs,{slates=10,modelChance}){
 
 // NFL: graded Kalshi Anytime TD legs matched to the saved pregame TD Board. Sunday rules: three
 // players from three games at +2000 or longer on the tracked prices.
-export function nflJackpotRecord(legs,boards,{slates=6}={}){
+export function nflJackpotRecord(legs,boards,{slates=6,fanatics=[]}={}){
   const model=new Map();
   for(const game of boards)for(const [id,,,,p] of game.players||[])model.set(game.game+'|'+id,p);
   const usable=legs.filter(leg=>graded(leg)&&leg.stat==='Anytime TD'&&leg.side==='Over'&&implied(leg.price)>0&&implied(leg.price)<1&&
@@ -75,7 +76,7 @@ export function nflJackpotRecord(legs,boards,{slates=6}={}){
   }).filter(Boolean);
   const current=replay(leg=>marketChance(leg.price,marketMargin.nfl)), previous=replay(leg=>model.get(leg.game+'|'+leg.player));
   // Four-ticket sets: the old top four by hit chance against the set builder the page now uses.
-  const setReplay=pick=>sundays.slice(-slates).map(([date,day])=>{
+  const setReplay=(pick,days=sundays.slice(-slates))=>days.map(([date,day])=>{
     const latest=new Map(day.map(leg=>[leg.game+'|'+leg.player,leg]));
     const pool=[...latest.values()].map(leg=>({row:{id:leg.player,game:{id:leg.game},p:{name:leg.name},team:leg.team,opp:leg.opp},
       leg,price:Number(leg.price),decimal:1/implied(leg.price),chance:marketChance(Number(leg.price),marketMargin.nfl)})).sort((a,b)=>b.chance-a.chance);
@@ -85,7 +86,8 @@ export function nflJackpotRecord(legs,boards,{slates=6}={}){
   }).filter(Boolean);
   const setSummary=rows=>({...summary(rows),players:rows.length?rows.reduce((s,r)=>s+r.players,0)/rows.length:0});
   const sets={current:setSummary(setReplay(pool=>pickJackpotSet(pool,{limit:4}))),previous:setSummary(setReplay(pool=>findJackpotTickets(pool,{limit:4})))};
-  return {calibration:calibration(rows),replay:current,record:summary(current),previous:summary(previous),sets};
+  const forward=nflForwardTests(legs,{fanatics,sundays:setReplay(pool=>pickJackpotSet(pool,{limit:4}),sundays.filter(([date])=>date>=tdForwardStart))});
+  return {calibration:calibration(rows),replay:current,record:summary(current),previous:summary(previous),sets,forward};
 }
 
 // GOING UP Suggested Parlays: how each pool decision held up against its prices. Ticket legs from the date the
