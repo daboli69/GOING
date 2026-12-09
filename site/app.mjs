@@ -376,11 +376,11 @@ async function load(){
       id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():id==='nfl-td-jackpot'?readFanaticsTd():null,
       // Graded Fanatics Jackpot record, built from the leg trackers at deploy time.
       ['nba-jackpot','nfl-td-jackpot','nba-parlays'].includes(id)?readSnapshot('tracker/jackpot-record.json',20000):
-        ['nhl-props','ice','hat','crease'].includes(id)?readSnapshot('tracker/goal-record.json',20000):null,
+        ['nhl-props','ice','hat','crease','nhl-ensemble'].includes(id)?readSnapshot('tracker/goal-record.json',20000):null,
       // Research Log measurements; the Same-Game Pricer takes its nightly correlations from them.
       ['nba-lab','nba-sgp'].includes(id)?readSnapshot('tracker/lab.json',20000):null]);
     if(token!==req)return;
-    if(['nhl-props','ice','hat','crease'].includes(id))S.goalRecord=jackpotRecord||S.goalRecord||null;
+    if(['nhl-props','ice','hat','crease','nhl-ensemble'].includes(id))S.goalRecord=jackpotRecord||S.goalRecord||null;
     else S.jackpotRecord=jackpotRecord||S.jackpotRecord||null;
     S.lab=lab||S.lab||null;
     const priceBoard=nbaDraftPricing(id)?await nbaDraftPrices(d,dayGames||[],publishedOdds,S.f.nbaPriceBoard):null;
