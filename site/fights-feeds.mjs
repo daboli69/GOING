@@ -59,6 +59,29 @@ export function parseFightMarket(payload,fighters){
   return null;
 }
 
+// Median no-vig chance across sportsbooks. Live and retired feeds are skipped. `when` picks the closing or current price.
+const noVig=(a,b)=>{const p=a<0?-a/(100-a):100/(a+100),q=b<0?-b/(100-b):100/(b+100);return p/(p+q);};
+const median=v=>{const s=[...v].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+export function parseFightConsensus(payload,fighters,when='current'){
+  const chances=[],opens=[],first=fighters[0]?.id;
+  for(const offer of payload?.items||[]){
+    if(!offer.provider?.name||/live|\(old\)/i.test(offer.provider.name))continue;
+    const sides=[offer.homeAthleteOdds,offer.awayAthleteOdds].map(entry=>({
+      id:entry?.athlete?.$ref?.match(/\/athletes\/(\d+)(?:\?|$)/)?.[1],
+      price:americanNumber(entry?.[when]?.moneyLine?.american??entry?.moneyLine),
+      open:americanNumber(entry?.open?.moneyLine?.american)}));
+    if(!fighters.every(f=>sides.some(x=>x.id===f.id))||sides[0].id===sides[1].id)continue;
+    const [a,b]=sides[0].id===first?sides:[sides[1],sides[0]];
+    if(a.price==null||b.price==null)continue;
+    const p=noVig(a.price,b.price);
+    if(p>0.005&&p<0.995)chances.push(p);
+    if(a.open!=null&&b.open!=null)opens.push(noVig(a.open,b.open));
+  }
+  if(!chances.length)return null;
+  const p=median(chances),o=opens.length?median(opens):null;
+  return {prob:{[first]:p,[fighters[1].id]:1-p},open:o==null?null:{[first]:o,[fighters[1].id]:1-o},books:chances.length};
+}
+
 export function parseFightResult(payload){
   const result=payload.result;
   const outcome=result?.name==='draw'?'draw':result?.name==='no-contest'?'no-contest':null;

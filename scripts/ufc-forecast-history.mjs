@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {fightTool,fightVersion,ufcModelVersion} from '../site/fights-core.mjs';
+import {fightTool,fightVersion,ufcEnsembleVersions} from '../site/fights-core.mjs';
 
 export async function readUfcForecastHistory(cards,tracker){
   const months=new Set(cards.map(card=>card.date.slice(0,7)));
@@ -7,7 +7,7 @@ export async function readUfcForecastHistory(cards,tracker){
     readFile(new URL('picks-'+month+'.json',tracker),'utf8').then(JSON.parse).catch(()=>[])));
   const rows=new Map();
   for(const pick of files.flat()){
-    if(pick?.sport!=='ufc'||![fightVersion,ufcModelVersion].includes(pick.version))continue;
+    if(pick?.sport!=='ufc'||![fightVersion,...ufcEnsembleVersions].includes(pick.version))continue;
     const key=pick.event+'|'+pick.game, list=rows.get(key)||[];
     list.push(pick);
     rows.set(key,list);
@@ -38,7 +38,7 @@ export function retainUfcForecasts(card,previous,tracked){
       return [{at:pick.at,forecast:{version:pick.version,prob:bout.fighters.map(f=>f.id===pick.side?prob:1-prob)}}];
     }).sort((a,b)=>b.at.localeCompare(a.at));
     const baseline=history.find(row=>row.forecast.version===fightVersion);
-    const latest=history.find(row=>row.forecast.version===ufcModelVersion)||baseline;
+    const latest=history.find(row=>ufcEnsembleVersions.includes(row.forecast.version))||baseline;
     if(latest)Object.assign(bout,{forecast:latest.forecast,forecastAt:latest.at,forecastSource:'tracker',baseline:baseline?.forecast});
   }
 }

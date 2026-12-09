@@ -1,8 +1,8 @@
 // Fetch public ESPN UFC cards, stat profiles, and quotes for the static site.
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
-import {parseFightCards,parseFightMarket,parseFightResult,parseFighter,ufcScoreboard,ufcCore} from '../site/fights-feeds.mjs';
+import {parseFightCards,parseFightConsensus,parseFightMarket,parseFightResult,parseFighter,ufcScoreboard,ufcCore} from '../site/fights-feeds.mjs';
 import {fightHistory,fightForecast} from '../site/fights-core.mjs';
-import {attachUfcStats} from './ufc-model-data.mjs';
+import {attachUfcPriors,attachUfcStats} from './ufc-model-data.mjs';
 import {buildUfcEnsemble} from './ufc-ensemble.mjs';
 import {readUfcForecastHistory,retainUfcForecasts} from './ufc-forecast-history.mjs';
 
@@ -83,7 +83,10 @@ for(const card of all)for(const bout of card.bouts){
   if(active.includes(card)&&card.status==='scheduled'&&Date.parse(card.start)>now&&Date.parse(card.start)<now+35*day&&bout.status==='scheduled'){
     jobs.push(async()=>{
       const [entry,details]=await Promise.all([
-        cached('odds-'+bout.id,0,async()=>parseFightMarket(await download(boutURL(card,bout)+'/odds'),bout.fighters),false),
+        cached('odds-'+bout.id,0,async()=>{
+          const payload=await download(boutURL(card,bout)+'/odds'),market=parseFightMarket(payload,bout.fighters);
+          return market&&{...market,consensus:parseFightConsensus(payload,bout.fighters,'current')};
+        },false),
         cached('segment-'+bout.id,day,async()=>{
           const fight=await download(boutURL(card,bout));
           return fight.cardSegment?.description??null;
@@ -110,8 +113,9 @@ await mapLimit(jobs,8,job=>job());
 
 const completed=all.filter(c=>Date.parse(c.start)<now&&c.bouts.some(b=>b.status==='final'));
 const history=fightHistory(completed);
-const statsCoverage=await attachUfcStats(completed,{cached,download,mapLimit,day});
-const ensemble=statsCoverage.archive>2000?buildUfcEnsemble(completed):null;
+const {counts:statsCoverage,rows:archive}=await attachUfcStats(completed,{cached,download,mapLimit,day});
+const priors=await attachUfcPriors(completed,active,{cached,download,mapLimit,day},Number(process.env.UFC_PRIOR_LIMIT)||900);
+const ensemble=statsCoverage.archive>2000?buildUfcEnsemble(completed,{archive,details:priors.details,bios:priors.bios,markets:priors.markets}):null;
 for(const card of active){
   if(card.status!=='scheduled'||Date.parse(card.start)<=Date.now())continue;
   for(const bout of card.bouts)if(bout.status==='scheduled'){
@@ -138,10 +142,10 @@ const results=all.flatMap(c=>c.bouts.filter(b=>b.status==='final'||b.status==='c
   id:b.id,status:b.status,winner:b.winner,outcome:b.outcome??null,method:b.method??null,round:b.round,clock:b.clock,fighters:b.fighters
 })));
 const updated=current.at;
-const model=ensemble?{...ensemble.report,statsCoverage}:null;
+const model=ensemble?{...ensemble.report,statsCoverage,priorCoverage:priors.counts}:null;
 await save(new URL('board.json',out),{updated,historyStart,archiveYears:seasons.filter(([,data])=>data).map(([y])=>y),cards:visible,fighters,model});
 await save(new URL('results.json',out),results);
 const featured=active.find(c=>c.status==='live')||active.find(c=>Date.parse(c.start)>now)||recent[0];
 await save(new URL('summary.json',out),{updated,event:featured?.name??null,date:featured?.date??null,bouts:featured?.bouts.length??null,status:featured?.status??null});
 console.log('UFC:',active.length,'active and upcoming cards,',recent.length,'recent cards,',results.length,'results,',ids.size,'fighter profiles.');
-console.log('UFC model:',JSON.stringify({statsCoverage,training:model?.training,members:model?.members,ensemble:model?.ensemble,elo:model?.elo}));
+console.log('UFC model:',JSON.stringify({statsCoverage,priors:priors.counts,training:model?.training,members:model?.members,final:model?.final,stats:model?.stats,elo:model?.elo,priced:model?.priced,calibration:model?.calibration}));

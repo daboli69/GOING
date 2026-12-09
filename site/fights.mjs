@@ -1,6 +1,6 @@
 import {current as S,esc,get,dataURL,dateLabel,tools,select,search,table,box,empty,round,pct,badge} from './ui.mjs';
 import {href} from './config.mjs';
-import {fightMinBouts,fightPick,fightTool,ufcModelVersion,ufcMembers} from './fights-core.mjs';
+import {fightPick,fightTool,ufcEnsembleVersions,ufcMembers} from './fights-core.mjs';
 import {impliedProb} from './track-core.mjs';
 import {parseFightCards,ufcScoreboard} from './fights-feeds.mjs';
 
@@ -50,7 +50,7 @@ const boutResult=b=>{
 };
 const tracker=`<a class="pill" href="${href('tracker.html')}?sport=UFC">View UFC tracker</a>`;
 const pickChance=p=>p?.tools[fightTool(p.version)]?.prob;
-const forecastName=b=>b.forecast?.version===ufcModelVersion?'Ensemble':'Elo';
+const forecastName=b=>ufcEnsembleVersions.includes(b.forecast?.version)?'Ensemble':'Elo';
 const record=(w,l,d)=>`${w}–${l}${d?'-'+d:''}`;
 const marketChances=b=>{
   const [a,c]=b.fighters.map(f=>impliedProb(b.market?.moneyline?.[f.id]));
@@ -64,23 +64,33 @@ const picked=(card,b)=>{
 function matchupForecast(b){
   const f=b.forecast;
   if(!f)return box('Winner forecast',empty(b.status==='scheduled'?
-    `Forecasts publish before the card and require at least ${fightMinBouts} completed UFC bouts per fighter in the archive.`:
+    'Forecasts publish once both fighters are listed on the card.':
     'No pre-event forecast was saved for this bout.'));
   const [a,c]=b.fighters,sideBySide=(label,values)=>[label,...values.map(percent)];
-  const rows=[sideBySide(forecastName(b),f.prob)];
+  const blended=f.stats!=null;
+  const rows=[sideBySide(blended?'<strong>Forecast</strong>':forecastName(b),f.prob)];
+  if(blended){
+    if(f.market!=null)rows.push(sideBySide('Betting market, all books, vig removed',[f.market,1-f.market]));
+    rows.push(sideBySide('Fighter model, calibrated',[f.stats,1-f.stats]));
+  }
   if(f.members){
-    for(const m of f.members)rows.push(sideBySide(esc(ufcMembers[m.key].label),[m.prob,1-m.prob]));
+    for(const m of f.members)rows.push(sideBySide('· '+esc(ufcMembers[m.key]?.label??m.key),[m.prob,1-m.prob]));
   }
   if(b.baseline&&b.baseline.version!==f.version)rows.push(sideBySide('Raw Elo baseline',b.baseline.prob));
   const market=marketChances(b);
-  if(market)rows.push(sideBySide('Market with vig removed',market));
+  if(market&&f.market==null)rows.push(sideBySide('Market with vig removed',market));
   const capture=b.forecastAt?`<p class="tiny">${b.forecastSource==='tracker'?'Recovered from Pick Tracker':'Pregame forecast saved'} ${esc(stamp(b.forecastAt))}</p>`:'';
-  const probabilities=box('Winner forecast',capture+table(['Model',name(a),name(c)],rows,{cls:'compact'}),
-    'The ensemble averages available model probabilities. Each model is trained on earlier bouts. Sportsbook prices are shown for comparison.');
+  const note=blended?
+    'The forecast starts from the betting market and adds the fighter model at the weight it earned in past years. Without a price, it uses the calibrated fighter model alone. The component rows explain the fighter model and do not add up to it.':
+    'The ensemble averages available model probabilities. Each model is trained on earlier bouts. Sportsbook prices are shown for comparison.';
+  const probabilities=box('Winner forecast',capture+table(['Model',name(a),name(c)],rows,{cls:'compact'}),note);
   if(!f.profiles)return probabilities;
   const row=(label,fmt)=>[label,...f.profiles.map(p=>p?fmt(p):'—')];
+  const body=(label,key,fmt)=>[label,...f.body.map(x=>x?.[key]==null?'—':fmt(x[key]))];
   const matchup=[
     ['UFC bouts in archive',...f.n],
+    ...(f.body?[body('Age on fight night','age',v=>round(v,1)),body('Reach','reach',v=>round(v,0)+'"'),
+      body('Height','height',v=>round(v,0)+'"'),body('Stance','stance',esc)]:[]),
     row('Style from archived stats',p=>esc(p.style)),
     row('Prior bouts with stats',p=>p.n),
     row('Sig. strikes landed / min',p=>numeric(p.strikes)),
@@ -97,15 +107,32 @@ function matchupForecast(b){
 }
 
 function backtest(model){
+  if(model?.final?.n)return backtestV2(model);
   if(!model?.ensemble?.n)return '';
   const comparison=(label,a,b)=>[[label,'Ensemble',a.n,percent(a.accuracy),numericScore(a.brier),numericScore(a.logLoss)],
     [label,'Elo',b.n,percent(b.accuracy),numericScore(b.brier),numericScore(b.logLoss)]];
   const rows=[...comparison('All test bouts',model.ensemble,model.elo),
-    ...(model.styleCovered?.ensemble.n?comparison('Similar opponents model available',model.styleCovered.ensemble,model.styleCovered.elo):[]),
     ...model.folds.flatMap(f=>comparison(f.year,f.ensemble,f.elo))];
   return box('Backtest',table(['Period','Model','Bouts','Winner accuracy','Brier','Log loss'],rows,{cls:'compact'}),
-    'Each test year uses models fitted on prior years. Both models are compared on the same bouts. Fighter ratings and stats update after each card. Lower Brier scores and log loss indicate better probability forecasts. The live tracker starts separately at publication.')+
-    `<p class="tiny">${model.training.toLocaleString('en-US')} training bouts · ${(model.statsCoverage.archive+model.statsCoverage.espn).toLocaleString('en-US')} bouts with statistics</p>`;
+    'Each test year uses models fitted on prior years. Lower Brier scores and log loss indicate better probability forecasts.');
+}
+
+function backtestV2(model){
+  const line=(label,name,m)=>m?.n?[label,name,m.n,percent(m.accuracy),numericScore(m.brier),numericScore(m.logLoss)]:null;
+  const block=(label,x)=>[line(label,'Forecast',x.final),line(label,'Fighter model',x.stats),line(label,'Elo only',x.elo)];
+  const rows=[...block('All test bouts',model),...model.folds.flatMap(f=>block(f.year,f))].filter(Boolean);
+  const priced=[line('All priced bouts','Forecast',model.priced.final),line('All priced bouts','Market',model.priced.market),
+    ...model.folds.flatMap(f=>[line(f.year,'Forecast',f.priced.final),line(f.year,'Market',f.priced.market)])].filter(Boolean);
+  const bands=(model.reliability||[]).filter(r=>r.n).map(r=>[`${pct(r.from)}–${pct(r.to)}`,r.n,percent(r.forecast),percent(r.won),
+    signed(Math.round(100*(r.won-r.forecast)))+' pts']);
+  const cal=model.calibration||{};
+  return box('Backtest',table(['Period','Model','Bouts','Winner accuracy','Brier','Log loss'],rows,{cls:'compact'}),
+    'Each test year uses a fighter model fitted only on earlier years, and a calibration fitted only on earlier out-of-sample forecasts. Lower Brier scores and log loss mean better probabilities. A coin flip scores 0.2500.')+
+    box('Against the betting market',table(['Period','Model','Bouts','Winner accuracy','Brier','Log loss'],priced,{cls:'compact'}),
+    `Bouts with a closing line from ESPN's sportsbooks, using the median no-vig price across books. The forecast weights the market logit by ${cal.marketWeight==null?'—':round(cal.marketWeight,2)} and the fighter model logit by ${cal.statsWeight==null?'—':round(cal.statsWeight,2)}, fitted on ${(cal.priced||0).toLocaleString('en-US')} earlier priced bouts.`)+
+    box('Calibration',table(['Favorite forecast','Bouts','Average forecast','Favorite won','Gap'],bands,{cls:'compact'}),
+    'Test bouts grouped by the favorite\'s forecast. A well-calibrated forecast wins about as often as it says. Small bands vary by chance.')+
+    `<p class="tiny">${model.training.toLocaleString('en-US')} training bouts from ${esc(model.first??'—')} · ${(model.marketRows||0).toLocaleString('en-US')} with a closing line · ${(model.statsCoverage.archive+model.statsCoverage.espn).toLocaleString('en-US')} ESPN-era bouts with statistics</p>`;
 }
 const numericScore=x=>x==null?'—':x.toFixed(4);
 
@@ -153,7 +180,7 @@ function forecastPage(card,bouts,model){
   if(active)S.f.fightBout=active.id;
   const rows=bouts.map(b=>[matchup(b),esc(b.division??'—'),picked(card,b),b.forecast?.members?.length??'—',
     esc(boutResult(b))]);
-  return box('Card forecasts',table(['Bout','Division','Winner forecast','Models used','Status'],rows,{sort:'ufc-forecasts'}))+
+  return box('Card forecasts',table(['Bout','Division','Winner forecast','Components','Status'],rows,{sort:'ufc-forecasts'}))+
     (active?tools(select('Compare bout','fightBout',bouts.map(b=>[b.id,b.fighters.map(f=>f.name).join(' vs ')])))+matchupForecast(active):'')+
     backtest(model);
 }
