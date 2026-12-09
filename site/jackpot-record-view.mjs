@@ -20,7 +20,11 @@ export function jackpotRecordBox(record,{sport}){
   const summary='<p class="subtle">'+esc(`Replaying the last ${now.slates} ${nfl?'Sunday slates':'slates'} with the same rules `+
     `(${nfl?'three scorers from three games':'three or more legs, one leg per player stat, cross-game only'}, +2000 or longer on the tracked prices): `+
     `${now.won} of ${now.slates} tickets hit. The price-based estimates added up to ${round(now.expected,1)} expected hits. `+
-    `The previous method's tickets went ${previous.won} of ${previous.slates} and claimed ${round(previous.expected,1)} expected hits.`)+'</p>';
+    `The previous method's tickets went ${previous.won} of ${previous.slates} and claimed ${round(previous.expected,1)} expected hits.`)+'</p>'+
+    (r.sets?.current?.slates?'<p class="subtle">'+esc(`Four-ticket sets on the same Sundays: the set builder used ${round(r.sets.current.players,1)} different players a Sunday `+
+      `and gave an average ${pct(r.sets.current.expected/r.sets.current.slates,1)} chance that at least one ticket hits. It had a winner on ${r.sets.current.won} of ${r.sets.current.slates} Sundays. `+
+      `The old top four by hit chance used ${round(r.sets.previous.players,1)} players for ${pct(r.sets.previous.expected/r.sets.previous.slates,1)}, `+
+      `with a winner on ${r.sets.previous.won} of ${r.sets.previous.slates}.`)+'</p>':'');
   const slates=replay.length?table(['Date','Ticket','Odds','Estimated chance','Result'],[...replay].reverse().map(day=>[
     esc(day.date),
     cell(day.legs.map(leg=>`${leg.hit?'✓':'✗'} ${esc(legName(leg))} <small class="muted">${esc(odds(leg.price))}</small>`).join('<br>'),'player-cell'),

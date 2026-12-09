@@ -262,3 +262,28 @@ test('TD Board gives the remaining rushers a larger share when official inactive
     assert.equal(after.availability.inactivesPosted,true);
   }finally{Object.assign(S,previous);}
 });
+
+test('ticket sets spread players across tickets and the set chance matches inclusion and exclusion',async()=>{
+  const {pickJackpotSet,jackpotSetChance,jackpotExposure}=await import('../site/nfl-td-jackpot.mjs');
+  // Six games, three players each, with chances falling from 45% to 19%.
+  const pool=Array.from({length:18},(_,i)=>{
+    const game=fixture('g'+(i%6)),chance=.45-.015*i;
+    return {row:{...row('p'+i,game),anytime:chance},price:Number(priceFor(chance*.8)),decimal:1/(chance*.8),chance,basis:'market'};
+  }).sort((a,b)=>b.chance-a.chance);
+  const old=findJackpotTickets(pool,{limit:4,minimumOdds:2000});
+  const set=pickJackpotSet(pool,{limit:4,minimumOdds:2000});
+  assert.equal(set.length,4);
+  assert.ok(Math.max(...jackpotExposure(set).values())<=2);
+  assert.ok(jackpotExposure(set).size>jackpotExposure(old).size);
+  assert.ok(jackpotSetChance(set)>jackpotSetChance(old));
+  assert.deepEqual(jackpotTicketKey(set[0].legs),jackpotTicketKey(old[0].legs)); // The first ticket is still the likeliest.
+  // Two tickets sharing two legs: P(A or B) = P(A)+P(B)-P(all four legs).
+  const [a,b,c,d]=pool.filter((_,i)=>i<4&&i!==3).concat(pool[9]).map(leg=>leg);
+  const t1={legs:[a,b,c],chance:a.chance*b.chance*c.chance},t2={legs:[a,b,d],chance:a.chance*b.chance*d.chance};
+  assert.ok(Math.abs(jackpotSetChance([t1,t2])-(t1.chance+t2.chance-a.chance*b.chance*c.chance*d.chance))<1e-12);
+  const single=pickJackpotSet(pool,{limit:4,minimumOdds:2000,maxPerPlayer:1});
+  assert.equal(jackpotExposure(single).size,12);
+  const kept=[set[0]],rest=pickJackpotSet(pool,{limit:3,minimumOdds:2000,kept});
+  assert.ok(rest.every(t=>jackpotTicketKey(t.legs)!==jackpotTicketKey(set[0].legs)));
+  assert.ok(Math.max(...jackpotExposure([...kept,...rest]).values())<=2);
+});
