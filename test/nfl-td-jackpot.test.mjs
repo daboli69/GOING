@@ -291,3 +291,11 @@ test('ticket sets spread players across tickets and the set chance matches inclu
   assert.ok(rest.every(t=>jackpotTicketKey(t.legs)!==jackpotTicketKey(set[0].legs)));
   assert.ok(Math.max(...jackpotExposure([...kept,...rest]).values())<=2);
 });
+
+test('players with no Kalshi price use the TD model with about half the odds',async()=>{
+  const {tdChance,noMarketChance}=await import('../site/nfl-td-jackpot.mjs');
+  const odds=p=>p/(1-p);
+  assert.ok(Math.abs(odds(noMarketChance(.2))/odds(.2)-Math.exp(-.7))<1e-12);
+  assert.deepEqual(tdChance({anytime:.2}),{chance:noMarketChance(.2),basis:'model'});
+  assert.equal(tdChance({anytime:.2,reference:{over:'+300'}}).basis,'market');
+});

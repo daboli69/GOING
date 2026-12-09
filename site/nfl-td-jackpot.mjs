@@ -103,10 +103,16 @@ export function jackpotCandidates(rows,quotes,entered,now,day='Sunday'){
 
 // The Kalshi price, less a small margin, predicted graded Anytime TDs better than the TD model, so it sets
 // the hit chance when a Kalshi quote exists. The model fills in players without one.
+// A missing Kalshi market is itself evidence: in graded weeks (Nov 15–Dec 7, 2026), players with no Kalshi price
+// scored 4.3% of the time against a 9.5% model average. Fitted on earlier weeks and scored on later ones, cutting the
+// model's log-odds by 0.7 (about half the odds) lowered log loss from 0.145 to 0.128 for these players.
+export const noMarketShift=-.7;
+const logit=p=>Math.log(p/(1-p)), sigmoid=x=>1/(1+Math.exp(-x));
+export const noMarketChance=p=>p>0&&p<1?sigmoid(logit(p)+noMarketShift):p;
 export function tdChance(row){
   const price=jackpotPrice(row.reference?.over);
   const market=price==null?null:marketChance(price,marketMargin.nfl);
-  return market==null?{chance:row.anytime,basis:'model'}:{chance:market,basis:'market'};
+  return market==null?{chance:noMarketChance(row.anytime),basis:'model'}:{chance:market,basis:'market'};
 }
 export function jackpotLegs(rows,source,{blocked=new Set(),minimum=0,questionable=false,exactAsk=false}={}){
   return rows.flatMap(row=>{

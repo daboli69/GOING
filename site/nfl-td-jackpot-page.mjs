@@ -112,7 +112,7 @@ function saveBlocks(blocks){
 function priceEdge(chance,price){
   return signed((chance-impliedChance(price))*100,1)+' pts vs quoted break-even';
 }
-const basisText=basis=>basis==='market'?'from the Kalshi price':'from the TD model (no Kalshi price)';
+const basisText=basis=>basis==='market'?'from the Kalshi price':'from the TD model, cut for having no Kalshi price';
 export function tdJackpotAction(act,value,data){
   if(!['tdJackpotBlock','tdJackpotUnblock','tdJackpotClear','tdJackpotRegenerate','tdJackpotSwap','tdJackpotChoose'].includes(act))return false;
   const {rows,blocks,prefs}=inputs(data);
