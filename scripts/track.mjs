@@ -43,7 +43,7 @@ function archive(s,y){
   if(!archives[k])archives[k]=(async()=>{
     if(s==='nfl'){const [x,schedule]=await Promise.all([read(`nfl-${y}.json`),read('nfl-schedule.json')]);return x&&{...x,schedule:schedule||[]};}
     if(s==='nba'){const [x,shots]=await Promise.all([read(`nba-${y}.json`),read(`nba-shots-${y}.json`)]);return x&&{...x,shots:shots||{}};}
-    const t=''+y+(y+1);const [x,shots]=await Promise.all([read(`nhl-${t}.json`),read(`nhl-shots-${t}.json`)]);return x&&{...x,shots:shots||{}};
+    const t=''+y+(y+1);const [x,shots,model]=await Promise.all([read(`nhl-${t}.json`),read(`nhl-shots-${t}.json`),read('nhl-model.json')]);return x&&{...x,shots:shots||{},model};
   })();
   return archives[k];
 }
@@ -66,7 +66,10 @@ function upsert(rec){
   if(old&&(old.result||Date.parse(old.start)<=now))return;
   if(seen.has(rec.k)){const cur=store.get(rec.k);Object.assign(cur.tools,rec.tools);return;}
   seen.add(rec.k);
-  store.set(rec.k,{...rec,at:nowIso});
+  // Keep the first price and chance seen, so closing-line value can be measured against the last pregame capture.
+  const first=old?.first??(old?{odds:old.odds??null,prob:Object.values(old.tools||{})[0]?.prob??null,at:old.at}:
+    {odds:rec.odds??null,prob:Object.values(rec.tools||{})[0]?.prob??null,at:nowIso});
+  store.set(rec.k,{...rec,at:nowIso,first});
 }
 function render(sport,id,title,f={},hash=''){
   const r=routes.find(x=>x.sport===sport&&x.id===id&&(!title||x.title===title));

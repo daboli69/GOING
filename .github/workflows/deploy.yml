@@ -139,6 +139,11 @@ jobs:
         run: node scripts/nfl-trends.mjs || echo "::warning::NFL trends could not refresh; keeping the last published trends."
 
       # Run the regression suite with the same archived data the site will publish.
+      # GOING GOAL v2: replay NHL daily player reports into the model state (day reports cached in .cache/nhl-model).
+      - name: Update GOING GOAL model state
+        timeout-minutes: 15
+        run: node scripts/nhl-model-data.mjs || echo "::warning::GOING GOAL model state could not refresh; the page keeps the last state or the earlier formula."
+
       - name: Run tests
         run: npm test
 
@@ -279,6 +284,9 @@ jobs:
       - name: Capture and grade picks
         id: track
         run: node scripts/track.mjs || echo "::warning::Pick tracker failed; the previous record is still published."
+
+      - name: Grade GOING GOAL forward tests
+        run: node scripts/goal-record.mjs || echo "::warning::GOING GOAL record failed; the previous record is still published."
 
       - name: Capture and grade NBA parlay legs
         run: node scripts/track-nba-parlays.mjs || echo "::warning::NBA parlay tracker failed; the previous record is still published."
