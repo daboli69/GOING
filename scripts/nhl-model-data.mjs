@@ -1,5 +1,5 @@
 // GOING GOAL v2 state: replays NHL daily player reports (skater summary, skater time on ice, goalie summary)
-// from the seed (end of 2025-26, built from the same reports) through yesterday, and writes site/data/nhl-model.json.
+// from the seed (built from the same reports with the same code) through yesterday, and writes site/data/nhl-model.json.
 // Days more than two days old are cached in .cache/nhl-model, so a normal run fetches only the last few days.
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -52,16 +52,22 @@ export async function buildNhlModel({now=Date.now(),concurrency=4}={}){
   const today=etDate(new Date(now)),dates=[];
   for(let d=addDays(state.through,1);d<today;d=addDays(d,1)){const m=+d.slice(5,7);if(m<7||m>=9)dates.push(d);}
   const rows=new Array(dates.length);let i=0;
-  await Promise.all(Array.from({length:concurrency},async()=>{while(i<dates.length){const k=i++;rows[k]=await day(dates[k],today);}}));
-  let games=0;
-  for(const row of rows){if(row.sum.length){updateState(state,row,seasonOf(row.date));games+=new Set(row.sum.map(r=>r.gameId)).size;}}
-  state.through=addDays(today,-1);state.season=seasonOf(today);
+  // A day that cannot be fetched stops the replay there: the state is published through the last day before it,
+  // so a gap never enters the state, and the next run picks up from the cache.
+  await Promise.all(Array.from({length:concurrency},async()=>{while(i<dates.length){const k=i++;rows[k]=await day(dates[k],today).catch(e=>({failed:e.message}));}}));
+  let games=0,through=addDays(today,-1),failed=null;
+  for(const [k,row] of rows.entries()){
+    if(row.failed){failed=row.failed;through=addDays(dates[k],-1);break;}
+    if(row.sum.length){updateState(state,row,seasonOf(row.date));games+=new Set(row.sum.map(r=>r.gameId)).size;}
+  }
+  state.through=through;state.season=seasonOf(today);
   await mkdir(join(root,'site','data'),{recursive:true});
   await writeFile(out,JSON.stringify({version:nhlModelVersion,updated:new Date(now).toISOString(),state}));
-  return {days:dates.length,games,players:Object.keys(state.players).length};
+  return {days:dates.length,games,players:Object.keys(state.players).length,through,failed};
 }
 
 if(import.meta.url===`file://${process.argv[1]}`){
   const r=await buildNhlModel();
-  console.log(`GOING GOAL model state: ${r.games} games replayed over ${r.days} days since the seed; ${r.players} skaters.`);
+  console.log(`GOING GOAL model state: ${r.games} games replayed over ${r.days} days since the seed; ${r.players} skaters; through ${r.through}.`);
+  if(r.failed){console.log(`::warning::GOING GOAL model state stops at ${r.through}: ${r.failed}`);}
 }
