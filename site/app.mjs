@@ -41,7 +41,7 @@ let req=0, menu=null, lastDialog=null, resizeTimer, dateHash=location.hash, play
 const isMulti=id=>['endzone','ice','hat','crease'].includes(id);
 const isModel=id=>/-models$/.test(id);
 const nbaTicketView=id=>id==='nba-parlays'||id==='nba-parlay-tracker';
-const nbaDraftPricing=id=>id==='nba-parlays'||id==='nba-jackpot';
+const nbaDraftPricing=id=>id==='nba-parlays'||id==='nba-jackpot'||id==='nba-sgp';
 const readFanaticsBoard=()=>readSnapshot('market-watch/ladder-fanatics-nba.json',3500);
 // Path below the site root, e.g. "up/points.html#x"; "index.html" files map to their folder.
 const relPath=()=>decodeURIComponent(location.pathname.startsWith(BASE)?location.pathname.slice(BASE.length):location.pathname.replace(/^\//,'')).replace(/(^|\/)index\.html$/,'$1');
@@ -366,16 +366,19 @@ async function load(){
   }
   try{
     const d=S.day,year=s==='nfl'?S.year:seasonFor(s,d);
-    const [,data,dayGames,injuries,publishedOdds,lineups,models,fanatics,jackpotRecord]=await Promise.all([need(s),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)||id==='nfl-td-sweepstakes'}),
+    const [,data,dayGames,injuries,publishedOdds,lineups,models,fanatics,jackpotRecord,lab]=await Promise.all([need(s),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)||id==='nfl-td-sweepstakes'}),
       s==='nfl'?null:slateFor(s,d).catch(()=>null),
       id==='court'&&d===dateKey()?nbaInjuryReport().then(x=>x??injuriesFor(s)):injuriesFor(s),oddsFor(s,d,id),
       s==='nhl'?get(dataURL('live/nhl-lineups-'+d+'.json'),{}):{},
       nflLiveViews.has(id)?nflParlayInputs(year,id):id==='basket'?basketInputs():id==='nba-roles'?nbaRoleInputs(d):null,
       id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():null,
       // Graded Fanatics Jackpot record, built from the leg trackers at deploy time.
-      ['nba-jackpot','nfl-td-jackpot','nba-parlays'].includes(id)?readSnapshot('tracker/jackpot-record.json',20000):null]);
+      ['nba-jackpot','nfl-td-jackpot','nba-parlays'].includes(id)?readSnapshot('tracker/jackpot-record.json',20000):null,
+      // Research Log measurements; the Same-Game Pricer takes its nightly correlations from them.
+      ['nba-lab','nba-sgp'].includes(id)?readSnapshot('tracker/lab.json',20000):null]);
     if(token!==req)return;
     S.jackpotRecord=jackpotRecord||S.jackpotRecord||null;
+    S.lab=lab||S.lab||null;
     const priceBoard=nbaDraftPricing(id)?await nbaDraftPrices(d,dayGames||[],publishedOdds,S.f.nbaPriceBoard):null;
     const propBoard=id==='nba-props'?await nbaPropPrices(d,dayGames||[],publishedOdds,S.f.nbaPropBoard):null;
     if(token!==req)return;
@@ -707,6 +710,7 @@ document.addEventListener('click',e=>{
   if(act==='photoCol'){photoState.columns=v;photo();return;}
   if(S.route.sport==='mlb'&&M.mlb){const r=M.mlb.action(act,v);if(r){if(typeof r==='string')toast(r);render();return;}}
   if(S.route.id==='nba-jackpot'&&act.startsWith('nbaJackpot')&&M.nba?.action(act,v,t)){render({keepPosition:true});return;}
+  if(S.route.id==='nba-sgp'&&act.startsWith('sgp')&&M.nba?.action(act,v,t)){render({keepPosition:true});return;}
   if(M[S.route.sport]?.action?.(act,v,t)&&(act.startsWith('parlay')||act.startsWith('fb')||act.startsWith('td')||act.startsWith('nbaProp')))
     render({keepPosition:act.startsWith('parlayTarget')||act==='parlayNflBuilderRange'});
 });

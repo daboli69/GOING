@@ -19,12 +19,22 @@ export function captureLegs(rows,officialRows,now){
     });
 }
 
+// Each price change, as [minutes since the epoch, odds], so research can use only the prices that existed at a
+// given moment. The first entry is kept and the path holds at most pathLimit entries.
+export const pathLimit=48;
+export function pricePath(prior,leg){
+  const minute=Math.floor(Date.parse(leg.observedAt)/60000);
+  const path=prior?.path?[...prior.path]:prior?[[Math.floor(Date.parse(prior.observedAt)/60000),prior.odds]]:[];
+  if(!Number.isFinite(minute)||leg.odds==null)return path;
+  if(!path.length||path.at(-1)[1]!==leg.odds)path.push([minute,leg.odds]);
+  return path.length>pathLimit?[path[0],...path.slice(-(pathLimit-1))]:path;
+}
 export function observeLeg(store,leg){
   const prior=store.get(leg.k);
   if(prior&&(prior.result||prior.observedAt>=leg.observedAt))return;
   store.set(leg.k,{...leg,firstSeen:prior?.firstSeen||leg.observedAt,
     firstOdds:prior?.firstOdds??prior?.odds??leg.odds,firstDecision:prior?.firstDecision||prior?.decision||leg.decision,
-    everSelected:prior?.everSelected||leg.decision==='Selected'});
+    everSelected:prior?.everSelected||leg.decision==='Selected',path:pricePath(prior,leg)});
 }
 
 const labels={Points:'PTS',Threes:'3PT',Rebounds:'REB',Assists:'AST'};

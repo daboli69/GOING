@@ -8,6 +8,9 @@ import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,score
 import {propQuotes} from './ui.mjs';
 import {allowedRanks,markets} from './nba-parlay-engine.mjs';
 import {rotationTeammates,teammateSplits} from './nba-lineup-splits.mjs';
+import {priceDesk,sgpAction,sgpPage} from './nba-sgp.mjs';
+import {labPage} from './nba-lab.mjs';
+import {pricingTable} from './lab-core.mjs';
 import {typeLetters as letters,minimumTypeShots,shotMixLabels,eligibleShot,shotMix,playerProfile,assistLabels,assistArchive,assistMatchup} from './nba-research.mjs';
 
 import {currentStint,evidenceGroups,exactRecord,firstBasketHistory,propStats,propValue,roleTrend,sharedAvailability,teamStrength} from './nba-role-data.mjs';
@@ -604,6 +607,14 @@ function playerRolePanel({p,logs,absences,without}){
     data+(splits?box('Teammate Availability',splits,'Comparisons begin at the latest first appearance among the selected teammates. The same games can appear in more than one row.'):'');
 }
 
+// Same-Game Pricer ladders, rebuilt only when the price board or slate changes.
+function sgpDesk(){
+  const memo=reset(), board=S.f.nbaPriceBoard;
+  if(memo.sgp?.board===board&&memo.sgp?.games===S.games)return memo.sgp.desk;
+  const desk=priceDesk(board,S.games,scheduled());
+  memo.sgp={board,games:S.games,desk};
+  return desk;
+}
 export function parlayData(quotes=S.odds){
   const memo=reset(), cacheKey=quotes===S.odds?'parlayData':quotes===S.f?.nbaPriceBoard?.builderQuotes?'builderData':
     quotes===S.f?.nbaJackpotQuotes?'jackpotData':null;
@@ -1058,6 +1069,7 @@ export function nbaAction(act,v,target){
   if(act==='nbaRoleVerify'){const game=S.games.find(g=>String(g.id)===v);if(game)verifyStarters(game,source().players||{});return false;}
   if(S.route.id==='nba-parlays'&&act.startsWith('parlay'))return parlayAction(act,v,parlayData(),target);
   if(S.route.id==='nba-jackpot'&&act.startsWith('nbaJackpot'))return nbaJackpotAction(act,v);
+  if(S.route.id==='nba-sgp'&&act.startsWith('sgp'))return sgpAction(act,v,sgpDesk());
   if(act==='nbaPropBound'){
     const [name,key]=v.split('|');
     const bounds=S.f.propBounds??={};
@@ -1102,6 +1114,8 @@ export function nbaPage(){
       logs:source().pg||{}}),
     'nba-parlays':()=>parlayPage({...parlayData(),trendSample,compareQuotes:row=>propQuotes(row.player,row.stat,S.f.nbaPriceBoard?.comparisonQuotes||[]),
     alternates:S.f.nbaPriceBoard?.builderQuotes?.length?parlayData(S.f.nbaPriceBoard.builderQuotes).rows:[]}),
+    'nba-sgp':()=>sgpPage({desk:sgpDesk(),games:S.games,table:pricingTable(S.lab?.correlations)}),
+    'nba-lab':()=>labPage(S.lab),
     league,keys,standouts,zones:zoneTargets,types:typePage,shotcharts:shotCharts,basket,court:kotc})[S.route.id]();
 }
 export function nbaResult(p){

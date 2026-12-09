@@ -392,3 +392,59 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .parlay-pool li .nfl-ev-row{margin:0;padding:0;border:0;background:none;border-radius:0}
 .nfl-ev-chart li{grid-template-columns:7.2rem minmax(3rem,1fr) 2.4rem 2.6rem}
 @media (max-width:760px){.nfl-ev-chart li{grid-template-columns:5.8rem minmax(2rem,1fr) 2.2rem 2.6rem}}
+/* Price Desk sheets (Same-Game Pricer, Research Log): a printed price sheet rather than a dashboard. Paper, ink,
+   ruled lines, a serif display face and typewriter figures. One accent: a racing-form red. */
+.ledger{--paper:#f4efe3;--paper-2:#ebe4d3;--ink:#1d1a15;--ink-2:#5a5346;--rule:#1d1a15;--hair:#cfc5ae;--mark:#b3261e;--gain:#1f6b3a;
+  --serif:'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;--figures:ui-monospace,'SFMono-Regular','Cascadia Mono',Menlo,Consolas,monospace;
+  background:var(--paper);color:var(--ink);font-family:var(--serif);max-width:1080px;margin:0 auto 24px;padding:28px 34px 30px;
+  border:1px solid #000;box-shadow:6px 6px 0 rgba(0,0,0,.35)}
+.ledger h1,.ledger h2{font-family:var(--serif);text-transform:none;letter-spacing:0;color:var(--ink)}
+.ledger-head{border-bottom:3px double var(--rule);padding-bottom:14px;margin-bottom:12px}
+.ledger-kicker{font:700 11px/1.3 var(--figures);letter-spacing:.14em;text-transform:uppercase;color:var(--mark)}
+.ledger h1{font-size:44px;font-weight:700;line-height:1.02;margin:6px 0 8px;font-style:italic}
+.ledger-dek{font-size:17px;line-height:1.45;color:var(--ink-2);max-width:62ch;margin:0}
+.ledger-tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--rule);margin:0 0 6px}
+.ledger-tab{background:none;border:0;border-right:1px solid var(--hair);padding:8px 14px;font:700 13px var(--figures);color:var(--ink-2);cursor:pointer}
+.ledger-tab.on{background:var(--ink);color:var(--paper)}
+.ledger-tab:hover:not(.on){background:var(--paper-2)}
+.ledger-section{padding:16px 0 6px;border-bottom:1px solid var(--rule)}
+.ledger-section:last-child{border-bottom:0}
+.ledger h2{font-size:22px;font-weight:700;margin:0 0 10px;display:flex;align-items:baseline;gap:12px}
+.ledger-builder{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px}
+.ledger-field{display:grid;gap:4px;font:700 10.5px var(--figures);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.ledger .ledger-field select,.ledger .ledger-field input{background:#fffdf7;color:var(--ink);border:1px solid var(--ink);border-radius:0;font:15px var(--figures);padding:7px 9px;min-width:0}
+.ledger .ledger-field input[type=number]{width:110px}
+.ledger-quote{display:grid;border-left:3px solid var(--mark);padding:2px 0 2px 10px;font-family:var(--figures)}
+.ledger-quote small{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.ledger-quote strong{font-size:22px}
+.ledger-quote span{font-size:13px;color:var(--ink-2)}
+.ledger-button{background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:0;font:700 13px var(--figures);letter-spacing:.06em;text-transform:uppercase;padding:9px 16px;cursor:pointer}
+.ledger-button.primary{background:var(--ink);color:var(--paper)}
+.ledger-button.primary:hover{background:var(--mark);border-color:var(--mark)}
+.ledger-button.quiet{padding:3px 8px;font-size:11px;border-color:var(--hair);color:var(--ink-2)}
+.ledger-table{width:100%;border-collapse:collapse;font-size:15px;margin:4px 0 10px}
+.ledger-table th{font:700 10.5px var(--figures);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);text-align:left;border-bottom:2px solid var(--rule);padding:6px 8px}
+.ledger-table td{border-bottom:1px solid var(--hair);padding:7px 8px}
+.ledger-table td.num{font-family:var(--figures);text-align:right;font-variant-numeric:tabular-nums}
+.ledger-table th.num{text-align:right}
+.ledger-table th:last-child:empty{width:1%}
+.ledger-table tr.current td{background:var(--paper-2);font-weight:700}
+.ledger-table td.good{color:var(--gain);font-weight:700}
+.ledger-table td.poor{color:var(--mark)}
+.ledger-team{font:11px var(--figures);color:var(--ink-2)}
+.ledger-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));border-top:2px solid var(--rule);margin-top:6px}
+.ledger-figure{padding:12px 14px 12px 0;border-right:1px solid var(--hair);display:grid;gap:3px;align-content:start}
+.ledger-figure:last-child{border-right:0}
+.ledger-figure+.ledger-figure{padding-left:14px}
+.ledger-figure small{font:700 10.5px var(--figures);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.ledger-figure strong{font:700 28px var(--figures)}
+.ledger-figure span{font-size:13.5px;color:var(--ink-2)}
+.ledger-figure .ledger-field input{width:120px}
+.ledger-notes,.ledger-method ol{margin:8px 0 10px;padding-left:22px;line-height:1.5}
+.ledger-notes li,.ledger-method li{margin:4px 0}
+.ledger-note{font-size:14.5px;color:var(--ink-2);line-height:1.45}
+.ledger-empty{font-style:italic;color:var(--ink-2)}
+.ledger-verdict{font:700 11px var(--figures);letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border:1px solid currentColor;white-space:nowrap}
+.ledger-verdict.pass{color:var(--gain)}.ledger-verdict.fail{color:var(--mark)}.ledger-verdict.open{color:var(--ink-2)}
+.ledger-scroll{overflow-x:auto;max-width:100%}
+@media (max-width:700px){.ledger-figure,.ledger-figure+.ledger-figure{border-right:0;border-bottom:1px solid var(--hair);padding-left:0}.ledger-figure:last-child{border-bottom:0}.ledger{padding:18px 16px;box-shadow:none}.ledger h1{font-size:32px}.ledger-table{font-size:13px}.ledger-table td,.ledger-table th{padding:6px 4px}}

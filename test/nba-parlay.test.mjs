@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {allowedRanks,builderLegs,buildTicket,defaults,evaluate,legKey,nbaLegChance,record,ticketMath} from '../site/nba-parlay-engine.mjs';
 import {lineupEffect,rotationTeammates,teammateSplits} from '../site/nba-lineup-splits.mjs';
-import {captureLegs,finalPlayers,gradeLeg,observeLeg} from '../site/nba-parlay-tracking.mjs';
+import {captureLegs,finalPlayers,gradeLeg,observeLeg,pathLimit,pricePath} from '../site/nba-parlay-tracking.mjs';
 import {chooseQuotes} from '../scripts/market-data.mjs';
 import {gradeNbaPropSettlement,loadNbaPropSettlements} from '../scripts/nba-prop-settlement.mjs';
 import {parlayAction,parlayPage,savedParlayTickets} from '../site/nba-parlays.mjs';
@@ -251,6 +251,10 @@ test('tracker keeps first and latest pregame observations and grades only confir
   assert.equal(saved.firstOdds,-110);
   assert.equal(saved.everSelected,true);
   assert.equal(saved.odds,-105);
+  assert.deepEqual(saved.path.map(([,odds])=>odds),[-110,-105]);
+  assert.equal(saved.path[1][0],Date.parse('2026-11-12T17:00:00.000Z')/60000);
+  observeLeg(store,{...next,observedAt:'2026-11-12T17:15:00.000Z'});
+  assert.equal(store.get(leg.k).path.length,2,'an unchanged price adds no entry');
   const box={header:{id:'1',competitions:[{status:{type:{name:'STATUS_FINAL',completed:true}}}]},
     boxscore:{players:[{statistics:[{labels:['PTS','3PT','REB','AST'],athletes:[
       {athlete:{id:'p1'},stats:['9','3-5','2','1']},
@@ -270,6 +274,17 @@ test('tracker keeps first and latest pregame observations and grades only confir
   assert.equal(store.get(saved.k),graded);
 });
 
+
+test('price paths keep the first price and stay within the limit',()=>{
+  let prior=null;
+  for(let i=0;i<pathLimit+20;i++){
+    const leg={k:'x',odds:-110-i,observedAt:new Date(Date.UTC(2026,10,12,12)+i*60000).toISOString()};
+    prior={...leg,path:pricePath(prior,leg)};
+  }
+  assert.equal(prior.path.length,pathLimit);
+  assert.equal(prior.path[0][1],-110);
+  assert.equal(prior.path.at(-1)[1],-110-(pathLimit+19));
+});
 
 test('Assist Spots changes ordering without changing hit rates or upgrading mixed signals',()=>{
   const baseline=row({stat:'Assists'});
