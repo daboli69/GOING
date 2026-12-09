@@ -2,7 +2,7 @@ import {current as S,box,btn,cell,dateLabel,dialog,empty,esc,grid,keep,local,per
 import {american,pct,round,signed} from './math.mjs';
 import {impliedChance} from './nfl-td.mjs';
 import {nflTeams} from './config.mjs';
-import {compareJackpotTickets,findJackpotTickets,jackpotCandidates,jackpotSlates,jackpotKey,jackpotLegKey,jackpotLegs,jackpotPrice,jackpotReplacements,
+import {compareJackpotTickets,jackpotCandidates,jackpotExposure,jackpotExposureDefault,jackpotSetChance,pickJackpotSet,jackpotSlates,jackpotKey,jackpotLegKey,jackpotLegs,jackpotPrice,jackpotReplacements,
   jackpotTicketKey,makeJackpotTicket,tdChance,tdDefenseMetrics,tdDefenseProfile} from './nfl-td-jackpot.mjs';
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
 import {fitTdCoScoring} from './nfl-td-jackpot-estimates.mjs';
@@ -51,12 +51,13 @@ const slateDay=()=>Object.hasOwn(jackpotSlates,S.f.jackpotDay)?S.f.jackpotDay:'S
 const slateMinimum=()=>jackpotSlates[slateDay()].minimumOdds;
 const emptyLog=[];
 let scoringMemo;
+const exposureCap=()=>{const n=Number(S.f.jackpotExposure);return n>=1&&n<=4?n:jackpotExposureDefault;};
 function ticketOptions(source,rows){
-  const minimumOdds=slateMinimum();
-  if(source!=='thursday')return {minimumOdds};
+  const minimumOdds=slateMinimum(),maxPerPlayer=exposureCap();
+  if(source!=='thursday')return {minimumOdds,maxPerPlayer};
   const log=S.tdLog?.live??emptyLog, before=rows.map(r=>r.game.date).sort()[0]??'';
   if(scoringMemo?.log!==log||scoringMemo.before!==before)scoringMemo={log,before,fit:fitTdCoScoring(log,before,Date.now())};
-  return {minimumOdds,coScoring:scoringMemo.fit};
+  return {minimumOdds,maxPerPlayer,coScoring:scoringMemo.fit};
 }
 function ticketPool(rows,source,prefs){
   return source==='thursday'?jackpotLegs(rows,'reference',{...prefs,exactAsk:true}):jackpotLegs(rows,source,prefs);
@@ -74,7 +75,8 @@ function inputs(data){
   return {rows,blocks,prefs:{blocked:new Set(blocks.keys()),minimum:Number(S.f.jackpotMinChance)/100||0,questionable:S.f.jackpotQuestionable==='Yes'}};
 }
 function state(){
-  const period=S.year+'-'+S.week;
+  // Changing the player cap starts a fresh set, since saved drafts were built under the old cap.
+  const period=S.year+'-'+S.week+'|'+exposureCap();
   if(S.f.jackpotState?.period!==period)S.f.jackpotState={period,slates:{}};
   return S.f.jackpotState.slates[slateDay()]??={drafts:{},messages:{}};
 }
@@ -89,14 +91,14 @@ function currentTickets(source,eligible,options){
   const skip=new Set(kept.map(cardKey));
   if(source==='thursday'){
     for(const key of saved.thursdaySkip||[])skip.add(key);
-    const fresh=findJackpotTickets(eligible,{...options,limit:limit-kept.length,skip});
+    const fresh=pickJackpotSet(eligible,{...options,limit:limit-kept.length,kept,skip});
     const tickets=[...kept,...fresh];
-    const enough=tickets.length>=limit?[]:findJackpotTickets(eligible,
-      {...options,limit:limit-tickets.length,skip:new Set(tickets.map(cardKey))});
+    const enough=tickets.length>=limit?[]:pickJackpotSet(eligible,
+      {...options,limit:limit-tickets.length,kept:tickets});
     remember(source,kept);
-    return [...tickets,...enough].sort(compareJackpotTickets);
+    return [...tickets,...enough];
   }
-  const tickets=[...kept,...findJackpotTickets(eligible,{...options,limit:limit-kept.length,skip})];
+  const tickets=[...kept,...pickJackpotSet(eligible,{...options,limit:limit-kept.length,kept,skip})];
   if(kept.length<prior.length)saved.messages[source]='Rechecked your drafts and removed unavailable legs and tickets below '+odds(minimumOdds)+'.';
   remember(source,tickets);
   return tickets;
@@ -132,7 +134,7 @@ export function tdJackpotAction(act,value,data){
   const eligible=ticketPool(rows,source,prefs), current=currentTickets(source,eligible,options);
   const saved=state(), messages=saved.messages;
   if(act==='tdJackpotRegenerate'){
-    const alternatives=findJackpotTickets(eligible,{...options,skip:new Set(current.map(cardKey))});
+    const alternatives=pickJackpotSet(eligible,{...options,limit,skip:new Set(current.map(cardKey))});
     if(alternatives.length){
       if(thursday){saved.thursdaySkip=current.map(cardKey);remember(source,[]);}
       else remember(source,[...alternatives,...current].slice(0,limit));
@@ -199,9 +201,13 @@ function tickets(rows,source,profile,prefs){
     (fanatics?'Confirm the combined odds in the Fanatics betslip.':
       'Market comparison using Kalshi asks. Enter Fanatics prices to compare ticket odds.')+
     ' The estimate multiplies the three TD chances. Each comes from the Kalshi price less a small margin, which predicted graded TDs better than the TD model; players without a Kalshi price use the model.';
-  return box(label,controls+'<p class="subtle">'+esc(note)+'</p>'+grid(2,picks.map(ticket=>'<div class="card"><h3>'+
+  const exposure=jackpotExposure(picks),setChance=jackpotSetChance(picks);
+  const summary='<p class="jackpot-set"><strong>'+pct(setChance,1)+'</strong> estimated chance at least one of these '+picks.length+
+    ' tickets hits · '+exposure.size+' different players · no player on more than '+options.maxPerPlayer+' '+(options.maxPerPlayer===1?'ticket':'tickets')+'</p>';
+  return box(label,controls+summary+'<p class="subtle">'+esc(note)+'</p>'+grid(2,picks.map(ticket=>'<div class="card"><h3>'+
     american(1/ticket.decimal)+(thursday?' projected odds · '+esc(ticket.format):' estimated combined odds')+'</h3>'+
-    '<p class="subtle">'+pct(ticket.chance,1)+' estimated chance all three score · fair odds '+american(ticket.chance)+
+    '<p class="subtle">'+pct(ticket.chance,1)+' estimated chance all three score'+
+      (Number.isFinite(ticket.added)&&ticket.added<ticket.chance-1e-6?' ('+pct(ticket.added,1)+' not already covered by the tickets above)':'')+' · fair odds '+american(ticket.chance)+
       ' · pays '+(ticket.chance*ticket.decimal>=1?pct(ticket.chance*ticket.decimal-1,1)+' more':pct(1-ticket.chance*ticket.decimal,1)+' less')+' than fair</p>'+
     '<ul class="jackpot-legs">'+ticket.legs.map(({row,price,chance,basis})=>'<li><strong>'+esc(row.p.name)+'</strong> '+odds(price)+
       (thursday?' Kalshi':'')+' · '+esc(row.team+' vs '+row.opp)+
@@ -223,7 +229,8 @@ export function tdJackpotPage(data){
       '<p class="subtle">Three different anytime TD scorers from three Sunday games, with combined odds of +2000 or higher. Winning entries share the jackpot under the terms in your Fanatics app.</p>');
   const asOf=timeLabel(S.nflAvailability?.reportAt);
   const options=box('Ticket filters',tools(select('Minimum TD chance','jackpotMinChance',
-    [['0','Any'],['15','15%'],['20','20%'],['25','25%'],['30','30%']])+select('Allow questionable players','jackpotQuestionable',['No','Yes']))+
+    [['0','Any'],['15','15%'],['20','20%'],['25','25%'],['30','30%']])+select('Allow questionable players','jackpotQuestionable',['No','Yes'])+
+    select('Tickets per player','jackpotExposure',[['1','1 (no repeats)'],['2','Up to 2'],['3','Up to 3'],['4','No limit']]))+
     '<p class="subtle">'+esc(asOf?'Injury report updated '+asOf+'.':'Injury report timestamp unavailable.')+
     ' Players listed out, inactive or doubtful are held out of tickets.</p>'+
     (blocks.size?'<h3>Blocked players</h3>'+tools([...blocks].map(([id,name])=>btn('Unblock '+esc(name),'tdJackpotUnblock',id,'outline')).join('')+

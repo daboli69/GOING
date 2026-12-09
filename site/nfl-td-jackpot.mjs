@@ -156,8 +156,10 @@ export function findJackpotTickets(eligible,{limit=4,skip=new Set(),minimumOdds=
         if(!coScoring&&tickets.length===limit&&pairChance*c.chance<tickets.at(-1).chance)break;
         const ticket=makeJackpotTicket([a,b,c],minimumOdds,coScoring);
         if(!ticket||skip.size&&skip.has(jackpotTicketKey(ticket.legs)))continue;
-        tickets.push(ticket);
-        tickets.sort(compareJackpotTickets);
+        let lo=0,hi=tickets.length;
+        while(lo<hi){const mid=lo+hi>>1;if(compareJackpotTickets(tickets[mid],ticket)<=0)lo=mid+1;else hi=mid;}
+        if(lo>=limit)continue;
+        tickets.splice(lo,0,ticket);
         if(tickets.length>limit)tickets.pop();
       }
     }
@@ -175,4 +177,75 @@ export function jackpotReplacements(ticket,previousKey,eligible,minimumOdds=jack
     const next=makeJackpotTicket(legs,minimumOdds,coScoring);
     return next?[{leg,ticket:next}]:[];
   }).sort((a,b)=>compareJackpotTickets(a.ticket,b.ticket));
+}
+
+// Ticket sets. The best single tickets all share the same few high-chance scorers, so four of them
+// mostly win or lose together. A set is chosen greedily: each added ticket is the one that most raises
+// the chance that at least one ticket in the set hits, subject to a cap on tickets per player.
+// Legs on Sunday tickets come from different games, so overlap terms multiply leg chances.
+export const jackpotExposureDefault=2;
+const legChance=leg=>leg.chance??leg.row.anytime;
+// Chance that ticket t and every ticket in `others` all hit, starting from t's own estimate.
+function jointWith(t,others){
+  const own=new Set(t.legs.map(jackpotLegKey));
+  let chance=t.chance;
+  for(const leg of new Map(others.flatMap(o=>o.legs.map(l=>[jackpotLegKey(l),l]))).values())
+    if(!own.has(jackpotLegKey(leg)))chance*=legChance(leg);
+  return chance;
+}
+// Chance that at least one ticket hits, by inclusion and exclusion over every subset.
+export function jackpotSetChance(tickets){
+  let total=0;
+  const n=tickets.length;
+  for(let mask=1;mask<1<<n;mask++){
+    const members=tickets.filter((_,i)=>mask>>i&1);
+    total+=(members.length%2?1:-1)*jointWith(members[0],members.slice(1));
+  }
+  return total;
+}
+// Extra chance a ticket adds to a set: its own chance less the part already covered.
+function addedChance(t,chosen){
+  let covered=0;
+  const n=chosen.length;
+  for(let mask=1;mask<1<<n;mask++){
+    const members=chosen.filter((_,i)=>mask>>i&1);
+    covered+=(members.length%2?1:-1)*jointWith(t,members);
+  }
+  return t.chance-covered;
+}
+export function jackpotExposure(tickets){
+  const counts=new Map();
+  for(const t of tickets)for(const leg of t.legs){
+    const id=String(leg.row.id);
+    counts.set(id,(counts.get(id)||0)+1);
+  }
+  return counts;
+}
+export function pickJackpotSet(eligible,{limit=4,kept=[],skip=new Set(),maxPerPlayer=jackpotExposureDefault,pool=600,...options}={}){
+  const chosen=[...kept];
+  if(limit<=0)return [];
+  const taken=new Set([...skip,...kept.map(t=>jackpotTicketKey(t.legs))]);
+  let candidates=findJackpotTickets(eligible,{...options,limit:pool,skip:taken});
+  const picked=[];
+  while(picked.length<limit){
+    if(picked.length&&candidates.length===pool&&!candidates.some(t=>!taken.has(jackpotTicketKey(t.legs))&&
+      t.legs.every(leg=>(jackpotExposure(chosen).get(String(leg.row.id))||0)<maxPerPlayer))){
+      // The exposure cap used up the strongest tickets. Search deeper once.
+      pool*=8;
+      candidates=findJackpotTickets(eligible,{...options,limit:pool,skip:taken});
+    }
+    const counts=jackpotExposure(chosen);
+    let best=null,bestGain=-1;
+    for(const t of candidates){
+      const key=jackpotTicketKey(t.legs);
+      if(taken.has(key)||t.legs.some(leg=>(counts.get(String(leg.row.id))||0)>=maxPerPlayer))continue;
+      const gain=addedChance(t,chosen);
+      if(gain>bestGain+1e-12||Math.abs(gain-bestGain)<=1e-12&&best&&compareJackpotTickets(t,best)<0){best=t;bestGain=gain;}
+    }
+    if(!best)break;
+    taken.add(jackpotTicketKey(best.legs));
+    chosen.push(best);
+    picked.push({...best,added:bestGain});
+  }
+  return picked;
 }

@@ -5,7 +5,7 @@
 import {implied} from './math.mjs';
 import {marketChance,marketMargin} from './market-chance.mjs';
 import {findNbaJackpot} from './nba-jackpot-engine.mjs';
-import {findJackpotTickets} from './nfl-td-jackpot.mjs';
+import {findJackpotTickets,jackpotExposure,jackpotSetChance,pickJackpotSet} from './nfl-td-jackpot.mjs';
 
 export {marketChance,marketMargin};
 
@@ -74,7 +74,18 @@ export function nflJackpotRecord(legs,boards,{slates=6}={}){
       legs:ticket.legs.map(({leg,chance})=>({name:leg.name,team:leg.team,opp:leg.opp,price:String(leg.price),chance,hit:leg.result==='won'}))};
   }).filter(Boolean);
   const current=replay(leg=>marketChance(leg.price,marketMargin.nfl)), previous=replay(leg=>model.get(leg.game+'|'+leg.player));
-  return {calibration:calibration(rows),replay:current,record:summary(current),previous:summary(previous)};
+  // Four-ticket sets: the old top four by hit chance against the set builder the page now uses.
+  const setReplay=pick=>sundays.slice(-slates).map(([date,day])=>{
+    const latest=new Map(day.map(leg=>[leg.game+'|'+leg.player,leg]));
+    const pool=[...latest.values()].map(leg=>({row:{id:leg.player,game:{id:leg.game},p:{name:leg.name},team:leg.team,opp:leg.opp},
+      leg,price:Number(leg.price),decimal:1/implied(leg.price),chance:marketChance(Number(leg.price),marketMargin.nfl)})).sort((a,b)=>b.chance-a.chance);
+    const set=pick(pool);
+    return set.length&&{date,chance:jackpotSetChance(set),won:set.some(t=>t.legs.every(({leg})=>leg.result==='won')),
+      players:jackpotExposure(set).size,tickets:set.length};
+  }).filter(Boolean);
+  const setSummary=rows=>({...summary(rows),players:rows.length?rows.reduce((s,r)=>s+r.players,0)/rows.length:0});
+  const sets={current:setSummary(setReplay(pool=>pickJackpotSet(pool,{limit:4}))),previous:setSummary(setReplay(pool=>findJackpotTickets(pool,{limit:4})))};
+  return {calibration:calibration(rows),replay:current,record:summary(current),previous:summary(previous),sets};
 }
 
 // GOING UP Suggested Parlays: how each pool decision held up against its prices. Ticket legs from the date the
