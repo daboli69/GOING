@@ -195,7 +195,7 @@ function tickets(rows,source,profile,prefs){
     return box(label,controls+empty(message));
   }
   const fit=options.coScoring;
-  const note=thursday?'The hit estimate multiplies the three TD chances. Combined odds use Kalshi leg prices, with a conservative same-game adjustment. '+
+  const note=thursday?'The hit estimate multiplies the three TD chances, then adjusts for how often players in the same game score together in graded games: teammates less often, opponents more often. Combined odds use Kalshi leg prices, with a conservative same-game adjustment. '+
     (Object.keys(fit.factors).length?'Same-game history covers '+fit.games+' graded games. ':'Only cross-game tickets have enough data right now. ')+
     'Fanatics sets the actual betslip price.':
     (fanatics?'Confirm the combined odds in the Fanatics betslip.':

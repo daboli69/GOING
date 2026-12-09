@@ -100,7 +100,11 @@ test('Thursday ranks every supported format by estimated hit chance at the +1000
   assert.deepEqual(new Set(picks.map(t=>t.format)),new Set(['SGP','SGPx','One per game']));
   assert.ok(picks.every((t,i)=>t.decimal>=11&&(!i||picks[i-1].chance>=t.chance)));
   assert.equal(picks[0].format,'SGP');
-  assert.ok(Math.abs(picks[0].chance-[.72,.66,.60].reduce((p,x)=>p*marketChance(priceFor(x),marketMargin.nfl),1))<1e-12);
+  // Same-team legs carry the measured lift in the hit chance as well as the payout.
+  assert.ok(Math.abs(picks[0].chance-1.15*[.72,.66,.60].reduce((p,x)=>p*marketChance(priceFor(x),marketMargin.nfl),1))<1e-12);
+  const split=makeJackpotTicket(pool.slice(0,3),1000,{factors:{'3 team':.8}}),plain=makeJackpotTicket(pool.slice(0,3),1000,{factors:{'3 team':1}});
+  assert.ok(Math.abs(split.chance-.8*plain.chance)<1e-12); // Teammates who split TDs lower the chance and leave the payout alone.
+  assert.ok(Math.abs(split.decimal-plain.decimal)<1e-12);
   assert.ok(Math.abs(picks[0].decimal-1/(.35**3*1.15))<1e-12);
   assert.equal(makeJackpotTicket([pool[0],pool[0],pool[1]],1000,coScoring),null);
 
