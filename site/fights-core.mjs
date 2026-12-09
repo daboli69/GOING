@@ -2,14 +2,17 @@ import {impliedProb} from './track-core.mjs';
 
 export const fightMinBouts=3;
 export const fightVersion='ufc-elo-v1';
-export const ufcModelVersion='ufc-ensemble-v1';
+export const ufcModelVersion='ufc-ensemble-v2';
+export const ufcEnsembleVersions=['ufc-ensemble-v1',ufcModelVersion];
+// Component views shown beside the forecast. The forecast itself comes from one joint model, calibrated and blended with the market.
 export const ufcMembers={
-  form:{label:'Rating & form',weight:0.46},
-  striking:{label:'Striking matchup',weight:0.18},
-  grappling:{label:'Grappling matchup',weight:0.18},
-  styles:{label:'Similar opponents',weight:0.18}
+  form:{label:'Rating & form'},
+  physical:{label:'Age, reach & stance'},
+  striking:{label:'Striking matchup'},
+  grappling:{label:'Grappling matchup'},
+  styles:{label:'Similar opponents'}
 };
-export const fightTool=version=>version===ufcModelVersion?'ufc-ensemble':'ufc-baseline';
+export const fightTool=version=>ufcEnsembleVersions.includes(version)?'ufc-ensemble':'ufc-baseline';
 const expected=(a,b)=>1/(1+10**((b-a)/400));
 
 export function fightHistory(cards){
