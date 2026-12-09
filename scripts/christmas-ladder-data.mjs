@@ -97,10 +97,10 @@ async function trackerHistory(dir,read,sport,day,now){
 }
 
 async function nhlProps(read,day,year,now){
-  const [archive,games,odds,lineups]=await Promise.all([read(`nhl-${year}${year+1}.json`),
-    read(`live/slate-nhl-${day}.json`),read(`live/odds-nhl-${day}.json`),read(`live/nhl-lineups-${day}.json`)]);
+  const [archive,games,odds,lineups,model]=await Promise.all([read(`nhl-${year}${year+1}.json`),
+    read(`live/slate-nhl-${day}.json`),read(`live/odds-nhl-${day}.json`),read(`live/nhl-lineups-${day}.json`),read('nhl-model.json')]);
   if(!archive||!games?.length||!odds?.length)return [];
-  Object.assign(S,{route:{sport:'nhl'},today:dateKey(new Date(now)),day,ice:year,data:archive,games,odds,lineups});
+  Object.assign(S,{route:{sport:'nhl'},today:dateKey(new Date(now)),day,ice:year,data:{...archive,model},games,odds,lineups});
   return nhlLadderProps(now);
 }
 

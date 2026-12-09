@@ -143,8 +143,8 @@ function dataFor(s,y,{parlays=false}={}){
       const [archive,shots]=await Promise.all([readSnapshot('nba-'+y+'.json',25000),readSnapshot('nba-shots-'+y+'.json',25000)]);
       return valid(archive)&&object(shots)?{...archive,shots}:null;
     }
-    const [archive,shots]=await Promise.all([get(dataURL('nhl-'+iceTag+'.json'),{}),get(dataURL('nhl-shots-'+iceTag+'.json'),{})]);
-    return {...archive,shots};
+    const [archive,shots,model]=await Promise.all([get(dataURL('nhl-'+iceTag+'.json'),{}),get(dataURL('nhl-shots-'+iceTag+'.json'),{}),get(dataURL('nhl-model.json'),null)]);
+    return {...archive,shots,model};
   });
 }
 // Hourly snapshots published with the site. If a day was not captured, NBA falls back to ESPN in the browser and NHL to the season archive.
@@ -375,11 +375,13 @@ async function load(){
       nflLiveViews.has(id)?nflParlayInputs(year,id):id==='basket'?basketInputs():id==='nba-roles'?nbaRoleInputs(d):null,
       id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():id==='nfl-td-jackpot'?readFanaticsTd():null,
       // Graded Fanatics Jackpot record, built from the leg trackers at deploy time.
-      ['nba-jackpot','nfl-td-jackpot','nba-parlays'].includes(id)?readSnapshot('tracker/jackpot-record.json',20000):null,
+      ['nba-jackpot','nfl-td-jackpot','nba-parlays'].includes(id)?readSnapshot('tracker/jackpot-record.json',20000):
+        id==='nhl-props'?readSnapshot('tracker/goal-record.json',20000):null,
       // Research Log measurements; the Same-Game Pricer takes its nightly correlations from them.
       ['nba-lab','nba-sgp'].includes(id)?readSnapshot('tracker/lab.json',20000):null]);
     if(token!==req)return;
-    S.jackpotRecord=jackpotRecord||S.jackpotRecord||null;
+    if(id==='nhl-props')S.goalRecord=jackpotRecord||S.goalRecord||null;
+    else S.jackpotRecord=jackpotRecord||S.jackpotRecord||null;
     S.lab=lab||S.lab||null;
     const priceBoard=nbaDraftPricing(id)?await nbaDraftPrices(d,dayGames||[],publishedOdds,S.f.nbaPriceBoard):null;
     const propBoard=id==='nba-props'?await nbaPropPrices(d,dayGames||[],publishedOdds,S.f.nbaPropBoard):null;

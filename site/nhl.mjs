@@ -1,4 +1,5 @@
 import {menus,href} from './config.mjs';
+import {teamSkaters,skaterRates,goalieSaves,poissonAtLeast,nbAtLeast,blendKey,kalshiMid,blendChance} from './nhl-model.mjs';
 import {total,mean,round,pct,div,rate,heat,american,implied,signed,poissonTail,leaderShares} from './math.mjs';
 import {current as S,esc,box,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,propQuotes,gamesFor,gameDay,final,liveGame,dialog,badge,et,action} from './ui.mjs';
 
@@ -94,6 +95,42 @@ function hLines(){
   };
   return slate({tall:true})+box('Line Matchups · '+g.a+' @ '+g.h,'<p class="subtle">Projected lines from <a href="https://www.nhl.com/news/nhl-lineup-projections-2026-27-season" target="_blank" rel="noopener">NHL.com</a>. Shared ice uses overlapping shifts in the previous five games where the league supplies shift charts.</p>'+grid(2,[render(g.a),render(g.h)]),'Projected lineups can change before puck drop.');
 }
+// GOING GOAL v2 (nhl-model.mjs) prices today's and later games. Past days keep the earlier formula, because the
+// published state already includes their results.
+const modelState=()=>{const m=archive()?.model?.state;return m&&S.day>=m.through?m:null;};
+let v2memo={state:null,day:null,teams:new Map()};
+function lineupIds(t){
+  const a=official(t),st=modelState(),size=id=>(st.players[id]?.ewEv||0)+(st.players[id]?.ewPp||0);
+  if(a){const ids=[...a.forwards.flat(),...a.defense.flat()].map(n=>findNamed(t,n)?.id).filter(Boolean);if(ids.length>=10)return ids;}
+  return roster(t).filter(p=>st.players[p.id]).sort((x,y)=>size(y.id)-size(x.id)).slice(0,18).map(p=>p.id);
+}
+function teamModel(g,t){
+  const st=modelState();if(!st||!g)return null;
+  if(v2memo.state!==st||v2memo.day!==S.day||v2memo.lineups!==S.lineups)v2memo={state:st,day:S.day,lineups:S.lineups,teams:new Map()};
+  const key=g.id+'|'+t;
+  if(!v2memo.teams.has(key)){
+    const opp=g.a===t?g.h:g.a,home=g.h===t,x=teamSkaters(st,lineupIds(t),t,opp,home);
+    const raw=[...x.players.keys()].reduce((sum,id)=>sum+skaterRates(st,id,t,opp,home).goals,0);
+    v2memo.teams.set(key,{...x,opp,home,factor:raw?x.mu/raw:1});
+  }
+  return v2memo.teams.get(key);
+}
+function skaterModel(p,g){
+  const tm=teamModel(g,p.team);if(!tm||p.goal)return null;
+  const own=tm.players.get(String(p.id));if(own)return own;
+  const r=skaterRates(modelState(),p.id,p.team,tm.opp,tm.home);
+  return r&&{...r,goals:r.goals*tm.factor};
+}
+const goalieModel=(p,g)=>{const st=modelState();if(!st||!g)return null;const opp=g.a===p.team?g.h:g.a;return goalieSaves(st,p.id,p.team,opp,g.h===p.team);};
+// Chance of the Over at this line: the model, blended with the Kalshi midpoint when Kalshi prices the line.
+function v2Chance(p,m,g,line,x){
+  if(line==null||m==='Shots on Goal')return null;
+  const r=m==='Saves'?null:skaterModel(p,g),mean=m==='Saves'?goalieModel(p,g):m==='Anytime Goals'?r?.goals:r&&r.goals+r.assists;
+  if(!(mean>0))return null;
+  const k=Math.floor(line)+1,model=m==='Saves'?nbAtLeast(mean,k):poissonAtLeast(mean,k);
+  const mid=x?.provider==='Kalshi'?kalshiMid(implied(x.over),implied(x.under)):null;
+  return {over:blendChance(blendKey(m,line),model,mid),model,mean,mid};
+}
 const mNames={'Best Plays':'Best Plays',Shots:'Shots on Goal',Goals:'Anytime Goals',Points:'Points',Saves:'Saves'};
 const mlist=['Shots on Goal','Anytime Goals','Points','Saves'];
 const getLog=(r,m)=>m==='Saves'?r[9]:m==='Shots on Goal'?r[8]:m==='Anytime Goals'?r[6]:r[6]+r[7];
@@ -123,7 +160,8 @@ export function nhlLadderProps(now){
       return propQuotes(p,m,S.odds).flatMap(quote=>{
         const {line,capturedAt,provider}=quote;
         if(!Number.isFinite(line)||quote.a!==game.a||quote.h!==game.h)return [];
-        const over=poissonTail(proj,Math.floor(line)+1), under=1-poissonTail(proj,Math.ceil(line));
+        const v=v2Chance(p,m,game,line,quote);
+        const over=v?v.over:poissonTail(proj,Math.floor(line)+1), under=v?1-v.over:1-poissonTail(proj,Math.ceil(line));
         const push=Math.max(0,1-over-under);
         return [['Over',quote.over,over],['Under',quote.under,under]].flatMap(([side,price,probability])=>
           !price||m==='Anytime Goals'&&side==='Under'?[]:[{sport:'nhl',id:game.id,iso:game.iso,a:game.a,h:game.h,
@@ -148,7 +186,9 @@ function propsPage(){
       if(pricing==='Priced only'&&x?.line==null||best&&x?.line==null)continue;
       if(S.f.zoneMatch==='Zone Match only'&&f.match<1.045)continue;
       const line=x?.line==null?(m==='Anytime Goals'?.5:m==='Shots on Goal'&&S.f.researchLine?+S.f.researchLine:null):+x.line;
-      const up=line!=null?poissonTail(f.proj,Math.floor(line)+1):null,under=line!=null?1-poissonTail(f.proj,Math.ceil(line)):null;
+      const v=v2Chance(p,m,g,line,x);
+      if(v){f.proj=v.mean;f.model=v.model;}
+      const up=v?v.over:line!=null?poissonTail(f.proj,Math.floor(line)+1):null,under=v?1-v.over:line!=null?1-poissonTail(f.proj,Math.ceil(line)):null;
       const overEdge=x?.over==null||up==null?null:up-implied(x.over),underEdge=x?.under==null||under==null?null:under-implied(x.under);
       const side=S.f.side==='Unders'?'Under':S.f.side==='Overs'||m==='Anytime Goals'||(overEdge??-1)>=(underEdge??-1)?'Over':'Under';
       const edge=side==='Over'?overEdge:underEdge,prob=side==='Over'?up:under,rating=edge==null?'—':edge>=.12?'Check':edge>=.06?'Play':edge>=.03?'Lean':'—';
@@ -171,7 +211,7 @@ function propsPage(){
       [badge(getLine(p)||'—',getLine(p)?'g':''),market(label,play),r,...(goals?[match>1.045?badge('Match','g'):'—',round(avg,2),round(proj,2)]:m==='Points'?[round(proj,2)]:[round(avg,2),cell(round(proj,2),heat(proj,line??avg,.25))]),american(prob),e,end??'—'];
     return {cls:final(g)||liveGame(g)?'dim':'',cells:[...b,...body,...(adv?[round(p.min),round(recent,2),signed((match-1)*100,0)+'%',p.gp]:[])]};
   });
-  return slate({date:true,tall:true})+box('',`<details class="details"><summary>How the number is made, and how far to trust it</summary><p class="subtle">Season and recent averages are adjusted by the opposing team’s rates. The fair price is a Poisson estimate at the selected line; edge compares that estimate with the imported price.</p></details><h2 class="heading">${name} ${info('Click a player to see game-by-game results.')}${btn('YTD Model Performance','performance','NHL','outline')}</h2>`+
+  return slate({date:true,tall:true})+box('',`<details class="details"><summary>How the number is made, and how far to trust it</summary><p class="subtle">${modelState()?'GOING GOAL v2: expected ice time at even strength and on the power play times shrunk scoring rates, adjusted for both teams and scaled so each team’s skaters add up to its expected goals. Saves use expected shots against and a wider-than-Poisson spread. Where Kalshi prices the line, the chance blends Kalshi’s midpoint with the model. On the 2025-26 season, which the fit did not use, it was far more accurate than the earlier formula. On 2026-27 games it was about as accurate as Kalshi’s price, and combining the two was slightly better than either. No betting edge has been shown yet; the forward tests are in the Track Record below. Shots on Goal still uses season and recent averages, because no market prices it to test against.':'Season and recent averages are adjusted by the opposing team’s rates. The fair price is a Poisson estimate at the selected line; edge compares that estimate with the imported price.'}</p></details><h2 class="heading">${name} ${info('Click a player to see game-by-game results.')}${btn('YTD Model Performance','performance','NHL','outline')}</h2>`+
     tools((best?mlist.map(m=>btn((S.f.markets?.includes(m)??true?'✓ ':'')+m,'marketFilter',m,S.f.markets?.includes(m)??true?'on':'')).join(''):'')+
       (shots?select('Side','side',['Best side','Overs','Unders'],true)+select('Research line','researchLine',[['','None'],[.5,'0.5'],[1.5,'1.5'],[2.5,'2.5'],[3.5,'3.5'],[4.5,'4.5'],[5.5,'5.5']],true):'')+
       (!saves&&!best?select('Skaters','skater',['All skaters','Forwards','Defense'],true):'')+
@@ -185,7 +225,22 @@ function propsPage(){
     tools(toggles(['All games','Not started','Live / final'],'status')+btn(S.f.allGames?'Filter to a game':'Show entire slate','flip','allGames')+search())+
     '<p class="tiny">Line designations are projected. K marks a public Kalshi quote. A dash means no usable price or edge is available.</p>'+
     table(cols,rows,{sort:'nhl-props',wrap:'box',empty:'No plays match these filters. Market edges require an available player price.'})+
-    (list.length>100?tools(btn(S.f.more?'Show fewer':'Show all '+list.length,'flip','more')):''));
+    (list.length>100?tools(btn(S.f.more?'Show fewer':'Show all '+list.length,'flip','more')):''))+goalRecordBox(S.goalRecord);
+}
+// GOING GOAL v2 forward tests (site/goal-forward.mjs), graded at deploy time into tracker/goal-record.json.
+function goalRecordBox(r){
+  if(!r?.tests)return '';
+  const t=r.tests,tone=x=>x==='Pass'?'good':x==='Fail'?'bad':'';
+  const ll=x=>x==null?'—':x.toFixed(3),sum=x=>x.n?`${pct(x.mean,1)} shown, ${pct(x.actual,1)} hit; log loss ${ll(x.model)} vs Kalshi ${ll(x.price)}`:'—';
+  const range=(x,unit)=>x.n?`${signed(x.mean*100,1)}${unit} (95% range ${signed(x.low*100,1)}${unit} to ${signed(x.high*100,1)}${unit})`:'—';
+  const rows=[['Calibration',r.legs.n+' legs',sum(r.legs),'Within 2 points, 1,500+ legs',t.calibration],
+    ['Accuracy against the price',r.legs.n+' legs',r.legs.n?`Log loss ${ll(r.legs.model)} vs ${ll(r.legs.price)}`:'—','Lower than Kalshi, 1,500+ legs',t.accuracy],
+    ['Betting 2+ point edges at the ask',t.betting.n+' bets',t.betting.n?range(t.betting,'%')+' return':'—','Range above zero, 400+ bets',t.betting.status],
+    ['Closing-line value',t.clv.n+' bets',t.clv.n?range(t.clv,' pts'):'—','Range above zero, 400+ bets',t.clv.status]];
+  const markets=table(['Market','Legs','Shown chance','Hit rate','Log loss (v2)','Log loss (Kalshi)'],r.byMarket.map(m=>[esc(m.market),m.n,pct(m.mean,1),pct(m.actual,1),ll(m.model),ll(m.price)]),{cls:'compact'});
+  return box('Track Record',`<p class="subtle">${esc(`Forward tests written down on December 9, 2026, before the games they grade. Only Kalshi-priced Anytime Goals, Points and Saves legs from ${r.start} count, at the last price before puck drop. Failed tests stay here.`)}</p>`+
+    table(['Test','Sample','So far','Pass rule','Status'],rows.map(([a,b,c,d,e])=>[esc(a),esc(b),esc(c),esc(d),cell(esc(e),tone(e))]),{cls:'compact'})+markets+
+    (r.before?.n?`<p class="tiny">${esc(`Before v2, the earlier formula's ${r.before.n.toLocaleString('en-US')} priced legs averaged a ${pct(r.before.mean,1)} chance and hit ${pct(r.before.actual,1)}, with log loss ${ll(r.before.model)} against Kalshi's ${ll(r.before.price)}.`)}</p>`:''));
 }
 const tabs=menus.nhl.Promos;
 const promoTabs=()=>`<div class="tools">${tabs.map(([t,p,id])=>`<a class="pill ${S.route.id===id?'on':''}" href="${href(p)}" ${S.route.id===id?'aria-current="page"':''}>${t}</a>`).join('')}</div>`;
@@ -200,12 +255,14 @@ function crease(){
   const gms=multiGames(),raw=gms.flatMap(g=>[g.a,g.h].map(t=>[goalieCandidates(t),g])).filter(x=>x[0]);
   const samples=raw.map(([p,g])=>{
     const mod=propModel(p,'Saves',g), s=seasonTeam(mod.opp).sf, l=p.logs.filter(r=>r[11]),sd=Math.sqrt(mean(l,r=>(r[9]-(mod.avg||0))**2)||0);
+    const v=goalieModel(p,g);
+    if(v)return {p,g,opp:mod.opp,sf:s,proj:v,sd:Math.sqrt(v+v*v/30)};
     return {p,g,opp:mod.opp,sf:s,proj:s!=null&&p.sv!=null?mean([s*p.sv,mod.proj].filter(x=>x!=null)):mod.proj,sd:Math.max(4,sd)};
   }).filter(x=>x.proj!=null);
   const share=leaderShares(samples.map(x=>({...x,id:x.p.id})),x=>x.proj,x=>x.sd);
   const rows=samples.sort((a,b)=>share.get(b.p.id)-share.get(a.p.id)).map(({p,g,opp,sf,proj})=>{
     const o=propOdds(p,'Saves'),l=p.logs.filter(r=>r[11]),results=(archive().logs?.[p.id]||[]).find(r=>r[0]===g.id);
-    return [person(p),o?.line??'—',round(p.saves),pct(p.sv,1),Math.max(0,...l.map(r=>r[9]||0)),team(opp),round(sf),round(sf),cell(round(proj),heat(proj,25,4)),pct(poissonTail(proj,35)),cell(pct(share.get(p.id),1),heat(share.get(p.id),.08,.045)),o?.line!=null?signed(proj-o.line):'—',results?.[9]??'—'];
+    return [person(p),o?.line??'—',round(p.saves),pct(p.sv,1),Math.max(0,...l.map(r=>r[9]||0)),team(opp),round(sf),round(sf),cell(round(proj),heat(proj,25,4)),pct(modelState()?nbAtLeast(proj,35):poissonTail(proj,35)),cell(pct(share.get(p.id),1),heat(share.get(p.id),.08,.045)),o?.line!=null?signed(proj-o.line):'—',results?.[9]??'—'];
   });
   return promoTabs()+slate({multi:true,tall:true})+box('King of the Crease',tools(`<span class="subtle">${samples.length} goalie candidates · based on NHL projected lineups and recent starts</span>`+btn('Save image','export','King of the Crease','primary right'))+
     table(['Goalie','Line','SV/GS','SV%','High','Opp','Shots / G','Shots','Saves','35+','Lead the Day','vs His Line','Result'],rows,{sort:'crease',wrap:'box',groups:[group('',1),group('Market',1),group('His Season',3),group('Matchup',2),group('Tonight',2),group('Upside',2),group('Value',1),group('Result',1)]}),'Saves projections blend the goalie’s record with the opponent’s shot volume. Lead share accounts for ties.')+
@@ -221,14 +278,18 @@ function iceAndHat(ice=true){
     const g=selected.find(g=>g.a===t||g.h===t), o=g.a===t?g.h:g.a, a=seasonTeam(t),b=seasonTeam(o);
     const q=op.filter(r=>r.a===t||r.h===t), start=q.filter(r=>r.goals[0]?.[0]===t);
     const quick=div(total(so.filter(([id])=>q.some(x=>x.id===id)),([,rows])=>rows.filter(r=>r[0]===t&&r[2]<=300&&r[5]).length),q.length);
-    const val=ice?(div(start.length+1,q.length+2)||.5)*Math.sqrt(Math.max(.01,(a.gf??3)*(b.ga??3))):Math.sqrt((a.gf??3)*(b.ga??3));
-    return {t,g,o,a,b,val,q,start,quick};
+    const tm=teamModel(g,t);
+    // v2: a team's chance to score the day's first goal (earliest by game clock) is its expected goals over the
+    // expected goals of every team selected, if goals arrive at a steady rate.
+    const val=tm?tm.mu:ice?(div(start.length+1,q.length+2)||.5)*Math.sqrt(Math.max(.01,(a.gf??3)*(b.ga??3))):Math.sqrt((a.gf??3)*(b.ga??3));
+    return {t,g,o,a,b,val,q,start,quick,tm};
   }).sort((a,b)=>b.val-a.val);
   const denom=total(st,x=>x.val), by=Object.fromEntries(st.map(x=>[x.t,x]));
   const ranking=all.filter(p=>!scope||p.team===scope).map(p=>{
     const x=by[p.team],l=p.logs, avg=p.g||0,opGoals=x.q.flatMap(r=>r.goals.filter(g=>g[0]===p.team&&g[2]<=600)),quick=opGoals.filter(g=>String(g[1])===p.id).length;
-    const teamPct=div(x.val,denom), pctTeam=div(quick+avg,opGoals.length+(x.a.gf||3)), proj=avg*x.val/(x.a.gf||3);
-    return {p,x,avg,quick,teamPct,pctTeam,proj,model:ice?(teamPct||0)*(pctTeam||0):proj};
+    const v=x.tm&&skaterModel(p,x.g);
+    const teamPct=div(x.val,denom), pctTeam=v?v.goals/x.tm.mu:div(quick+avg,opGoals.length+(x.a.gf||3)), proj=v?v.goals:avg*x.val/(x.a.gf||3);
+    return {p,x,avg,quick,teamPct,pctTeam,proj,hat:poissonAtLeast(proj||0,3),model:ice?(teamPct||0)*(pctTeam||0):proj};
   }).sort((a,b)=>b.model-a.model);
   const totalHat=people().filter(p=>!p.goal).reduce((s,p)=>s+p.logs.filter(x=>x[6]>=3).length,0);
   const totals=ice?'':grid(4,[metric('Hat Tricks',totalHat),metric('Games',archive().boxGames??'—'),metric('Players with a Hat Trick',people().filter(p=>!p.goal&&p.logs.some(r=>r[6]>=3)).length),metric('2+ Goal Games',people().filter(p=>!p.goal).reduce((s,p)=>s+p.logs.filter(r=>r[6]>=2).length,0))]);
@@ -241,13 +302,13 @@ function iceAndHat(ice=true){
     return ice?[left,cell(pct(div(val,denom),1),heat(div(val,denom),.065,.025)),esc(ranking.filter(r=>r.p.team===t).slice(0,3).map(r=>r.p.name.split(' ').at(-1)).join(', ')),start.length+'/'+q.length,round(mean(start,r=>r.goals[0][2]/60),1)+' min',round(quick),round(b.ga,2)]:
       [left,round(val,2),g.odds?.total??'—',round(a.gf,2),games.filter(r=>scored(r,t)>=5).length,roster(t).reduce((s,p)=>s+p.logs.filter(r=>r[6]>=2).length,0),roster(t).reduce((s,p)=>s+p.logs.filter(r=>r[6]>=3).length,0),pct(a.pp,1),round(b.ga,2),vs.filter(r=>scored(r,r.a===o?r.h:r.a)>=5).length,esc(goal?.name||'—'),pct(goal?.sv,1)];
   });
-  const players=ice?['Player','Line','Chance','1 in','Of Team','First 10 G','SOG','TOI']:['Player','Line','xG','GP','G','G/GP','2G','HT','L10','PPG','TOI','PP TOI','SOG','Slot','Opp GA','Goalie','Result'];
-  const rows=ranking.slice(0,S.f.more?500:40).map(({p,x,avg,model,quick,pctTeam,proj})=>{
+  const players=ice?['Player','Line','Chance','1 in','Of Team','First 10 G','SOG','TOI']:['Player','Line','xG','3+ Goals','GP','G','G/GP','2G','HT','L10','PPG','TOI','PP TOI','SOG','Slot','Opp GA','Goalie','Result'];
+  const rows=ranking.slice(0,S.f.more?500:40).map(({p,x,avg,model,quick,pctTeam,proj,hat})=>{
     const goal=goalieCandidates(x.o),slot=shotsFor(p.team).filter(r=>String(r[1])===p.id&&zone(r)===areas[0]).length, res=(archive().logs?.[p.id]||[]).find(r=>r[0]===x.g.id);
     return ice?[person(p),badge(getLine(p)||'—'),cell(pct(model,1),heat(model,.012,.007)),model>0?Math.round(1/model):'—',pct(pctTeam,1),quick,round(p.sog),round(p.min)]:
-      [person(p),badge(getLine(p)||'—'),cell(round(proj,2),heat(proj,.38,.16)),p.gp,total(p.logs,r=>r[6]),round(avg,2),p.logs.filter(r=>r[6]>=2).length,p.logs.filter(r=>r[6]>=3).length,total(p.logs.slice(-10),r=>r[6]),p.stats.ppGoals??'—',round(p.min),round(div(mean(p.logs,r=>r[12]),60)),round(p.sog),slot,round(x.b.ga,2),esc(goal?.name||'—'),res?.[6]??'—'];
+      [person(p),badge(getLine(p)||'—'),cell(round(proj,2),heat(proj,.38,.16)),pct(hat,2),p.gp,total(p.logs,r=>r[6]),round(avg,2),p.logs.filter(r=>r[6]>=2).length,p.logs.filter(r=>r[6]>=3).length,total(p.logs.slice(-10),r=>r[6]),p.stats.ppGoals??'—',round(p.min),round(div(mean(p.logs,r=>r[12]),60)),round(p.sog),slot,round(x.b.ga,2),esc(goal?.name||'—'),res?.[6]??'—'];
   });
-  return promoTabs()+`<h1>${title} ${info(ice?'The score uses the team’s first-goal frequency and each skater’s share of early goals.':'Expected goals use each skater’s scoring rate and the matchup’s goal environment.')}</h1>`+
+  return promoTabs()+`<h1>${title} ${info(modelState()?(ice?'Chance = the skater’s expected goals divided by the expected goals of every team selected: the first goal of the day by game clock is a race between all of them. Tested on 2025-26 days, this scored better than the earlier first-goal formula, but the winner is still mostly luck.':'Expected goals and the 3+ chance come from GOING GOAL v2: expected ice time times shrunk scoring rates, scaled to the team’s expected goals.'):ice?'The score uses the team’s first-goal frequency and each skater’s share of early goals.':'Expected goals use each skater’s scoring rate and the matchup’s goal environment.')}</h1>`+
     (ice?tools(btn('Historical Data','history','ice')):'')+
     box('',slate({navOnly:true})+(ice?selectTimes():'')+tools(btn('All games','allmulti','')+btn('Clear','clearmulti','')+selected.length+' games · '+all.length+' skaters')+
       `<div class="chips">${S.games.map(g=>btn((selected.includes(g)?'✓ ':'+ ')+logo(g.a)+' @ '+logo(g.h)+' '+et(g),'multi',g.id,selected.includes(g)?'on':'')).join('')}</div>`)+
