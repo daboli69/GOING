@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {readNbaTracker} from './nba-tracker-storage.mjs';
 import {nbaJackpotRecord,nbaPoolRecord,nflJackpotRecord} from '../site/jackpot-record.mjs';
+import {researchLab} from '../site/lab-core.mjs';
 import {nbaLegChance} from '../site/nba-parlay-engine.mjs';
 import {implied} from '../site/math.mjs';
 
@@ -22,6 +23,12 @@ try{
   const legs=[...store.values()];
   output.nba=nbaJackpotRecord(legs,{modelChance:previousNba});
   output.nbaPool=nbaPoolRecord(legs,{modelChance:leg=>Math.min(.999,Math.max(.001,nbaLegChance(leg)))});
+  // GOING UP Research Log: calibration, correlations and forward tests, from the same graded legs.
+  try{
+    const lab=researchLab(legs);
+    await writeFile(join(dir,'lab.json'),JSON.stringify(lab));
+    console.log(`Research Log: ${lab.sample.legs} graded legs, ${lab.sample.ladders} ladders, forward pair test ${lab.pairs.forward.n} combinations.`);
+  }catch(error){console.warn('Research Log skipped:',error.message);}
 }catch(error){console.warn('NBA jackpot record skipped:',error.message);}
 try{
   const index=await read('nfl-parlay-legs-index.json'), boardIndex=await read('td-board-index.json');
