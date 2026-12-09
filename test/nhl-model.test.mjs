@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {emptyState,updateState,teamMu,teamSkaters,goalieSaves,poissonAtLeast,nbAtLeast,blendChance,blendKey,kalshiMid,nhlFit} from '../site/nhl-model.mjs';
-import {goalRecord,clustered} from '../site/goal-forward.mjs';
+import {emptyState,updateState,teamMu,teamSkaters,skaterShots,splitByMoneyline,winChance,goalieSaves,poissonAtLeast,nbAtLeast,blendChance,blendKey,kalshiMid,nhlFit} from '../site/nhl-model.mjs';
+import {goalRecord,clustered,promoRecord} from '../site/goal-forward.mjs';
 
 const seed=JSON.parse(readFileSync(new URL('../scripts/data/nhl-model-seed.json',import.meta.url)));
 
@@ -47,7 +47,7 @@ test('state update counts games for players, teams and goalies',()=>{
   updateState(st,day,20262027);
   assert.equal(st.players[1].n,1);assert.equal(st.players[1].ewEv,15);assert.equal(st.players[1].ewPp,4);
   assert.equal(st.teams.AAA.gf,2);assert.equal(st.teams.AAA.ga,1);assert.equal(st.teams.BBB.sf,3);
-  assert.equal(st.goalies[3].sv,3);assert.equal(st.league.gf.length,2);
+  assert.equal(st.goalies[3].sv,3);assert.equal(st.league.gf.length,2);assert.equal(st.players[1].sog,5);
   assert.equal(st.league.sa.length,0); // under 10 shots against: not a full start for the league level
 });
 
@@ -77,4 +77,38 @@ test('GOING GOAL forward tests grade only priced legs from the start date',()=>{
   assert.equal(r.tests.calibration,'Collecting');
   const c=clustered([{game:'a',v:1},{game:'a',v:1},{game:'b',v:-1}],x=>x.v);
   assert.ok(Math.abs(c.mean-1/3)<1e-12&&c.low<=c.mean&&c.high>=c.mean);
+});
+
+test('shots on goal: seed gives sensible expectations and season codes stay exact',()=>{
+  const st=structuredClone(seed);
+  const ids=Object.entries(st.players).filter(([,p])=>p.team==='EDM'&&p.n>40).sort((a,b)=>b[1].ewEv-a[1].ewEv).slice(0,18).map(([id])=>id);
+  const shots=ids.map(id=>skaterShots(st,id,'EDM','CGY',true));
+  assert.ok(shots.every(x=>x>.3&&x<5),shots.join());
+  const total=shots.reduce((s,x)=>s+x,0);
+  assert.ok(total>22&&total<40,String(total));
+  assert.ok(Object.values(st.players).every(p=>p.season%10000===Math.floor(p.season/10000)+1),'season codes rounded');
+  // Hat-trick curve: wider than Poisson.
+  assert.ok(nbAtLeast(.5,3,nhlFit.hatNb)>poissonAtLeast(.5,3));
+});
+
+test('moneyline split keeps the game total and matches the win chance',()=>{
+  const [a,b]=splitByMoneyline(3,3,.6);
+  assert.ok(Math.abs(a+b-6)<1e-9);assert.ok(a>b);
+  assert.ok(Math.abs(winChance(a,b)-.6)<1e-6);
+  assert.ok(Math.abs(winChance(3,3)-.5)<1e-9);
+  assert.deepEqual(splitByMoneyline(3,2.5,null),[3,2.5]);
+});
+
+test('promo record grades Icebreaker, Hat Trick and Crease from the day snapshot',()=>{
+  const archive={opening:{g1:['2026-12-11','A','B',[['A',1,300],['B',2,900]]],g2:['2026-12-11','C','D',[['D',4,120]]]},
+    logs:{1:[['g1','2026-12-11','A','B','away',1000,3,0,4,null,null,0,0]],2:[['g1','2026-12-11','B','A','home',1000,1,0,2,null,null,0,0]],
+      4:[['g2','2026-12-11','D','C','home',1000,1,0,2,null,null,0,0]],9:[['g1','2026-12-11','A','B','away',3600,0,0,0,30,32,1,0]],
+      8:[['g2','2026-12-11','C','D','away',3600,0,0,0,25,27,1,0]]}};
+  const day={games:['g1','g2'],ice:{1:[.3,.4],2:[.2,.3],4:[.5,.3]},hat:{1:[.6,.02],2:[.4,.01],4:[.5,.015]},crease:{9:[28,.7],8:[24,.3]}};
+  const r=promoRecord({days:{'2026-12-11':day,'2026-12-09':day}},archive,{start:'2026-12-10'});
+  assert.equal(r.ice.days,1);assert.equal(r.ice.top10,1);
+  assert.ok(Math.abs(r.ice.mean-(Math.log(.5)-Math.log(.3)))<1e-9);
+  assert.equal(r.hat.n,3);assert.equal(r.hat.actual,1);assert.ok(Math.abs(r.hat.expected-.045)<1e-9);
+  assert.equal(r.crease.days,1);assert.ok(Math.abs(r.crease.mean-(Math.log(.7)-Math.log(.5)))<1e-9);
+  assert.equal(r.ice.status,'Collecting');
 });

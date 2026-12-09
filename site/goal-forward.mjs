@@ -52,3 +52,54 @@ export function goalRecord(picks,{start=goalForwardStart}={}){
     tests:{calibration:status(all.n>=1500,Math.abs(all.mean-all.actual)<=.02),accuracy:status(all.n>=1500,all.model<all.price),
       betting:{...roi,status:status(roi.n>=400,roi.low>0)},clv:{...clv,status:status(clv.n>=400,clv.low>0)}}};
 }
+
+// Promo forward tests, also written on 2026-12-09 before the days they grade. Inputs: the pregame snapshot of
+// each day's Icebreaker, Hat Trick and Crease numbers (tracker/goal-promos.json, last capture before the first
+// puck drop) and the NHL archive's results. Only days from goalForwardStart whose games are all final count.
+//
+//  5. Icebreaker: over 60+ days, the log score of the day's actual first scorer (earliest goal by game clock) is
+//     higher under GOING's chances than under a plain baseline (each skater's goals per game, scaled to sum to 1).
+//     Passes when the 95% range of the daily difference (resampling days) is above zero.
+//  6. Hat Trick: over 10,000+ skater-games, the hat tricks that happen fall inside the 95% range of the count
+//     GOING expected (Poisson range around the summed chances).
+//  7. Crease: over 60+ days, the log score of the goalie with the most saves is higher under GOING's lead shares
+//     than under an equal share for every logged goalie. Passes when the 95% range is above zero.
+const lg=x=>Math.log(Math.max(1e-4,x));
+function poissonRange(mu){
+  const cdf=k=>{let t=Math.exp(-mu),c=t;for(let j=1;j<=k;j++){t*=mu/j;c+=t;}return c;};
+  let lo=0;while(cdf(lo)<.025)lo++;let hi=lo;while(cdf(hi)<.975)hi++;return [lo,hi];
+}
+export function promoRecord(promos,archive,{start=goalForwardStart}={}){
+  const logs=archive?.logs||{},opening=archive?.opening||{},ice=[],hat=[],crease=[];
+  const byGame=new Map();
+  for(const [id,l] of Object.entries(logs))for(const r of l)(byGame.get(String(r[0]))??byGame.set(String(r[0]),[]).get(String(r[0]))).push([id,r]);
+  for(const [day,s] of Object.entries(promos?.days||{}).sort()){
+    if(day<start||!s.games?.length||!s.games.every(g=>opening[g]&&byGame.has(g)))continue;
+    // Icebreaker: earliest goal by game clock across the day's games (ties all count as winners).
+    const firsts=s.games.flatMap(g=>{const goals=opening[g][3]||[];const t=Math.min(...goals.map(x=>x[2]));return goals.filter(x=>x[2]===t);});
+    if(firsts.length){
+      const t=Math.min(...firsts.map(x=>x[2])),win=firsts.filter(x=>x[2]===t).map(x=>String(x[1]));
+      const ent=Object.entries(s.ice||{}),sm=ent.reduce((a,[,v])=>a+v[0],0),sb=ent.reduce((a,[,v])=>a+(v[1]||0),0);
+      const pm=win.reduce((a,id)=>a+(s.ice[id]?.[0]||0),0)/(sm||1),pb=win.reduce((a,id)=>a+(s.ice[id]?.[1]||0),0)/(sb||1);
+      const rank=ent.sort((a,b)=>b[1][0]-a[1][0]).findIndex(([id])=>win.includes(id));
+      ice.push({game:day,model:lg(pm),base:lg(pb),top10:rank>=0&&rank<10});
+    }
+    // Hat Trick: every logged skater who played.
+    for(const g of s.games)for(const [id,r] of byGame.get(g))if(!r[11]&&r[5]>0&&s.hat?.[id])hat.push({p:s.hat[id][1],y:Number(r[6]>=3)});
+    // Crease: most saves among the day's goalies.
+    const saves=s.games.flatMap(g=>byGame.get(g).filter(([,r])=>r[9]!=null&&r[11]).map(([id,r])=>[id,r[9]]));
+    const ent=Object.entries(s.crease||{});
+    if(saves.length&&ent.length){
+      const top=Math.max(...saves.map(x=>x[1])),win=saves.filter(x=>x[1]===top).map(x=>x[0]);
+      const sm=ent.reduce((a,[,v])=>a+(v[1]||0),0),pm=win.reduce((a,id)=>a+(s.crease[id]?.[1]||0),0)/(sm||1);
+      crease.push({game:day,model:lg(pm),base:lg(win.filter(id=>s.crease[id]).length/ent.length)});
+    }
+  }
+  const diff=rows=>clustered(rows,r=>r.model-r.base);
+  const iceD=diff(ice),crD=diff(crease);
+  const expected=hat.reduce((a,r)=>a+r.p,0),actual=hat.reduce((a,r)=>a+r.y,0),range=hat.length?poissonRange(expected):[0,0];
+  return {start,
+    ice:{days:ice.length,top10:ice.filter(r=>r.top10).length,...iceD,status:status(ice.length>=60,iceD.low>0)},
+    hat:{n:hat.length,expected,actual,low:range[0],high:range[1],status:status(hat.length>=10000,actual>=range[0]&&actual<=range[1])},
+    crease:{days:crease.length,...crD,status:status(crease.length>=60,crD.low>0)}};
+}

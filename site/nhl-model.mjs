@@ -4,6 +4,7 @@
 // x shrunk per-hour scoring rates, adjusted by both teams' scoring and shot rates through a Poisson regression.
 // Each team's expected goals come from the same team rates; the skaters' expected goals are scaled to add up to
 // it, so one game's props agree with each other. Saves = expected shots against x save rate, negative binomial.
+// Shots on goal and hat tricks also use negative binomial curves, which allow more game-to-game spread than Poisson.
 // Where Kalshi prices the same line, the shown chance blends the Kalshi midpoint with the model (weights fitted
 // on 2026-27 games); elsewhere it is the model alone.
 //
@@ -19,6 +20,9 @@ export const nhlFit={
   assist:[.72621,.0603,.99409,.4106,.07333,-.0752,.07467,1.08967,.51328],
   team:[1.06063,.68988,.62497,.08371,.40725,.07011],
   saves:[-.03973,.78048,.73596,-.04222],svK:3000,nb:30,
+  // Shots on goal: Poisson regression on ice time x shrunk shots per hour and both teams' shot rates; spread is negative binomial.
+  sog:[.41435,.76939,1.08651,.04391,-.06167,.03307,.24771],sogPrior:{F:7.20717,D:4.24578},sogNb:20,
+  hatNb:10,
   // logit(chance) = a + b*logit(Kalshi midpoint) + c*logit(model), fitted on 2026-27 games through Dec 8.
   blend:{goal:[-.012,.413,.551],goal2:[-.059,.561,.355],ast:[.092,.545,.508],pts:[.056,.638,.385],pts2:[.219,.512,.556],sv:[.039,1.131,.215],first:[.246,.383,.668]}
 };
@@ -35,12 +39,12 @@ export function updateState(state,day,season){
   const games=new Map();
   for(const r of [...day.sum].sort((a,b)=>a.gameId-b.gameId||a.playerId-b.playerId)){
     const t=toi.get(r.playerId+'|'+r.gameId)||{};
-    const p=state.players[r.playerId]??={n:0,ev:0,pp:0,toi:0,g:0,a:0,ppg:0,ppp:0,ewEv:null,ewPp:null};
+    const p=state.players[r.playerId]??={n:0,ev:0,pp:0,toi:0,g:0,a:0,ppg:0,ppp:0,sog:0,ewEv:null,ewPp:null};
     if(p.season&&p.season!==season)scale(p,carry,['ewEv','ewPp','season']);
     p.season=season;p.pos=r.positionCode;p.team=r.teamAbbrev;p.name=r.skaterFullName;
     const ev=(t.evTimeOnIce||0)/60,pp=(t.ppTimeOnIce||0)/60;
-    for(const k of ['ev','pp','toi','g','a','ppg','ppp'])p[k]*=decay;
-    p.ev+=ev;p.pp+=pp;p.toi+=(r.timeOnIcePerGame||0)/60;p.g+=r.goals;p.a+=r.assists;p.ppg+=r.ppGoals;p.ppp+=r.ppPoints;
+    p.sog??=0;for(const k of ['ev','pp','toi','g','a','ppg','ppp','sog'])p[k]*=decay;
+    p.ev+=ev;p.pp+=pp;p.toi+=(r.timeOnIcePerGame||0)/60;p.g+=r.goals;p.a+=r.assists;p.ppg+=r.ppGoals;p.ppp+=r.ppPoints;p.sog+=r.shots||0;
     p.ewEv=p.n?(1-toiWeight)*p.ewEv+toiWeight*ev:ev;p.ewPp=p.n?(1-toiWeight)*p.ewPp+toiWeight*pp:pp;p.n+=1;
     const g=games.get(r.gameId)??new Map();games.set(r.gameId,g);
     const side=g.get(r.teamAbbrev)??{opp:r.opponentTeamAbbrev,gf:0,sf:0};g.set(r.teamAbbrev,side);
@@ -100,6 +104,13 @@ export function teamSkaters(state,ids,team,opp,home){
   const sum=rows.reduce((s,r)=>s+r.goals,0);
   return {mu,players:new Map(rows.map(r=>[String(r.id),{...r,goals:sum?r.goals*mu/sum:r.goals}]))};
 }
+// Expected shots on goal for one skater in one game.
+export function skaterShots(state,id,team,opp,home){
+  const p=state.players[id];if(!p)return null;
+  const c=carried(p,state.season),D=p.pos==='D',pr=nhlFit.priors[D?'D':'F'],r=teamRates(state,team,opp);
+  const ev=p.ewEv??pr.ev_toi*.7,pp=p.ewPp??0,h=(ev+pp)/60,s60=((p.sog||0)*c+nhlFit.sogPrior[D?'D':'F'])/(p.toi*c/60+1);
+  return Math.exp(dot(nhlFit.sog,[1,Math.log(h*s60+1e-4),Math.log(r.soff*r.sdfn/900)/2,home?1:0,D?1:0,Math.log(pp+.25),Math.log(h+.05)]));
+}
 export function goalieSaves(state,id,team,opp,home){
   const L=leagueLevels(state),r=teamRates(state,opp,team),x=state.goalies[id]||{sa:0,sv:0};
   const sa=Math.exp(dot(nhlFit.saves,[1,Math.log(r.soff/L.sa),Math.log(r.sdfn/L.sa),home?1:0])+Math.log(L.sa));
@@ -107,6 +118,21 @@ export function goalieSaves(state,id,team,opp,home){
 }
 
 // ---- probabilities
+// Split a game's expected goals between the teams so the first team's win chance (regulation plus half of ties,
+// since overtime is close to a coin flip) matches a market win chance. On 2026-27 games, splitting the model's total
+// by the Kalshi moneyline predicted team goals better than the model alone (log loss 1.9193 vs 1.9283, 920 team-games).
+export function winChance(m1,m2){
+  const pmf=m=>{const out=[Math.exp(-m)];for(let k=1;k<=20;k++)out.push(out[k-1]*m/k);return out;};
+  const a=pmf(m1),b=pmf(m2);let win=0,tie=0;
+  for(let i=0;i<=20;i++)for(let j=0;j<=20;j++){if(i>j)win+=a[i]*b[j];else if(i===j)tie+=a[i]*b[j];}
+  return win+tie/2;
+}
+export function splitByMoneyline(m1,m2,p){
+  if(!(p>.02&&p<.98))return [m1,m2];
+  const S=m1+m2;let lo=.05,hi=.95;
+  for(let i=0;i<40;i++){const s=(lo+hi)/2;if(winChance(s*S,(1-s)*S)<p)lo=s;else hi=s;}
+  const s=(lo+hi)/2;return [s*S,(1-s)*S];
+}
 export function poissonAtLeast(mu,k){
   if(k<=0)return 1;let term=Math.exp(-mu),cdf=term;
   for(let j=1;j<k;j++){term*=mu/j;cdf+=term;}
