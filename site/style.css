@@ -448,3 +448,4 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .ledger-verdict.pass{color:var(--gain)}.ledger-verdict.fail{color:var(--mark)}.ledger-verdict.open{color:var(--ink-2)}
 .ledger-scroll{overflow-x:auto;max-width:100%}
 @media (max-width:700px){.ledger-figure,.ledger-figure+.ledger-figure{border-right:0;border-bottom:1px solid var(--hair);padding-left:0}.ledger-figure:last-child{border-bottom:0}.ledger{padding:18px 16px;box-shadow:none}.ledger h1{font-size:32px}.ledger-table{font-size:13px}.ledger-table td,.ledger-table th{padding:6px 4px}}
+.board td.left,.board th.left{text-align:left}

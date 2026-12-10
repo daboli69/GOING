@@ -220,6 +220,10 @@ jobs:
       - name: Refresh college feeds
         run: node scripts/college.mjs || echo "::warning::Some college feeds did not refresh; keeping the last available snapshots."
 
+      # GOING CBB Ensemble Forecasts: Barttorvik's schedule file is cached in .cache/college and fetched at most every four hours.
+      - name: Build GOING CBB ensemble forecasts
+        run: node scripts/cbb-model-data.mjs || echo "::warning::GOING CBB ensemble forecasts could not refresh."
+
       - name: Save college feeds
         uses: actions/cache/save@v6
         with:
@@ -287,6 +291,9 @@ jobs:
 
       - name: Grade GOING GOAL forward tests
         run: node scripts/goal-record.mjs || echo "::warning::GOING GOAL record failed; the previous record is still published."
+
+      - name: Log and grade GOING CBB ensemble forecasts
+        run: node scripts/cbb-record.mjs || echo "::warning::GOING CBB ensemble record failed; the previous record is still published."
 
       - name: Capture and grade NBA parlay legs
         run: node scripts/track-nba-parlays.mjs || echo "::warning::NBA parlay tracker failed; the previous record is still published."
