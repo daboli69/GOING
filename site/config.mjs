@@ -17,7 +17,7 @@ export const sections={
 // [title, path relative to BASE, view id]. Titles double as view keys inside the sport modules, so keep them stable.
 export const menus={
   ufc:{Fights:[['Fight Cards','fights/','ufc-cards'],['Ensemble Forecasts','fights/forecasts.html','ufc-forecasts'],['Fighter Stats','fights/fighter-stats.html','ufc-fighters'],['Fight Lines','fights/fight-lines.html','ufc-lines']]},
-  cbb:{Matchups:[['Winner Forecasts','cbb/','college-slate'],['Market Watch','cbb/market-watch.html','market-watch'],['Team Stats','cbb/team-stats.html','college-teams'],['Player Leaders','cbb/player-leaders.html','college-players']]},
+  cbb:{Models:[['Ensemble Forecasts','cbb/models.html','cbb-ensemble']],Matchups:[['Winner Forecasts','cbb/','college-slate'],['Market Watch','cbb/market-watch.html','market-watch'],['Team Stats','cbb/team-stats.html','college-teams'],['Player Leaders','cbb/player-leaders.html','college-players']]},
   cwb:{Matchups:[['Slate Standouts','cwb/','college-slate'],['Market Watch','cwb/market-watch.html','market-watch'],['Team Stats','cwb/team-stats.html','college-teams'],['Player Leaders','cwb/player-leaders.html','college-players']]},
   fbs:{Previews:[['Game Previews','fbs/','college-slate'],['Playoff Bracket','fbs/playoff.html','fbs-playoff'],['Team Stats','fbs/team-stats.html','college-teams'],['Game Lines','fbs/game-lines.html','college-lines'],['Market Watch','fbs/market-watch.html','market-watch']]},
   nfl:{
@@ -104,7 +104,7 @@ export const nflTeams={
 export const nhlColors={ANA:'f47a38',BOS:'ffb81c',BUF:'286ed7',CAR:'cc0022',CBJ:'294b87',CGY:'d2001c',CHI:'cf0a2c',COL:'862633',DAL:'00865d',DET:'ce1126',EDM:'ff4c00',FLA:'c8102e',LAK:'828a8f',MIN:'2a7859',MTL:'af1e2d',NJD:'ce1126',NSH:'ffb81c',NYI:'f47d30',NYR:'2465c6',OTT:'c8102e',PHI:'f74902',PIT:'fcb514',SEA:'75a8bd',SJS:'006d75',STL:'2060b5',TBL:'3155ad',TOR:'2c6eca',UTA:'6cace4',VAN:'2878a0',VGK:'b4975a',WPG:'517bab',WSH:'c8102e'};
 export const nbaPropTabs=['All Props','Points','Threes','Rebounds','Assists','Assist Spots'].map(t=>routes.find(r=>r.sport==='nba'&&r.title===t));
 export const footers={mlb:['Going Yard (hr-board)','https://github.com/daboli69/hr-board','Statcast via Baseball Savant, MLB StatsAPI lineups and box scores, FanGraphs career rates.'],nfl:['nflverse-data','https://github.com/nflverse/nflverse-data','Schedules, regular-season play-by-play, and rosters.'],nba:['sportsdataverse / hoopR','https://github.com/sportsdataverse/sportsdataverse-data','ESPN box scores and play-by-play.'],nhl:['NHL public game feed','https://api-web.nhle.com/v1/score/now','Schedules, play-by-play, box scores, and standings.']};
-footers.cbb=['hoopR','https://github.com/sportsdataverse/hoopR-mbb-data','Team and player box scores. Schedules and scores via ESPN.'];
+footers.cbb=['hoopR','https://github.com/sportsdataverse/hoopR-mbb-data','Team and player box scores. Schedules and scores via ESPN. Ensemble Forecasts also use Barttorvik’s T-Rank schedule file.'];
 footers.cwb=['wehoop','https://github.com/sportsdataverse/wehoop-wbb-data','Team and player box scores. Schedules and scores via ESPN.'];
 footers.fbs=['cfbfastR','https://github.com/sportsdataverse/cfbfastR-cfb-data/blob/main/DATASETS.md','FBS matchup metrics. Scores and available game lines via ESPN.'];
 footers.ufc=['ESPN UFC','https://www.espn.com/mma/','UFC cards, fighter statistics, results, and available fight lines.'];

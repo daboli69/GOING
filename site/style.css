@@ -594,3 +594,4 @@ a.suite-row:hover .suite-what{color:var(--fg)}a.suite-row:hover .chev{color:var(
 }
 @media(max-width:550px){.panel{padding:12px 0 0;margin-bottom:28px}.figure{padding:12px 12px 14px}.figure strong{font-size:27px}}
 @media(min-width:761px) and (max-width:1340px){.site-header{gap:10px;padding:0 16px}.navbutton{padding:0 6px;font-size:14px}}
+.board td.left,.board th.left{text-align:left}
