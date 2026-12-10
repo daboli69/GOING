@@ -124,7 +124,8 @@ export function ensembleRecord(log,archive,{start=goalForwardStart}={}){
   const loss=k=>n?-rows.reduce((s,r)=>s+Math.log(clamp(r.y?r[k]:1-r[k])),0)/n:null;
   const bets=rows.flatMap(r=>[[r.ensemble,r.hm,r.y===1],[1-r.ensemble,r.am,r.y===0]].filter(([p,a])=>a>0&&a<1&&p>=a+.03).map(([,a,won])=>({game:r.game,ret:won?1/a-1:-1})));
   const roi=clustered(bets,b=>b.ret);
-  const games={n,ensemble:avg('ensemble'),actual:avg('y'),llEnsemble:loss('ensemble'),llMarket:loss('market')};
+  const games={n,ensemble:avg('ensemble'),actual:avg('y'),llEnsemble:loss('ensemble'),llMarket:loss('market'),
+    accuracy:n?rows.filter(r=>(r.ensemble>=.5)===(r.y===1)).length/n:null};
   return {start,games,tests:{calibration:status(n>=400,Math.abs(games.ensemble-games.actual)<=.03),
     accuracy:status(n>=400,games.llEnsemble<games.llMarket),betting:{...roi,status:status(roi.n>=300,roi.low>0)}}};
 }

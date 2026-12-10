@@ -187,15 +187,15 @@ export function trackerPage(){
   const scoped=trackerScope(options,f);
   const picks=uniqueTrackerPicks(scoped), all=trackerStats(picks), even=breakeven(all);
   const metrics=grid(5,[
-    metric('Decided picks',all.won+all.lost,record(all)),
+    metric('Decided picks',(all.won+all.lost).toLocaleString('en-US'),record(all)),
     metric('Hit rate',pct(rate(all),1),even==null?'':'Captured break-even '+pct(even,1)),
-    metric('Net units',unitsText(all.stake?all.units:null),all.stake+' priced decisions'),
+    metric('Net units',unitsText(all.stake?all.units:null),all.stake.toLocaleString('en-US')+' priced decisions'),
     metric('ROI',roi(all)==null?'—':signed(roi(all)*100,1)+'%',all.stake?'Flat 1-unit stake':'Awaiting priced results'),
-    metric('Pending',all.pending,all.brierN?'Brier '+brierCell(all):'')
+    metric('Pending',all.pending.toLocaleString('en-US'),all.brierN?'Brier '+brierCell(all):'')
   ]);
   const controls=head+filters(f,options);
   if(range.from&&range.to&&range.from>range.to)return controls+box('',empty('The From date must be on or before the Through date.'));
-  return controls+metrics+comparison(scoped,f)+history(picks,scoped,f)+modelChecks(scoped,picks);
+  return controls+metrics+unitsBox(picks)+comparison(scoped,f)+history(picks,scoped,f)+modelChecks(scoped,picks);
 }
 function calChart(bins){
   const W=380,H=220,pad=30,X=v=>pad+v*(W-2*pad),Y=v=>H-pad-v*(H-2*pad);
@@ -203,4 +203,32 @@ function calChart(bins){
   const max=Math.max(...bins.map(b=>b.n));
   const dots=bins.filter(b=>b.n).map(b=>`<circle cx="${X(b.p/b.n)}" cy="${Y(b.y/b.n)}" r="${3+7*Math.sqrt(b.n/max)}" fill="var(--accent)" fill-opacity=".8"><title>${b.n} picks: stated ${Math.round(b.p/b.n*100)}%, happened ${Math.round(b.y/b.n*100)}%</title></circle>`).join('');
   return `<svg role="img" aria-label="Calibration: stated chance on the horizontal axis, how often it happened on the vertical axis" class="chart-svg" viewBox="0 0 ${W} ${H}">${grid}<line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}" stroke="var(--sub)" stroke-dasharray="4 4"/>${dots}<text x="${W/2}" y="${H-4}" text-anchor="middle" fill="var(--sub)" font-size="10">Stated chance</text></svg>`;
+}
+
+// Cumulative units by day for the filtered picks (flat one-unit stake on priced, graded picks).
+function unitsBox(picks){
+  const by=new Map();
+  for(const {p} of picks){
+    if(!['won','lost','push'].includes(p.result)||trackerDimensions.provider.value({p})==='Unpriced')continue;
+    const u=units(p.result,p.odds);if(u==null)continue;
+    const d=String(p.date);const x=by.get(d)??{u:0,n:0};x.u+=u;x.n++;by.set(d,x);
+  }
+  const days=[...by].sort((a,b)=>a[0].localeCompare(b[0]));
+  if(days.length<2)return '';
+  let run=0;const pts=days.map(([d,x])=>({d,n:x.n,day:x.u,total:run+=x.u}));
+  return box('Cumulative units',unitsChart(pts),'One unit on each priced pick at the captured price. Hover a day for its result.');
+}
+function unitsChart(pts){
+  const W=560,H=230,L=50,R=12,T=14,B=26;
+  const lo=Math.min(0,...pts.map(p=>p.total)),hi=Math.max(0,...pts.map(p=>p.total)),span=hi-lo||1;
+  const step=10**Math.floor(Math.log10(span/2)),tick=[1,2,5,10].map(k=>k*step).find(t=>span/t<=5);
+  const X=i=>L+i*(W-L-R)/(pts.length-1),Y=v=>T+(hi-v)*(H-T-B)/span;
+  const ticks=[];for(let v=Math.ceil(lo/tick)*tick;v<=hi+1e-9;v+=tick)ticks.push(v);
+  const grid=ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--edge)" ${v===0?'stroke-width="1.5" stroke="var(--muted)"':''}/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" fill="var(--sub)" font-size="12.5">${v>0?'+':''}${round(v,Math.abs(tick)<1?1:0)}u</text>`).join('');
+  const labels=[0,Math.floor((pts.length-1)/2),pts.length-1].map(i=>`<text x="${X(i)}" y="${H-8}" text-anchor="${i===0?'start':i===pts.length-1?'end':'middle'}" fill="var(--sub)" font-size="12.5">${esc(pts[i].d.slice(5).replace('-','/'))}</text>`).join('');
+  const line=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.total).toFixed(1)).join(' ');
+  const w=(W-L-R)/(pts.length-1);
+  const hits=pts.map((p,i)=>`<g><rect class="hit" x="${X(i)-w/2}" y="${T}" width="${w}" height="${H-T-B}"><title>${esc(p.d)}: ${signed(p.day,1)}u on ${p.n} priced picks · running total ${signed(p.total,1)}u</title></rect><circle class="mark" cx="${X(i)}" cy="${Y(p.total)}" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/></g>`).join('');
+  const last=pts.at(-1);
+  return `<svg class="units-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cumulative units by day, ending at ${signed(last.total,1)} units">${grid}${labels}<path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/><circle cx="${X(pts.length-1)}" cy="${Y(last.total)}" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/><text x="${Math.min(X(pts.length-1),W-R)-8}" y="${Y(last.total)-10}" text-anchor="end" fill="var(--fg)" font-size="12" font-weight="700">${signed(last.total,1)}u</text>${hits}</svg>`;
 }

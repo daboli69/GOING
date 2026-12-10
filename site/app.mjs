@@ -1,4 +1,4 @@
-import {menus,routes,sections,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,nflTdSweepstakesGame} from './config.mjs';
+import {menus,routes,sections,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,nflTdSweepstakesGame,christmasLadder} from './config.mjs';
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,keep,action,dialog,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {homeLoad,homePage,tickHomeClocks} from './home.mjs';
@@ -56,15 +56,25 @@ function header(){
   const s=S.route.sport, sec=sections[s];
   const menuHTML=(k,items)=>`<div class="navitem"><button type="button" class="navbutton ${k!=='Sports'&&items.some(([,p])=>p===S.route.path)?'active':''}" aria-expanded="${menu===k}" ${action('menu',k)}>${esc(k)} <small aria-hidden="true">▾</small></button><div class="navmenu" ${menu===k?'':'hidden'}>${items.map(([t,p])=>p?`<a href="${href(p)}" ${S.route.path===p?'aria-current="page"':''}>${esc(t)}</a>`:`<span class="nav-label">${esc(t)}</span>`).join('')}</div></div>`;
   const sportMenu=Object.entries(sections).map(([k,x])=>x.home?['GOING '+x.word+' · '+x.league,x.home]:null).filter(Boolean);
+  // Home and the site-wide pages share one bar: Models, Research, Tracking and Tools.
+  const homeMenus={Models:[['NBA · Ensemble Forecasts','up/'],['NFL · Ensemble Forecasts','long/'],['NHL · Ensemble Forecasts','goal/models.html'],['UFC · Ensemble Forecasts','fights/forecasts.html'],['CBB · Winner Forecasts','cbb/'],['MLB · Model Record','yard/record.html']],
+    Research:sportMenu,
+    Tracking:[['Pick Tracker','tracker.html'],['NBA parlay legs','up/parlay-tracker.html'],['NFL parlay legs','long/parlay-tracker.html'],['My Plays','plays.html']],
+    Tools:[['GOING Ladders','ladders/'],[`Christmas Ladder`,christmasLadder.path],['Market Watch','up/market-watch.html']]};
   const nav=sec&&menus[s]?Object.entries(menus[s]).map(([k,items])=>{
     // Parlay pages sit in the nav bar as direct links rather than a one- or two-item menu.
     if((s==='nba'||s==='nfl')&&k==='Parlays')return items.map(([title,path])=>{const on=S.route.path===path;
       return `<a class="navbutton${on?' active':''}" href="${href(path)}" ${on?'aria-current="page"':''}>${esc(title)}</a>`;}).join('');
     return menuHTML(k,items);
-  }).join('')+menuHTML('Sports',sportMenu):
-    Object.entries(sections).filter(([k,x])=>x.home&&!isCollege(k)).map(([,x])=>`<a class="navbutton" href="${href(x.home)}">${x.league}</a>`).join('')+
-    menuHTML('College',Object.entries(sections).filter(([k])=>isCollege(k)).map(([,x])=>[x.name+' · '+x.sport,x.home]));
-  $('#site-header').innerHTML=`<a class="brand" href="${href('')}" aria-label="${sec?`${esc(sec.name)} | `:''}GOING home">${sec?`<span class="brand-chip">${sec.league}</span>`:''}${sec?sportWordmark(sec,''):`<img class="going-wordmark brand-main" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="">`}</a><nav class="nav" aria-label="${sec?esc(sec.name)+' tools':'Sports'}">${nav}<a class="navbutton ${S.route.id==='tracker'?'active':''}" href="${href('tracker.html')}">Tracker</a><a class="navbutton ${S.route.id==='myplays'?'active':''}" href="${href('plays.html')}">My Plays</a></nav><div class="head-actions"><button type="button" class="icon" aria-label="Switch light/dark theme" title="Switch light/dark theme" ${action('theme','')}>${document.documentElement.dataset.theme==='light'?'☾':'☼'}</button></div>`;
+  }).join('')+menuHTML('Sports',sportMenu)+`<a class="navbutton ${S.route.id==='tracker'?'active':''}" href="${href('tracker.html')}">Tracker</a>`:
+    `<a class="navbutton ${S.route.id==='home'?'active':''}" href="${href('')}" ${S.route.id==='home'?'aria-current="page"':''}>Home</a>`+
+    Object.entries(homeMenus).map(([k,items])=>menuHTML(k,items)).join('');
+  const icon={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',sports:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    tracking:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',plays:'<path d="M6 3h12v18l-6-4-6 4z"/>'};
+  const svg=k=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon[k]}</svg>`;
+  const tab=(k,label,path,on)=>`<a class="tab${on?' on':''}" href="${path}" ${on?'aria-current="page"':''}>${svg(k)}<span>${label}</span></a>`;
+  const tabbar=`<nav class="tabbar" aria-label="Main">${tab('home','Home',href(''),S.route.id==='home')}${tab('sports','Sports',href('')+'#suite',false)}${tab('tracking','Tracking',href('tracker.html'),S.route.id==='tracker')}${tab('plays','My Plays',href('plays.html'),S.route.id==='myplays')}</nav>`;
+  $('#site-header').innerHTML=`<a class="brand" href="${href('')}" aria-label="${sec?`${esc(sec.name)} | `:''}GOING home">${sec?`<span class="brand-chip">${sec.league}</span>`:''}${sec?sportWordmark(sec,''):`<img class="going-wordmark brand-main" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="">`}</a><nav class="nav${sec?'':' nav-home'}" aria-label="${sec?esc(sec.name)+' tools':'Site'}">${nav}</nav><div class="head-actions"><a class="icon" href="${href('plays.html')}" aria-label="My Plays" title="My Plays">${svg('plays')}</a><button type="button" class="icon" aria-label="Switch light/dark theme" title="Switch light/dark theme" ${action('theme','')}>${document.documentElement.dataset.theme==='light'?'☾':'☼'}</button></div>${tabbar}`;
 }
 function render(options={}){
   if(!S.route)return;
