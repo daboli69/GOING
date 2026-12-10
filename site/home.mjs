@@ -99,50 +99,51 @@ function facts(s){
 const blurbs={nba:'Ensemble forecasts, props, matchups and parlays',nfl:'Ensemble forecasts, previews, TD data and best plays',
   nhl:'Game forecasts, props, promos and line matchups',mlb:'HR board, top plays and game scans',cbb:'Slate standouts, team stats and leaders',
   cwb:'Slate standouts, team stats and leaders',fbs:'Game previews, lines and team stats',ufc:'Fight cards, ensemble forecasts and fighter stats'};
-const tile=(value,label,note='')=>`<div class="stat-tile"><strong>${value}</strong><span>${esc(label)}</span>${note?`<small>${note}</small>`:''}</div>`;
+const figure=(value,label,note='')=>`<div class="figure"><strong>${value}</strong><span>${esc(label)}</span>${note?`<small>${note}</small>`:''}</div>`;
 const count=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
 const chevron='<span class="chev" aria-hidden="true">›</span>';
 function todayLine(s){
-  const L=summary.live?.[s]||{};
-  if(s==='nba'||s==='nhl')return L.games==null?'':(L.date===today?'Tonight':L.date?dateLabel(L.date,true):'Slate')+' · '+plural(L.games,'game');
-  if(s==='nfl')return L.games==null?'':(L.week?'Week '+L.week:'This week')+' · '+plural(L.games,'game');
-  if(s==='ufc'){const U=summary.ufc||{};return U.event?(U.status==='live'?'Live: ':'Next: ')+U.event:'';}
-  if(s==='mlb'){const Y=summary.yard||{};return Y.games==null?'':(Y.last_slate?'Last slate':'Today')+' · '+plural(Y.games,'game');}
-  const C=summary.college?.[s];return C?.available&&C.games?(C.date===today?'Today':dateLabel(C.date,true))+' · '+plural(C.games,'game'):C?.available?'No games today':'';
+  const L=summary.live?.[s]||{},when=d=>d===today?'today':dateLabel(d,true);
+  if(s==='nba'||s==='nhl')return L.games==null?'':plural(L.games,'game')+' '+(L.date===today?'tonight':L.date?dateLabel(L.date,true):'on the slate');
+  if(s==='nfl')return L.games==null?'':plural(L.games,'game')+(L.week?' in week '+L.week:' this week');
+  if(s==='ufc'){const U=summary.ufc||{};return U.event?(U.status==='live'?'Live now: ':'Next: ')+U.event:'';}
+  if(s==='mlb'){const Y=summary.yard||{};return Y.games==null?'':plural(Y.games,'game')+(Y.last_slate?' on the last slate':' today');}
+  const C=summary.college?.[s];return C?.available&&C.games?plural(C.games,'game')+' '+when(C.date):C?.available?'No games today':'';
 }
 function recordRows(){
   const M=summary.models||{},Y=summary.yard||{},E=summary.goal?.ensemble;
   const rows=[];
-  for(const [s,label] of [['nba','NBA'],['nfl','NFL']]){const r=M[s]?.record;if(r?.games)rows.push([s,label,'Ensemble · game winners',count(r.games),pct(r.accuracy,1)]);}
-  if(E)rows.push(['nhl','NHL','Ensemble · game winners',count(E.games?.n),E.games?.n?pct(E.games.accuracy,1):'Collecting']);
-  if(Y.record?.n)rows.push(['mlb','MLB','Heat top 10 · homered',count(Y.record.n),pct(Y.record.hr/Y.record.n,1)]);
+  for(const [s,label] of [['nba','NBA'],['nfl','NFL']]){const r=M[s]?.record;if(r?.games)rows.push([s,label,'Game-winner ensemble',count(r.games),pct(r.accuracy,1)]);}
+  if(E)rows.push(['nhl','NHL','Game-winner ensemble',count(E.games?.n),E.games?.n?pct(E.games.accuracy,1):'Collecting']);
+  if(Y.record?.n)rows.push(['mlb','MLB','Heat top 10, homered',count(Y.record.n),pct(Y.record.hr/Y.record.n,1)]);
   return rows;
 }
 export function homePage(){
   const now=Date.now(),day=dateKey(new Date(now));
   const status=snapshotNotice(summary.live,now),M=summary.models||{},T=summary.tracker||{};
   const ms=Date.parse(summary.live?.updated);
-  const live=`<div class="live-chip"><span class="dot" aria-hidden="true"></span><span>Live snapshot</span>${Number.isFinite(ms)?`<time datetime="${new Date(ms).toISOString()}" title="${esc(fullDate.format(ms))}" data-update-clock>${esc(clockLabel(ms,now))}</time><span class="update-age">${elapsed(ms,now)}</span>`:'<span class="muted">unavailable</span>'}</div>`+
+  const live=`<div class="live-line"><span class="dot" aria-hidden="true"></span><span>Data updated</span>${Number.isFinite(ms)?`<time datetime="${new Date(ms).toISOString()}" title="${esc(fullDate.format(ms))}" data-update-clock>${esc(clockLabel(ms,now))}</time><span class="update-age">${elapsed(ms,now)}</span>`:'<span class="muted">unavailable</span>'}</div>`+
     `<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p>`;
-  const acc=s=>{const r=M[s]?.record;return r?.games?tile(pct(r.accuracy,1),s.toUpperCase()+' model accuracy',`${count(r.games)} graded games`):tile('—',s.toUpperCase()+' model accuracy','No graded games yet');};
-  const tiles=`<section class="stat-row" aria-label="Record">${acc('nba')+acc('nfl')+tile(count(T.picks),'Tracked picks',T.graded!=null?count(T.graded)+' graded':'')+tile(count(T.pending),'Awaiting results',T.updated?'Tracker updated '+esc(clockLabel(Date.parse(T.updated),now)):'')}</section>`;
+  const acc=s=>{const r=M[s]?.record;return r?.games?figure(pct(r.accuracy,1),s.toUpperCase()+' game winners',`${count(r.games)} graded games`):figure('—',s.toUpperCase()+' game winners','No graded games yet');};
+  const figures=`<section class="figures" aria-label="Record">${acc('nba')+acc('nfl')+figure(count(T.graded),'Picks graded',T.picks!=null?count(T.picks)+' recorded in all':'')+figure(count(T.pending),'Awaiting results',T.updated?'Tracker updated '+esc(clockLabel(Date.parse(T.updated),now)):'')}</section>`;
   const suite=Object.entries(sections).map(([s,x])=>{
     const line=todayLine(s);
-    return x.home?`<a class="suite-card" data-door="${s}" href="${href(x.home)}"><span class="suite-text"><span class="suite-name">${sportWordmark(x)}</span><span class="suite-sub">${esc(x.league)} · ${esc(blurbs[s]||x.sport)}</span>${line?`<span class="suite-today">${esc(line)}</span>`:''}</span>${chevron}</a>`:
-      `<div class="suite-card soon" data-door="${s}"><span class="suite-text"><span class="suite-name">${sportWordmark(x)}</span><span class="suite-sub">${esc(x.league)} · Coming soon</span></span></div>`;
+    return x.home?`<a class="suite-row" data-door="${s}" href="${href(x.home)}">${sportWordmark(x)}<span class="suite-what"><b>${esc(blurbs[s]||x.sport)}</b>${line?`<span>${esc(line)}</span>`:''}</span>${chevron}</a>`:
+      `<div class="suite-row soon" data-door="${s}">${sportWordmark(x)}<span class="suite-what"><b>Coming soon</b></span></div>`;
   }).join('');
   const records=recordRows();
-  const recordBox=`<section class="home-panel"><div class="home-panel-head"><h2>Model records</h2><a class="more" href="${href('tracker.html')}">Pick Tracker ${chevron}</a></div>`+
+  const recordBox=`<section><div class="section-head"><h2>Model records</h2><a class="more" href="${href('tracker.html')}">Pick Tracker ${chevron}</a></div>`+
     (records.length?`<div class="tablewrap"><table class="board home-table"><thead><tr><th class="left">League</th><th class="left">Model</th><th>Graded</th><th>Record</th></tr></thead><tbody>${records.map(([s,l,m,n,a])=>`<tr><td><span class="league-tag" data-door="${s}">${esc(l)}</span></td><td class="left">${esc(m)}</td><td>${n}</td><td>${a}</td></tr>`).join('')}</tbody></table></div>`:'<p class="subtle">Records appear once games are graded.</p>')+
     `<p class="tiny">Accuracy is the share of graded games where the model’s favorite won. MLB counts how often a top-10 Heat bat homered.</p></section>`;
   const ladders=[];
   if(day>=christmasLadder.start&&day<=christmasLadder.end)ladders.push(`<a class="ladder-row" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><small>Daily singles and parlays through Dec. 25</small></span><b>From $40 ${chevron}</b></a>`);
   ladders.push(`<a class="ladder-row" href="${href('ladders/')}"><span><strong>GOING Ladders</strong><small>Custom cash goals, deadlines and wager tracking</small></span>${chevron}</a>`);
   if(gtaVisible(now,summary.gta))ladders.push(`<a class="ladder-row" href="${href('gta6-special.html')}" data-gta-featured><span><strong>GTA 6 Special</strong><small>Featured research</small></span>${chevron}</a>`);
-  const ladderBox=`<section class="home-panel"><div class="home-panel-head"><h2>Ladders and specials</h2></div>${ladders.join('')}</section>`;
-  return `<section class="home-hero"><div class="hero-copy"><p class="eyebrow">The GOING playbook</p><h1>Models, research and a public record for every pick.</h1>`+
-    `<p class="lede">Forecasts and matchup research for the NBA, NFL, NHL, MLB, UFC and college sports. Every pick the site shows is recorded before the game and graded after it.</p>`+
-    `<div class="hero-actions"><a class="pill primary" href="#suite">Explore the suite</a><a class="pill outline" href="${href('tracker.html')}">Pick Tracker</a></div></div><div class="hero-side">${live}</div></section>`+
-    tiles+`<section class="suite" id="suite"><div class="home-panel-head"><h2>The GOING suite</h2></div><div class="suite-grid">${suite}</div></section>`+
+  const ladderBox=`<section><div class="section-head"><h2>Ladders and specials</h2></div>${ladders.join('')}</section>`;
+  const head=Number.isFinite(T.graded)&&T.graded>0?`${count(T.graded)} picks graded in public, losses included.`:'Every pick recorded before the game and graded after it.';
+  return `<section class="home-hero"><div class="hero-copy"><h1>${head}</h1>`+
+    `<p class="lede">GOING builds forecasts and matchup research for the NBA, NFL, NHL, MLB, UFC and college sports. Each pick the site shows is logged before the game, then graded against the result on the Pick Tracker.</p>`+
+    `<div class="hero-actions"><a class="pill primary" href="${href('tracker.html')}">See the record</a><a class="pill" href="#suite">Browse by sport</a></div></div><div class="hero-side">${live}</div></section>`+
+    figures+`<section class="suite" id="suite"><div class="section-head"><h2>Sports</h2></div><div class="suite-list">${suite}</div></section>`+
     `<div class="home-split">${recordBox}${ladderBox}</div>`;
 }
