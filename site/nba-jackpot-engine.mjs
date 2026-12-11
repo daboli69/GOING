@@ -38,6 +38,9 @@ export function nbaJackpotQuotes(board,games,day,now=Date.now()){
   });
 }
 
+// Questionable and Doubtful players are left out. Day-To-Day is ESPN's vague tag and often ends with the player
+// active, so those legs stay in with the status shown on the leg.
+const available=row=>!row.uncertain||/day.to.day|^dtd$/i.test(row.uncertain);
 const selection=({date,player,game,stat,quote})=>legKey({date,player:player.id,game:game.id,stat,side:'Over',line:quote.line});
 
 // Kalshi and DraftKings prices for the same Over line. On graded legs these predicted results better than
@@ -69,15 +72,15 @@ export const jackpotSoftChecks=['Spread','Total','Type sample','Type edge','Defe
 export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=false}={}){
   const screening=relaxed?{...jackpotScreening,ignore:jackpotSoftChecks}:jackpotScreening;
   const references=referencePrices(referenceRows,alternates);
-  const priced=rows.filter(row=>row.quote.provider===fanatics&&!row.uncertain&&fanaticsQuoteRecent(row.quote.capturedAt,now));
+  const priced=rows.filter(row=>row.quote.provider===fanatics&&available(row)&&fanaticsQuoteRecent(row.quote.capturedAt,now));
   const fanaticsOvers=new Set(priced.filter(row=>price(row.quote.over)!=null).map(selection));
   const regular=evaluate(priced.filter(row=>row.quote.milestone==null&&row.quote.line%1===.5),screening,{now}).eligible;
   // Kalshi "N+" markets are Over (N - 0.5) lines. They fill in legs Fanatics and DraftKings do not quote, as references.
   const kalshiAlternates=alternates.filter(row=>row.quote.provider===kalshi&&row.quote.line%1===.5)
     .map(row=>({...row,quote:{...row.quote,milestone:row.quote.line+.5}}));
   const sportsbookLines=new Set(alternates.filter(row=>row.quote.provider===draftKings).map(selection));
-  const milestones=[...priced,...alternates.filter(row=>row.quote.provider===draftKings&&!row.uncertain&&!fanaticsOvers.has(selection(row))),
-    ...kalshiAlternates.filter(row=>!row.uncertain&&!fanaticsOvers.has(selection(row))&&!sportsbookLines.has(selection(row)))]
+  const milestones=[...priced,...alternates.filter(row=>row.quote.provider===draftKings&&available(row)&&!fanaticsOvers.has(selection(row))),
+    ...kalshiAlternates.filter(row=>available(row)&&!fanaticsOvers.has(selection(row))&&!sportsbookLines.has(selection(row)))]
     .filter(({quote})=>Number.isSafeInteger(quote.milestone)&&quote.milestone>=1&&quote.milestone===quote.line+.5);
   const builders=builderLegs(referenceRows,milestones,screening,{
     now,minPrice:-Number.MAX_SAFE_INTEGER,maxPrice:-100,requireMain:false,providers:[fanatics,draftKings,kalshi]
@@ -118,7 +121,23 @@ function groupEvidence(logs){
     }
     return history.get(leg.key);
   };
+  // Teammates share earlier games, so their lines are measured together. Opponents rarely do (often never this
+  // season), and their props are close to independent (Research Log correlations near ±0.02), so each team's legs
+  // are measured on their own and the two sides are combined as independent.
   return group=>{
+    const teams=[...new Set(group.map(leg=>leg.team))];
+    if(teams.length<2)return teamSupport(group);
+    const parts=[];
+    let lift=1;
+    for(const team of teams){
+      const legs=group.filter(leg=>leg.team===team), support=teamSupport(legs);
+      if(!support)return null;
+      lift*=support.lift;
+      if(support.n)parts.push({team,n:support.n,hits:support.hits});
+    }
+    return {lift,parts,...(parts.length?{n:parts[0].n,hits:parts[0].hits}:{})};
+  };
+  function teamSupport(group){
     if(group.length===1)return {lift:1};
     const key=group.map(leg=>leg.key).sort().join('~');
     if(samples.has(key))return samples.get(key);
@@ -137,7 +156,7 @@ function groupEvidence(logs){
     const support=n>=8?{n,hits,lift:clamp((hits+8)/(expected+8),.75,1.25)}:null;
     samples.set(key,support);
     return support;
-  };
+  }
 }
 
 function pricedGroup(group,support){
@@ -156,7 +175,8 @@ const compareTickets=(a,b)=>Math.abs(a.chance-b.chance)>1e-12?b.chance-a.chance:
 export const jackpotLegRange={min:1.25,max:5};
 // A second ticket mixes in exactly one longer leg, +400 to +1500, with the rest inside the default range.
 export const jackpotLongshot={range:{min:1.25,max:16},long:{above:5,min:1,max:1}};
-export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000,count=1,skip=new Set(),requiredBook=null,legRange=null,long=null}={}){
+export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000,count=1,skip=new Set(),requiredBook=null,legRange=null,long=null,bothTeams=false}={}){
+  const mixedTeams=legs=>!bothTeams||new Set(legs.map(leg=>leg.team)).size>=2;
   // long: {above,min,max} bounds how many legs may price longer than `above` (decimal odds).
   const longCount=legs=>long?legs.filter(leg=>leg.decimal>long.above).length:0;
   const inRange=leg=>!legRange||leg.decimal>=legRange.min-1e-9&&leg.decimal<=legRange.max+1e-9;
@@ -172,7 +192,7 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000
   const cutoff=()=>tickets.length===count?tickets[count-1]:null;
   function walk(start,weight,loss,price,chance,anchorIndex=-1){
     const worst=cutoff();
-    if(selected.length>=jackpotMinLegs&&price>=minimum-1e-10&&(!long||longCount(selected)>=long.min)&&
+    if(selected.length>=jackpotMinLegs&&price>=minimum-1e-10&&(!long||longCount(selected)>=long.min)&&mixedTeams(selected)&&
       (!worst||compareTickets({chance,decimal:price},worst)<0)&&!skip.has(nbaJackpotTicketKey(selected))){
       tickets.push({legs:[...selected],chance,decimal:price,groups:[...groups.values()].map(g=>g.estimated)});
       tickets.sort(compareTickets);

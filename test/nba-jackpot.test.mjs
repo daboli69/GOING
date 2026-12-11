@@ -293,3 +293,37 @@ test('the longshot mix takes exactly one leg from +400 to +1500 and keeps the re
     assert.ok(ticket.decimal>=21);
   }
 });
+
+test('same-game tickets can mix both teams: each team is measured on its own shared games, opponents as independent',()=>{
+  const mk=(key,player,team,stat)=>leg(key,'one',.6,3.2,{player,team,date,stat,line:8.5,side:'Over'});
+  const a1=mk('a1','1','ATL','Points'), a2=mk('a2','2','ATL','Rebounds'), b1=mk('b1','3','BOS','Points');
+  const log=(i,team,day,v)=>['g'+team+i,day,team,'X','home',30,v,0,0,v];
+  const days=Array.from({length:10},(_,i)=>'2026-11-'+String(1+i).padStart(2,'0'));
+  const atl=days.map((d,i)=>log(i,'ATL',d,i<6?12:4)), bos=days.map((d,i)=>log(i,'BOS',d,i<6?12:4));
+  const ticket=findNbaJackpot([a1,a2,b1],{logs:{1:atl,2:atl,3:bos}}).ticket;
+  assert.ok(ticket,'a ticket with legs from both teams is found');
+  assert.deepEqual(new Set(ticket.legs.map(x=>x.team)),new Set(['ATL','BOS']));
+  const group=ticket.groups[0];
+  assert.equal(group.parts.length,1);
+  assert.equal(group.parts[0].team,'ATL');
+  assert.equal(group.parts[0].n,10);
+});
+
+test('Day-To-Day players stay in the Jackpot pool with their status shown; Questionable and Doubtful players do not',()=>{
+  const row=propRow(1);
+  const [dtd]=jackpotProps([{...row,uncertain:'Day-To-Day'}],[],{},now);
+  assert.ok(dtd);
+  assert.ok(dtd.flags.includes('Day-To-Day'));
+  assert.deepEqual(jackpotProps([{...row,uncertain:'Doubtful'}],[],{},now),[]);
+  assert.deepEqual(jackpotProps([{...row,uncertain:'Questionable'}],[],{},now),[]);
+});
+
+test('bothTeams keeps only tickets with legs from both sides of the game',()=>{
+  // No shared-game logs here, so each team's legs sit in separate games; the rule is per ticket.
+  const mk=(key,team,game,chance,decimal)=>leg(key,game,chance,decimal,{player:key,team,date,stat:'Points',line:8.5,side:'Over'});
+  const pool=[mk('a1','ATL','g1',.6,3),mk('a2','ATL','g2',.6,3),mk('a3','ATL','g3',.6,3),mk('b1','BOS','g1',.5,3)];
+  const ticket=findNbaJackpot(pool,{bothTeams:true}).ticket;
+  assert.ok(ticket);
+  assert.ok(ticket.legs.some(x=>x.team==='BOS')&&ticket.legs.some(x=>x.team==='ATL'));
+  assert.equal(findNbaJackpot(pool.slice(0,3),{bothTeams:true}).ticket,null);
+});

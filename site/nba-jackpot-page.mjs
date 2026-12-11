@@ -57,6 +57,8 @@ function ticketCard(ticket){
   const format=shared.length?(ticket.groups.length===1?'Same-game parlay':'Same-game plus'):'Cross-game parlay';
   const notes=shared.length?'<p class="subtle">'+esc(shared.map(group=>{
     const leg=ticket.legs.find(row=>row.game===group.game);
+    if(group.parts?.length)return matchup(leg)+' · '+group.parts.map(part=>part.team+' legs: '+part.hits+'/'+part.n+
+      ' prior shared games hit all').join(' · ')+' · the two teams are treated as independent';
     return matchup(leg)+' · '+group.hits+'/'+group.n+' prior shared games hit all these lines';
   }).join(' · '))+'</p>':'';
   const builders=builderCount(ticket.legs);
@@ -89,8 +91,34 @@ function ticketSearch(pool,logs,skip,requiredBook){
   if(mixed.tickets.length)return {...mixed,longshot:null,mixedOnly:true};
   return {...search(pool,logs,skip,requiredBook,null),wide:true};
 }
+// Show varied tickets: three searches in turn, each leaving out players already on two shown tickets.
 function search(pool,logs,skip,requiredBook,legRange,long=null){
-  const options={logs,count:3,requiredBook,legRange,long};
+  // A one-game slate: tickets take legs from both teams when one can reach +2000 that way.
+  const oneGame=new Set(pool.map(leg=>leg.game)).size===1;
+  if(oneGame){
+    const mixed=searchFrom(pool,logs,skip,requiredBook,legRange,long,true);
+    if(mixed.tickets.length)return mixed;
+  }
+  return searchFrom(pool,logs,skip,requiredBook,legRange,long,false);
+}
+function searchFrom(pool,logs,skip,requiredBook,legRange,long,bothTeams){
+  const first=searchTop(pool,logs,skip,requiredBook,legRange,long,1,bothTeams);
+  const tickets=[...first.tickets], uses=new Map();
+  const count=ticket=>{for(const id of new Set(ticket.legs.map(leg=>String(leg.player))))uses.set(id,(uses.get(id)||0)+1);};
+  tickets.forEach(count);
+  let limited=first.limited;
+  while(tickets.length&&tickets.length<3){
+    const open=pool.filter(leg=>(uses.get(String(leg.player))||0)<2);
+    const shown=new Set([...skip,...tickets.map(ticket=>nbaJackpotTicketKey(ticket.legs))]);
+    const next=findNbaJackpot(open,{logs,count:1,requiredBook,legRange,long,bothTeams,skip:shown});
+    limited||=next.limited;
+    if(!next.tickets.length)break;
+    tickets.push(next.tickets[0]);count(next.tickets[0]);
+  }
+  return {...first,tickets,limited};
+}
+function searchTop(pool,logs,skip,requiredBook,legRange,long,count,bothTeams){
+  const options={logs,count,requiredBook,legRange,long,bothTeams};
   const result=findNbaJackpot(pool,{...options,skip});
   if(!skip.size||result.tickets.length||result.limited)return result;
   const first=findNbaJackpot(pool,options);
