@@ -165,6 +165,9 @@ function pricedGroup(group,support){
   return {chance,decimal,...support,game:group[0].game};
 }
 
+// Fanatics will not parlay two props from the same player (for example his rebounds and assists unders),
+// so a ticket takes at most one leg per player.
+const playerKey=leg=>leg.player!=null?'player:'+leg.player:'leg:'+leg.key;
 export const nbaJackpotTicketKey=legs=>legs.map(leg=>leg.key).sort().join('~');
 const compareTickets=(a,b)=>Math.abs(a.chance-b.chance)>1e-12?b.chance-a.chance:b.decimal-a.decimal;
 
@@ -205,7 +208,7 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000
       const bound=cutoff()?.chance??0;
       // Even a fractional use of the remaining legs at their best efficiency cannot beat this bound.
       if(Math.exp(-loss-remaining*addedLoss/addedWeight)<bound-1e-12)break;
-      if(i<anchorIndex&&leg.provider===requiredBook||used.has(leg.marketKey)||Math.exp(-loss-addedLoss)<bound-1e-12)continue;
+      if(i<anchorIndex&&leg.provider===requiredBook||used.has(leg.marketKey)||used.has(playerKey(leg))||Math.exp(-loss-addedLoss)<bound-1e-12)continue;
       if(long&&leg.decimal>long.above&&longCount(selected)>=long.max)continue;
       if(examined>=limit){limited=true;return;}
       examined++;
@@ -214,11 +217,11 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000
       const estimated=pricedGroup(legs,support);
       groups.set(leg.game,{legs,estimated});
       selected.push(leg);
-      used.add(leg.marketKey);
+      used.add(leg.marketKey);used.add(playerKey(leg));
       walk(i+1,weight+addedWeight,loss+addedLoss,
         price*estimated.decimal/(old?.estimated.decimal??1),chance*estimated.chance/(old?.estimated.chance??1),
         anchorIndex);
-      used.delete(leg.marketKey);selected.pop();
+      used.delete(leg.marketKey);used.delete(playerKey(leg));selected.pop();
       if(old)groups.set(leg.game,old);else groups.delete(leg.game);
       if(limited)return;
     }
@@ -230,12 +233,12 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000
       if(examined>=limit){limited=true;break;}
       examined++;
       selected.push(leg);
-      used.add(leg.marketKey);
+      used.add(leg.marketKey);used.add(playerKey(leg));
       const estimated=pricedGroup([leg],{lift:1});
       groups.set(leg.game,{legs:[leg],estimated});
       walk(0,weight,loss,estimated.decimal,estimated.chance,i);
       selected.pop();
-      used.delete(leg.marketKey);
+      used.delete(leg.marketKey);used.delete(playerKey(leg));
       groups.delete(leg.game);
       if(limited)break;
     }

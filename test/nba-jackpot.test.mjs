@@ -327,3 +327,12 @@ test('bothTeams keeps only tickets with legs from both sides of the game',()=>{
   assert.ok(ticket.legs.some(x=>x.team==='BOS')&&ticket.legs.some(x=>x.team==='ATL'));
   assert.equal(findNbaJackpot(pool.slice(0,3),{bothTeams:true}).ticket,null);
 });
+
+test('a ticket takes at most one leg per player, since Fanatics will not parlay two props from one player',()=>{
+  const mk=(key,player,game,chance,decimal)=>leg(key,game,chance,decimal,{player,team:'T'+game,date,stat:key,line:1.5,side:'Under'});
+  const pool=[mk('reb','9','g1',.6,3),mk('ast','9','g2',.6,3),mk('x','1','g3',.55,3),mk('y','2','g4',.5,3)];
+  const ticket=findNbaJackpot(pool).ticket;
+  assert.ok(ticket);
+  assert.equal(ticket.legs.filter(x=>x.player==='9').length,1);
+  assert.equal(findNbaJackpot(pool.slice(0,3)).ticket,null);
+});
