@@ -1,6 +1,6 @@
 import {current as S,esc,get,dataURL,today,dateLabel,et,tools,select,search,table,box,empty,round,pct,badge,espnLogo,btn,card,grid} from './ui.mjs';
 import {sections,href} from './config.mjs';
-import {collegePicks,collegePickLabel,collegeMarketReads,collegeHomeElo,minCbbMarketGap,minCollegeGames} from './college-core.mjs';
+import {collegePicks,collegePickLabel,collegeMarketReads,collegeHomeElo,minCbbMarketGap,minCollegeGames,isRetiredCollegePick} from './college-core.mjs';
 import {americanNumber} from './track-core.mjs';
 import {fbsPlayoffPage} from './fbs-playoff.mjs';
 import {cbbEnsembleLoad,cbbEnsemblePage} from './cbb-ensemble.mjs';
@@ -80,7 +80,7 @@ function quote(side,market){
 function gameLines(games){
   const rows=games.filter(g=>g.status==='scheduled').map(g=>{
     const m=g.market,f=g.forecast;
-    const leans=collegePicks('fbs',g).filter(p=>p.odds!=null).map(p=>
+    const leans=collegePicks('fbs',g).filter(p=>p.odds!=null&&!isRetiredCollegePick(p)).map(p=>
       [collegePickLabel(p),p.market==='Spread'?signed(p.line):p.line,p.market==='Winner'?'ML':'',`(${signed(p.odds)})`].filter(x=>x!=null&&x!=='').join(' '));
     return [matchup(g),signed(m?.moneyline?.away),signed(m?.moneyline?.home),quote('away',m),quote('home',m),
       m?.total?.line??'—',signed(m?.total?.over),signed(m?.total?.under),f?`${fmt(f.awayPts)}–${fmt(f.homePts)}`:'—',
@@ -131,6 +131,7 @@ function cbbMarketPanel(g,{spread,total}){
   };
   return `<div class="cbb-market-reads">${market('Spread',spread,bookSpread,projection,line==null?'No spread posted':'No projected margin')}${
     market('Game total',total,bookTotal,projectedTotal,bookTotal?'No projected total':'No total posted')}</div>`+
+    `<p class="tiny">Baseline reads only. They were retired from the Pick Tracker after losing money (spreads −4.0%, totals −9.2% before fees). <a href="${href('cbb/models.html')}">CBB Ensemble Forecasts</a> forward-tests spreads and totals.</p>`+
     (m?.provider&&Number.isFinite(Date.parse(g.marketAt))?`<p class="tiny">${esc(m.provider)} via ESPN · Checked ${esc(stamp(g.marketAt))}</p>`:'');
 }
 
@@ -185,7 +186,7 @@ function cbbBoard(games,teams,checked,updated){
       empty(checked?'No games match these filters.':'No schedule snapshot for this day.'))+
     (filtered.length>limit?tools(btn('Show '+Math.min(12,filtered.length-limit)+' more','moreRows','cbb-forecast:'+(limit+12))+
       `<span class="subtle">${limit} of ${filtered.length}</span>`):''),
-    `The winner estimate uses season Elo and adds ${collegeHomeElo} Elo for home court. Win chances are uncalibrated. Spread projections adjust past margins for opponent strength and home court. Total projections blend scoring and points allowed. Each projection needs at least ${minCollegeGames} completed games per team. Short samples use fewer than ${shortSample} games for either team. Close winner calls are below ${pct(closeChance)}.`);
+    `The winner estimate uses season Elo and adds ${collegeHomeElo} Elo for home court. Raw season Elo was too timid, so each win chance is rescaled by a slope fitted only on this season's earlier finals. In a walk-forward test that cut log loss from 0.624 to 0.596 (men), 0.604 to 0.541 (women) and 0.639 to 0.623 (FBS). Spread projections adjust past margins for opponent strength and home court. Total projections blend scoring and points allowed. Each projection needs at least ${minCollegeGames} completed games per team. Short samples use fewer than ${shortSample} games for either team. Close winner calls are below ${pct(closeChance)}.`);
 }
 
 export function collegePage(){
@@ -216,6 +217,6 @@ export function collegePage(){
   });
   return head+controls+meta+box(fbs?'Game previews':'Slate standouts',table(['Matchup','Status','Away / home record','Winner baseline','Projected score','Last 5 margin · away / home','Site'],rows,
     {sort:'college-slate',empty:checked?'No games match this slate and search.':'No schedule snapshot for this day.'}),
-    `The season-only baseline uses Elo for winner estimates and blends scoring averages for projected scores. It needs at least ${minCollegeGames} completed games per team. The winner percentages are uncalibrated. The tracker records forecasts before the game and grades them against final scores.`)+
+    `The season-only baseline uses Elo for winner estimates and blends scoring averages for projected scores. It needs at least ${minCollegeGames} completed games per team. The winner percentages are rescaled by a slope fitted only on this season's earlier finals. The tracker records forecasts before the game and grades them against final scores.`)+
     keys;
 }

@@ -23,6 +23,20 @@ export function collegeStatus(type,timeValid=true){
 export const minCollegeGames=3;
 export const collegeHomeElo=45;
 const expected=(a,b)=>1/(1+10**((b-a)/400));
+const logit=p=>{const q=Math.min(.999,Math.max(.001,p));return Math.log(q/(1-q));};
+// Within-season Elo starts every team at 1500, so its raw win chances are too timid. Each forecast is
+// rescaled by a slope fitted only on this season's earlier finals (both teams past the minimum games).
+export const minCalibrationGames=150;
+export function calibrationSlope(rows){
+  let b=1;
+  for(let i=0;i<40;i++){
+    let g=b-1,h=1;
+    for(const [x,y] of rows){const q=1/(1+Math.exp(-b*x));g+=(q-y)*x;h+=q*(1-q)*x*x;}
+    b-=g/h;
+  }
+  return b;
+}
+export const calibrate=(p,slope)=>Number.isFinite(slope)?1/(1+Math.exp(-slope*logit(p))):p;
 const avg=(rows,get)=>{
   const values=rows.map(get).filter(Number.isFinite);
   return values.length?values.reduce((sum,v)=>sum+v,0)/values.length:null;
@@ -49,25 +63,31 @@ export function collegeHistory(finals){
     return byTeam.get(t.id);
   };
   let total=0,n=0;
+  const pairs=[];
   const games=[...finals].filter(g=>g.aScore!=null&&g.hScore!=null).sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   for(const g of games){
     const a=get(g.away),h=get(g.home),p=expected(h.elo,a.elo);
+    if(g.hScore!==g.aScore&&Math.min(a.rows.length,h.rows.length)>=minCollegeGames)
+      pairs.push([logit(expected(h.elo+(g.neutral?0:collegeHomeElo),a.elo)),Number(g.hScore>g.aScore)]);
     const move=24*((g.hScore===g.aScore?0.5:Number(g.hScore>g.aScore))-p);
     h.elo+=move;a.elo-=move;
     h.rows.push({for:g.hScore,against:g.aScore,box:g.hBox});
     a.rows.push({for:g.aScore,against:g.hScore,box:g.aBox});
     total+=g.hScore+g.aScore;n+=2;
   }
-  return {teams:Object.fromEntries([...byTeam].map(([id,t])=>[id,teamProfile(t)])),leaguePoints:n?total/n:null};
+  const slope=pairs.length>=minCalibrationGames?calibrationSlope(pairs):null;
+  return {teams:Object.fromEntries([...byTeam].map(([id,t])=>[id,teamProfile(t)])),leaguePoints:n?total/n:null,
+    calibration:{games:pairs.length,slope}};
 }
 export function collegeForecast(game,history){
   const a=history.teams[game.away.id],h=history.teams[game.home.id];
   if(!a||!h||Math.min(a.n,h.n)<minCollegeGames)return null;
-  const pHome=expected(h.elo+(game.neutral?0:collegeHomeElo),a.elo);
+  const pRaw=expected(h.elo+(game.neutral?0:collegeHomeElo),a.elo),slope=history.calibration?.slope;
+  const pHome=calibrate(pRaw,slope);
   const scoring=(t,key)=>(t[key]*t.n+history.leaguePoints*4)/(t.n+4);
   const homePts=(scoring(h,'pf')+scoring(a,'pa'))/2;
   const awayPts=(scoring(a,'pf')+scoring(h,'pa'))/2;
-  return {version:'college-v1',pHome,aN:a.n,hN:h.n,awayPts,homePts};
+  return {version:Number.isFinite(slope)?'college-v2':'college-v1',pHome,pRaw,slope:slope??null,aN:a.n,hN:h.n,awayPts,homePts};
 }
 
 export const minCbbMarketGap=1;
@@ -90,6 +110,11 @@ export function collegeMarketReads(sport,g){
   return {spread,total};
 }
 
+// Retired after the December 2026 audit: these baseline reads lost money before fees on graded picks
+// (cbb-spread −4.0% on 598, cbb-total −9.2% on 609, fbs-spread −11.5% on 201). They are no longer captured;
+// earlier picks stay in the tracker history. Men's spreads and totals are forward-tested by the CBB ensemble.
+export const retiredCollegeTools=new Set(['cbb-spread','cbb-total','fbs-spread']);
+export const isRetiredCollegePick=p=>Object.keys(p.tools||{}).some(t=>retiredCollegeTools.has(t));
 export function collegePicks(sport,g){
   const f=g.forecast;
   if(!f)return [];

@@ -10,6 +10,8 @@ import { compactNflParlays } from './nfl-parlay-archive.mjs';
 import { compactNbaParlays } from './nba-parlay-archive.mjs';
 import { publishTrackerHistory } from './tracker-history.mjs';
 import { nbaModelAccuracy } from '../site/nba-model-accuracy.mjs';
+import { nbaCalibrationReport } from '../site/nba-calibration.mjs';
+import { nflMarketRecord } from '../site/model-market.mjs';
 import { ladderTracker } from '../site/christmas-ladder-core.mjs';
 import { goingWinnerEvidence } from '../site/going-ladders-evidence.mjs';
 import { publishChristmasAlternates } from './christmas-ladder-data.mjs';
@@ -33,7 +35,13 @@ const modelPicks=[];
 for(const month of trackerIndex?.months||[]){
   for(const row of await readArchive('tracker/picks-'+month+'.json'))if(row.kind==='model')modelPicks.push(row);
 }
-if(nba)await writeFile(join(dataDir,'models','nba-accuracy.json'),JSON.stringify(nbaModelAccuracy(nba,modelPicks.filter(row=>row.sport==='nba'))));
+const nbaCalibration=nba?nbaCalibrationReport(nba,await optionalArchive('tracker/nba-closing-lines.json')):null;
+if(nba)await writeFile(join(dataDir,'models','nba-accuracy.json'),JSON.stringify({...nbaModelAccuracy(nba,modelPicks.filter(row=>row.sport==='nba')),calibration:nbaCalibration}));
+{
+  const nfl=await optionalArchive('models/nfl.json');
+  await writeFile(join(dataDir,'models','market-compare.json'),JSON.stringify({updated:new Date().toISOString(),
+    nba:nbaCalibration?.market??null,nfl:nfl?nflMarketRecord(nfl):null}));
+}
 if(trackerIndex)await writeFile(join(dataDir,'tracker','christmas-ladder.json'),JSON.stringify(ladderTracker(modelPicks)));
 if(trackerIndex)await writeFile(join(dataDir,'tracker','going-ladders-winners.json'),JSON.stringify({
   updated:new Date().toISOString(),bins:goingWinnerEvidence(modelPicks,Date.now())

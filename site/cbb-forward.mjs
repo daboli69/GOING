@@ -4,6 +4,9 @@
 
 export const cbbForwardStart='2026-12-11';
 export const cbbGap=3;
+// The spread and total tests share one 95% family-wide error rate (Bonferroni across the two): each uses z = 2.24.
+// Added 2026-12-11 after the model audit, on the day the tests started.
+export const cbbZ=2.241;
 
 // Spreads are the home team's line (negative = home favored). Margins are home minus away.
 const snap=(g,at)=>({at,margin:g.forecast.margin,total:g.forecast.total,wpH:g.forecast.wpH,market:g.market||null});
@@ -37,7 +40,7 @@ const summary=(xs)=>{
   const n=xs.length;if(!n)return {n:0};
   const wins=xs.filter(x=>x.r>0).length,mean=xs.reduce((s,x)=>s+x.r,0)/n;
   const sd=Math.sqrt(xs.reduce((s,x)=>s+(x.r-mean)**2,0)/Math.max(n-1,1)),se=sd/Math.sqrt(n);
-  return {n,wins,losses:xs.filter(x=>x.r<0).length,pushes:xs.filter(x=>x.r===0).length,units:+(mean*n).toFixed(2),roi:+mean.toFixed(4),lo:+(mean-1.96*se).toFixed(4),hi:+(mean+1.96*se).toFixed(4),
+  return {n,wins,losses:xs.filter(x=>x.r<0).length,pushes:xs.filter(x=>x.r===0).length,units:+(mean*n).toFixed(2),roi:+mean.toFixed(4),lo:+(mean-cbbZ*se).toFixed(4),hi:+(mean+cbbZ*se).toFixed(4),
     toward:xs.filter(x=>x.move>0).length,away:xs.filter(x=>x.move<0).length};
 };
 // Graded record. results: Barttorvik finals [{date,t1,t2,p1,p2}] (the published feed keeps three weeks; the record
@@ -79,7 +82,7 @@ export function cbbRecord(log,results,{start=cbbForwardStart}={}){
   const S=summary(spread),T=summary(total);
   const pass=x=>x.n>=300&&x.lo>0;
   return {start,gap:cbbGap,games,spread:S,total:T,tests:[
-    {name:'Spreads, 3+ point gap, at the published line',need:'300+ bets and a 95% range above 0% return',n:S.n,pass:pass(S),done:S.n>=300},
-    {name:'Totals, 3+ point gap, at the published line',need:'300+ bets and a 95% range above 0% return',n:T.n,pass:pass(T),done:T.n>=300},
+    {name:'Spreads, 3+ point gap, at the published line',need:'300+ bets and a 97.5% range above 0% return (95% across both betting tests)',n:S.n,pass:pass(S),done:S.n>=300},
+    {name:'Totals, 3+ point gap, at the published line',need:'300+ bets and a 97.5% range above 0% return (95% across both betting tests)',n:T.n,pass:pass(T),done:T.n>=300},
     {name:'Winners, log loss against the de-vigged moneyline',need:'400+ priced games and lower log loss than the market',n:games.priced,pass:games.priced>=400&&games.ll<games.mktLl,done:games.priced>=400}]};
 }

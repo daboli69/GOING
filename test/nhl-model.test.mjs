@@ -71,8 +71,8 @@ test('GOING GOAL forward tests grade only priced legs from the start date',()=>{
     {...pick('2026-12-12','g2',.25,'+400','lost'),provider:'DraftKings'},{...pick('2026-12-12','g3',.25,'+400','void')}];
   const r=goalRecord(picks);
   assert.equal(r.legs.n,3);assert.equal(r.before.n,1);
-  assert.equal(r.tests.betting.n,2); // 30% vs 25% ask, and 25% vs 20% ask
-  assert.ok(Math.abs(r.tests.betting.mean-(3-1)/2)<1e-12);
+  assert.equal(r.tests.betting.n,2); // 30% vs 25% ask, and 25% vs 20% ask; each pays a 2-cent Kalshi fee
+  assert.ok(Math.abs(r.tests.betting.mean-((1/.27-1)-1)/2)<1e-12);
   assert.equal(r.tests.clv.n,2);
   assert.equal(r.tests.calibration,'Collecting');
   const c=clustered([{game:'a',v:1},{game:'a',v:1},{game:'b',v:-1}],x=>x.v);

@@ -248,20 +248,20 @@ function goalRecordBox(r){
   if(!r?.tests)return '';
   const t=r.tests,tone=x=>x==='Pass'?'good':x==='Fail'?'bad':'';
   const ll=x=>x==null?'—':x.toFixed(3),sum=x=>x.n?`${pct(x.mean,1)} shown, ${pct(x.actual,1)} hit; log loss ${ll(x.model)} vs Kalshi ${ll(x.price)}`:'—';
-  const range=(x,unit)=>x.n?`${signed(x.mean*100,1)}${unit} (95% range ${signed(x.low*100,1)}${unit} to ${signed(x.high*100,1)}${unit})`:'—';
+  const range=(x,unit)=>x.n?`${signed(x.mean*100,1)}${unit} (99% range ${signed(x.low*100,1)}${unit} to ${signed(x.high*100,1)}${unit})`:'—';
   const rows=[['Calibration',r.legs.n+' legs',sum(r.legs),'Within 2 points, 1,500+ legs',t.calibration],
     ['Accuracy against the price',r.legs.n+' legs',r.legs.n?`Log loss ${ll(r.legs.model)} vs ${ll(r.legs.price)}`:'—','Lower than Kalshi, 1,500+ legs',t.accuracy],
-    ['Betting 2+ point edges at the ask',t.betting.n+' bets',t.betting.n?range(t.betting,'%')+' return':'—','Range above zero, 400+ bets',t.betting.status],
+    ['Betting 2+ point edges at the ask plus Kalshi fee',t.betting.n+' bets',t.betting.n?range(t.betting,'%')+' return':'—','Range above zero, 400+ bets',t.betting.status],
     ['Closing-line value',t.clv.n+' bets',t.clv.n?range(t.clv,' pts'):'—','Range above zero, 400+ bets',t.clv.status]];
   const markets=table(['Market','Legs','Shown chance','Hit rate','Log loss (v2)','Log loss (Kalshi)'],r.byMarket.map(m=>[esc(m.market),m.n,pct(m.mean,1),pct(m.actual,1),ll(m.model),ll(m.price)]),{cls:'compact'});
-  return box('Track Record',`<p class="subtle">${esc(`Forward tests written down on December 9, 2026, before the games they grade. Only Kalshi-priced Anytime Goals, Points and Saves legs from ${r.start} count, at the last price before puck drop. Failed tests stay here.`)}</p>`+
+  return box('Track Record',`<p class="subtle">${esc(`Forward tests written down on December 9, 2026, before the games they grade. Only Kalshi-priced Anytime Goals, Points and Saves legs from ${r.start} count, at the last price before puck drop. Failed tests stay here. Amended December 11 in the stricter direction only: betting returns pay Kalshi’s taker fee, and the five edge tests share one 95% error rate, so each range shown is 99%.`)}</p>`+
     table(['Test','Sample','So far','Pass rule','Status'],rows.map(([a,b,c,d,e])=>[esc(a),esc(b),esc(c),esc(d),cell(esc(e),tone(e))]),{cls:'compact'})+markets+
     (r.before?.n?`<p class="tiny">${esc(`Before v2, the earlier formula's ${r.before.n.toLocaleString('en-US')} priced legs averaged a ${pct(r.before.mean,1)} chance and hit ${pct(r.before.actual,1)}, with log loss ${ll(r.before.model)} against Kalshi's ${ll(r.before.price)}.`)}</p>`:''));
 }
 // Promo forward tests (site/goal-forward.mjs, promoRecord), graded at deploy time into tracker/goal-record.json.
 function promoRecordBox(kind){
   const r=S.goalRecord?.promos;if(!r)return '';
-  const tone=x=>x==='Pass'?'good':x==='Fail'?'bad':'',range=x=>x.n?`${signed(x.mean,2)} (95% range ${signed(x.low,2)} to ${signed(x.high,2)})`:'—';
+  const tone=x=>x==='Pass'?'good':x==='Fail'?'bad':'',range=x=>x.n?`${signed(x.mean,2)} (99% range ${signed(x.low,2)} to ${signed(x.high,2)})`:'—';
   const row=kind==='ice'?['Icebreaker: log score of the first scorer vs goals-per-game baseline',r.ice.days+' days',r.ice.days?range(r.ice)+`; first scorer in GOING’s top 10 on ${r.ice.top10} days`:'—','Range above zero, 60+ days',r.ice.status]:
     kind==='hat'?['Hat Trick: count against GOING’s expected count',r.hat.n.toLocaleString('en-US')+' skater-games',r.hat.n?`${r.hat.actual} hat tricks; expected ${r.hat.expected.toFixed(1)} (range ${r.hat.low} to ${r.hat.high})`:'—','Inside the range, 10,000+ skater-games',r.hat.status]:
     ['Crease: log score of the saves leader vs an equal share',r.crease.days+' days',r.crease.days?range(r.crease):'—','Range above zero, 60+ days',r.crease.status];
@@ -414,7 +414,7 @@ function nhlModels(){
 function ensembleRecordBox(){
   const r=S.goalRecord?.ensemble;if(!r)return '';
   const t=r.tests,tone=x=>x==='Pass'?'good':x==='Fail'?'bad':'',ll=x=>x==null?'—':x.toFixed(4);
-  const range=(x,unit)=>x.n?`${signed(x.mean*100,1)}${unit} (95% range ${signed(x.low*100,1)}${unit} to ${signed(x.high*100,1)}${unit})`:'—';
+  const range=(x,unit)=>x.n?`${signed(x.mean*100,1)}${unit} (99% range ${signed(x.low*100,1)}${unit} to ${signed(x.high*100,1)}${unit})`:'—';
   const rows=[['Calibration',r.games.n+' games',r.games.n?`${pct(r.games.ensemble,1)} average ensemble chance, ${pct(r.games.actual,1)} won`:'—','Within 3 points, 400+ games',t.calibration],
     ['Accuracy against the market',r.games.n+' games',r.games.n?`Log loss ${ll(r.games.llEnsemble)} vs ${ll(r.games.llMarket)}`:'—','Lower than the market, 400+ games',t.accuracy],
     ['Betting 3+ point gaps at the posted price',t.betting.n+' bets',t.betting.n?range(t.betting,'%')+' return':'—','Range above zero, 300+ bets',t.betting.status]];
