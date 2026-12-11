@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {marketChance,marketMargin} from '../site/market-chance.mjs';
 import assert from 'node:assert/strict';
-import {fanaticsQuoteMaxAge,findNbaJackpot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
+import {fanaticsQuoteMaxAge,findNbaJackpot,jackpotLegRange,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from '../site/nba-jackpot-page.mjs';
 import {current as S} from '../site/ui.mjs';
 
@@ -270,4 +270,14 @@ test('a slate where no leg passes the full checks falls back to the promo rules 
   assert.deepEqual(jackpotProps(out,[],{},now,[],{relaxed:true}),[]);
   const started={...rows[0],game:{...rows[0].game,iso:date+'T14:00Z'}};
   assert.deepEqual(jackpotProps([started],[],{},now,[],{relaxed:true}),[]);
+});
+
+test('leg prices stay from -400 to +400 when a ticket can reach +2000 that way, and widen only when none can',()=>{
+  const long=leg('long','g1',.048,20), locks=[2,3,4].map(i=>leg('lock'+i,'g'+i,.97,1.03));
+  const even=[5,6,7,8,9].map(i=>leg('even'+i,'g'+i,.5,1.95));
+  const banded=findNbaJackpot([long,...locks,...even],{legRange:jackpotLegRange}).ticket;
+  assert.ok(banded.legs.every(x=>x.decimal>=1.25&&x.decimal<=5));
+  assert.ok(banded.legs.length>=4&&banded.decimal>=21);
+  assert.equal(findNbaJackpot([long,...locks],{legRange:jackpotLegRange}).ticket,null);
+  assert.ok(findNbaJackpot([long,...locks]).ticket.legs.some(x=>x.key==='long'));
 });
