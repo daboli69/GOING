@@ -52,9 +52,23 @@ function route(){
   // A page whose tabs all live behind a hash (long/player-props.html#receiving) opens its first tab when the hash is missing.
   return routes.find(x=>x.path===p+location.hash)||routes.find(x=>x.path===p)||(p&&routes.find(x=>x.path.split('#')[0]===p))||routes[0];
 }
+function positionNavMenu(){
+  const dropdown=$('#site-header .navmenu:not([hidden])');
+  if(!dropdown)return;
+  dropdown.style.translate='';
+  const {left,right}=dropdown.getBoundingClientRect(), edge=8;
+  const offset=Math.max(edge-left,Math.min(0,document.documentElement.clientWidth-edge-right));
+  dropdown.style.translate=offset+'px';
+}
+function focusNavMenu(key){
+  $(`#site-header [data-act="menu"][data-v="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
+}
 function header(){
   const s=S.route.sport, sec=sections[s];
-  const menuHTML=(k,items)=>`<div class="navitem"><button type="button" class="navbutton ${k!=='Sports'&&items.some(([,p])=>p===S.route.path)?'active':''}" aria-expanded="${menu===k}" ${action('menu',k)}>${esc(k)} <small aria-hidden="true">▾</small></button><div class="navmenu" ${menu===k?'':'hidden'}>${items.map(([t,p])=>p?`<a href="${href(p)}" ${S.route.path===p?'aria-current="page"':''}>${esc(t)}</a>`:`<span class="nav-label">${esc(t)}</span>`).join('')}</div></div>`;
+  const menuHTML=(k,items)=>{
+    const id='nav-'+k.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+    return `<div class="navitem"><button type="button" class="navbutton ${k!=='Sports'&&items.some(([,p])=>p===S.route.path)?'active':''}" aria-expanded="${menu===k}" aria-controls="${id}" ${action('menu',k)}>${esc(k)} <small aria-hidden="true">▾</small></button><div id="${id}" class="navmenu" ${menu===k?'':'hidden'}>${items.map(([t,p])=>p?`<a href="${href(p)}" ${S.route.path===p?'aria-current="page"':''}>${esc(t)}</a>`:`<span class="nav-label">${esc(t)}</span>`).join('')}</div></div>`;
+  };
   const sportMenu=Object.entries(sections).map(([k,x])=>x.home?['GOING '+x.word+' · '+x.league,x.home]:null).filter(Boolean);
   const nav=sec&&menus[s]?Object.entries(menus[s]).map(([k,items])=>{
     // Parlay pages sit in the nav bar as direct links rather than a one- or two-item menu.
@@ -65,6 +79,7 @@ function header(){
     Object.entries(sections).filter(([k,x])=>x.home&&!isCollege(k)).map(([,x])=>`<a class="navbutton" href="${href(x.home)}">${x.league}</a>`).join('')+
     menuHTML('College',Object.entries(sections).filter(([k])=>isCollege(k)).map(([,x])=>[x.name+' · '+x.sport,x.home]));
   $('#site-header').innerHTML=`<a class="brand" href="${href('')}" aria-label="${sec?`${esc(sec.name)} | `:''}GOING home">${sec?`<span class="brand-chip">${sec.league}</span>`:''}${sec?sportWordmark(sec,''):`<img class="going-wordmark brand-main" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="">`}</a><nav class="nav" aria-label="${sec?esc(sec.name)+' tools':'Sports'}">${nav}<a class="navbutton ${S.route.id==='tracker'?'active':''}" href="${href('tracker.html')}">Tracker</a><a class="navbutton ${S.route.id==='myplays'?'active':''}" href="${href('plays.html')}">My Plays</a></nav><div class="head-actions"><button type="button" class="icon" aria-label="Switch light/dark theme" title="Switch light/dark theme" ${action('theme','')}>${document.documentElement.dataset.theme==='light'?'☾':'☼'}</button></div>`;
+  positionNavMenu();
 }
 function render(options={}){
   if(!S.route)return;
@@ -620,7 +635,7 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');
   if(!t){if(menu&&!e.target.closest('.nav')){menu=null;header();}return;}
   const {act,v}=t.dataset;
-  if(act==='menu'){menu=menu===v?null:v;header();$('.navbutton[aria-expanded="true"]')?.focus({preventScroll:true});return;}
+  if(act==='menu'){menu=menu===v?null:v;header();focusNavMenu(v);return;}
   if(act==='theme'){const theme=document.documentElement.dataset.theme==='light'?'dark':'light';keep('theme',theme);document.documentElement.dataset.theme=theme;header();return;}
   if(act==='close'){$('#dialog').close();lastDialog=null;return;}
   if(act==='info'){dialog('How to read this','<p class="subtle">'+esc(v)+'</p>');return;}
@@ -661,7 +676,12 @@ document.addEventListener('click',e=>{
   }
   if(act==='sort'){
     const i=v.lastIndexOf(':'),key=v.slice(0,i),col=Number(v.slice(i+1));
-    S.sort={table:key,col,desc:S.sort?.table===key&&S.sort?.col===col?!S.sort.desc:true};render();return;
+    const scroll=t.closest('.tablewrap')?.scrollLeft??0;
+    S.sort={table:key,col,desc:S.sort?.table===key&&S.sort?.col===col?!S.sort.desc:true};
+    render({keepPosition:true});
+    const button=$(`#main [data-act="sort"][data-v="${CSS.escape(v)}"]`);
+    if(button){button.closest('.tablewrap').scrollLeft=scroll;button.focus({preventScroll:true});}
+    return;
   }
   if(act==='flip'){S.f[v]=!S.f[v];render();return;}
   if(act==='moreRows'){const i=v.lastIndexOf(':');S.f['rows:'+v.slice(0,i)]=Number(v.slice(i+1));render();return;}
@@ -832,7 +852,13 @@ document.addEventListener('change',e=>{
 });
 // Pages that change after an async fetch (box-score grading, backup restore) ask for a redraw.
 document.addEventListener('going:render',()=>render());
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu){menu=null;header();}});
+window.addEventListener('resize',positionNavMenu);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&menu&&!$('#dialog').open){
+    const open=menu;
+    menu=null;header();focusNavMenu(open);
+  }
+});
 window.addEventListener('popstate',()=>{dateHash=location.hash;start();});
 window.addEventListener('hashchange',()=>{if(dateHash!==location.hash){dateHash=location.hash;start();}});
 const isEditing=()=>{

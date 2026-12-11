@@ -99,6 +99,18 @@ export function sideChance(points,line,side,k=stretch){
   const over=overChance(points,line,k);
   return over==null?null:side==='Under'?1-over:over;
 }
+// These props are integer counts. Adjacent half-lines isolate the mass at a whole line.
+export function legOutcomeChances(points,line,side){
+  if(!Number.isFinite(line))return null;
+  if(!Number.isInteger(line)){
+    const win=sideChance(points,line,side);
+    return win==null?null:{win,push:0,loss:1-win};
+  }
+  const above=overChance(points,line+.5),atLeast=overChance(points,line-.5);
+  if(above==null||atLeast==null)return null;
+  const below=1-atLeast;
+  return {win:side==='Under'?below:above,push:Math.max(0,atLeast-above),loss:side==='Under'?above:below};
+}
 // The middle of the ladder: the line where the fair Over chance is 50%.
 export function ladderMedian(points){
   if(points.length<2)return null;

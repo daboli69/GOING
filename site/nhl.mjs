@@ -97,7 +97,7 @@ function hLines(){
 }
 // GOING GOAL v2 (nhl-model.mjs) prices today's and later games. Past days keep the earlier formula, because the
 // published state already includes their results.
-const modelState=()=>{const m=archive()?.model?.state;return m&&S.day>=m.through?m:null;};
+const modelState=()=>{const m=archive()?.model?.state;return m&&S.day>m.through?m:null;};
 let v2memo={state:null,day:null,teams:new Map()};
 function lineupIds(t){
   const a=official(t),st=modelState(),size=id=>(st.players[id]?.ewEv||0)+(st.players[id]?.ewPp||0);
@@ -396,7 +396,7 @@ const restLabel=d=>d>=4?'4+':String(Math.round(d));
 function marketHome(g){const a=implied(g?.odds?.am),h=implied(g?.odds?.hm);return a>0&&h>0?h/(a+h):null;}
 export function nhlEnsembleRows(games=S.games){
   const st=modelState();if(!st)return [];
-  return games.map(g=>{const m=gameMembers(st,g.h,g.a,g.date||S.day),market=marketHome(g);
+  return games.filter(g=>(g.date||S.day)>st.through).map(g=>{const m=gameMembers(st,g.h,g.a,g.date||S.day),market=marketHome(g);
     return {g,...m,market,shown:market??m.ensemble};});
 }
 function nhlModels(){

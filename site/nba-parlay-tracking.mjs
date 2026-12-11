@@ -86,5 +86,6 @@ export function gradeNbaParlayLeg(leg,box,now){
 export function reconcileNbaParlayLeg(leg,box,now){
   const updated=gradeNbaParlayLeg(leg,box,now);
   if(updated.result===leg.result&&updated.value===leg.value)return leg;
-  return updated;
+  const {resultSourceUrl,resultSourceCheckedAt,...grade}=updated;
+  return grade;
 }

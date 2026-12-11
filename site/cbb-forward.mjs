@@ -23,18 +23,18 @@ export function logCbb(log,feed,nowIso){
   return changed;
 }
 
-const implied=x=>x==null?null:x>0?100/(x+100):-x/(-x+100);
-const payout=odds=>odds==null?100/110:odds>0?odds/100:100/-odds;
-const addDays=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
-// Final score for a logged game from Barttorvik results (home minus away, and the total).
-export function finalOf(entry,results){
-  const {a,h}=entry.torvik||{};if(!a||!h)return null;
-  for(const d of [entry.date,addDays(entry.date,-1),addDays(entry.date,1)])for(const r of results){
-    if(r.date!==d)continue;
-    if(r.t1===a&&r.t2===h)return {margin:r.p2-r.p1,total:r.p1+r.p2};
-    if(r.t1===h&&r.t2===a)return {margin:r.p1-r.p2,total:r.p1+r.p2};
-  }
-  return null;
+const validOdds=x=>Number.isFinite(x)&&Math.abs(x)>=100;
+const implied=x=>x>0?100/(x+100):-x/(-x+100);
+const payout=odds=>odds>0?odds/100:100/-odds;
+const finalSource='ESPN final';
+export function finalOf(id,event){
+  const c=event?.competitions?.[0], status=c?.status?.type;
+  if(String(event?.id)!==String(id)||(c?.id!=null&&String(c.id)!==String(id))||
+    status?.completed!==true||!/^STATUS_FINAL(?:_|$)/.test(status.name||''))return null;
+  const score=side=>c.competitors?.find(t=>t.homeAway===side)?.score;
+  const a=score('away'),h=score('home');
+  if(!/^\d+$/.test(a)||!/^\d+$/.test(h)||Number(a)===Number(h))return null;
+  return {margin:Number(h)-Number(a),total:Number(h)+Number(a),source:finalSource};
 }
 const summary=(xs)=>{
   const n=xs.length;if(!n)return {n:0};
@@ -43,26 +43,26 @@ const summary=(xs)=>{
   return {n,wins,losses:xs.filter(x=>x.r<0).length,pushes:xs.filter(x=>x.r===0).length,units:+(mean*n).toFixed(2),roi:+mean.toFixed(4),lo:+(mean-cbbZ*se).toFixed(4),hi:+(mean+cbbZ*se).toFixed(4),
     toward:xs.filter(x=>x.move>0).length,away:xs.filter(x=>x.move<0).length};
 };
-// Graded record. results: Barttorvik finals [{date,t1,t2,p1,p2}] (the published feed keeps three weeks; the record
-// keeps each graded game in log.graded so older games stay in the record).
-export function cbbRecord(log,results,{start=cbbForwardStart}={}){
+// Keep independently verified final scores after the scoreboard window rolls forward.
+export function cbbRecord(log,events,{start=cbbForwardStart}={}){
   log.graded??={};
+  const finals=new Map(events.map(e=>[String(e.id),e]));
   for(const [id,e] of Object.entries(log.games)){
-    if(e.date<start||log.graded[id])continue;
-    const f=finalOf(e,results);if(f)log.graded[id]=f;
+    if(e.date<start||log.graded[id]?.source===finalSource)continue;
+    const f=finalOf(id,finals.get(id));if(f)log.graded[id]=f;
   }
   const spread=[],total=[],win=[];
   for(const [id,e] of Object.entries(log.games)){
-    const f=log.graded[id];if(!f||e.date<start)continue;
+    const f=log.graded[id];if(f?.source!==finalSource||e.date<start)continue;
     const p=e.first,m=p.market,L=e.latest?.market;
-    win.push({p:p.wpH,y:f.margin>0?1:0,mkt:m&&m.mlH!=null&&m.mlA!=null?implied(m.mlH)/(implied(m.mlH)+implied(m.mlA)):null});
+    win.push({p:p.wpH,y:f.margin>0?1:0,mkt:validOdds(m?.mlH)&&validOdds(m?.mlA)?implied(m.mlH)/(implied(m.mlH)+implied(m.mlA)):null});
     if(m?.spread!=null){
       const gap=p.margin+m.spread;// model home margin minus the market's home margin (-spread)
       if(Math.abs(gap)>=cbbGap){
         const home=gap>0,cover=f.margin+m.spread,res=cover===0?0:(cover>0)===home?1:-1;
         const odds=home?m.spreadOddsH:m.spreadOddsA;
         const move=L?.spread!=null?Math.sign(m.spread-L.spread)*(home?1:-1):0;// home line falling = market moving toward home
-        spread.push({r:res>0?payout(odds):res<0?-1:0,move});
+        if(validOdds(odds))spread.push({r:res>0?payout(odds):res<0?-1:0,move});
       }
     }
     if(m?.total!=null){
@@ -71,7 +71,7 @@ export function cbbRecord(log,results,{start=cbbForwardStart}={}){
         const over=gap>0,res=f.total===m.total?0:(f.total>m.total)===over?1:-1;
         const odds=over?m.overOdds:m.underOdds;
         const move=L?.total!=null?Math.sign(L.total-m.total)*(over?1:-1):0;
-        total.push({r:res>0?payout(odds):res<0?-1:0,move});
+        if(validOdds(odds))total.push({r:res>0?payout(odds):res<0?-1:0,move});
       }
     }
   }

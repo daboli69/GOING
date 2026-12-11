@@ -42,7 +42,7 @@ async function seedFor(season,model,opts){
   return {season,P:prev.P,last_final,elo};
 }
 
-async function espnDay(date){
+export async function espnDay(date){
   const u=`https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=${date.replaceAll('-','')}&groups=50&limit=400`;
   for(let i=0;i<3;i++){
     try{const r=await fetch(u,{signal:AbortSignal.timeout(20000)});if(r.ok)return (await r.json()).events||[];}catch{}

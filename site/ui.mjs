@@ -60,7 +60,16 @@ export function table(cols,rows,opts={}){
   // opts.limit draws the first rows of a long sorted table and adds a Show more button; sorting still covers every row.
   const limit=opts.limit&&opts.sort?(current.f['rows:'+opts.sort]||opts.limit):Infinity,shown=sorted.length>limit?sorted.slice(0,limit):sorted;
   const more=shown.length<sorted.length?tools(btn(`Show ${Math.min(opts.limit,sorted.length-shown.length)} more`,'moreRows',opts.sort+':'+(limit+opts.limit))+`<span class="subtle">${shown.length} of ${sorted.length}</span>`):'';
-  return `<div class="tablewrap ${opts.wrap||''}"><table class="board ${opts.cls||''}"><thead>${opts.groups?`<tr>${opts.groups.map(g=>`<th colspan="${g.span}" class="${g.t?'th-group':''}">${g.t}</th>`).join('')}</tr>`:''}<tr>${cols.map((h,i)=>{const p=typeof h==='object'?h:{t:h};return `<th class="${p.cls||''} ${i===0?'left':''}" ${p.span?`colspan="${p.span}"`:''} ${p.style?`style="${p.style}"`:''} ${opts.sort?action('sort',opts.sort+':'+i):''}>${p.t}${current.sort?.table===opts.sort&&current.sort?.col===i?(current.sort.desc?' ▾':' ▴'):''}</th>`;}).join('')}</tr>${opts.extra?`<tr>${opts.extra.map(x=>`<th>${x}</th>`).join('')}</tr>`:''}</thead><tbody>${shown.map(r=>{const x=Array.isArray(r)?{cells:r}:r;return `<tr class="${x.cls||''}" ${x.act?action(x.act,x.v):''}>${x.cells.map(c=>typeof c==='object'&&c!==null?`<td class="${c.cls||''}" ${c.title?`title="${esc(c.title)}"`:''}>${c.html??'—'}</td>`:`<td>${c??'—'}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div>`+more;
+  const headers=cols.map((h,i)=>{
+    const p=typeof h==='object'?h:{t:h};
+    const sortable=opts.sort&&p.t;
+    const active=sortable&&current.sort?.table===opts.sort&&current.sort.col===i;
+    const aria=active?`aria-sort="${current.sort.desc?'descending':'ascending'}"`:'';
+    const arrow=active?` <span aria-hidden="true">${current.sort.desc?'▾':'▴'}</span>`:'';
+    const label=sortable?`<button class="sort-heading" type="button" ${action('sort',opts.sort+':'+i)}>${p.t}${arrow}</button>`:p.t;
+    return `<th class="${p.cls||''} ${i===0?'left':''}" ${p.span?`colspan="${p.span}"`:''} ${p.style?`style="${p.style}"`:''} ${aria}>${label}</th>`;
+  }).join('');
+  return `<div class="tablewrap ${opts.wrap||''}"><table class="board ${opts.cls||''}"><thead>${opts.groups?`<tr>${opts.groups.map(g=>`<th colspan="${g.span}" class="${g.t?'th-group':''}">${g.t}</th>`).join('')}</tr>`:''}<tr>${headers}</tr>${opts.extra?`<tr>${opts.extra.map(x=>`<th>${x}</th>`).join('')}</tr>`:''}</thead><tbody>${shown.map(r=>{const x=Array.isArray(r)?{cells:r}:r;return `<tr class="${x.cls||''}" ${x.act?action(x.act,x.v):''}>${x.cells.map(c=>typeof c==='object'&&c!==null?`<td class="${c.cls||''}" ${c.title?`title="${esc(c.title)}"`:''}>${c.html??'—'}</td>`:`<td>${c??'—'}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div>`+more;
 }
 function sortRows(rows,name){
   const s=current.sort;if(s?.table!==name)return rows;

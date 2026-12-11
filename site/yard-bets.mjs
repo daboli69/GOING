@@ -3,7 +3,7 @@
 // hr-board's functions (site/yard-engine.mjs); this module adds the layout and box-score grading.
 import {current as S,esc,box,grid,metric,table,cell,tools,btn,select,search,empty,badge,dateKey,toast} from './ui.mjs';
 import {signed} from './math.mjs';
-import {mlbTeams,href} from './config.mjs';
+import {href} from './config.mjs';
 import * as E from './yard-engine.mjs';
 import {board,heatCell,pageHead} from './yard.mjs';
 
@@ -29,32 +29,34 @@ function refreshFromBoard(){
   }
   if(changed)E.saveBets(bets);
 }
+const hasGame=leg=>/^\d+$/.test(String(leg?.game_pk));
+const ready=leg=>leg?.hit==='pending'&&leg.id!=null&&hasGame(leg);
+export function journalLegResult(leg,game){
+  if(!ready(leg)||String(game?.gamePk)!==String(leg.game_pk)||game.gameData?.status?.abstractGameState!=='Final')return null;
+  const teams=game.liveData?.boxscore?.teams;
+  for(const side of ['away','home']){
+    const bat=teams?.[side]?.players?.['ID'+leg.id]?.stats?.batting;
+    if(bat?.plateAppearances>0&&Number.isInteger(bat.homeRuns))return bat.homeRuns>0?'hit':'miss';
+  }
+  return null;
+}
+
 async function gradeFromBoxScores(){
-  const bets=E.loadBets(),today=dateKey(),need=new Map();
-  for(const b of bets)for(const lg of b.legs||[]){
-    const day=b.slate||b.date;if(lg.hit!=='pending'||lg.id==null||!lg.team||!day||day>today)continue;
-    (need.get(day)||need.set(day,new Set()).get(day)).add(lg.team);
+  const ids=[...new Set(E.loadBets().flatMap(b=>(b.legs||[]).filter(ready).map(l=>String(l.game_pk))))];
+  const games=new Map();
+  for(let i=0;i<ids.length;i+=4){
+    await Promise.all(ids.slice(i,i+4).map(async id=>{
+      const game=await fetch(`https://statsapi.mlb.com/api/v1.1/game/${id}/feed/live`,{signal:AbortSignal.timeout(7000)})
+        .then(r=>r.ok?r.json():null).catch(()=>null);
+      if(game)games.set(id,game);
+    }));
   }
-  if(!need.size)return 0;
-  const stats=new Map();   // date|playerId -> batting line
-  for(const [day,teams] of need){
-    const sched=await fetch(`https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=${day}`).then(r=>r.ok?r.json():null).catch(()=>null);
-    const ids=new Set([...teams].map(t=>mlbTeams[t]?.[1]).filter(Boolean));
-    for(const g of sched?.dates?.[0]?.games||[]){
-      if(g.status?.abstractGameState!=='Final'||!(ids.has(g.teams.away.team.id)||ids.has(g.teams.home.team.id)))continue;
-      const box=await fetch(`https://statsapi.mlb.com/api/v1/game/${g.gamePk}/boxscore`).then(r=>r.ok?r.json():null).catch(()=>null);
-      for(const side of ['away','home'])for(const [k,v] of Object.entries(box?.teams?.[side]?.players||{})){
-        const bat=v.stats?.batting;if(!bat||!(bat.plateAppearances>0))continue;
-        const key=day+'|'+k.slice(2),prev=stats.get(key);
-        stats.set(key,{hr:(prev?.hr||0)+(bat.homeRuns||0)});   // doubleheaders add up
-      }
-    }
-  }
+  const bets=E.loadBets();
   let changed=0;
   for(const b of bets)for(const lg of b.legs||[]){
-    if(lg.hit!=='pending'||lg.id==null)continue;
-    const s=stats.get((b.slate||b.date)+'|'+lg.id);if(!s)continue;
-    lg.hit=s.hr>0?'hit':'miss';lg.auto=true;changed++;
+    const result=journalLegResult(lg,games.get(String(lg.game_pk)));
+    if(!result)continue;
+    lg.hit=result;lg.auto=true;changed++;
   }
   if(changed)E.saveBets(bets);
   return changed;
@@ -68,7 +70,11 @@ export function myBets(){
   const sugg=q&&b.players?.length?b.players.filter(p=>p.name.toLowerCase().includes(q)).slice(0,6):[];
   const form=box('Log a bet',
     tools(select('Bet type','betType',E.BET_TYPES.map(t=>[t,t]))+(draft.legs.length?draft.legs.map((l,i)=>btn(`${esc(l.name)}${l.heat!=null?' · '+l.heat:''} ✕`,'betLeg','remove:'+i,'on')).join(''):'<span class="subtle">Add the players in this bet</span>'))+
-    tools(search('Search today’s hitters to add')+sugg.map(p=>btn(`${esc(p.name)} <small>${esc(p.team)} · Heat ${p.heat??'–'}</small>`,'betLeg','add:'+p.id)).join('')+(q?btn('Add “'+esc(S.f.search)+'” as text','betLeg','free'):''))+
+    tools(search('Search today’s hitters to add')+sugg.map(p=>{
+      const game=b.games?.find(g=>String(g.game_pk)===String(p.game_pk));
+      const time=Number.isFinite(Date.parse(game?.time))?new Date(game.time).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}):'';
+      return btn(`${esc(p.name)} <small>${esc(p.team)}${time?' · '+esc(time)+' ET':''} · Heat ${p.heat??'–'}</small>`,'betLeg','add:'+p.id+':'+(p.game_pk??''));
+    }).join('')+(q?btn('Add “'+esc(S.f.search)+'” as text','betLeg','free'):''))+
     `<div class="filters"><label class="field">Stake $<input type="number" inputmode="decimal" data-field="betStake" value="${esc(draft.stake)}" aria-label="Stake"></label>`+
     `<label class="field">Odds <input data-field="betOdds" placeholder="+450" value="${esc(draft.odds)}" aria-label="Odds"></label>`+
     `<label class="field">Closing odds (optional) <input data-field="betClose" placeholder="+400" value="${esc(draft.close)}" aria-label="Closing odds"></label></div>`+
@@ -97,7 +103,9 @@ function list(bets){
     const legs=table(['Player','Heat','Badges','Homered?'],(b.legs||[]).map((lg,i)=>({cls:lg.scratched?'dim':'',cells:[
       cell(`<strong>${esc(lg.name)}</strong>${lg.team?` <small class="muted">${esc(lg.team)}</small>`:''}${lg.scratched?' '+badge('Scratched','r'):''}`),lg.heat==null?'—':heatCell(lg.heat),
       cell((lg.badges||[]).map(k=>badge(E.BKLABEL[k]||k)).join(' ')||'—','plain'),
-      cell(btn(lg.hit==='hit'?'HR ✓':lg.hit==='miss'?'No HR':'Mark it','betHit',b.id+':'+i,lg.hit==='hit'?'on':'')+(lg.auto?' <small class="muted">box score</small>':''),'plain')]})),{cls:'compact'});
+      cell(btn(lg.hit==='hit'?'HR ✓':lg.hit==='miss'?'No HR':'Mark it','betHit',b.id+':'+i,lg.hit==='hit'?'on':'')+
+        (hasGame(lg)?lg.auto?' <small class="muted">final box score</small>':'':
+          lg.auto?' <small class="muted">older auto grade · verify manually</small>':' <small class="muted">manual grade · no game ID</small>'),'plain')]})),{cls:'compact'});
     return `<div class="card bet-card"><div class="tools"><strong>${esc(b.type)}</strong><span class="subtle">${esc(b.date)}${b.stake?' · $'+esc(b.stake):''}${b.odds?' · '+esc(b.odds):''}${b.close?' · closed '+esc(b.close):''}</span>`+
       (clv!=null?badge(`${pp(clv)} CLV`,clv>=0?'g':'r'):'')+`<span class="right"></span>`+btn('Delete','betDelete',String(b.id))+`</div>`+legs+
       tools(['pending','win','loss'].map(r=>btn(r==='pending'?'Pending':r==='win'?'Won':'Lost','betResult',b.id+':'+r,b.result===r?'on':'')).join('')+
@@ -134,8 +142,10 @@ export function betAction(act,v){
     if(v==='free'){const t=(S.f.search||'').trim();if(t)draft.legs.push({name:t,team:'',heat:null,badges:[],hit:'pending'});S.f.search='';return true;}
     const [kind,arg]=[v.slice(0,v.indexOf(':')),v.slice(v.indexOf(':')+1)];
     if(kind==='remove'){draft.legs.splice(+arg,1);return true;}
-    const p=(board().players||[]).find(x=>String(x.id)===arg);if(!p)return true;
+    const [id,game]=arg.split(':');
+    const p=(board().players||[]).find(x=>String(x.id)===id&&String(x.game_pk??'')===game);if(!p)return true;
     const leg={name:p.name,team:p.team,heat:p.heat,badges:(p.badges||[]).map(b=>b.k),hit:'pending',id:p.id},e=E.fetchedOddsFor(p.id);
+    if(!board().fallback&&/^\d+$/.test(String(p.game_pk)))leg.game_pk=p.game_pk;
     if(e?.best!=null){leg.fetchedEntry=(e.best>=0?'+':'')+e.best;leg.fetchedBook=e.best_book;if(!draft.odds)draft.odds=leg.fetchedEntry;}
     draft.legs.push(leg);S.f.search='';return true;
   }

@@ -1,0 +1,96 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {applyNbaInactiveBackfill} from '../scripts/nba-inactive-backfill.mjs';
+import {legOutcomeChances,overChance} from '../site/fair-ladder.mjs';
+import {bindSgpBook,priceTicket,sgpAction,sgpExpectedReturn} from '../site/nba-sgp.mjs';
+import {nhlEnsembleRows} from '../site/nhl.mjs';
+import {emptyState} from '../site/nhl-model.mjs';
+import {current as S,table} from '../site/ui.mjs';
+import {journalLegResult} from '../site/yard-bets.mjs';
+
+test('NHL ensemble state must strictly precede the forecast day',t=>{
+  const {day,data}=S;
+  t.after(()=>Object.assign(S,{day,data}));
+  const game={a:'BUF',h:'EDM',date:'2026-12-10'};
+  S.day=game.date;
+  S.data={model:{state:{...emptyState(),through:game.date}}};
+  assert.deepEqual(nhlEnsembleRows([game]),[]);
+  S.day='2026-12-09';
+  assert.deepEqual(nhlEnsembleRows([game]),[]);
+  S.day='2026-12-11';
+  assert.deepEqual(nhlEnsembleRows([game]),[]);
+  assert.equal(nhlEnsembleRows([{...game,date:S.day}]).length,1);
+});
+
+test('whole NBA lines have three outcomes, while half-points remain binary',()=>{
+  const points=[[19.5,.6],[20.5,.4]];
+  const over=legOutcomeChances(points,20,'Over'),under=legOutcomeChances(points,20,'Under');
+  assert.equal(over.win,overChance(points,20.5));
+  assert.equal(under.win,over.loss);
+  assert.ok(Math.abs(over.push-.2097)<.001);
+  assert.ok(Math.abs(over.win+over.push+over.loss-1)<1e-12);
+  assert.equal(legOutcomeChances(points,19.5,'Over').push,0);
+  const key='1|player|Points',desk={ladders:new Map([[key,{points}]]),books:new Map()};
+  const ticket=priceTicket(desk,[{key,side:'Over',line:20,stat:'Points'}]);
+  assert.ok(Math.abs(sgpExpectedReturn(ticket,110)-(2.1*over.win+over.push-1))<1e-12);
+  assert.equal(sgpExpectedReturn({...ticket,legs:[...ticket.legs,...ticket.legs]},110),null);
+});
+
+test('an entered NBA price belongs to the exact, unordered ticket',t=>{
+  const prior=S.f;
+  const descriptor=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{setItem(){}}});
+  t.after(()=>{
+    S.f=prior;
+    if(descriptor)Object.defineProperty(globalThis,'localStorage',descriptor);
+    else delete globalThis.localStorage;
+  });
+  const a={key:'1|a|Points',line:19.5,side:'Over'},b={key:'1|b|Points',line:19.5,side:'Over'};
+  S.f={sgpLegs:[a,b]};
+  bindSgpBook([a,b],'2026-12-11','1');
+  S.f.sgpBook=450;
+  bindSgpBook([b,a],'2026-12-11','1');
+  assert.equal(S.f.sgpBook,450);
+  sgpAction('sgpRemove',b.key);
+  assert.equal(S.f.sgpBook,'');
+  bindSgpBook([a],'2026-12-11','1');
+  S.f.sgpBook=200;
+  bindSgpBook([{...a,line:20}],'2026-12-11','1');
+  assert.equal(S.f.sgpBook,'');
+  S.f.sgpBook=210;
+  bindSgpBook([{...a,line:20}],'2026-12-11','2');
+  assert.equal(S.f.sgpBook,'');
+});
+
+test('MLB journal does not use a second game or in-progress stats to grade the first',()=>{
+  const leg={id:123,game_pk:1,hit:'pending'};
+  const game=(gamePk,state,homeRuns)=>({gamePk,gameData:{status:{abstractGameState:state}},
+    liveData:{boxscore:{teams:{away:{players:{ID123:{stats:{batting:{plateAppearances:3,homeRuns}}}}}}}}});
+  assert.equal(journalLegResult(leg,game(2,'Final',1)),null);
+  assert.equal(journalLegResult(leg,game(1,'Live',1)),null);
+  assert.equal(journalLegResult(leg,game(1,'Final',0)),'miss');
+  assert.equal(journalLegResult({...leg,game_pk:2},game(2,'Final',1)),'hit');
+  assert.equal(journalLegResult({...leg,game_pk:undefined},game(1,'Final',1)),null);
+});
+
+test('NBA backfill voids only exact pending DraftKings legs and records official provenance',()=>{
+  const base={date:'2026-12-05',game:'401909453',player:'3995',name:'Jrue Holiday',team:'POR',provider:'DraftKings'};
+  const fixtures=[base,{...base,game:'999'},{...base,provider:'Kalshi'},{...base,result:'won'}].map((l,i)=>({...l,k:String(i)}));
+  const store=new Map(fixtures.map(l=>[l.k,l])),changed=new Set(),now=Date.parse('2026-12-11T18:00Z');
+  assert.equal(applyNbaInactiveBackfill({store,changed},now),1);
+  assert.equal(store.get('0').result,'void');
+  assert.match(store.get('0').resultSourceUrl,/20261205_MEMPOR\.pdf$/);
+  assert.ok(store.get('0').resultSourceCheckedAt);
+  assert.deepEqual([...changed],['2026-12-05']);
+  assert.equal(applyNbaInactiveBackfill({store,changed},now),0);
+  assert.deepEqual([...store.values()].slice(1),fixtures.slice(1));
+});
+
+test('sortable headers expose native buttons and the current sort direction',t=>{
+  const prior=S.sort;
+  t.after(()=>{S.sort=prior;});
+  S.sort={table:'sample',col:0,desc:true};
+  const html=table(['Line','Price'],[[5,-110]],{sort:'sample'});
+  assert.match(html,/aria-sort="descending"><button class="sort-heading" type="button" data-act="sort" data-v="sample:0">Line/);
+  assert.equal((html.match(/aria-sort/g)||[]).length,1);
+});

@@ -79,6 +79,9 @@ test('Torvik season year and ESPN scoreboard parsing',()=>{
   assert.deepEqual([g.h.abbr,g.a.abbr,g.market.spread,g.market.total,g.market.mlH,g.market.mlA,g.market.overOdds,g.market.openSpread,g.market.openTotal],['HU','AS',-4.5,140.5,-190,160,-105,-3.5,139.5]);
 });
 
+const cbbFinal=(id,status='STATUS_FINAL')=>({id,competitions:[{id,status:{type:{name:status,completed:status==='STATUS_FINAL'}},
+  competitors:[{homeAway:'away',score:'70'},{homeAway:'home',score:'80'}]}]});
+
 test('forward log keeps the first priced snapshot and grades at it',()=>{
   const game=(over)=>({id:'1',date:'2026-12-12',start:'2026-12-12T23:00:00Z',status:'STATUS_SCHEDULED',neutral:false,a:{espn:'3',name:'Away',abbr:'AW'},h:{espn:'2',name:'Home',abbr:'HM'},torvik:{a:'Away',h:'Home'},...over});
   const log={games:{}};
@@ -90,8 +93,8 @@ test('forward log keeps the first priced snapshot and grades at it',()=>{
   // after tip-off nothing changes
   logCbb(log,{games:[game({forecast:{margin:1,total:120,wpH:.5},market:{spread:3,total:120}})]},'2026-12-12T23:30:00Z');
   assert.equal(log.games['1'].latest.market.spread,-6);
-  const results=[{date:'2026-12-12',t1:'Away',t2:'Home',p1:70,p2:80}];
-  assert.deepEqual(finalOf(log.games['1'],results),{margin:10,total:150});
+  const results=[cbbFinal('1')];
+  assert.deepEqual(finalOf('1',results[0]),{margin:10,total:150,source:'ESPN final'});
   const r=cbbRecord(log,results,{start:'2026-12-11'});
   // model home by 8 vs market home by 4: home bet, covered by 6; model total 150 vs 145: over, 150 > 145 wins
   assert.equal(r.spread.n,1);assert.equal(r.spread.wins,1);assert.ok(Math.abs(r.spread.units-100/110)<1e-2);assert.equal(r.spread.toward,1);
@@ -100,6 +103,21 @@ test('forward log keeps the first priced snapshot and grades at it',()=>{
   assert.equal(r.tests.length,3);assert.ok(r.tests.every(t=>!t.done));
   // graded games stay graded after the results window moves on
   assert.equal(cbbRecord(log,[],{start:'2026-12-11'}).spread.n,1);
+});
+
+test('forward record requires exact final IDs and valid offered prices',()=>{
+  const log={games:{'1':{date:'2026-12-12',first:{margin:8,total:150,wpH:.75,
+    market:{spread:-4,total:145,mlH:0,mlA:0,spreadOddsA:-110,overOdds:0}}}},
+  graded:{'1':{margin:-8,total:140}}};
+  assert.equal(finalOf('1',cbbFinal('1','STATUS_IN_PROGRESS')),null);
+  assert.equal(cbbRecord(log,[cbbFinal('2')]).games.n,0);
+  const record=cbbRecord(log,[cbbFinal('1')]);
+  assert.equal(record.games.n,1);
+  assert.equal(record.games.priced,0);
+  assert.equal(record.games.mktLl,null);
+  assert.equal(record.spread.n,0);
+  assert.equal(record.total.n,0);
+  assert.equal(log.graded['1'].margin,10);
 });
 
 test('bracket simulation: probabilities are consistent and follow strength',()=>{
