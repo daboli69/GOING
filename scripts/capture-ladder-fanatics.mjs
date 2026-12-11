@@ -50,7 +50,7 @@ export function fanaticsPlayerProps(slate,providerGames,players,offers,now=Date.
     if(offer.vendor!=='fanatics'||!game||!p?.first_name||!p.last_name||!Number.isSafeInteger(p.id)||
       ![teams(game.a),teams(game.h)].includes(teams(p.team?.abbreviation))||
       !/^[a-z][a-z0-9_]{0,63}$/.test(offer.prop_type??'')||
-      !(updated<=now&&now-updated<=45*60000)||!/^\d+(?:\.\d+)?$/.test(String(offer.line_value??'')))continue;
+      !(updated<=now&&now-updated<=6*60*60000)||!/^\d+(?:\.\d+)?$/.test(String(offer.line_value??'')))continue;
     const kind=offer.market?.type, line=Number(offer.line_value);
     if(!Number.isFinite(line))continue;
     const sides=kind==='over_under'?{Over:offer.market.over_odds,Under:offer.market.under_odds}:

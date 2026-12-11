@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {marketChance,marketMargin} from '../site/market-chance.mjs';
 import assert from 'node:assert/strict';
-import {findNbaJackpot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
+import {fanaticsQuoteMaxAge,findNbaJackpot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from '../site/nba-jackpot-page.mjs';
 import {current as S} from '../site/ui.mjs';
 
@@ -106,14 +106,14 @@ test('Fanatics quotes require the exact pregame fixture, a current timestamp, an
   const main={...prop,kind:'over_under',line:8.5,prices:{Over:-475,Under:310}};
   const alternate={...prop,kind:'milestone',line:6,prices:{Yes:-170,No:147}};
   const data={through:date,checked,props:[main,alternate,{...main,game:'another game'},{...main,iso:date+'T22:00Z'},
-    {...main,line:7},{...main,market:'points_q1'},{...main,checked:date+'T15:01Z'},{...main,checked:date+'T14:14Z'},
+    {...main,line:7},{...main,market:'points_q1'},{...main,checked:date+'T15:01Z'},{...main,checked:date+'T08:59Z'},
     {...alternate,prices:{No:147}},{...main,book:'DraftKings'},null]};
   const quotes=nbaJackpotQuotes(data,[game],date,now);
   assert.deepEqual(quotes.map(({line,over,under,milestone,provider})=>({line,over,under,milestone,provider})),[
     {line:8.5,over:-475,under:310,milestone:undefined,provider:'Fanatics'},
     {line:5.5,over:-170,under:undefined,milestone:6,provider:'Fanatics'}
   ]);
-  assert.deepEqual(nbaJackpotQuotes({...data,checked:date+'T14:14Z'},[game],date,now),[]);
+  assert.deepEqual(nbaJackpotQuotes({...data,checked:date+'T08:59Z'},[game],date,now),[]);
   assert.deepEqual(nbaJackpotQuotes(data,[{...game,status:'LIVE'}],date,now),[]);
   assert.deepEqual(nbaJackpotQuotes(data,[game],'2026-11-26',now),[]);
 });
@@ -129,7 +129,7 @@ test('Jackpot uses Fanatics for exact over/unders and milestones, with only unma
   ]);
   const equivalent={...fanatics,quote:{...fanatics.quote,milestone:undefined}};
   assert.deepEqual(pool([equivalent],[dk]).map(x=>x.provider),['Fanatics']);
-  const stale={...fanatics,quote:{...fanatics.quote,capturedAt:date+'T14:10Z'}};
+  const stale={...fanatics,quote:{...fanatics.quote,capturedAt:date+'T08:59Z'}};
   assert.deepEqual(pool([stale],[dk]).map(x=>x.provider),['DraftKings']);
   const underOnly={...equivalent,quote:{...equivalent.quote,over:null,under:-105}};
   assert.deepEqual(pool([underOnly],[dk]).map(x=>x.provider),['DraftKings']);
@@ -215,9 +215,12 @@ test('expired Fanatics prices keep fresh DraftKings estimates visible in a separ
   Object.assign(S,{day:date,route:{sport:'nba'},f:{['nba-jackpot-legs:'+date]:[],'nba-jackpot-players':[]}});
   t.after(()=>Object.assign(S,previous));
   const alternates=Array.from({length:9},(_,i)=>milestone(i+1));
-  const anchor=alternates[0], fanatics={...anchor,quote:{...anchor.quote,provider:'Fanatics'}};
+  const anchor=alternates[0];
+  // Captured 5 hours before the DraftKings references, so it expires while they are still fresh.
+  const fanatics={...anchor,quote:{...anchor.quote,provider:'Fanatics',
+    capturedAt:new Date(Date.parse(anchor.quote.capturedAt)-fanaticsQuoteMaxAge+60*60000).toISOString()}};
   const render=(at,row=fanatics)=>nbaJackpotPage({rows:[row],alternates,logs:{}},at);
-  const cutoff=Date.parse(fanatics.quote.capturedAt)+45*60000;
+  const cutoff=Date.parse(fanatics.quote.capturedAt)+fanaticsQuoteMaxAge;
   assert.match(render(cutoff),/\-170 Fanatics/);
   assert.doesNotMatch(render(cutoff),/DraftKings alternate reference tickets/);
 
@@ -247,4 +250,24 @@ test('game lines cannot qualify a ticket or outrank a qualifying player-prop tic
   const gameLines=['Moneyline','Spread','Total'].map(stat=>leg(stat,stat,.98,10,{kind:'game',stat}));
   assert.equal(findNbaJackpot([...gameLines,a,b]).ticket,null);
   assert.deepEqual(findNbaJackpot([...gameLines,a,b,c]).ticket.legs.map(x=>x.key).sort(),['a','b','c']);
+});
+
+test('a slate where no leg passes the full checks falls back to the promo rules and the hard checks',t=>{
+  const previous={day:S.day,route:S.route,f:S.f};
+  Object.assign(S,{day:date,route:{sport:'nba'},f:{['nba-jackpot-legs:'+date]:[],'nba-jackpot-players':[]}});
+  t.after(()=>Object.assign(S,previous));
+  // A line above the season average fails "Line vs average", one of the soft checks.
+  const above=i=>{const row=propRow(i);return {...row,quote:{...row.quote,line:12.5,over:'+180',under:-220}};};
+  const rows=[1,2,3,4].map(above);
+  assert.deepEqual(jackpotProps(rows,[],{},now),[]);
+  const relaxed=jackpotProps(rows,[],{},now,[],{relaxed:true});
+  assert.equal(relaxed.filter(x=>x.side==='Over').length,4);
+  const html=nbaJackpotPage({rows,alternates:[],logs:{}},now);
+  assert.match(html,/use only the promo rules/);
+  assert.match(html,/\+180 Fanatics/);
+  // Hard checks still apply in the fallback.
+  const out=rows.map(row=>({...row,out:true}));
+  assert.deepEqual(jackpotProps(out,[],{},now,[],{relaxed:true}),[]);
+  const started={...rows[0],game:{...rows[0].game,iso:date+'T14:00Z'}};
+  assert.deepEqual(jackpotProps([started],[],{},now,[],{relaxed:true}),[]);
 });
