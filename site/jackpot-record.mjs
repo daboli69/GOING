@@ -5,7 +5,7 @@
 import {nflForwardTests,tdForwardStart} from './jackpot-forward.mjs';
 import {implied} from './math.mjs';
 import {marketChance,marketMargin} from './market-chance.mjs';
-import {findNbaJackpot} from './nba-jackpot-engine.mjs';
+import {findNbaJackpot,jackpotLegRange} from './nba-jackpot-engine.mjs';
 import {findJackpotTickets,jackpotExposure,jackpotSetChance,pickJackpotSet} from './nfl-td-jackpot.mjs';
 
 export {marketChance,marketMargin};
@@ -49,7 +49,7 @@ export function nbaJackpotRecord(legs,{slates=10,modelChance}){
   const replay=(chance)=>byDate(usable).slice(-slates).map(([date,day])=>{
     const pool=day.map(leg=>({...leg,kind:'prop',key:leg.k,marketKey:[leg.game,leg.player,leg.stat].join('|'),
       chance:chance(leg),decimal:1/implied(leg.price)}));
-    const ticket=findNbaJackpot(pool,{limit:60000}).ticket;
+    const ticket=findNbaJackpot(pool,{limit:60000,legRange:jackpotLegRange}).ticket??findNbaJackpot(pool,{limit:60000}).ticket;
     return ticket&&{date,chance:ticket.chance,decimal:ticket.decimal,won:ticket.legs.every(leg=>leg.result==='won'),
       legs:ticket.legs.map(leg=>({name:leg.name,team:leg.team,stat:leg.stat,line:leg.line,price:String(leg.price),provider:leg.provider,
         chance:leg.chance,hit:leg.result==='won',value:leg.value??null}))};

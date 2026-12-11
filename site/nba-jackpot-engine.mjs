@@ -145,8 +145,13 @@ export const nbaJackpotTicketKey=legs=>legs.map(leg=>leg.key).sort().join('~');
 const compareTickets=(a,b)=>Math.abs(a.chance-b.chance)>1e-12?b.chance-a.chance:b.decimal-a.decimal;
 
 // Bounds use the independent products, which always upper-bound our estimated chance and combined odds.
-export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000,count=1,skip=new Set(),requiredBook=null}={}){
-  const candidates=[...new Map(pool.filter(leg=>leg.kind==='prop'&&leg.chance>0&&leg.chance<1&&Number.isFinite(leg.decimal)&&leg.decimal>1)
+// Default leg prices: -400 to +400. Without a limit, the best ticket is often one +1900 leg padded with -2000 to -5000
+// legs. That is no more likely to hit (every +2000 ticket is near 1 in 20 at market prices), but it rests on one
+// longshot, and the padding legs add risk while adding almost nothing to the price.
+export const jackpotLegRange={min:1.25,max:5};
+export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000,count=1,skip=new Set(),requiredBook=null,legRange=null}={}){
+  const inRange=leg=>!legRange||leg.decimal>=legRange.min-1e-9&&leg.decimal<=legRange.max+1e-9;
+  const candidates=[...new Map(pool.filter(leg=>leg.kind==='prop'&&leg.chance>0&&leg.chance<1&&Number.isFinite(leg.decimal)&&leg.decimal>1&&inRange(leg))
     .map(leg=>[leg.key,leg])).values()]
     .map(leg=>({leg,weight:Math.log(leg.decimal),loss:-Math.log(leg.chance)}))
     .sort((a,b)=>b.weight/b.loss-a.weight/a.loss||b.leg.chance-a.leg.chance);
