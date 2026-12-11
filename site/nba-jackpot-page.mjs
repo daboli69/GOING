@@ -104,14 +104,37 @@ function ticketResults({tickets,limited,cycled},skip,{reference=false}={}){
   return controls+notice+ticketCard(best)+(otherTickets?'<h3>Alternative tickets</h3>'+otherTickets:'');
 }
 
+const relaxedNote=show=>show?'<p role="status" class="subtle">No +2000 ticket passed the full Suggested Parlays form and matchup checks '+
+  'on this slate, so these tickets use only the promo rules (3 or more player props, +2000 or longer) and the hard checks: '+
+  'player not ruled out, a current price, the game not started and at least 5 game logs. Leg chances still come from market prices.</p>':'';
+
 export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now()){
   const legs=blocks(legBlocksKey()),players=blocks(playerBlocksKey),state=draft();
-  const candidates=jackpotProps(rows,alternates,logs,now,referenceRows);
-  const props=candidates.filter(leg=>!legs.has(leg.key)&&!players.has(String(leg.player)));
+  const pool=relaxed=>{
+    const candidates=jackpotProps(rows,alternates,logs,now,referenceRows,{relaxed});
+    const props=candidates.filter(leg=>!legs.has(leg.key)&&!players.has(String(leg.player)));
+    return {relaxed,candidates,props,dk:props.filter(leg=>leg.provider==='DraftKings')};
+  };
+  // Full Suggested Parlays checks first. When they leave no +2000 ticket (common on one- or two-game slates),
+  // rebuild with only the promo rules and the hard checks.
+  const full=pool(false);
+  let chosen=full, fanaticsResult=ticketSearch(full.props,logs,state.skipped.Fanatics,'Fanatics'), relaxedPool=null;
+  if(!fanaticsResult.tickets.length){
+    relaxedPool=pool(true);
+    const relaxedResult=ticketSearch(relaxedPool.props,logs,state.skipped.Fanatics,'Fanatics');
+    if(relaxedResult.tickets.length){chosen=relaxedPool;fanaticsResult=relaxedResult;}
+  }
+  const {candidates,props}=chosen;
   const fanatics=props.filter(leg=>leg.provider==='Fanatics').length;
-  const dk=props.filter(leg=>leg.provider==='DraftKings');
-  const fanaticsResult=ticketSearch(props,logs,state.skipped.Fanatics,'Fanatics');
-  const showReferences=!fanaticsResult.tickets.length&&dk.length>=jackpotMinLegs;
+  let dk=chosen.dk, dkRelaxed=chosen.relaxed, dkResult=null;
+  const showReferences=!fanaticsResult.tickets.length&&(full.dk.length>=jackpotMinLegs||relaxedPool?.dk.length>=jackpotMinLegs);
+  if(showReferences){
+    dkResult=ticketSearch(full.dk,logs,state.skipped.DraftKings);
+    if(!dkResult.tickets.length&&relaxedPool){
+      const relaxedResult=ticketSearch(relaxedPool.dk,logs,state.skipped.DraftKings);
+      if(relaxedResult.tickets.length){dk=relaxedPool.dk;dkRelaxed=true;dkResult=relaxedResult;}
+    }
+  }
   state.source=showReferences?'DraftKings':'Fanatics';
   const builders=builderCount(props), plus=props.filter(isAlternate).length-builders;
   const summary='<p class="subtle">'+esc(props.length+' eligible player props · '+builders+' builder lines · '+plus+
@@ -128,11 +151,11 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
     'A +2000 ticket hits about 1 time in 21 before the book’s margin, so the best edge is a Fanatics price longer than the fair price.</p>';
   const unavailable=candidates.some(leg=>leg.provider==='Fanatics')?'Your blocks excluded every eligible Fanatics leg.':
     rows.some(row=>fanaticsQuoteRecent(row.quote.capturedAt,now))?'No current Fanatics props passed the Jackpot filters.':
-      'No current Fanatics prop quotes match this slate. Quotes expire after 45 minutes.';
-  const main=fanatics?ticketResults(fanaticsResult,state.skipped.Fanatics):empty(unavailable);
+      'No current Fanatics prop quotes match this slate. Quotes expire after 6 hours.';
+  const main=fanatics?relaxedNote(chosen.relaxed&&fanaticsResult.tickets.length)+ticketResults(fanaticsResult,state.skipped.Fanatics):empty(unavailable);
   const reference=showReferences?box('DraftKings alternate reference tickets',
     '<p class="subtle">These estimates use DraftKings prices only. Verify each exact alternate, the combined odds and promo eligibility in Fanatics.</p>'+
-    ticketResults(ticketSearch(dk,logs,state.skipped.DraftKings),state.skipped.DraftKings,{reference:true})):'';
+    relaxedNote(dkRelaxed&&dkResult.tickets.length)+ticketResults(dkResult,state.skipped.DraftKings,{reference:true})):'';
   return header+blockControls(legs,players)+box('Best estimated +2000 parlay',summary+main+explanation)+reference+
     jackpotRecordBox(S.jackpotRecord,{sport:'nba'});
 }

@@ -10,6 +10,8 @@ export const defaults={legs:6,stats:markets,side:'Both',hit:60,sample:5,spread:6
   minOdds:1.01,maxOdds:101,perGame:true,skipTickets:true,players:[],games:[],weights};
 
 const active=g=>['FUT','PRE'].includes(g.status);
+// Quotes expire after two hours. A page can allow one book longer (the Fanatics Jackpot, whose prices are captured at deploy).
+const quoteAge=(cfg,provider)=>cfg?.quoteAge?.[provider]??120*60000;
 const typed=stat=>stat==='Points'||stat==='Threes';
 
 // The hit-rate model: season record pulled toward 50%, plus any teammate-split adjustment. Kept for reference.
@@ -60,7 +62,7 @@ export function assess(row,side,cfg,context){
   const captured=Date.parse(leg.capturedAt);
   if(!Number.isFinite(captured)||captured>context.now)leg.flags.push('Quote time unknown');
   else if(context.now-captured>90*60000)leg.flags.push('Stale quote');
-  check('Quote freshness',!Number.isFinite(captured)||captured>context.now||context.now-captured>120*60000?
+  check('Quote freshness',!Number.isFinite(captured)||captured>context.now||context.now-captured>quoteAge(cfg,leg.provider)?
     'Quote older than two hours or untimestamped':null);
 
   check('Season average',avg==null?'Season average unavailable':null);
@@ -139,7 +141,8 @@ export function assess(row,side,cfg,context){
     readsFor:forSide,readsAgainst:against,absences:row.absences,
     ...(row.roleTrend?.comparable?{roleMinutes:row.roleTrend.minutes,roleAttempts:row.roleTrend.attempts}:{}),
     ...(assistResearch?{assistRead:assistResearch.read,assistTargetDelta:assistResearch.targetDelta,assistMixEdge:assistResearch.mixEdge}:{})};
-  leg.cut=Object.values(checks).find(Boolean)||null;
+  // cfg.ignore lists checks a page may skip (the Jackpot does on slates too small for the full screen).
+  leg.cut=Object.entries(checks).find(([rule,reason])=>reason&&!cfg.ignore?.includes(rule))?.[1]||null;
   if(!leg.cut){
     const lineup=lineupEffect(row.lineup||[],leg.line,side);
     if(lineup){
@@ -174,18 +177,18 @@ export function evaluate(rows,cfg,{now=Date.now(),taken=new Set(),longerThreshol
 }
 
 const playerMarket=({date,game,player,stat})=>[date,game.id,player.id,stat].join('|');
-const freshLine=(row,now)=>{
+const freshLine=(row,now,cfg)=>{
   const stamp=Date.parse(row.quote.capturedAt), tip=Date.parse(row.game.iso);
-  return active(row.game)&&tip>now&&stamp<=now&&now-stamp<=120*60000&&Number.isFinite(row.quote.line);
+  return active(row.game)&&tip>now&&stamp<=now&&now-stamp<=quoteAge(cfg,row.quote.provider)&&Number.isFinite(row.quote.line);
 };
 
 export function builderLegs(mainRows,alternateRows,cfg,{minPrice,maxPrice,now=Date.now(),taken,requireMain=true,providers=['DraftKings','Kalshi']}){
-  const main=new Map(mainRows.filter(row=>row.quote.provider==='DraftKings'&&freshLine(row,now))
+  const main=new Map(mainRows.filter(row=>row.quote.provider==='DraftKings'&&freshLine(row,now,cfg))
     .map(row=>[playerMarket(row),row.quote.line]));
   const priced=new Map();
   for(const row of alternateRows){
     const {quote,stat}=row, mainLine=main.get(playerMarket(row));
-    if((mainLine==null?requireMain:quote.line>=mainLine)||!cfg.stats.includes(stat)||!freshLine(row,now))continue;
+    if((mainLine==null?requireMain:quote.line>=mainLine)||!cfg.stats.includes(stat)||!freshLine(row,now,cfg))continue;
     if(!providers.includes(quote.provider)||quote.provider!=='Kalshi'&&quote.milestone!==quote.line+.5)continue;
     const price=Number(quote.over);
     if(!Number.isInteger(price)||price<minPrice||price>maxPrice)continue;

@@ -7,13 +7,17 @@ import {marketChance,marketMargin} from './market-chance.mjs';
 export const jackpotMinimum=21;
 export const jackpotMinLegs=3;
 const fanatics='Fanatics', draftKings='DraftKings';
-const screening={...defaults,spread:14.5,skipTickets:false,minOdds:1,maxOdds:Number.MAX_VALUE};
+
 const product=values=>values.reduce((value,p)=>value*p,1);
 const fanaticsMarkets=new Map(defaults.stats.map(stat=>[stat.toLowerCase(),stat]));
 const price=value=>Number.isSafeInteger(value)&&Math.abs(value)>=100?value:null;
+// Scheduled refreshes run every 15 minutes, but GitHub often skips them for hours. Fanatics prop prices move
+// slowly, so a quote stays usable for 6 hours; the page shows each quote's age and the betslip has the final price.
+export const fanaticsQuoteMaxAge=6*60*60000;
+const jackpotScreening={...defaults,spread:14.5,skipTickets:false,minOdds:1,maxOdds:Number.MAX_VALUE,quoteAge:{[fanatics]:fanaticsQuoteMaxAge}};
 export const fanaticsQuoteRecent=(stamp,now)=>{
   const age=now-Date.parse(stamp);
-  return age>=0&&age<=45*60000;
+  return age>=0&&age<=fanaticsQuoteMaxAge;
 };
 
 export function nbaJackpotQuotes(board,games,day,now=Date.now()){
@@ -57,7 +61,13 @@ export function legChance(leg,references){
   return {chance:own,basis:leg.provider};
 }
 
-export function jackpotProps(rows,alternates,logs,now,referenceRows=[]){
+// Form, matchup and split checks from Suggested Parlays. A one-game slate can leave too few legs that pass them,
+// so the page can rebuild without them. Tip time, availability, price, freshness and log-sample checks always apply.
+export const jackpotSoftChecks=['Spread','Total','Type sample','Type edge','Defense vs type','Line vs average','Hit rate',
+  'Venue split','Reads','Defense vs position'];
+
+export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=false}={}){
+  const screening=relaxed?{...jackpotScreening,ignore:jackpotSoftChecks}:jackpotScreening;
   const references=referencePrices(referenceRows,alternates);
   const priced=rows.filter(row=>row.quote.provider===fanatics&&!row.uncertain&&fanaticsQuoteRecent(row.quote.capturedAt,now));
   const fanaticsOvers=new Set(priced.filter(row=>price(row.quote.over)!=null).map(selection));
