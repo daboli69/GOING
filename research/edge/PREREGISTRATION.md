@@ -105,4 +105,4 @@ be judged. Failed candidates are reported as failed.
 
 ## Amendments
 
-None yet.
+2026-12-11: no change to the rules. Deviations found while running the tests, and a stricter reading of Test 5, are listed in `FINDINGS.md` under "Deviations from the plan" and in the Test 5 section.
