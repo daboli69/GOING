@@ -4,6 +4,7 @@ import {current as S,esc,box,grid,metric,logo,team,teamName,teamBanner,table,cel
 import {signed,heat} from './math.mjs';
 import {href} from './config.mjs';
 import {nbaModelAccuracy} from './nba-model-accuracy.mjs';
+import {nflModelAccuracy} from './nfl-model-accuracy.mjs';
 import {nbaGameMarkets} from './nba-game-market-view.mjs';
 import {nbaCalibrationReport,applyPlatt} from './nba-calibration.mjs';
 import {nflMarketRecord} from './model-market.mjs';
@@ -86,7 +87,34 @@ function nflPage(){
   });
   const board=box('Week '+S.week+' board',table(['Game','Kickoff','Champion pick','Projected margin','Vote','Market (no-vig)','Model − market','Final','Pick'],rows,{wrap:'box'}),
     'Click a row for the full forecast. Market is the no-vig price at the forecast’s data refresh; a difference from the market is not a proven edge.');
-  return head+slate()+board+(S.game?nflDetail(S.game)+nflRecord(f):'');
+  return head+slate()+board+nflAccuracyPanel(S.nflModelAccuracy||nflModelAccuracy(f))+(S.game?nflDetail(S.game)+nflRecord(f):'');
+}
+function nflAccuracyPanel(summary){
+  const sample=summary?.[S.f.nflAccuracyWindow]||summary?.all;
+  const filter=tools(select('Sample','nflAccuracyWindow',[['all','All tracked games'],['recent','Last 32 graded games']]));
+  if(!sample?.games)return box('Model Accuracy',filter+empty('Accuracy appears once every model has a pregame forecast and a final result for the same game.'));
+  const {rows,games}=sample, best=rows[0], topWins=Math.max(...rows.map(r=>r.won));
+  const winsLeaders=rows.filter(r=>r.won===topWins).map(r=>r.name);
+  const date=sample.from?' · '+esc(dateLabel(sample.from,true))+' to '+esc(dateLabel(sample.through,true)):'';
+  const versus=r=>{
+    if(r.combined)return '—';
+    const v=r.vsChampion;
+    if(!v)return '—';
+    const text=signed(-v.diff,3)+' ± '+round(1.96*v.se,3);
+    return cell(esc(text)+' '+(v.clear?badge(v.diff<0?'Clearly better':'Clearly worse',v.diff<0?'g':'r'):'<span class="tiny">within noise</span>'));
+  };
+  const market=sample.market?`<p class="subtle">Betting favorite (no-vig price at forecast), on the ${sample.market.games} of these games with a saved price: `+
+    `${sample.market.won}–${sample.market.games-sample.market.won}, log loss ${round(sample.market.logLoss,3)} against the champion’s ${round(sample.market.championLogLoss,3)} on the same games.</p>`:'';
+  return box('Model Accuracy',filter+
+    `<p class="nba-accuracy-lead"><strong>${esc(best.name)} leads on log loss (${round(best.logLoss,3)})</strong> · most winners picked: ${esc(winsLeaders.join(', '))} (${topWins} of ${games})</p>`+
+    `<p class="subtle">${games} shared ${games===1?'game':'games'}${date}</p>`+
+    table(['Model','W–L','Accuracy','Log loss','Brier','Log loss vs champion'],rows.map(r=>[
+      cell(esc(r.name)+(r===best?' '+badge('Leader','g'):'')),r.won+'–'+r.lost,cell(pct(r.accuracy,1),r.won===topWins?'good heat':''),
+      round(r.logLoss,3),round(r.brier,3),versus(r)]),{cls:'nba-accuracy-board',wrap:'box'})+market+
+    '<p class="subtle">Ranked by log loss, which scores the win probabilities (lower is better); accuracy only counts winner picks. '+
+    'The last column is how much lower (better, positive) or higher each model’s log loss is than the champion’s on the same games, with a 95% range. '+
+    '"Within noise" means the gap could be luck at this sample size.</p>',
+    'Every row uses the same finished games, with each model’s forecast saved before kickoff. Older games come from the GOING tracker once they leave the forecast feed.');
 }
 function nflDetail(x){
   const g=x.raw,fc=g.forecast||{},c=fc.champion||{},p=c.p_home;
