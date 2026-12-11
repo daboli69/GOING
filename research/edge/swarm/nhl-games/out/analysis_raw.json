@@ -1,0 +1,336 @@
+{
+ "C2cal": {
+  "mean_model": 0.027297551789077213,
+  "mean_mid": 0.027297551789077213,
+  "hit": 0.046139359698681735,
+  "n": 1062
+ },
+ "results": [
+  {
+   "n_games": 474,
+   "n": 474,
+   "mean": -2.497571648453008,
+   "lo": -2.5776781699018754,
+   "hi": -2.4141062281954193,
+   "p": 1.0,
+   "test": "D1 moneyline favorite @T-60m",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "n_games": 474,
+   "n": 474,
+   "mean": -2.401872316792366,
+   "lo": -2.489650528716312,
+   "hi": -2.3159617525416016,
+   "p": 1.0,
+   "test": "D1 moneyline underdog @T-60m",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "n_games": 474,
+   "n": 474,
+   "mean": -2.4554615178569255,
+   "lo": -2.5864303109387614,
+   "hi": -2.3281796906421834,
+   "p": 1.0,
+   "test": "D1 moneyline favorite @T-6h",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "n_games": 474,
+   "n": 474,
+   "mean": -2.363813671017141,
+   "lo": -2.4945350826966552,
+   "hi": -2.2341272474231806,
+   "p": 1.0,
+   "test": "D1 moneyline underdog @T-6h",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "n_games": 14,
+   "n": 14,
+   "mean": -1.7261558088581992,
+   "lo": -3.224034168122696,
+   "hi": -0.32415342374574013,
+   "p": 0.993,
+   "test": "A1 ensemble favored side net CLV (first capture)",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "n_games": 4,
+   "n": 4,
+   "mean": -1.7271888953601295,
+   "lo": -5.0445544554455495,
+   "hi": 1.5901766647252902,
+   "p": 0.8265,
+   "test": "A2 ensemble side with edge>=3pts net CLV",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "n_games": 189,
+   "n": 189,
+   "mean": -0.21822443682276763,
+   "lo": -0.4765602610681241,
+   "hi": 0.03251025382650266,
+   "p": 0.9575,
+   "test": "B1 backup team win prob move T-8h to close (pts)",
+   "pre": true,
+   "note": "expect negative"
+  },
+  {
+   "n_games": 257,
+   "n": 257,
+   "mean": 0.269185398296811,
+   "lo": 0.047967717348525625,
+   "hi": 0.48813725457193224,
+   "p": 0.0095,
+   "test": "B1 Over move T-8h to close, >=1 backup start",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "n_games": 159,
+   "n": 159,
+   "mean": -0.19938730832017734,
+   "lo": -0.452498079996679,
+   "hi": 0.05286877189383703,
+   "p": 0.935,
+   "test": "B1 Over move T-8h to close, no backup",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "test": "B1 Over move difference backup-vs-none (pts)",
+   "n_games": 416,
+   "n": 416,
+   "mean": 0.46857270661698824,
+   "lo": 0.12910460320589623,
+   "hi": 0.799822421888096,
+   "p": 0.004,
+   "pre": true,
+   "note": "two-sided p"
+  },
+  {
+   "n_games": 53,
+   "n": 53,
+   "mean": -2.4459181767233344,
+   "lo": -2.7887166075098104,
+   "hi": -2.0579114515225116,
+   "p": 1.0,
+   "test": "B2 b2b-opponent rule dev entry T-6h",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "n_games": 22,
+   "n": 22,
+   "mean": -2.5942888406487725,
+   "lo": -3.3663542824870736,
+   "hi": -1.9482448244824502,
+   "p": 1.0,
+   "test": "B2 b2b-opponent rule test entry T-6h",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "n_games": 53,
+   "n": 53,
+   "mean": -2.4679838683091417,
+   "lo": -2.86331652033128,
+   "hi": -2.078024783610438,
+   "p": 1.0,
+   "test": "B3 b2b-opponent rule dev entry T-6h",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "n_games": 22,
+   "n": 22,
+   "mean": -1.7348705458781202,
+   "lo": -2.392889288928895,
+   "hi": -1.0126012601260153,
+   "p": 1.0,
+   "test": "B3 b2b-opponent rule test entry T-6h",
+   "pre": true,
+   "note": ""
+  },
+  {
+   "n_games": 22,
+   "n": 22,
+   "mean": -25.204062877739684,
+   "lo": -56.1922260210592,
+   "hi": 6.430027246487518,
+   "p": 0.94,
+   "test": "B2 test ROI per contract (percent of cost)",
+   "pre": true,
+   "note": "second check"
+  },
+  {
+   "n_games": 49,
+   "n": 49,
+   "mean": -0.3528248590618188,
+   "lo": -1.0287916542733144,
+   "hi": 0.47723482762994923,
+   "p": 0.8105,
+   "test": "C2 first goal conditional log loss, blend minus market (x100 nats; negative=model helps)",
+   "pre": true,
+   "note": "b=0.05; dev games 38"
+  },
+  {
+   "n_games": 49,
+   "n": 49,
+   "mean": -0.6807362017057788,
+   "lo": -7.278792309711794,
+   "hi": 7.621930751730595,
+   "p": 0.582,
+   "test": "C2-extra (non-prereg) fixed b=0.5 log loss diff",
+   "pre": false,
+   "note": ""
+  },
+  {
+   "n_games": 49,
+   "n": 49,
+   "mean": 3.160415945558545,
+   "lo": -9.996415125555421,
+   "hi": 20.09594353738771,
+   "p": 0.359,
+   "test": "C2-extra (non-prereg) fixed b=1.0 log loss diff",
+   "pre": false,
+   "note": ""
+  },
+  {
+   "n_games": 0,
+   "n": 0,
+   "mean": null,
+   "lo": null,
+   "hi": null,
+   "p": null,
+   "test": "C3 first-goal model-bet net CLV (test)",
+   "pre": true,
+   "note": "n_bets=0"
+  },
+  {
+   "n_games": 0,
+   "n": 0,
+   "mean": null,
+   "lo": null,
+   "hi": null,
+   "p": null,
+   "test": "C3 first-goal model-bet ROI per contract %",
+   "pre": true,
+   "note": "second check"
+  },
+  {
+   "n_games": 49,
+   "n": 1062,
+   "mean": -1.1868176736001583,
+   "lo": -1.242143643432686,
+   "hi": -1.1319676702409611,
+   "p": 1.0,
+   "test": "C3 baseline: buy every common player net CLV (test)",
+   "pre": false,
+   "note": ""
+  },
+  {
+   "n_games": 447,
+   "n": 9624,
+   "mean": -1.3235167643957,
+   "lo": -1.3729023172072898,
+   "hi": -1.2761658470263855,
+   "p": 1.0,
+   "test": "C-extra buy every first-goal player T-60m net CLV",
+   "pre": false,
+   "note": ""
+  },
+  {
+   "n_games": 148,
+   "n": 148,
+   "mean": -2.225423297496683,
+   "lo": -2.5055565174959487,
+   "hi": -1.9492843163489653,
+   "p": 1.0,
+   "test": "ORACLE (non-prereg) buy opponent of backup team ML at T-8h",
+   "pre": false,
+   "note": "uses ex-post goalie label"
+  },
+  {
+   "n_games": 257,
+   "n": 257,
+   "mean": -2.271612100555446,
+   "lo": -2.4957981034999843,
+   "hi": -2.0518874730228833,
+   "p": 1.0,
+   "test": "ORACLE (non-prereg) buy Over near-50 line at T-8h when >=1 backup starts",
+   "pre": false,
+   "note": "uses ex-post goalie label"
+  },
+  {
+   "n_games": 4,
+   "n": 4,
+   "mean": -1.3136340761431944,
+   "lo": -1.806493884682586,
+   "hi": -1.0396039603960399,
+   "p": 1.0,
+   "test": "C3-extra (non-prereg) pure model share b=1 bets net CLV",
+   "pre": false,
+   "note": ""
+  },
+  {
+   "n_games": 4,
+   "n": 4,
+   "mean": -100.0,
+   "lo": -100.0,
+   "hi": -100.0,
+   "p": 1.0,
+   "test": "C3-extra (non-prereg) pure model share b=1 bets ROI %",
+   "pre": false,
+   "note": ""
+  }
+ ],
+ "C1": {
+  "games": 474,
+  "games_ge10_quoted": 322,
+  "mean_players": 37.00310559006211,
+  "mean_quoted": 29.19254658385093,
+  "sum_ask60": 1.1788509316770188,
+  "sum_mid60": 0.8435403726708075,
+  "sum_ask_close": 1.186583850931677,
+  "sum_mid_close": 0.8337732919254659,
+  "winner_listed": 0.9704641350210971,
+  "bid_sum_note": ""
+ },
+ "A3": {
+  "ens": [
+   14,
+   0.6319309743837949
+  ],
+  "kal": [
+   14,
+   0.6047806821091537
+  ],
+  "book": [
+   14,
+   0.6193390956828616
+  ]
+ },
+ "B4": {
+  "rest_starter": 479,
+  "rest_backup": 253,
+  "b2b_starter": 35,
+  "b2b_backup": 75
+ },
+ "share": {
+  "3": 0.9338667921863959,
+  "1": 1.373499646975757
+ },
+ "chosen": {
+  "B2": "T-6h",
+  "B3": "T-6h"
+ }
+}

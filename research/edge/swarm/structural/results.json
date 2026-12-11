@@ -1,0 +1,110 @@
+[
+ {
+  "test": "T1 ladders NBA player props (PTS,REB,AST,3PT), pregame",
+  "n_games": 195,
+  "net_clv_pts": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "p_value": 1.0,
+  "preregistered": true
+ },
+ {
+  "test": "T2 ladders NHL points, pregame",
+  "n_games": 217,
+  "net_clv_pts": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "p_value": 1.0,
+  "preregistered": true
+ },
+ {
+  "test": "T3 ladders NFL player yards, pregame",
+  "n_games": 58,
+  "net_clv_pts": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "p_value": 1.0,
+  "preregistered": true
+ },
+ {
+  "test": "T4 NBA game-line ladders + winner rung + cross-side, pregame",
+  "n_games": 195,
+  "net_clv_pts": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "p_value": 1.0,
+  "preregistered": true
+ },
+ {
+  "test": "T5 NHL game-line ladders + winner rung + cross-side, pregame",
+  "n_games": 217,
+  "net_clv_pts": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "p_value": 1.0,
+  "preregistered": true
+ },
+ {
+  "test": "T6 NFL game-line ladders + cross-side, pregame",
+  "n_games": 58,
+  "net_clv_pts": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "p_value": 1.0,
+  "preregistered": true
+ },
+ {
+  "test": "T7 CBB game-line ladders + winner rung + cross-side, pregame",
+  "n_games": 1346,
+  "net_clv_pts": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "p_value": 1.0,
+  "preregistered": true
+ },
+ {
+  "test": "T8 complement winner pairs YES-YES / NO-NO, all sports, pregame",
+  "n_games": 1816,
+  "net_clv_pts": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "p_value": 1.0,
+  "preregistered": true
+ },
+ {
+  "test": "T9 first-goal / first-TD sets (NO on subset; YES-all candidate), pregame",
+  "n_games": 275,
+  "net_clv_pts": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "p_value": 1.0,
+  "preregistered": true
+ },
+ {
+  "test": "T10 3-way half-winner sets, pregame",
+  "n_games": 790,
+  "net_clv_pts": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "p_value": 1.0,
+  "preregistered": true
+ },
+ {
+  "test": "X1 live (in-play) first-goal/first-TD NO-subset, depth-verified, exploratory",
+  "n_games": 275,
+  "net_clv_pts": 0.007,
+  "ci_lo": 0.0,
+  "ci_hi": 0.03,
+  "p_value": 0.37,
+  "preregistered": false
+ },
+ {
+  "test": "X2 live ladders and cross-side, all sports, exploratory",
+  "n_games": 1816,
+  "net_clv_pts": 0.0,
+  "ci_lo": 0.0,
+  "ci_hi": 0.0,
+  "p_value": 1.0,
+  "preregistered": false
+ }
+]

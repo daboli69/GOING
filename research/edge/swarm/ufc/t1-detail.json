@@ -1,0 +1,73 @@
+{
+ "buckets": [
+  {
+   "bucket": "0.00-0.20",
+   "n": 89,
+   "n_settled": 89,
+   "mean_ask": 0.153,
+   "mean_close_devig": 0.149,
+   "win_rate": 0.112,
+   "roi_pct": -26.64,
+   "net_clv": -1.65
+  },
+  {
+   "bucket": "0.20-0.35",
+   "n": 266,
+   "n_settled": 265,
+   "mean_ask": 0.277,
+   "mean_close_devig": 0.272,
+   "win_rate": 0.279,
+   "roi_pct": -6.78,
+   "net_clv": -2.47
+  },
+  {
+   "bucket": "0.35-0.50",
+   "n": 312,
+   "n_settled": 306,
+   "mean_ask": 0.416,
+   "mean_close_devig": 0.409,
+   "win_rate": 0.366,
+   "roi_pct": -15.26,
+   "net_clv": -2.68
+  },
+  {
+   "bucket": "0.50-0.65",
+   "n": 313,
+   "n_settled": 305,
+   "mean_ask": 0.571,
+   "mean_close_devig": 0.564,
+   "win_rate": 0.607,
+   "roi_pct": 2.63,
+   "net_clv": -2.64
+  },
+  {
+   "bucket": "0.65-0.80",
+   "n": 294,
+   "n_settled": 293,
+   "mean_ask": 0.714,
+   "mean_close_devig": 0.706,
+   "win_rate": 0.689,
+   "roi_pct": -6.06,
+   "net_clv": -2.83
+  },
+  {
+   "bucket": "0.80-1.00",
+   "n": 120,
+   "n_settled": 120,
+   "mean_ask": 0.847,
+   "mean_close_devig": 0.835,
+   "win_rate": 0.883,
+   "roi_pct": 2.77,
+   "net_clv": -2.6
+  }
+ ],
+ "calibration": {
+  "n_sides": 1398,
+  "intercept": -0.002,
+  "slope": 1.08,
+  "slope_ci": [
+   0.897,
+   1.274
+  ]
+ }
+}

@@ -1,0 +1,845 @@
+{
+ "n_tests": 120,
+ "rows": [
+  {
+   "agent": "nba-game-lines",
+   "test": "C 1QT gap-closure slope, |gap|>=thr",
+   "p": 0.0,
+   "q": 0.0,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "C 1HT gap-closure slope, |gap|>=thr",
+   "p": 0.0014,
+   "q": 0.045,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "cbb",
+   "test": "T16 open-to-close slope all",
+   "p": 0.0015,
+   "q": 0.045,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "cbb",
+   "test": "T16 mid+high",
+   "p": 0.0015,
+   "q": 0.045,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nhl-games",
+   "test": "B1 Over move difference backup-vs-none (pts)",
+   "p": 0.004,
+   "q": 0.096,
+   "net_clv_pts": 0.46857270661698824
+  },
+  {
+   "agent": "nhl-games",
+   "test": "B1 Over move T-8h to close, >=1 backup start",
+   "p": 0.0095,
+   "q": 0.19,
+   "net_clv_pts": 0.269185398296811
+  },
+  {
+   "agent": "nba-first-basket",
+   "test": "H1 log loss vs uniform-over-starters (nats, higher=GOING better; not CLV)",
+   "p": 0.0146,
+   "q": 0.2503,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "cbb",
+   "test": "T16 low tier",
+   "p": 0.0345,
+   "q": 0.5175,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T1 slope RB",
+   "p": 0.0564,
+   "q": 0.752,
+   "net_clv_pts": 1.238
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T4b first-TD slope FIRST WR",
+   "p": 0.0713,
+   "q": 0.8556,
+   "net_clv_pts": 1.517
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T8_excl_retractable",
+   "p": 0.15,
+   "q": 1,
+   "net_clv_pts": 1.442
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T4b first-TD slope FIRST TE",
+   "p": 0.1685,
+   "q": 1,
+   "net_clv_pts": 0.373
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T7 live log-loss adjusted minus market (x1)",
+   "p": 0.1728,
+   "q": 1,
+   "net_clv_pts": -0.00031
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T1 slope QB",
+   "p": 0.1866,
+   "q": 1,
+   "net_clv_pts": 0.669
+  },
+  {
+   "agent": "cbb",
+   "test": "T15 slope mid+high",
+   "p": 0.2175,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T1 slope pooled",
+   "p": 0.2263,
+   "q": 1,
+   "net_clv_pts": 1.078
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "B 1HS at T-60 thr1.0",
+   "p": 0.2486,
+   "q": 1,
+   "net_clv_pts": 1.0
+  },
+  {
+   "agent": "nba-first-basket",
+   "test": "H3 home team scores first vs 0.5",
+   "p": 0.26487561157985223,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T4b first-TD slope FIRST RB",
+   "p": 0.2808,
+   "q": 1,
+   "net_clv_pts": 1.243
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T4b first-TD slope FIRST pooled",
+   "p": 0.3103,
+   "q": 1,
+   "net_clv_pts": 1.131
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T1 slope WR",
+   "p": 0.3734,
+   "q": 1,
+   "net_clv_pts": 0.897
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T9 live+backtest log-loss adjusted minus market (x1)",
+   "p": 0.4539,
+   "q": 1,
+   "net_clv_pts": 0.00031
+  },
+  {
+   "agent": "nba-first-basket",
+   "test": "H4 top-ranked player hit rate vs mean p",
+   "p": 0.47786699839317576,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T1 slope TE",
+   "p": 0.5364,
+   "q": 1,
+   "net_clv_pts": 1.116
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T4b first-TD slope FIRST QB",
+   "p": 0.567,
+   "q": 1,
+   "net_clv_pts": 0.544
+  },
+  {
+   "agent": "cbb",
+   "test": "T12 Total walk-forward logloss",
+   "p": 0.602,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nba-first-basket",
+   "test": "H2 longshot bin (p<0.06) obs vs pred hit rate",
+   "p": 0.6450434971452104,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "cbb",
+   "test": "T9 Winner walk-forward logloss",
+   "p": 0.65525,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nba-first-basket",
+   "test": "H3 favored team scores first vs model mean",
+   "p": 0.6614044858601318,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T9_excl_retractable",
+   "p": 0.704,
+   "q": 1,
+   "net_clv_pts": -0.299
+  },
+  {
+   "agent": "ufc",
+   "test": "T3c winner vs method-implied, gap>=2pts after fee [strict: all quotes <=2 min old]",
+   "p": 0.757,
+   "q": 1,
+   "net_clv_pts": -1.198
+  },
+  {
+   "agent": "cbb",
+   "test": "T14 slope low",
+   "p": 0.7825,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nhl-games",
+   "test": "C2 first goal conditional log loss, blend minus market (x100 nats; negative=model helps)",
+   "p": 0.8105,
+   "q": 1,
+   "net_clv_pts": -0.3528248590618188
+  },
+  {
+   "agent": "nhl-games",
+   "test": "A2 ensemble side with edge>=3pts net CLV",
+   "p": 0.8265,
+   "q": 1,
+   "net_clv_pts": -1.7271888953601295
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T8",
+   "p": 0.8717,
+   "q": 1,
+   "net_clv_pts": -1.693
+  },
+  {
+   "agent": "nba-first-basket",
+   "test": "H2 calibration slope (1 = calibrated)",
+   "p": 0.876,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "cbb",
+   "test": "T11 Spread walk-forward logloss",
+   "p": 0.906,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nhl-games",
+   "test": "B1 Over move T-8h to close, no backup",
+   "p": 0.935,
+   "q": 1,
+   "net_clv_pts": -0.19938730832017734
+  },
+  {
+   "agent": "nhl-games",
+   "test": "B2 test ROI per contract (percent of cost)",
+   "p": 0.94,
+   "q": 1,
+   "net_clv_pts": -25.204062877739684
+  },
+  {
+   "agent": "ufc",
+   "test": "T3b distance vs decision legs, gap>=2pts after fee [strict: all quotes <=2 min old]",
+   "p": 0.9509,
+   "q": 1,
+   "net_clv_pts": -1.962
+  },
+  {
+   "agent": "nhl-games",
+   "test": "B1 backup team win prob move T-8h to close (pts)",
+   "p": 0.9575,
+   "q": 1,
+   "net_clv_pts": -0.21822443682276763
+  },
+  {
+   "agent": "nhl-games",
+   "test": "A1 ensemble favored side net CLV (first capture)",
+   "p": 0.993,
+   "q": 1,
+   "net_clv_pts": -1.7261558088581992
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T9",
+   "p": 0.9932,
+   "q": 1,
+   "net_clv_pts": -2.586
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "A4 log loss diff GOING minus market (x100 in pts column)",
+   "p": 0.9972,
+   "q": 1,
+   "net_clv_pts": -5.328
+  },
+  {
+   "agent": "cbb",
+   "test": "T1 Winner all",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.424844517014728
+  },
+  {
+   "agent": "cbb",
+   "test": "T2 Winner model-gap>=3pts",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.41619413166807
+  },
+  {
+   "agent": "cbb",
+   "test": "T3 Spread exact strike",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.599209410847751
+  },
+  {
+   "agent": "cbb",
+   "test": "T4 Total exact strike",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.7014133638427804
+  },
+  {
+   "agent": "cbb",
+   "test": "T5 Winner tier low",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.358931913952642
+  },
+  {
+   "agent": "cbb",
+   "test": "T6 Winner tier mid",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.3764208308545736
+  },
+  {
+   "agent": "cbb",
+   "test": "T7 Winner tier high",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.539357515628555
+  },
+  {
+   "agent": "cbb",
+   "test": "T8 Winner capture spread>=2c",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.69055990566377
+  },
+  {
+   "agent": "cbb",
+   "test": "T13 low tier gap>=3pts",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.3593503229496253
+  },
+  {
+   "agent": "cbb",
+   "test": "T10 Winner adjusted-prob bet rule (only 4 qualifying bets, not testable)",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "A1 buy GOING lean at capture",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.664
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "A1b buy GOING lean at T-60",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.505
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "A2 lean only if GOING-mid>=5pts",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.78
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "A3 fade when GOING-mid>=5pts",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.143
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "B 1HT at T-60 thr1.5",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.554
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "B 1QT at T-60 thr0.75",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.587
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "B 1QS at T-60 thr0.6",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.25
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "B 1HT at T-180 thr1.5",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.303
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "B 1QT at T-180 thr0.75",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.537
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "B 1QS at T-180 thr0.6",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -3.25
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "B 1HT at T-30 thr1.5",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.58
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "B 1QT at T-30 thr0.75",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.669
+  },
+  {
+   "agent": "nba-game-lines",
+   "test": "B 1QS at T-30 thr0.6",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.75
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T1",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.426
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T1_first_half",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.489
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T1_second_half",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.476
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T2",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.004
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T2_first_half",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.081
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T2_second_half",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -1.906
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T3",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -1.971
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T3_first_half",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -1.95
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T3_second_half",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -1.906
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T4",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.484
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T5",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.547
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T6",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.366
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T7",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.398
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T4b",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.436
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T4_first_half",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.513
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T4_second_half",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.438
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T10_T8_placebo_calm",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.889
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T10_T9_placebo_calm",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.894
+  },
+  {
+   "agent": "nfl-games-yards",
+   "test": "T11 ladder arbitrage after fees (count, no p-value possible; p=1.0 assigned: 0 locked profits in 157k snapshots)",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": 0.0
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T2 buy NO anytime mid<=0.12",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -1.587
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T3 buy YES anytime mid>=0.40",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.436
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T5 GOING Anytime TD picks",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.019
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T6 GOING First TD picks",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -1.52
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T10 live+backtest model bets (adj >= ask+fee+2pts)",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.429
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T11 first-TD buy YES where implied > ask+fee+0.5pt",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -1.25
+  },
+  {
+   "agent": "nfl-td",
+   "test": "T12 first-TD buy NO where implied low",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -1.278
+  },
+  {
+   "agent": "nhl-games",
+   "test": "D1 moneyline favorite @T-60m",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.497571648453008
+  },
+  {
+   "agent": "nhl-games",
+   "test": "D1 moneyline underdog @T-60m",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.401872316792366
+  },
+  {
+   "agent": "nhl-games",
+   "test": "D1 moneyline favorite @T-6h",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.4554615178569255
+  },
+  {
+   "agent": "nhl-games",
+   "test": "D1 moneyline underdog @T-6h",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.363813671017141
+  },
+  {
+   "agent": "nhl-games",
+   "test": "B2 b2b-opponent rule dev entry T-6h",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.4459181767233344
+  },
+  {
+   "agent": "nhl-games",
+   "test": "B2 b2b-opponent rule test entry T-6h",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.5942888406487725
+  },
+  {
+   "agent": "nhl-games",
+   "test": "B3 b2b-opponent rule dev entry T-6h",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.4679838683091417
+  },
+  {
+   "agent": "nhl-games",
+   "test": "B3 b2b-opponent rule test entry T-6h",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -1.7348705458781202
+  },
+  {
+   "agent": "nhl-games",
+   "test": "C3 first-goal model-bet net CLV (test)",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "nhl-games",
+   "test": "C3 first-goal model-bet ROI per contract %",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "structural",
+   "test": "T1 ladders NBA player props (PTS,REB,AST,3PT), pregame",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": 0.0
+  },
+  {
+   "agent": "structural",
+   "test": "T2 ladders NHL points, pregame",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": 0.0
+  },
+  {
+   "agent": "structural",
+   "test": "T3 ladders NFL player yards, pregame",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": 0.0
+  },
+  {
+   "agent": "structural",
+   "test": "T4 NBA game-line ladders + winner rung + cross-side, pregame",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": 0.0
+  },
+  {
+   "agent": "structural",
+   "test": "T5 NHL game-line ladders + winner rung + cross-side, pregame",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": 0.0
+  },
+  {
+   "agent": "structural",
+   "test": "T6 NFL game-line ladders + cross-side, pregame",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": 0.0
+  },
+  {
+   "agent": "structural",
+   "test": "T7 CBB game-line ladders + winner rung + cross-side, pregame",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": 0.0
+  },
+  {
+   "agent": "structural",
+   "test": "T8 complement winner pairs YES-YES / NO-NO, all sports, pregame",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": 0.0
+  },
+  {
+   "agent": "structural",
+   "test": "T9 first-goal / first-TD sets (NO on subset; YES-all candidate), pregame",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": 0.0
+  },
+  {
+   "agent": "structural",
+   "test": "T10 3-way half-winner sets, pregame",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": 0.0
+  },
+  {
+   "agent": "ufc",
+   "test": "T1a longshots ask<=0.35 at T-6h",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.279
+  },
+  {
+   "agent": "ufc",
+   "test": "T1b favorites ask>=0.65 at T-6h",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.763
+  },
+  {
+   "agent": "ufc",
+   "test": "T2a ensemble edge>=3pts after fee, T-6h",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.34
+  },
+  {
+   "agent": "ufc",
+   "test": "T2b ensemble favorite side every fight, T-6h",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.525
+  },
+  {
+   "agent": "ufc",
+   "test": "T2c log loss stats-only ensemble minus Kalshi close (nats, not CLV points)",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": null
+  },
+  {
+   "agent": "ufc",
+   "test": "T3b distance vs decision legs, gap>=2pts after fee [quotes <=15 min old]",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.467
+  },
+  {
+   "agent": "ufc",
+   "test": "T3c winner vs method-implied, gap>=2pts after fee [quotes <=15 min old]",
+   "p": 1.0,
+   "q": 1,
+   "net_clv_pts": -2.782
+  }
+ ]
+}

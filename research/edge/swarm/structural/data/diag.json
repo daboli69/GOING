@@ -1,0 +1,118 @@
+{
+ "diag": {
+  "('T3', 'ladder_prop')": {
+   "pair_minutes": 8583083,
+   "gross_gt0": 35,
+   "gross_eq0": 464,
+   "gross_ge_-2": 13159
+  },
+  "('T6', 'ladder_line')": {
+   "pair_minutes": 6561646,
+   "gross_gt0": 2,
+   "gross_eq0": 314,
+   "gross_ge_-2": 58506
+  },
+  "('T6', 'cross_side_NONO')": {
+   "pair_minutes": 5298946,
+   "gt0_gross": 0
+  },
+  "('T8', 'winner')": {
+   "minutes": 265224,
+   "yy_gross_gt0": 452,
+   "nn_gross_gt0": 652
+  },
+  "('T9', 'KXNFLFIRSTTD')": {
+   "minutes": 11709,
+   "sumbid_gt100": 212
+  },
+  "('T10', 'KXNFL1H')": {
+   "minutes": 7381,
+   "sumbid_gt100": 26
+  },
+  "('T7', 'ladder_line')": {
+   "pair_minutes": 39524315,
+   "gross_gt0": 272,
+   "gross_eq0": 2180,
+   "gross_ge_-2": 90697
+  },
+  "('T7', 'cross_side_NONO')": {
+   "pair_minutes": 16911572,
+   "gt0_gross": 1222
+  },
+  "('T10', 'KXNCAAMB1H')": {
+   "minutes": 36557,
+   "sumbid_gt100": 6
+  },
+  "('T1', 'ladder_prop')": {
+   "pair_minutes": 8032286,
+   "gross_gt0": 8,
+   "gross_eq0": 37,
+   "gross_ge_-2": 513
+  },
+  "('T4', 'ladder_line')": {
+   "pair_minutes": 40818543,
+   "gross_gt0": 12,
+   "gross_eq0": 589,
+   "gross_ge_-2": 81243
+  },
+  "('T4', 'cross_side_NONO')": {
+   "pair_minutes": 22979670,
+   "gt0_gross": 24
+  },
+  "('T10', 'KXNBA1H')": {
+   "minutes": 17962,
+   "sumbid_gt100": 249
+  },
+  "('T2', 'ladder_prop')": {
+   "pair_minutes": 648036,
+   "gross_gt0": 0,
+   "gross_eq0": 0,
+   "gross_ge_-2": 1
+  },
+  "('T5', 'ladder_line')": {
+   "pair_minutes": 1978313,
+   "gross_gt0": 0,
+   "gross_eq0": 0,
+   "gross_ge_-2": 10506
+  },
+  "('T5', 'cross_side_NONO')": {
+   "pair_minutes": 762294,
+   "gt0_gross": 272
+  },
+  "('T9', 'KXNHLFIRSTGOAL')": {
+   "minutes": 39426,
+   "sumbid_gt100": 2
+  }
+ },
+ "best": {
+  "('T3', 'ladder_prop')": 3.0,
+  "('T6', 'ladder_line')": 1.0,
+  "('T8', 'gross_YESYES')": 2.0,
+  "('T8', 'gross_NONO')": 2.0,
+  "('T9', 'KXNFLFIRSTTD_netNO')": -11.0,
+  "('T9', 'KXNFLFIRSTTD_sumbid')": 109.0,
+  "('T9', 'KXNFLFIRSTTD_netYESall')": -28.0,
+  "('T9', 'KXNFLFIRSTTD_grossYESall')": -4.0,
+  "('T10', 'KXNFL1H_netNO')": -2.0,
+  "('T10', 'KXNFL1H_sumbid')": 101.0,
+  "('T10', 'KXNFL1H_netYESall')": -2.0,
+  "('T10', 'KXNFL1H_grossYESall')": 2.0,
+  "('T7', 'ladder_line')": 4.0,
+  "('T10', 'KXNCAAMB1H_netNO')": -2.0,
+  "('T10', 'KXNCAAMB1H_sumbid')": 101.0,
+  "('T10', 'KXNCAAMB1H_netYESall')": -1.0,
+  "('T10', 'KXNCAAMB1H_grossYESall')": 2.0,
+  "('T1', 'ladder_prop')": 1.0,
+  "('T4', 'ladder_line')": 2.0,
+  "('T10', 'KXNBA1H_netNO')": -2.0,
+  "('T10', 'KXNBA1H_sumbid')": 102.0,
+  "('T10', 'KXNBA1H_netYESall')": -3.0,
+  "('T10', 'KXNBA1H_grossYESall')": 2.0,
+  "('T2', 'ladder_prop')": -1.0,
+  "('T5', 'ladder_line')": -1.0,
+  "('T9', 'KXNHLFIRSTGOAL_netNO')": -2.0,
+  "('T9', 'KXNHLFIRSTGOAL_sumbid')": 106.0,
+  "('T9', 'KXNHLFIRSTGOAL_netYESall')": -24.0,
+  "('T9', 'KXNHLFIRSTGOAL_grossYESall')": 12.0
+ }
+}

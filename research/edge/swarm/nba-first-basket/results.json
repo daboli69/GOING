@@ -1,0 +1,56 @@
+[
+ {
+  "test": "H1 log loss vs uniform-over-starters (nats, higher=GOING better; not CLV)",
+  "n_games": 181,
+  "net_clv_pts": null,
+  "ci_lo": 0.005634067109477419,
+  "ci_hi": 0.10290715753470374,
+  "p_value": 0.0146,
+  "preregistered": true
+ },
+ {
+  "test": "H2 calibration slope (1 = calibrated)",
+  "n_games": 181,
+  "net_clv_pts": null,
+  "ci_lo": 0.5071909196157599,
+  "ci_hi": 1.443475800741908,
+  "p_value": 0.876,
+  "preregistered": true
+ },
+ {
+  "test": "H2 longshot bin (p<0.06) obs vs pred hit rate",
+  "n_games": 181,
+  "net_clv_pts": null,
+  "ci_lo": 0.024254970635041635,
+  "ci_hi": 0.07558060448116843,
+  "p_value": 0.6450434971452104,
+  "preregistered": true
+ },
+ {
+  "test": "H3 favored team scores first vs model mean",
+  "n_games": 181,
+  "net_clv_pts": null,
+  "ci_lo": 0.4852001407624677,
+  "ci_hi": 0.6284106481508505,
+  "p_value": 0.6614044858601318,
+  "preregistered": true
+ },
+ {
+  "test": "H3 home team scores first vs 0.5",
+  "n_games": 181,
+  "net_clv_pts": null,
+  "ci_lo": 0.46873617427278647,
+  "ci_hi": 0.6124143892367264,
+  "p_value": 0.26487561157985223,
+  "preregistered": true
+ },
+ {
+  "test": "H4 top-ranked player hit rate vs mean p",
+  "n_games": 181,
+  "net_clv_pts": null,
+  "ci_lo": 0.0999503576141347,
+  "ci_hi": 0.20215479620405338,
+  "p_value": 0.47786699839317576,
+  "preregistered": true
+ }
+]

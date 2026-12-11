@@ -1,0 +1,118 @@
+{
+ "diag": {
+  "('T3', 'ladder_prop')": {
+   "pair_minutes": 6876780,
+   "gross_gt0": 712,
+   "gross_eq0": 10748,
+   "gross_ge_-2": 173861
+  },
+  "('T6', 'ladder_line')": {
+   "pair_minutes": 4208451,
+   "gross_gt0": 334,
+   "gross_eq0": 5407,
+   "gross_ge_-2": 147355
+  },
+  "('T6', 'cross_side_NONO')": {
+   "pair_minutes": 2835340,
+   "gt0_gross": 2
+  },
+  "('T8', 'winner')": {
+   "minutes": 230523,
+   "yy_gross_gt0": 611,
+   "nn_gross_gt0": 530
+  },
+  "('T9', 'KXNFLFIRSTTD')": {
+   "minutes": 3230,
+   "sumbid_gt100": 223
+  },
+  "('T10', 'KXNFL1H')": {
+   "minutes": 5981,
+   "sumbid_gt100": 41
+  },
+  "('T7', 'ladder_line')": {
+   "pair_minutes": 21134482,
+   "gross_gt0": 716,
+   "gross_eq0": 14857,
+   "gross_ge_-2": 280021
+  },
+  "('T7', 'cross_side_NONO')": {
+   "pair_minutes": 8042120,
+   "gt0_gross": 1078
+  },
+  "('T10', 'KXNCAAMB1H')": {
+   "minutes": 30860,
+   "sumbid_gt100": 76
+  },
+  "('T1', 'ladder_prop')": {
+   "pair_minutes": 5913198,
+   "gross_gt0": 50,
+   "gross_eq0": 1249,
+   "gross_ge_-2": 30483
+  },
+  "('T4', 'ladder_line')": {
+   "pair_minutes": 26252048,
+   "gross_gt0": 308,
+   "gross_eq0": 9898,
+   "gross_ge_-2": 411094
+  },
+  "('T4', 'cross_side_NONO')": {
+   "pair_minutes": 12847170,
+   "gt0_gross": 168
+  },
+  "('T10', 'KXNBA1H')": {
+   "minutes": 17368,
+   "sumbid_gt100": 59
+  },
+  "('T2', 'ladder_prop')": {
+   "pair_minutes": 480242,
+   "gross_gt0": 35,
+   "gross_eq0": 50,
+   "gross_ge_-2": 474
+  },
+  "('T5', 'ladder_line')": {
+   "pair_minutes": 1452728,
+   "gross_gt0": 0,
+   "gross_eq0": 243,
+   "gross_ge_-2": 9165
+  },
+  "('T5', 'cross_side_NONO')": {
+   "pair_minutes": 828720,
+   "gt0_gross": 194
+  },
+  "('T9', 'KXNHLFIRSTGOAL')": {
+   "minutes": 5791,
+   "sumbid_gt100": 71
+  }
+ },
+ "best": {
+  "('T3', 'ladder_prop')": 3.0,
+  "('T6', 'ladder_line')": 4.0,
+  "('T8', 'gross_YESYES')": 3.0,
+  "('T8', 'gross_NONO')": 3.0,
+  "('T9', 'KXNFLFIRSTTD_netNO')": 96.0,
+  "('T9', 'KXNFLFIRSTTD_sumbid')": 198.0,
+  "('T9', 'KXNFLFIRSTTD_netYESall')": -16.0,
+  "('T9', 'KXNFLFIRSTTD_grossYESall')": 7.0,
+  "('T10', 'KXNFL1H_netNO')": -2.0,
+  "('T10', 'KXNFL1H_sumbid')": 103.0,
+  "('T10', 'KXNFL1H_netYESall')": -1.0,
+  "('T10', 'KXNFL1H_grossYESall')": 4.0,
+  "('T7', 'ladder_line')": 4.0,
+  "('T10', 'KXNCAAMB1H_netNO')": -1.0,
+  "('T10', 'KXNCAAMB1H_sumbid')": 103.0,
+  "('T10', 'KXNCAAMB1H_netYESall')": -1.0,
+  "('T10', 'KXNCAAMB1H_grossYESall')": 4.0,
+  "('T1', 'ladder_prop')": 2.0,
+  "('T4', 'ladder_line')": 2.0,
+  "('T10', 'KXNBA1H_netNO')": -2.0,
+  "('T10', 'KXNBA1H_sumbid')": 102.0,
+  "('T10', 'KXNBA1H_netYESall')": -1.0,
+  "('T10', 'KXNBA1H_grossYESall')": 4.0,
+  "('T2', 'ladder_prop')": 2.0,
+  "('T5', 'ladder_line')": 0.0,
+  "('T9', 'KXNHLFIRSTGOAL_netNO')": 4.0,
+  "('T9', 'KXNHLFIRSTGOAL_sumbid')": 112.0,
+  "('T9', 'KXNHLFIRSTGOAL_netYESall')": -51.0,
+  "('T9', 'KXNHLFIRSTGOAL_grossYESall')": -16.0
+ }
+}

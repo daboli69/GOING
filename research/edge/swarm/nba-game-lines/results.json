@@ -1,0 +1,449 @@
+[
+ {
+  "test": "A1 buy GOING lean at capture",
+  "n_games": 177,
+  "net_clv_pts": -2.664,
+  "ci_lo": -2.927,
+  "ci_hi": -2.423,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": -8.537
+ },
+ {
+  "test": "A1b buy GOING lean at T-60",
+  "n_games": 182,
+  "net_clv_pts": -2.505,
+  "ci_lo": -2.786,
+  "ci_hi": -2.227,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": -9.066
+ },
+ {
+  "test": "A2 lean only if GOING-mid>=5pts",
+  "n_games": 65,
+  "net_clv_pts": -2.78,
+  "ci_lo": -3.391,
+  "ci_hi": -2.227,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": -15.154
+ },
+ {
+  "test": "A3 fade when GOING-mid>=5pts",
+  "n_games": 65,
+  "net_clv_pts": -2.143,
+  "ci_lo": -2.675,
+  "ci_hi": -1.508,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": 10.231
+ },
+ {
+  "test": "A4 log loss diff GOING minus market (x100 in pts column)",
+  "n_games": 182,
+  "net_clv_pts": -5.328,
+  "ci_lo": -9.047,
+  "ci_hi": -1.644,
+  "p_value": 0.9972,
+  "preregistered": true
+ },
+ {
+  "test": "B 1HT at T-60 thr1.5",
+  "n_games": 278,
+  "net_clv_pts": -2.554,
+  "ci_lo": -2.746,
+  "ci_hi": -2.353,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": 2.572
+ },
+ {
+  "test": "B 1QT at T-60 thr0.75",
+  "n_games": 258,
+  "net_clv_pts": -2.587,
+  "ci_lo": -2.76,
+  "ci_hi": -2.419,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": -0.236
+ },
+ {
+  "test": "B 1HS at T-60 thr1.0",
+  "n_games": 2,
+  "net_clv_pts": 1.0,
+  "ci_lo": -2.5,
+  "ci_hi": 4.5,
+  "p_value": 0.2486,
+  "preregistered": true,
+  "realized_pnl_pts": 52.5
+ },
+ {
+  "test": "B 1QS at T-60 thr0.6",
+  "n_games": 4,
+  "net_clv_pts": -2.25,
+  "ci_lo": -2.75,
+  "ci_hi": -1.75,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": -2.75
+ },
+ {
+  "test": "B 1HT at T-180 thr1.5",
+  "n_games": 290,
+  "net_clv_pts": -2.303,
+  "ci_lo": -2.669,
+  "ci_hi": -1.917,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": 2.803
+ },
+ {
+  "test": "B 1QT at T-180 thr0.75",
+  "n_games": 273,
+  "net_clv_pts": -2.537,
+  "ci_lo": -2.8,
+  "ci_hi": -2.267,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": 0.806
+ },
+ {
+  "test": "B 1QS at T-180 thr0.6",
+  "n_games": 2,
+  "net_clv_pts": -3.25,
+  "ci_lo": -3.5,
+  "ci_hi": -3.0,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": -53.5
+ },
+ {
+  "test": "B 1HT at T-30 thr1.5",
+  "n_games": 274,
+  "net_clv_pts": -2.58,
+  "ci_lo": -2.721,
+  "ci_hi": -2.436,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": 2.182
+ },
+ {
+  "test": "B 1QT at T-30 thr0.75",
+  "n_games": 261,
+  "net_clv_pts": -2.669,
+  "ci_lo": -2.803,
+  "ci_hi": -2.536,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": -0.28
+ },
+ {
+  "test": "B 1HS at T-30 thr1.0",
+  "n_games": 1,
+  "net_clv_pts": null,
+  "ci_lo": null,
+  "ci_hi": null,
+  "p_value": null,
+  "preregistered": true
+ },
+ {
+  "test": "B 1QS at T-30 thr0.6",
+  "n_games": 6,
+  "net_clv_pts": -2.75,
+  "ci_lo": -3.083,
+  "ci_hi": -2.5,
+  "p_value": 1.0,
+  "preregistered": true,
+  "realized_pnl_pts": 13.5
+ },
+ {
+  "test": "C 1HT gap-closure slope, |gap|>=thr",
+  "n_games": 278,
+  "net_clv_pts": null,
+  "slope": -0.0225,
+  "ci_lo": -0.0377,
+  "ci_hi": -0.0082,
+  "p_value": 0.0014,
+  "preregistered": true
+ },
+ {
+  "test": "C 1HT gap-closure slope, all games",
+  "n_games": 303,
+  "net_clv_pts": null,
+  "slope": -0.0225,
+  "ci_lo": -0.0374,
+  "ci_hi": -0.0076,
+  "p_value": 0.0016,
+  "preregistered": false
+ },
+ {
+  "test": "C 1QT gap-closure slope, |gap|>=thr",
+  "n_games": 258,
+  "net_clv_pts": null,
+  "slope": -0.044,
+  "ci_lo": -0.0628,
+  "ci_hi": -0.0256,
+  "p_value": 0.0,
+  "preregistered": true
+ },
+ {
+  "test": "C 1QT gap-closure slope, all games",
+  "n_games": 303,
+  "net_clv_pts": null,
+  "slope": -0.04,
+  "ci_lo": -0.0585,
+  "ci_hi": -0.0214,
+  "p_value": 0.0,
+  "preregistered": false
+ },
+ {
+  "test": "C 1HS gap-closure slope, all games",
+  "n_games": 303,
+  "net_clv_pts": null,
+  "slope": -0.2034,
+  "ci_lo": -0.2765,
+  "ci_hi": -0.1349,
+  "p_value": 0.0,
+  "preregistered": false
+ },
+ {
+  "test": "C 1QS gap-closure slope, all games",
+  "n_games": 303,
+  "net_clv_pts": null,
+  "slope": -0.1462,
+  "ci_lo": -0.2142,
+  "ci_hi": -0.0807,
+  "p_value": 0.0,
+  "preregistered": false
+ },
+ {
+  "test": "C 5a gap-closure slope, all games",
+  "n_games": 303,
+  "net_clv_pts": null,
+  "slope": -0.5654,
+  "ci_lo": -0.6658,
+  "ci_hi": -0.4625,
+  "p_value": 0.0,
+  "preregistered": false
+ },
+ {
+  "test": "A1 buy GOING lean at capture [probit]",
+  "n_games": 177,
+  "net_clv_pts": -2.664,
+  "ci_lo": -2.927,
+  "ci_hi": -2.423,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": -8.537
+ },
+ {
+  "test": "A1b buy GOING lean at T-60 [probit]",
+  "n_games": 182,
+  "net_clv_pts": -2.505,
+  "ci_lo": -2.786,
+  "ci_hi": -2.227,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": -9.066
+ },
+ {
+  "test": "A2 lean only if GOING-mid>=5pts [probit]",
+  "n_games": 65,
+  "net_clv_pts": -2.78,
+  "ci_lo": -3.391,
+  "ci_hi": -2.227,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": -15.154
+ },
+ {
+  "test": "A3 fade when GOING-mid>=5pts [probit]",
+  "n_games": 65,
+  "net_clv_pts": -2.143,
+  "ci_lo": -2.675,
+  "ci_hi": -1.508,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": 10.231
+ },
+ {
+  "test": "B 1HT at T-60 thr1.5 [probit]",
+  "n_games": 278,
+  "net_clv_pts": -2.554,
+  "ci_lo": -2.746,
+  "ci_hi": -2.353,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": 2.572
+ },
+ {
+  "test": "B 1QT at T-60 thr0.75 [probit]",
+  "n_games": 258,
+  "net_clv_pts": -2.587,
+  "ci_lo": -2.76,
+  "ci_hi": -2.419,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": -0.236
+ },
+ {
+  "test": "B 1HS at T-60 thr1.0 [probit]",
+  "n_games": 2,
+  "net_clv_pts": 1.0,
+  "ci_lo": -2.5,
+  "ci_hi": 4.5,
+  "p_value": 0.2486,
+  "preregistered": false,
+  "realized_pnl_pts": 52.5
+ },
+ {
+  "test": "B 1QS at T-60 thr0.6 [probit]",
+  "n_games": 4,
+  "net_clv_pts": -2.25,
+  "ci_lo": -2.75,
+  "ci_hi": -1.75,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": -2.75
+ },
+ {
+  "test": "B 1HT at T-180 thr1.5 [probit]",
+  "n_games": 290,
+  "net_clv_pts": -2.303,
+  "ci_lo": -2.669,
+  "ci_hi": -1.917,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": 2.803
+ },
+ {
+  "test": "B 1QT at T-180 thr0.75 [probit]",
+  "n_games": 274,
+  "net_clv_pts": -2.54,
+  "ci_lo": -2.805,
+  "ci_hi": -2.272,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": 0.964
+ },
+ {
+  "test": "B 1QS at T-180 thr0.6 [probit]",
+  "n_games": 2,
+  "net_clv_pts": -3.25,
+  "ci_lo": -3.5,
+  "ci_hi": -3.0,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": -53.5
+ },
+ {
+  "test": "B 1HT at T-30 thr1.5 [probit]",
+  "n_games": 274,
+  "net_clv_pts": -2.58,
+  "ci_lo": -2.721,
+  "ci_hi": -2.438,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": 2.182
+ },
+ {
+  "test": "B 1QT at T-30 thr0.75 [probit]",
+  "n_games": 261,
+  "net_clv_pts": -2.669,
+  "ci_lo": -2.803,
+  "ci_hi": -2.534,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": -0.28
+ },
+ {
+  "test": "B 1HS at T-30 thr1.0 [probit]",
+  "n_games": 1,
+  "net_clv_pts": null,
+  "ci_lo": null,
+  "ci_hi": null,
+  "p_value": null,
+  "preregistered": false
+ },
+ {
+  "test": "B 1QS at T-30 thr0.6 [probit]",
+  "n_games": 6,
+  "net_clv_pts": -2.75,
+  "ci_lo": -3.083,
+  "ci_hi": -2.5,
+  "p_value": 1.0,
+  "preregistered": false,
+  "realized_pnl_pts": 13.5
+ },
+ {
+  "test": "C 1HT gap-closure slope, |gap|>=thr [probit]",
+  "n_games": 278,
+  "net_clv_pts": null,
+  "slope": -0.0225,
+  "ci_lo": -0.0378,
+  "ci_hi": -0.0083,
+  "p_value": 0.0006,
+  "preregistered": false
+ },
+ {
+  "test": "C 1HT gap-closure slope, all games [probit]",
+  "n_games": 303,
+  "net_clv_pts": null,
+  "slope": -0.0225,
+  "ci_lo": -0.0375,
+  "ci_hi": -0.0076,
+  "p_value": 0.0004,
+  "preregistered": false
+ },
+ {
+  "test": "C 1QT gap-closure slope, |gap|>=thr [probit]",
+  "n_games": 258,
+  "net_clv_pts": null,
+  "slope": -0.0439,
+  "ci_lo": -0.062,
+  "ci_hi": -0.0255,
+  "p_value": 0.0,
+  "preregistered": false
+ },
+ {
+  "test": "C 1QT gap-closure slope, all games [probit]",
+  "n_games": 303,
+  "net_clv_pts": null,
+  "slope": -0.0399,
+  "ci_lo": -0.0581,
+  "ci_hi": -0.0216,
+  "p_value": 0.0,
+  "preregistered": false
+ },
+ {
+  "test": "C 1HS gap-closure slope, all games [probit]",
+  "n_games": 303,
+  "net_clv_pts": null,
+  "slope": -0.2036,
+  "ci_lo": -0.2756,
+  "ci_hi": -0.135,
+  "p_value": 0.0,
+  "preregistered": false
+ },
+ {
+  "test": "C 1QS gap-closure slope, all games [probit]",
+  "n_games": 303,
+  "net_clv_pts": null,
+  "slope": -0.1476,
+  "ci_lo": -0.2167,
+  "ci_hi": -0.0805,
+  "p_value": 0.0,
+  "preregistered": false
+ },
+ {
+  "test": "C 5a gap-closure slope, all games [probit]",
+  "n_games": 303,
+  "net_clv_pts": null,
+  "slope": -0.5651,
+  "ci_lo": -0.6665,
+  "ci_hi": -0.4591,
+  "p_value": 0.0,
+  "preregistered": false
+ }
+]
