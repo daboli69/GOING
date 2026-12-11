@@ -9,7 +9,14 @@
 //     over 400+ bets, the 95% range of the return (resampling whole games) is above zero.
 //  4. Closing-line value: the same bets judged at the first price GOING saw. Passes when, over 400+ bets, the
 //     95% range of the price move to the last pregame capture is above zero (the price moved toward the bet).
+//
+// Amended 2026-12-11 after the model audit, in the stricter direction only: test 3 now pays Kalshi's taker fee on
+// top of the ask (and needs the 2-point gap over ask plus fee), and the edge tests 3, 4, 5, 7 and 10 share one
+// 95% family-wide error rate, so each uses a 99% range (0.05 split five ways).
 import {implied} from './math.mjs';
+import {kalshiFee} from './track-core.mjs';
+
+export const goalFamily=5, goalLevel=.05/goalFamily;
 
 export const goalForwardStart='2026-12-10';
 const markets=['Anytime Goals','Points','Saves'];
@@ -24,8 +31,9 @@ export function goalLegs(picks,{from=goalForwardStart,to='9999'}={}){
     .map(p=>({...p,chance:chanceOf(p),ask:implied(p.odds),y:Number(p.result==='won')}))
     .filter(r=>r.chance!=null&&r.ask>0&&r.ask<1);
 }
-// Mean and 95% range by resampling whole games (fixed seed, so the published numbers are reproducible).
-export function clustered(rows,value,runs=400){
+// Mean and range by resampling whole games (fixed seed, so the published numbers are reproducible).
+// level is the two-sided error rate: .05 gives a 95% range.
+export function clustered(rows,value,level=.05,runs=2000){
   const by=new Map();for(const r of rows){const v=value(r);if(v!=null)(by.get(r.game)??by.set(r.game,[]).get(r.game)).push(v);}
   const games=[...by.values()],n=games.reduce((s,g)=>s+g.length,0);
   if(!n)return {n:0,mean:null,low:null,high:null};
@@ -33,7 +41,7 @@ export function clustered(rows,value,runs=400){
   const draws=[];
   for(let i=0;i<runs;i++){let s=0,c=0;for(let j=0;j<games.length;j++){const g=games[Math.floor(rand()*games.length)];for(const x of g){s+=x;c++;}}draws.push(s/c);}
   draws.sort((a,b)=>a-b);
-  return {n,mean,low:draws[Math.floor(runs*.025)],high:draws[Math.ceil(runs*.975)-1]};
+  return {n,mean,low:draws[Math.floor(runs*level/2)],high:draws[Math.ceil(runs*(1-level/2))-1]};
 }
 function summary(rows){
   const n=rows.length,mean=n?rows.reduce((s,r)=>s+r.chance,0)/n:null,actual=n?rows.reduce((s,r)=>s+r.y,0)/n:null;
@@ -42,10 +50,11 @@ function summary(rows){
 export function goalRecord(picks,{start=goalForwardStart}={}){
   const rows=goalLegs(picks,{from:start});
   const all=summary(rows);
-  const bets=rows.filter(r=>r.chance>=r.ask+.02);
-  const roi=clustered(bets,r=>r.y?1/r.ask-1:-1);
-  const firstBets=rows.filter(r=>{const f=r.first,a=implied(f?.odds);return f&&f.prob>0&&a>0&&a<1&&f.prob>=a+.02;});
-  const clv=clustered(firstBets,r=>implied(r.odds)-implied(r.first.odds));
+  const cost=a=>a+kalshiFee(a);
+  const bets=rows.filter(r=>r.chance>=cost(r.ask)+.02);
+  const roi=clustered(bets,r=>r.y?1/cost(r.ask)-1:-1,goalLevel);
+  const firstBets=rows.filter(r=>{const f=r.first,a=implied(f?.odds);return f&&f.prob>0&&a>0&&a<1&&f.prob>=cost(a)+.02;});
+  const clv=clustered(firstBets,r=>implied(r.odds)-implied(r.first.odds),goalLevel);
   return {start,legs:all,
     byMarket:markets.map(m=>({market:m,...summary(rows.filter(r=>r.market===m))})),
     before:summary(goalLegs(picks,{from:'2000',to:start})),
@@ -95,7 +104,7 @@ export function promoRecord(promos,archive,{start=goalForwardStart}={}){
       crease.push({game:day,model:lg(pm),base:lg(win.filter(id=>s.crease[id]).length/ent.length)});
     }
   }
-  const diff=rows=>clustered(rows,r=>r.model-r.base);
+  const diff=rows=>clustered(rows,r=>r.model-r.base,goalLevel);
   const iceD=diff(ice),crD=diff(crease);
   const expected=hat.reduce((a,r)=>a+r.p,0),actual=hat.reduce((a,r)=>a+r.y,0),range=hat.length?poissonRange(expected):[0,0];
   return {start,
@@ -123,7 +132,7 @@ export function ensembleRecord(log,archive,{start=goalForwardStart}={}){
   const n=rows.length,avg=k=>n?rows.reduce((s,r)=>s+r[k],0)/n:null;
   const loss=k=>n?-rows.reduce((s,r)=>s+Math.log(clamp(r.y?r[k]:1-r[k])),0)/n:null;
   const bets=rows.flatMap(r=>[[r.ensemble,r.hm,r.y===1],[1-r.ensemble,r.am,r.y===0]].filter(([p,a])=>a>0&&a<1&&p>=a+.03).map(([,a,won])=>({game:r.game,ret:won?1/a-1:-1})));
-  const roi=clustered(bets,b=>b.ret);
+  const roi=clustered(bets,b=>b.ret,goalLevel);
   const games={n,ensemble:avg('ensemble'),actual:avg('y'),llEnsemble:loss('ensemble'),llMarket:loss('market')};
   return {start,games,tests:{calibration:status(n>=400,Math.abs(games.ensemble-games.actual)<=.03),
     accuracy:status(n>=400,games.llEnsemble<games.llMarket),betting:{...roi,status:status(roi.n>=300,roi.low>0)}}};

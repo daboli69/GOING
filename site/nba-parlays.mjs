@@ -77,7 +77,7 @@ const nba=createParlays({
   intro:()=>tools(`<a class="pill" href="${href('up/parlay-tracker.html')}">Parlay Leg Tracker</a>`+
     btn('Check for updates','nbaParlayCheck','')+
     btn('View Full List','parlayPoolJump','main','outline')+btn('View Builder Legs','parlayPoolJump','builder','outline'))+
-    '<p class="subtle">DraftKings main lines · Each leg’s hit chance comes from its price less a small margin. Tickets fill first with qualifying legs priced −190 to −700, most likely to hit first, the range where pool legs have done best against their prices on graded results (about break-even to slightly ahead, not a proven edge). Both includes an Over and an Under when they fit the same ticket.</p>'+
+    '<p class="subtle">DraftKings main lines · Each leg’s hit chance comes from its price less a small margin. Tickets fill first with qualifying legs priced −190 to −700, most likely to hit first, because favorites have lost less against their prices than longer odds. Every price range has still lost money: from Nov. 13 to Dec. 8, DraftKings pool legs priced −190 to −700 returned −3.6% (95% range −6.3% to −0.9%, 2,505 legs) against −6.5% at other prices. No ticket here is expected to profit. Both includes an Over and an Under when they fit the same ticket.</p>'+
     (S.f.nbaPriceBoard?.source==='mirror'&&S.odds.length?'<p class="subtle">Main lines loaded from the separate NBA price feed.</p>':
       ['partial','unavailable'].includes(S.f.nbaPriceBoard?.source)&&S.odds.length?
         '<p class="subtle">Some DraftKings markets could not refresh. Recent verified main lines are shown where available.</p>':''),

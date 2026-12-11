@@ -2,7 +2,7 @@
 import {current as S,esc,box,grid,metric,table,cell,info,empty,tools,btn,action,select,dateAdd,dateKey,round,pct,local,keep,toast} from './ui.mjs';
 import {href,viewDefaults,sections} from './config.mjs';
 import {heat,signed} from './math.mjs';
-import {toolLabel,isModelTool,rate,roi,breakeven,brier,units} from './track-core.mjs';
+import {toolLabel,isModelTool,rate,roi,grossRoi,roiRange,familyZ,breakeven,brier,units} from './track-core.mjs';
 import {isCollege,collegePickLabel} from './college-core.mjs';
 import {trackerFeed} from './tracker-feed.mjs';
 import {trackerDimensions,filterDimensions,trackerLabel,trackerRows,trackerScope,trackerStats,trackerGroups,uniqueTrackerPicks} from './tracker-explore.mjs';
@@ -106,6 +106,12 @@ function filters(f,options){
     'tracker-controls'),'Combine filters to inspect the same slice in the summary, comparison, and pick history.');
 }
 
+const rangeCell=r=>r?cell(signed(r[0]*100,1)+' to '+signed(r[1]*100,1)+'%',r[0]>0?'good heat':r[1]<0?'bad heat':''):'—';
+function roiNote(s){
+  const r=roiRange(s),g=grossRoi(s);
+  return (r?'95% '+signed(r[0]*100,1)+' to '+signed(r[1]*100,1)+'% by game':'Flat 1-unit stake')+
+    (g!=null&&Math.abs(g-roi(s))>.0005?' · before fees '+signed(g*100,1)+'%':'');
+}
 function comparison(rows,f){
   const dims=[f.trackerGroup];
   if(f.trackerSplit&&f.trackerSplit!==f.trackerGroup)dims.push(f.trackerSplit);
@@ -115,17 +121,18 @@ function comparison(rows,f){
     select('Rank by','trackerOrder',orders)+select('Minimum decisions','trackerMin',samples.map(n=>[n,n==='0'?'Any sample':n])), 'tracker-controls');
   const groups=trackerGroups(rows,dims,Number(f.trackerMin),f.trackerOrder);
   const maxRoi=Math.max(.01,...groups.map(({stats})=>Math.abs(roi(stats)??0)));
-  const body=table([dims.map(key=>trackerDimensions[key].label).join(' / '),'Decisions','Priced','Record','Hit rate','Break-even','Units','ROI','Waiting'],
+  const z=familyZ(groups.length);
+  const body=table([dims.map(key=>trackerDimensions[key].label).join(' / '),'Decisions','Priced','Record','Hit rate','Break-even','Units','ROI','Family 95% range','Waiting'],
     groups.map(({values,stats:s})=>{
       const label=values.map((v,i)=>trackerLabel(dims[i],v)).join(' · ');
       const result=roi(s);
       const bar=result==null?'—':`<div class="tracker-roi" data-positive="${result>=0}" style="--roi-size:${Math.abs(result)/maxRoi*50}%">
         <span aria-hidden="true"></span><strong>${signed(result*100,1)}%</strong></div>`;
       return [cell(btn(esc(label),'trackerDrill',JSON.stringify(dims.map((key,i)=>[key,values[i]])),'outline tracker-drill')),
-        s.won+s.lost,s.stake,esc(record(s)),hitCell(s),pct(breakeven(s),1),unitsText(s.stake?s.units:null),bar,s.pending];
+        s.won+s.lost,s.stake,esc(record(s)),hitCell(s),pct(breakeven(s),1),unitsText(s.stake?s.units:null),bar,rangeCell(roiRange(s,z)),s.pending];
     }),{sort:'tracker-comparison',limit:20,wrap:'box',empty:'No groups match these filters and sample size.'});
   return box('Compare results',controls+body,
-    'Select a group to filter the tracker to it. ROI uses one unit per priced win or loss. A pick can appear in several tool rows and counts once within each row.');
+    'Select a group to filter the tracker to it. ROI uses one unit per priced win or loss, after Kalshi taker fees. Ranges treat each game as one draw and are widened for the '+groups.length+' groups compared, so only a range entirely above zero is evidence of an edge. A pick can appear in several tool rows and counts once within each row.');
 }
 
 function describe(p){
@@ -148,7 +155,7 @@ function history(picks,rows,f){
     .sort((a,b)=>String(b.p.start||b.p.date).localeCompare(String(a.p.start||a.p.date)));
   const limit=f.trackerHistoryLimit||40;
   const body=table(['Date','League','Pick','Tools','Price','Chance','Result','Actual','Units','Captured','Model version'],current.slice(0,limit).map(({p,m})=>{
-    const source=trackerDimensions.provider.value({p}),u=source==='Unpriced'?null:units(p.result,p.odds);
+    const source=trackerDimensions.provider.value({p}),u=source==='Unpriced'?null:units(p.result,p.odds,p.provider);
     return [esc(p.date),esc(p.sport.toUpperCase()),cell(describe(p)),esc([...toolsByPick.get(p.k)].join(' · ')),
       source==='Unpriced'?'—':esc(p.odds+' · '+source),pct(m.prob,1),cell(resultName[p.result]??'Pending',p.result==='won'?'good heat':p.result==='lost'?'bad heat':''),
       esc(p.value??'—'),u==null?'—':unitsText(u),p.at?esc(captureTime(p.at)):'—',esc(p.version??'—')];
@@ -178,7 +185,7 @@ function modelChecks(rows,picks){
 
 export function trackerPage(){
   const f=S.f, range=dates(f);
-  const head=`<h1>Pick Tracker ${info('The tracker records pregame picks and grades them from reported results. ROI uses the price at capture and a flat one-unit stake per priced win or loss.')}</h1>`+
+  const head=`<h1>Pick Tracker ${info('The tracker records pregame picks and grades them from reported results. ROI uses the price at capture and a flat one-unit stake per priced win or loss. Kalshi prices include the taker fee, which the audit found turns a −1.9% record into −6.9%.')}</h1>`+
     (index.updated?`<p class="subtle">Updated ${ago(index.updated)} · ${(index.picks??0).toLocaleString()} picks recorded</p>`:'')+
     (notice?`<p class="subtle" role="status">${esc(notice)}</p>`:'')+
     tools(`<a class="pill outline" href="${href('up/parlay-tracker.html')}">NBA parlay legs</a><a class="pill outline" href="${href('long/parlay-tracker.html')}">NFL parlay legs</a>`);
@@ -190,7 +197,7 @@ export function trackerPage(){
     metric('Decided picks',all.won+all.lost,record(all)),
     metric('Hit rate',pct(rate(all),1),even==null?'':'Captured break-even '+pct(even,1)),
     metric('Net units',unitsText(all.stake?all.units:null),all.stake+' priced decisions'),
-    metric('ROI',roi(all)==null?'—':signed(roi(all)*100,1)+'%',all.stake?'Flat 1-unit stake':'Awaiting priced results'),
+    metric('ROI after fees',roi(all)==null?'—':signed(roi(all)*100,1)+'%',all.stake?roiNote(all):'Awaiting priced results'),
     metric('Pending',all.pending,all.brierN?'Brier '+brierCell(all):'')
   ]);
   const controls=head+filters(f,options);

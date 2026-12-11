@@ -13,7 +13,7 @@ import { nflPage, nflResult } from '../site/nfl.mjs';
 import { nbaPage, nbaResult } from '../site/nba.mjs';
 import { nhlPage, nhlResult, nhlPromoSnapshot, nhlEnsembleRows } from '../site/nhl.mjs';
 import { outcome, leanOf, impliedProb, mlbStat } from '../site/track-core.mjs';
-import { collegeSports, isCollege, collegePicks, collegeCaptureKey, collegeScheduleChange, collegeSettlement } from '../site/college-core.mjs';
+import { collegeSports, isCollege, collegePicks, collegeCaptureKey, collegeScheduleChange, collegeSettlement, isRetiredCollegePick } from '../site/college-core.mjs';
 import { collegeResultRow, fetchCollegeResults } from './college-feeds.mjs';
 import { fightPick, fightSettlement } from '../site/fights-core.mjs';
 import { kickoff } from '../site/nfl-availability.mjs';
@@ -220,7 +220,7 @@ for(const sport of Object.keys(collegeSports)){
     // A stale or historical feed can still supply results, but cannot replace a pregame capture.
     if(game.status!=='scheduled'||!Number.isFinite(start)||start<=now||!Number.isFinite(checked)||checked>now||now-checked>90*60_000)continue;
     collegeScope.add(key);
-    for(const pick of collegePicks(sport,game)){
+    for(const pick of collegePicks(sport,game).filter(p=>!isRetiredCollegePick(p))){
       const capture=collegeCaptureKey(pick,store.get(pick.k),{...result,marketAt:game.marketAt});
       if(capture)upsert({...pick,k:capture});
     }

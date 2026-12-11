@@ -301,6 +301,9 @@ jobs:
       - name: Capture and grade NBA game markets
         run: node scripts/track-nba-game-markets.mjs || echo "::warning::NBA game market tracker failed; the previous record is still published."
 
+      - name: Archive NBA closing moneylines
+        run: node scripts/nba-closing-lines.mjs || echo "::warning::NBA closing line archive failed; the previous archive is still published."
+
       - name: Log first basket probabilities
         run: node scripts/track-nba-first-basket.mjs || echo "::warning::First basket log failed; the previous record is still published."
 

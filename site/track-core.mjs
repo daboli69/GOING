@@ -37,11 +37,18 @@ export function americanNumber(o){
   return Number.isFinite(n)&&Math.abs(n)>=100?n:null;
 }
 export const impliedProb=o=>{const a=americanNumber(o);return a==null?null:a>0?100/(a+100):-a/(-a+100);};
-// Profit in units for a 1-unit stake at the captured price.
-export function units(result,o){
+// Kalshi taker fee in dollars per $1 contract bought at price P: ceil(0.07 * P * (1 - P)), rounded up to the cent.
+export const kalshiFee=P=>Math.ceil(0.07*P*(1-P)*100-1e-9)/100;
+// Profit in units for a 1-unit stake at the captured price. Kalshi prices pay the taker fee on top of the ask,
+// so one unit buys 1 / (P + fee) contracts.
+export function units(result,o,provider=null){
   const a=americanNumber(o);
   if(result==='push'||result==='void')return 0;
   if(a==null||!result)return null;
+  if(provider==='Kalshi'){
+    const P=impliedProb(o),cost=P+kalshiFee(P);
+    return result==='won'?(1-cost)/cost:-1;
+  }
   return result==='won'?(a>0?a/100:100/-a):-1;
 }
 export function outcome(value,line,side){
@@ -71,19 +78,47 @@ export function mlbStat(box,id,market){
 }
 
 /* ---------- aggregation (page) ---------- */
-export function blank(){return {n:0,won:0,lost:0,push:0,pending:0,void:0,units:0,priced:0,stake:0,be:0,beN:0,brier:0,brierN:0,ll:0};}
+export function blank(){return {n:0,won:0,lost:0,push:0,pending:0,void:0,units:0,gross:0,priced:0,stake:0,be:0,beN:0,brier:0,brierN:0,ll:0,games:{}};}
 export function add(s,p,prob){
   if(!p.result){s.pending++;return s;}
   if(p.result==='void'){s.void++;return s;}
   s.n++;s[p.result]++;
-  const u=units(p.result,p.odds);
-  if(u!=null&&americanNumber(p.odds)!=null){s.units+=u;s.priced++;if(p.result!=='push')s.stake++;}
-  const b=impliedProb(p.odds);if(b!=null&&p.result!=='push'){s.be+=b;s.beN++;}
+  const u=units(p.result,p.odds,p.provider);
+  if(u!=null&&americanNumber(p.odds)!=null){
+    s.units+=u;s.gross+=units(p.result,p.odds);s.priced++;
+    if(p.result!=='push'){
+      s.stake++;
+      // Picks on the same game share outcomes, so ranges treat each game as one independent draw.
+      const g=(s.games??={})[String(p.game??p.k??s.stake)]??=[0,0];g[0]+=u;g[1]++;
+    }
+  }
+  const b=impliedProb(p.odds);if(b!=null&&p.result!=='push'){s.be+=p.provider==='Kalshi'?b+kalshiFee(b):b;s.beN++;}
   if(prob!=null&&p.result!=='push'){const y=p.result==='won'?1:0;s.brier+=(prob-y)**2;s.brierN++;s.ll+=-Math.log(Math.min(1-1e-6,Math.max(1e-6,y?prob:1-prob)));}
   return s;
 }
 export const rate=s=>s.won+s.lost?s.won/(s.won+s.lost):null;
 export const roi=s=>s.stake?s.units/s.stake:null;
+export const grossRoi=s=>s.stake?s.gross/s.stake:null;
+// 95% range for ROI, clustered by game (ratio estimator). z widens it when several groups are compared at once.
+export function roiRange(s,z=1.96){
+  const rows=Object.values(s.games||{}),G=rows.length;
+  if(G<2||!s.stake)return null;
+  const r=s.units/s.stake;
+  const v=G/(G-1)*rows.reduce((sum,[u,n])=>sum+(u-r*n)**2,0)/s.stake**2;
+  return [r-z*Math.sqrt(v),r+z*Math.sqrt(v)];
+}
+// Two-sided z for a 95% family-wide range across k comparisons (Bonferroni).
+export function familyZ(k){
+  const a=.05/Math.max(1,k);
+  // Bisection on the normal tail.
+  let lo=0,hi=8;
+  for(let i=0;i<60;i++){const m=(lo+hi)/2;if(normalTail(m)>a/2)lo=m;else hi=m;}
+  return (lo+hi)/2;
+}
+function normalTail(x){
+  const t=1/(1+.2316419*x),d=.3989422804014327*Math.exp(-x*x/2);
+  return d*t*(.31938153+t*(-.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));
+}
 export const breakeven=s=>s.beN?s.be/s.beN:null;
 export const brier=s=>s.brierN?s.brier/s.brierN:null;
 export const logLoss=s=>s.brierN?s.ll/s.brierN:null;

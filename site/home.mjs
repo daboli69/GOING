@@ -6,7 +6,7 @@ import {esc,get,dataURL,pct,dateKey,dateLabel,today,sportWordmark} from './ui.mj
 let summary={},nextCheck=0,loading=null;
 export async function homeLoad(){
   if(loading)return loading;
-  const feeds={live:'live/manifest.json',models:'models/summary.json',yard:'yard/summary.json',
+  const feeds={live:'live/manifest.json',models:'models/summary.json',market:'models/market-compare.json',yard:'yard/summary.json',
     college:'college/summary.json',ufc:'fights/summary.json'};
   if(gtaVisible())feeds.gta='gta-special-status.json';
   nextCheck=(Math.floor(Date.now()/60000)+5)*60000;
@@ -70,6 +70,7 @@ function updates(s){
 const fact=(k,v)=>v==null||v===''?'':`<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const pickLine=p=>p?`${esc(p.team)} ${pct(p.p)} <span class="muted">vs ${esc(p.opp)}</span>`:null;
+const favorite=r=>r?.games?`${pct(r.marketAccuracy,1)} <span class="muted">vs model ${pct(r.modelAccuracy,1)}, same ${r.games} games</span>`:null;
 const record=r=>r?.games?`${pct(r.accuracy,1)} <span class="muted">of ${r.games} graded</span>`:null;
 const quick={nba:['Ensemble Forecasts','Slate Standouts','All Props','Shot Charts','Suggested Parlays'],nfl:['Ensemble Forecasts','Game Previews','TD Data','Best Plays'],nhl:['Game Previews','Line Matchups','Best Plays','Shots'],mlb:['HR Board','Top Plays','Game Scan','Model Record'],
   cbb:['Slate Standouts','Team Stats','Player Leaders'],cwb:['Slate Standouts','Team Stats','Player Leaders'],fbs:['Game Previews','Game Lines','Team Stats'],
@@ -78,8 +79,8 @@ const link=(s,t)=>{const r=Object.values(menus[s]).flat().find(x=>x[0]===t);retu
 
 function facts(s){
   const L=summary.live?.[s]||{},M=summary.models?.[s]||{};
-  if(s==='nba')return fact(L.date===today?'Tonight':L.date?dateLabel(L.date,true):'Slate',L.games==null?null:plural(L.games,'game'))+fact('Strongest model pick',pickLine(M.top))+fact('Model record',record(M.record));
-  if(s==='nfl')return fact(L.week?'Week '+L.week:'Week',L.games==null?null:plural(L.games,'game'))+fact('Strongest model pick',pickLine(M.top))+fact('Model record this season',record(M.record));
+  if(s==='nba')return fact(L.date===today?'Tonight':L.date?dateLabel(L.date,true):'Slate',L.games==null?null:plural(L.games,'game'))+fact('Strongest model pick',pickLine(M.top))+fact('Model record',record(M.record))+fact('Betting favorite',favorite(summary.market?.nba));
+  if(s==='nfl')return fact(L.week?'Week '+L.week:'Week',L.games==null?null:plural(L.games,'game'))+fact('Strongest model pick',pickLine(M.top))+fact('Model record this season',record(M.record))+fact('Betting favorite',favorite(summary.market?.nfl));
   if(s==='nhl')return fact(L.date===today?'Tonight':L.date?dateLabel(L.date,true):'Slate',L.games==null?null:plural(L.games,'game'))+fact('Projected lineups posted',L.lineups==null?null:L.lineups+' of '+(L.games*2)+' teams');
   if(s==='ufc'){
     const U=summary.ufc||{};
