@@ -1155,3 +1155,14 @@ addEventListener('online',()=>{
   if(S.error){S.error=null;load();return;}
   tickScores();
 });
+// A phone can keep a tab or home-screen app open for days. When it comes back on a new day, or after an hour
+// away, reload so it runs the current build on today's slate instead of yesterday's code and date.
+let hiddenAt=null;
+function reloadIfStale(){
+  if(document.visibilityState==='hidden'){hiddenAt=Date.now();return;}
+  const away=hiddenAt!=null&&Date.now()-hiddenAt>60*60000;
+  hiddenAt=null;
+  if(dateKey()!==today||away)location.reload();
+}
+document.addEventListener('visibilitychange',reloadIfStale);
+addEventListener('pageshow',e=>{if(e.persisted&&dateKey()!==today)location.reload();});
