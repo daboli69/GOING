@@ -118,14 +118,14 @@ test('Fanatics quotes require the exact pregame fixture, a current timestamp, an
   assert.deepEqual(nbaJackpotQuotes(data,[game],'2026-11-26',now),[]);
 });
 
-test('Jackpot uses Fanatics for exact over/unders and milestones, with only unmatched DraftKings alternates as references',()=>{
+test('Jackpot uses Fanatics for exact over/unders and milestones, with unmatched DraftKings and Kalshi lines as references',()=>{
   const main=propRow(1), dk=milestone(1), backup=milestone(2);
   const fanatics={...dk,quote:{...dk.quote,provider:'Fanatics',over:-225}};
   const dkMain={...main,quote:{...main.quote,provider:'DraftKings'}};
   const kalshi={...milestone(3),quote:{...milestone(3).quote,provider:'Kalshi'}};
   const pool=(rows,alts)=>jackpotProps(rows,alts,{},now,[dkMain]);
   assert.deepEqual(pool([main,fanatics,dkMain],[dk,backup,kalshi]).map(x=>[x.name,x.line,x.price,x.provider]),[
-    ['Player 1',5.5,-225,'Fanatics'],['Player 2',5.5,-170,'DraftKings'],['Player 1',8.5,-110,'Fanatics']
+    ['Player 1',5.5,-225,'Fanatics'],['Player 2',5.5,-170,'DraftKings'],['Player 3',5.5,-170,'Kalshi'],['Player 1',8.5,-110,'Fanatics']
   ]);
   const equivalent={...fanatics,quote:{...fanatics.quote,milestone:undefined}};
   assert.deepEqual(pool([equivalent],[dk]).map(x=>x.provider),['Fanatics']);
@@ -138,7 +138,7 @@ test('Jackpot uses Fanatics for exact over/unders and milestones, with only unma
   const [under]=pool([underRow],[]);
   assert.equal(under.side,'Under');
   assert.equal(under.price,underRow.quote.under);
-  assert.deepEqual(pool([dkMain],[dkMain,kalshi]),[]);
+  assert.deepEqual(pool([dkMain],[dkMain,kalshi]).map(x=>x.provider),['Kalshi']);
 });
 
 test('a seven-leg builder ticket can reach the minimum from verified quotes even when main lines are missing',()=>{
@@ -185,7 +185,7 @@ test('the jackpot regenerates after blocking an exact leg or whole player and re
   const render=()=>nbaJackpotPage({rows:[fanatics],alternates,logs:{}},now);
   assert.match(nbaJackpotPage({rows:[],alternates,logs:{}},now),/No current Fanatics prop quotes/);
   assert.match(render(),/7 legs/);
-  assert.match(render(),/DraftKings alternates need Fanatics verification/);
+  assert.match(render(),/reference legs need Fanatics verification/);
   assert.match(render(),/Check this line at Fanatics/);
   assert.match(render(),/Alternative tickets/);
   const [first]=jackpotProps([],alternates,{},now);
@@ -204,7 +204,7 @@ test('the jackpot regenerates after blocking an exact leg or whole player and re
   nbaJackpotAction('nbaJackpotClear','');
   assert.doesNotMatch(render(),/Clear all blocks/);
   nbaJackpotAction('nbaJackpotBlockPlayer','["8","Player 8"]');
-  const [main,fallback]=render().split('DraftKings alternate reference tickets');
+  const [main,fallback]=render().split('DraftKings and Kalshi reference tickets');
   assert.match(main,/Your blocks excluded every eligible Fanatics leg/);
   assert.match(fallback,/7 legs/);
   assert.doesNotMatch(fallback,/Player 8 Over/);
@@ -222,13 +222,13 @@ test('expired Fanatics prices keep fresh DraftKings estimates visible in a separ
   const render=(at,row=fanatics)=>nbaJackpotPage({rows:[row],alternates,logs:{}},at);
   const cutoff=Date.parse(fanatics.quote.capturedAt)+fanaticsQuoteMaxAge;
   assert.match(render(cutoff),/\-170 Fanatics/);
-  assert.doesNotMatch(render(cutoff),/DraftKings alternate reference tickets/);
+  assert.doesNotMatch(render(cutoff),/DraftKings and Kalshi reference tickets/);
 
   const expiredAt=cutoff+1;
-  const [main,fallback]=render(expiredAt).split('DraftKings alternate reference tickets');
+  const [main,fallback]=render(expiredAt).split('DraftKings and Kalshi reference tickets');
   assert.match(main,/No current Fanatics prop quotes/);
   assert.doesNotMatch(main,/Estimated combined odds/i);
-  assert.match(fallback,/These estimates use DraftKings prices only/);
+  assert.match(fallback,/These estimates use DraftKings and Kalshi prices only/);
   assert.match(fallback,/7 legs/);
   const skip=findNbaJackpot(jackpotProps([],alternates,{},expiredAt),{count:3}).tickets
     .map(ticket=>nbaJackpotTicketKey(ticket.legs));
@@ -240,7 +240,7 @@ test('expired Fanatics prices keep fresh DraftKings estimates visible in a separ
 
   const updated={...fanatics,quote:{...fanatics.quote,capturedAt:new Date(expiredAt).toISOString()}};
   assert.match(render(expiredAt,updated),/\-170 Fanatics/);
-  assert.doesNotMatch(render(expiredAt,updated),/DraftKings alternate reference tickets/);
+  assert.doesNotMatch(render(expiredAt,updated),/DraftKings and Kalshi reference tickets/);
   assert.doesNotMatch(render(expiredAt,updated),/Back to top tickets/);
   assert.doesNotMatch(render(Date.parse(anchor.quote.capturedAt)+120*60000+1),/Find more reference tickets/);
 });

@@ -6,7 +6,7 @@ import {marketChance,marketMargin} from './market-chance.mjs';
 
 export const jackpotMinimum=21;
 export const jackpotMinLegs=3;
-const fanatics='Fanatics', draftKings='DraftKings';
+const fanatics='Fanatics', draftKings='DraftKings', kalshi='Kalshi';
 
 const product=values=>values.reduce((value,p)=>value*p,1);
 const fanaticsMarkets=new Map(defaults.stats.map(stat=>[stat.toLowerCase(),stat]));
@@ -72,10 +72,15 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
   const priced=rows.filter(row=>row.quote.provider===fanatics&&!row.uncertain&&fanaticsQuoteRecent(row.quote.capturedAt,now));
   const fanaticsOvers=new Set(priced.filter(row=>price(row.quote.over)!=null).map(selection));
   const regular=evaluate(priced.filter(row=>row.quote.milestone==null&&row.quote.line%1===.5),screening,{now}).eligible;
-  const milestones=[...priced,...alternates.filter(row=>row.quote.provider===draftKings&&!row.uncertain&&!fanaticsOvers.has(selection(row)))]
+  // Kalshi "N+" markets are Over (N - 0.5) lines. They fill in legs Fanatics and DraftKings do not quote, as references.
+  const kalshiAlternates=alternates.filter(row=>row.quote.provider===kalshi&&row.quote.line%1===.5)
+    .map(row=>({...row,quote:{...row.quote,milestone:row.quote.line+.5}}));
+  const sportsbookLines=new Set(alternates.filter(row=>row.quote.provider===draftKings).map(selection));
+  const milestones=[...priced,...alternates.filter(row=>row.quote.provider===draftKings&&!row.uncertain&&!fanaticsOvers.has(selection(row))),
+    ...kalshiAlternates.filter(row=>!row.uncertain&&!fanaticsOvers.has(selection(row))&&!sportsbookLines.has(selection(row)))]
     .filter(({quote})=>Number.isSafeInteger(quote.milestone)&&quote.milestone>=1&&quote.milestone===quote.line+.5);
   const builders=builderLegs(referenceRows,milestones,screening,{
-    now,minPrice:-Number.MAX_SAFE_INTEGER,maxPrice:-100,requireMain:false,providers:[fanatics,draftKings]
+    now,minPrice:-Number.MAX_SAFE_INTEGER,maxPrice:-100,requireMain:false,providers:[fanatics,draftKings,kalshi]
   }).eligible;
   // Higher milestones trade hit chance for price. Keep matchup and sample checks, and rank the exact-line records.
   const plus=milestones.filter(({quote})=>Number.isSafeInteger(Number(quote.over))&&Number(quote.over)>=100);

@@ -60,17 +60,17 @@ function ticketCard(ticket){
     return matchup(leg)+' · '+group.hits+'/'+group.n+' prior shared games hit all these lines';
   }).join(' · '))+'</p>':'';
   const builders=builderCount(ticket.legs);
-  const references=ticket.legs.filter(leg=>leg.provider==='DraftKings').length;
+  const references=ticket.legs.filter(leg=>leg.provider!=='Fanatics').length;
   const value=ticket.chance*ticket.decimal-1;
   return grid(3,[metric('Estimated combined odds',american(1/ticket.decimal),
-    references?references+' DraftKings '+(references===1?'alternate needs':'alternates need')+' Fanatics verification':'Fanatics leg prices'),
+    references?references+' reference '+(references===1?'leg needs':'legs need')+' Fanatics verification':'Fanatics leg prices'),
     metric('Estimated hit chance',pct(ticket.chance,1),'Fair odds '+american(ticket.chance)+' · pays '+
       (value>=0?pct(value,1)+' more':pct(-value,1)+' less')+' than fair'),
     metric('Ticket',ticket.legs.length+' legs',format+(builders?' · '+builders+' builder':''))])+notes+
     '<ol class="parlay-pool">'+ticket.legs.map(leg=>'<li><div class="parlay-pool-row"><div><strong>'+esc(label(leg))+'</strong>'+
       '<div>'+esc(matchup(leg)+' · '+oddsText(leg.price)+' '+leg.provider+
         (isBuilder(leg)?' · Builder milestone':isAlternate(leg)?' · Plus-money alternate':'')+
-        (leg.provider==='DraftKings'?' · Check this line at Fanatics':''))+'</div></div>'+
+        (leg.provider!=='Fanatics'?' · Check this line at Fanatics':''))+'</div></div>'+
       '<strong>'+pct(leg.chance,1)+'</strong></div>'+
       '<p class="subtle">'+esc('Estimate from the '+leg.basis+' price · hit-rate model '+pct(leg.modelChance,1)+
         ' · Season '+leg.form.season.hits+'/'+leg.form.season.n+' · L10 '+
@@ -126,7 +126,7 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
   const pool=relaxed=>{
     const candidates=jackpotProps(rows,alternates,logs,now,referenceRows,{relaxed});
     const props=candidates.filter(leg=>!legs.has(leg.key)&&!players.has(String(leg.player)));
-    return {relaxed,candidates,props,dk:props.filter(leg=>leg.provider==='DraftKings')};
+    return {relaxed,candidates,props,dk:props.filter(leg=>leg.provider!=='Fanatics')};
   };
   // Full Suggested Parlays checks first. When they leave no +2000 ticket (common on one- or two-game slates),
   // rebuild with only the promo rules and the hard checks.
@@ -151,11 +151,11 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
   state.source=showReferences?'DraftKings':'Fanatics';
   const builders=builderCount(props), plus=props.filter(isAlternate).length-builders;
   const summary='<p class="subtle">'+esc(props.length+' eligible player props · '+builders+' builder lines · '+plus+
-    ' plus-money alternates · '+fanatics+' Fanatics quotes · '+dk.length+' DraftKings alternate references')+'</p>';
+    ' plus-money alternates · '+fanatics+' Fanatics quotes · '+dk.length+' DraftKings and Kalshi references')+'</p>';
   const header='<h1>Fanatics NBA Jackpot</h1>'+slate({navOnly:true,date:true})+
     tools(btn('Check for updates','nbaParlayCheck',''))+
     '<p class="subtle">GOING ranks parlays with '+jackpotMinLegs+' or more player props at +2000 or longer by estimated hit chance, with every leg priced from -400 to +400 when possible, plus one ticket that mixes in a single longshot. '+
-    'Fanatics is the promo sportsbook. DraftKings fills in missing alternates as references. '+
+    'Fanatics is the promo sportsbook. DraftKings and Kalshi fill in lines Fanatics has not posted, as references. '+
     'Confirm each reference line, the +2000 minimum and promo eligibility in the Fanatics betslip.</p>';
   const explanation='<p class="subtle">Player legs must pass Suggested Parlays’ matchup, type, form and lineup checks. '+
     'Each leg’s hit chance comes from the Kalshi or DraftKings price for the same line, less a small margin, because on graded legs that predicted results better than season hit rates. '+
@@ -166,8 +166,8 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
     rows.some(row=>fanaticsQuoteRecent(row.quote.capturedAt,now))?'No current Fanatics props passed the Jackpot filters.':
       'No current Fanatics prop quotes match this slate. Quotes expire after 6 hours.';
   const main=fanatics?relaxedNote(chosen.relaxed&&fanaticsResult.tickets.length)+ticketResults(fanaticsResult,state.skipped.Fanatics):empty(unavailable);
-  const reference=showReferences?box('DraftKings alternate reference tickets',
-    '<p class="subtle">These estimates use DraftKings prices only. Verify each exact alternate, the combined odds and promo eligibility in Fanatics.</p>'+
+  const reference=showReferences?box('DraftKings and Kalshi reference tickets',
+    '<p class="subtle">These estimates use DraftKings and Kalshi prices only. Verify each exact line, the combined odds and promo eligibility in Fanatics.</p>'+
     relaxedNote(dkRelaxed&&dkResult.tickets.length)+ticketResults(dkResult,state.skipped.DraftKings,{reference:true})):'';
   return header+blockControls(legs,players)+box('Best estimated +2000 parlay',summary+main+explanation)+reference+
     jackpotRecordBox(S.jackpotRecord,{sport:'nba'});
