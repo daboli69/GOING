@@ -3,7 +3,7 @@ import {american,pct} from './math.mjs';
 import {timeLabel} from './parlay-ui.mjs';
 import {legEvidenceButton} from './nba-evidence-view.mjs';
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
-import {fanaticsQuoteRecent,findNbaJackpot,jackpotLegRange,jackpotMinLegs,jackpotProps,nbaJackpotTicketKey} from './nba-jackpot-engine.mjs';
+import {fanaticsQuoteRecent,findNbaJackpot,jackpotLegRange,jackpotLongshot,jackpotMinLegs,jackpotProps,nbaJackpotTicketKey} from './nba-jackpot-engine.mjs';
 
 const oddsText=price=>Number(price)>0?'+'+Number(price):String(price);
 const label=leg=>leg.name+' '+leg.side+' '+leg.line+' '+leg.stat;
@@ -83,11 +83,14 @@ function ticketCard(ticket){
 
 function ticketSearch(pool,logs,skip,requiredBook){
   const banded=search(pool,logs,skip,requiredBook,jackpotLegRange);
-  if(banded.tickets.length)return banded;
+  const mixed=search(pool,logs,skip,requiredBook,jackpotLongshot.range,jackpotLongshot.long);
+  const longshot=mixed.tickets[0]?{longshot:mixed.tickets[0]}:{};
+  if(banded.tickets.length)return {...banded,...longshot};
+  if(mixed.tickets.length)return {...mixed,longshot:null,mixedOnly:true};
   return {...search(pool,logs,skip,requiredBook,null),wide:true};
 }
-function search(pool,logs,skip,requiredBook,legRange){
-  const options={logs,count:3,requiredBook,legRange};
+function search(pool,logs,skip,requiredBook,legRange,long=null){
+  const options={logs,count:3,requiredBook,legRange,long};
   const result=findNbaJackpot(pool,{...options,skip});
   if(!skip.size||result.tickets.length||result.limited)return result;
   const first=findNbaJackpot(pool,options);
@@ -95,19 +98,23 @@ function search(pool,logs,skip,requiredBook,legRange){
   return first;
 }
 
-function ticketResults({tickets,limited,cycled,wide},skip,{reference=false}={}){
+function ticketResults({tickets,limited,cycled,wide,longshot,mixedOnly},skip,{reference=false}={}){
   const [best,...alternatives]=tickets;
   if(!best)return empty(limited?'The search reached its limit before finding a ticket.':
     'No +2000 ticket with at least '+jackpotMinLegs+' player props was found with the current prices and blocks.');
   const controls=tools(btn(reference?'Find more reference tickets':'Find more tickets',
-    'nbaJackpotNext',JSON.stringify(tickets.map(ticket=>nbaJackpotTicketKey(ticket.legs))),'outline')+
+    'nbaJackpotNext',JSON.stringify([...tickets,...(longshot?[longshot]:[])].map(ticket=>nbaJackpotTicketKey(ticket.legs))),'outline')+
     (skip.size?btn('Back to top tickets','nbaJackpotTop','','outline'):''));
   const otherTickets=alternatives.map(ticket=>'<details class="details"><summary>'+esc(ticket.legs.length+' legs · '+
     american(1/ticket.decimal)+' projected · '+pct(ticket.chance,1)+' estimated hit chance')+'</summary>'+ticketCard(ticket)+'</details>').join('');
-  const range=wide?'<p role="status" class="subtle">No ticket reached +2000 with every leg priced from -400 to +400, so these tickets allow any leg price.</p>':'';
+  const range=wide?'<p role="status" class="subtle">No ticket reached +2000 with every leg priced from -400 to +400, so these tickets allow any leg price.</p>':
+    mixedOnly?'<p role="status" class="subtle">No ticket reached +2000 with every leg priced from -400 to +400, so each of these has one longer leg.</p>':'';
+  const mix=longshot?'<h3>With one longshot</h3><p class="subtle">One leg from +400 to +1500, the rest from -400 to +400.</p>'+
+    '<details class="details"><summary>'+esc(longshot.legs.length+' legs · '+american(1/longshot.decimal)+' projected · '+
+      pct(longshot.chance,1)+' estimated hit chance')+'</summary>'+ticketCard(longshot)+'</details>':'';
   const notice=cycled?'<p role="status" class="subtle">No further tickets met +2000. Showing the top tickets again.</p>':
     limited?'<p role="status" class="subtle">Search limit reached. Showing the best results found.</p>':'';
-  return controls+range+notice+ticketCard(best)+(otherTickets?'<h3>Alternative tickets</h3>'+otherTickets:'');
+  return controls+range+notice+ticketCard(best)+mix+(otherTickets?'<h3>Alternative tickets</h3>'+otherTickets:'');
 }
 
 const relaxedNote=show=>show?'<p role="status" class="subtle">No +2000 ticket passed the full Suggested Parlays form and matchup checks '+
@@ -147,7 +154,7 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
     ' plus-money alternates · '+fanatics+' Fanatics quotes · '+dk.length+' DraftKings alternate references')+'</p>';
   const header='<h1>Fanatics NBA Jackpot</h1>'+slate({navOnly:true,date:true})+
     tools(btn('Check for updates','nbaParlayCheck',''))+
-    '<p class="subtle">GOING ranks parlays with '+jackpotMinLegs+' or more player props at +2000 or longer by estimated hit chance, with every leg priced from -400 to +400 when possible. '+
+    '<p class="subtle">GOING ranks parlays with '+jackpotMinLegs+' or more player props at +2000 or longer by estimated hit chance, with every leg priced from -400 to +400 when possible, plus one ticket that mixes in a single longshot. '+
     'Fanatics is the promo sportsbook. DraftKings fills in missing alternates as references. '+
     'Confirm each reference line, the +2000 minimum and promo eligibility in the Fanatics betslip.</p>';
   const explanation='<p class="subtle">Player legs must pass Suggested Parlays’ matchup, type, form and lineup checks. '+

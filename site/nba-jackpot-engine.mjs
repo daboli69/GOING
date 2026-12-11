@@ -149,7 +149,11 @@ const compareTickets=(a,b)=>Math.abs(a.chance-b.chance)>1e-12?b.chance-a.chance:
 // legs. That is no more likely to hit (every +2000 ticket is near 1 in 20 at market prices), but it rests on one
 // longshot, and the padding legs add risk while adding almost nothing to the price.
 export const jackpotLegRange={min:1.25,max:5};
-export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000,count=1,skip=new Set(),requiredBook=null,legRange=null}={}){
+// A second ticket mixes in exactly one longer leg, +400 to +1500, with the rest inside the default range.
+export const jackpotLongshot={range:{min:1.25,max:16},long:{above:5,min:1,max:1}};
+export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000,count=1,skip=new Set(),requiredBook=null,legRange=null,long=null}={}){
+  // long: {above,min,max} bounds how many legs may price longer than `above` (decimal odds).
+  const longCount=legs=>long?legs.filter(leg=>leg.decimal>long.above).length:0;
   const inRange=leg=>!legRange||leg.decimal>=legRange.min-1e-9&&leg.decimal<=legRange.max+1e-9;
   const candidates=[...new Map(pool.filter(leg=>leg.kind==='prop'&&leg.chance>0&&leg.chance<1&&Number.isFinite(leg.decimal)&&leg.decimal>1&&inRange(leg))
     .map(leg=>[leg.key,leg])).values()]
@@ -163,7 +167,7 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000
   const cutoff=()=>tickets.length===count?tickets[count-1]:null;
   function walk(start,weight,loss,price,chance,anchorIndex=-1){
     const worst=cutoff();
-    if(selected.length>=jackpotMinLegs&&price>=minimum-1e-10&&
+    if(selected.length>=jackpotMinLegs&&price>=minimum-1e-10&&(!long||longCount(selected)>=long.min)&&
       (!worst||compareTickets({chance,decimal:price},worst)<0)&&!skip.has(nbaJackpotTicketKey(selected))){
       tickets.push({legs:[...selected],chance,decimal:price,groups:[...groups.values()].map(g=>g.estimated)});
       tickets.sort(compareTickets);
@@ -177,6 +181,7 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000
       // Even a fractional use of the remaining legs at their best efficiency cannot beat this bound.
       if(Math.exp(-loss-remaining*addedLoss/addedWeight)<bound-1e-12)break;
       if(i<anchorIndex&&leg.provider===requiredBook||used.has(leg.marketKey)||Math.exp(-loss-addedLoss)<bound-1e-12)continue;
+      if(long&&leg.decimal>long.above&&longCount(selected)>=long.max)continue;
       if(examined>=limit){limited=true;return;}
       examined++;
       const old=groups.get(leg.game), legs=old?[...old.legs,leg]:[leg], support=evidence(legs);
