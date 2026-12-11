@@ -98,6 +98,20 @@ A six-leg ticket compounds the loss on every leg.
 6. Retire or relabel the college baseline spread and total picks (cbb-spread, cbb-total, fbs-spread), which lose and use an uncalibrated model.
 7. Before deciding any forward test, require its sample size and count each extra variant tried (thresholds, markets, members) against the result.
 
+## 7. Fixes made (December 11)
+
+Each fix was tested before it shipped. Where a fix changes a forecast, it shipped only because it scored better on games it had not seen.
+
+1. **Kalshi fees.** The Pick Tracker now pays the taker fee on every Kalshi-priced pick and shows a range that treats each game as one draw. On the tracker's default view of the live record, that turns −1.6% before fees into −5.7% after (95% range −7.9% to −3.5% by game). The GOAL betting test pays the fee too, and needs its 2-point gap over the ask plus the fee.
+2. **Suggested Parlays.** The claim is gone. The page now says every price range lost money and gives the window's record: DraftKings legs priced −190 to −700 returned −3.6% (−6.3% to −0.9%, 2,505 legs) against −6.5% at other prices. Splitting the sample in half, no price band with more than a handful of legs made money in either half. Only two games have been graded since the window was chosen, too few for an out-of-sample result.
+3. **Market comparison.** A new archive of ESPN closing moneylines covers all 190 graded NBA games. The NBA page and the home page show the betting favorite beside the model: 62.1% accuracy and log loss 0.643, against 60.5% and 0.706. The NFL record box and home page do the same from the feed's own market prices: both 67.4% on 43 games, log loss 0.601 for the market and 0.590 for the model, a gap within noise.
+4. **Recalibration.** Platt scaling fitted only on earlier days cut NBA log loss from 0.674 to 0.669 over 120 walk-forward games. The closing line scored 0.636 on the same games. A stack of model and market gave the model a negative weight (−0.37), so blending would not help, and the page says the market has been the better forecast. College winner chances, rescaled by a slope fitted on the season's earlier finals, improved more: men's 0.624 to 0.596, women's 0.604 to 0.541 and FBS 0.639 to 0.623 over 1,087, 1,058 and 450 walk-forward games.
+5. **CBB opening line.** The page and README now call the result unsupported and give the lagged, no-Torvik number (52.7% of 3,621).
+6. **College baseline picks.** cbb-spread, cbb-total and fbs-spread are no longer captured. Their history stays. The CBB card labels its spread and total reads as untracked baselines.
+7. **Multiple testing.** Compare results widens each group's range for the number of groups shown (Bonferroni). The five GOAL edge tests share one 95% error rate, so each uses a 99% range, and the two CBB betting tests split it the same way. These changes only make passing harder, and were made before either test had a decision-size sample.
+
+Not fixed: ask depth. The tracker still assumes each pick filled at the captured price. Storing the quoted size with each pick is the next step.
+
 ## Method notes
 
 - Returns use the recorded price for each pick. Kalshi fees use the published taker formula, rounded up to the cent per contract.
