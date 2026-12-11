@@ -10,6 +10,7 @@ import { compactNflParlays } from './nfl-parlay-archive.mjs';
 import { compactNbaParlays } from './nba-parlay-archive.mjs';
 import { publishTrackerHistory } from './tracker-history.mjs';
 import { nbaModelAccuracy } from '../site/nba-model-accuracy.mjs';
+import { nflModelAccuracy } from '../site/nfl-model-accuracy.mjs';
 import { nbaCalibrationReport } from '../site/nba-calibration.mjs';
 import { nflMarketRecord } from '../site/model-market.mjs';
 import { ladderTracker } from '../site/christmas-ladder-core.mjs';
@@ -39,6 +40,8 @@ const nbaCalibration=nba?nbaCalibrationReport(nba,await optionalArchive('tracker
 if(nba)await writeFile(join(dataDir,'models','nba-accuracy.json'),JSON.stringify({...nbaModelAccuracy(nba,modelPicks.filter(row=>row.sport==='nba')),calibration:nbaCalibration}));
 {
   const nfl=await optionalArchive('models/nfl.json');
+  // GOING LONG member accuracy: the feed's recent games plus the tracker's pregame captures of older ones.
+  if(nfl)await writeFile(join(dataDir,'models','nfl-accuracy.json'),JSON.stringify(nflModelAccuracy(nfl,modelPicks.filter(row=>row.sport==='nfl'))));
   await writeFile(join(dataDir,'models','market-compare.json'),JSON.stringify({updated:new Date().toISOString(),
     nba:nbaCalibration?.market??null,nfl:nfl?nflMarketRecord(nfl):null}));
 }

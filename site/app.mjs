@@ -337,11 +337,12 @@ async function load(){
   if(isModel(id)){
     try{
       const [,feed,accuracy,nbaMarkets,nbaMarketRecord]=await Promise.all([need('models'),readSnapshot('models/'+s+'.json',25000),
-        s==='nba'?readSnapshot('models/nba-accuracy.json'):null,s==='nba'?readSnapshot('market-watch/nba.json'):null,
+        s==='nba'?readSnapshot('models/nba-accuracy.json'):s==='nfl'?readSnapshot('models/nfl-accuracy.json'):null,s==='nba'?readSnapshot('market-watch/nba.json'):null,
         s==='nba'?readSnapshot('tracker/nba-game-markets.json'):null]);
       if(token!==req)return;
       if(!modelFeed(s,feed))throw new Error('Forecast feed unavailable');
       M.models.setModelFeed(s,feed);
+      if(s==='nfl')S.nflModelAccuracy=accuracy?.all&&accuracy?.recent?accuracy:null;
       if(s==='nba'){
         S.nbaModelAccuracy=accuracy?.all&&accuracy?.recent?accuracy:null;
         S.nbaMarkets=nbaMarkets;
@@ -1001,7 +1002,7 @@ async function tickModels(s,token){
   if(S.f.modelNext>now)return;
   S.f.modelNext=now+120000;
   const [feed,accuracy,nbaMarkets,nbaMarketRecord]=await Promise.all([newerModel(s,S.model),
-    s==='nba'?readSnapshot('models/nba-accuracy.json'):null,s==='nba'?readSnapshot('market-watch/nba.json'):null,
+    s==='nba'?readSnapshot('models/nba-accuracy.json'):s==='nfl'?readSnapshot('models/nfl-accuracy.json'):null,s==='nba'?readSnapshot('market-watch/nba.json'):null,
         s==='nba'?readSnapshot('tracker/nba-game-markets.json'):null]);
   if(token!==req)return;
   if(document.visibilityState!=='visible'){S.f.modelNext=0;return;}
