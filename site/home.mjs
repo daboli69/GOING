@@ -80,9 +80,11 @@ export function matchupCard(s,model,now){
   const field=s==='nba'?'<circle cx="150" cy="70" r="27"/><path d="M150 0v140M0 10H31a65 65 0 0 1 0 120H0M300 10h-31a65 65 0 0 0 0 120h31M0 47h58v46H0M300 47h-58v46h58"/><circle cx="58" cy="70" r="17"/><circle cx="242" cy="70" r="17"/>':
     '<path d="M30 0v140M60 0v140M90 0v140M120 0v140M150 0v140M180 0v140M210 0v140M240 0v140M270 0v140"/><path stroke-width="6" stroke-dasharray="1 5" d="M0 52h300M0 88h300"/>';
   const side=t=>`<span class="club"><span aria-hidden="true">${logo(t,s)}</span>${esc(t)}</span>`;
-  return `<a class="match-print" href="${href(sections[s].home)}" style="--pick:${color(p.team,s)};--other:${color(p.opp,s)}">
+  const params=new URLSearchParams({match:p.team+'-'+p.opp,issued:model.generated_at||''});
+  if(s==='nba'&&model.date)params.set('day',model.date);
+  return `<a class="match-print" href="${href(sections[s].home)}?${esc(params.toString())}" style="--pick:${color(p.team,s)};--other:${color(p.opp,s)}">
     <svg viewBox="0 0 300 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true" fill="none" stroke="currentColor">${field}</svg>
-    <span class="print-label">${s.toUpperCase()} · Top forecast <span aria-hidden="true">↗</span></span>
+    <span class="print-label">${s.toUpperCase()} · ${s==='nba'?'Top frozen pick':'Top champion pick'} <span aria-hidden="true">↗</span></span>
     <span class="print-teams">${side(p.team)}<span class="print-prob"><strong>${pct(p.p,1)}</strong>${esc(p.team)} win</span>${side(p.opp)}</span>
     ${clock('Forecast',model.generated_at,now)}</a>`;
 }

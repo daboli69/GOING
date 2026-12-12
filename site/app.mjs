@@ -1,4 +1,4 @@
-import {directory,dressPage} from './platform.mjs';
+import {directory,dressPage,mobileNav} from './platform.mjs';
 import {menus,routes,sections,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,nflTdSweepstakesGame} from './config.mjs';
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,keep,action,dialog,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
@@ -268,6 +268,8 @@ function start(){
   document.documentElement.dataset.sport=S.route.sport;
   const sec=sections[S.route.sport];
   document.title=S.route.id==='home'?'GOING':(sec?sec.name:'GOING')+' · '+S.route.title;
+  if(!$('#quick-nav'))$('#site-header').insertAdjacentHTML('afterend','<nav id="quick-nav" aria-label="Quick links"></nav>');
+  $('#quick-nav').innerHTML=mobileNav(S.route);
   header();render();load();
 }
 // Offline, a page fails only when this device has never opened it (its code or data was never saved), so say that.
@@ -365,7 +367,11 @@ async function load(){
         s==='nba'?readSnapshot('tracker/nba-game-markets.json'):null]);
       if(token!==req)return;
       if(!modelFeed(s,feed))throw new Error('Forecast feed unavailable');
-      M.models.setModelFeed(s,feed);
+      const params=new URLSearchParams(location.search);
+      const linked=M.models.forecastLink(s,feed,params);
+      if(linked?.day)S.mday=linked.day;
+      if(linked?.week)S.mweek=linked.week;
+      M.models.setModelFeed(s,feed,linked?.id);
       if(s==='nfl')S.nflModelAccuracy=accuracy?.all&&accuracy?.recent?accuracy:null;
       if(s==='nba'){
         S.nbaModelAccuracy=accuracy?.all&&accuracy?.recent?accuracy:null;
@@ -374,6 +380,13 @@ async function load(){
       }
       S.f.modelNext=Date.now()+60000;S.f.proFailures=0;
       S.loaded=true;render();
+      if(params.has('match')){
+        if(linked&&S.game?.id===linked.id){
+          const detail=$('#main .matchhero');
+          if(detail){detail.tabIndex=-1;detail.focus({preventScroll:true});detail.scrollIntoView({block:'start'});}
+          if(linked.changed)toast('The saved forecast has been updated.');
+        }else toast('Matchup unavailable. Showing the forecast board.');
+      }
     }
     catch(e){if(token!==req)return;proLoadFailed('The model feed could not load.');console.error(e);}
     return;
@@ -532,8 +545,14 @@ function updateField(k,v){
   if(S.route.id==='myplays'&&lastDialog==='wheel'&&$('#dialog').open){wheel(false);return;}
   render();
 }
+function clearForecastLink(){
+  const url=new URL(location.href);
+  if(!url.searchParams.has('match'))return;
+  for(const key of ['match','issued','day'])url.searchParams.delete(key);
+  history.replaceState(history.state,'',url);
+}
 function changePeriod(n){
-  if(isModel(S.route.id)){if(M.models?.modelStep(n))render();return;}
+  if(isModel(S.route.id)){if(M.models?.modelStep(n)){clearForecastLink();render();}return;}
   if(S.route.sport==='nfl'){
     const list=[...new Set((S.data.schedule||[]).filter(g=>+g.id.slice(0,4)===S.year).map(g=>g.week))].sort((a,b)=>a-b);
     const next=list[list.indexOf(S.week)+n];if(next==null)return;
@@ -654,6 +673,10 @@ document.addEventListener('click',e=>{
   if(act==='theme'){const theme=document.documentElement.dataset.theme==='light'?'dark':'light';keep('theme',theme);document.documentElement.dataset.theme=theme;header();window.dispatchEvent(new Event('going:palette'));return;}
   if(act==='close'){$('#dialog').close();lastDialog=null;return;}
   if(act==='info'){dialog('How to read this','<p class="subtle">'+esc(v)+'</p>');return;}
+  if(act==='modelBoard'){
+    const active=$('#main .game.on');
+    active?.focus({preventScroll:true});active?.scrollIntoView({block:'center',inline:'center'});return;
+  }
   if(act==='step'){changePeriod(+v);return;}
   if(act==='retry'){S.error=null;load();return;}
   if(act==='gtaMore'&&S.route.id==='gta-special'){S.f.gtaLimit=(S.f.gtaLimit||30)+30;render();return;}
@@ -679,7 +702,7 @@ document.addEventListener('click',e=>{
   if(act==='parlayTargetRefill'&&S.route.id==='nfl-target-odds'){runTargetBuild(act,v);return;}
   if(act==='nbaParlayCheck'){if(S.loaded&&nbaDraftPricing(S.route.id))tickNbaInputs(true);return;}
   if(act==='nbaCourtCheck'){if(S.loaded&&S.route.id==='court'&&S.day===dateKey())tickNbaInputs(true);return;}
-  if(isModel(S.route.id)&&M.models?.modelAction(act,v)){render();return;}
+  if(isModel(S.route.id)&&M.models?.modelAction(act,v)){clearForecastLink();render();return;}
   if(S.route.id==='tracker'&&M.tracker?.trackerAction(act,v)){render();return;}
   if(trackerOf(S.route.id)&&M[trackerOf(S.route.id)]?.parlayTrackerAction(act,v)){render();return;}
   if(act==='game'){chooseGame(S.games.find(g=>g.id===v));return;}
@@ -862,7 +885,7 @@ document.addEventListener('change',e=>{
     return;
   }
   if(S.route.sport==='mlb'&&k&&M.mlb?.field(k,t.value)){render();return;}
-  if(isModel(S.route.id)&&k&&M.models?.modelAction('field',k+':'+t.value)){render();return;}
+  if(isModel(S.route.id)&&k&&M.models?.modelAction('field',k+':'+t.value)){clearForecastLink();render();return;}
   if(k&&!['notes','search'].includes(k))updateField(k,t.value);
 });
 // Pages that change after an async fetch (box-score grading, backup restore) ask for a redraw.

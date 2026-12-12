@@ -58,3 +58,20 @@ test('forecast graphics preserve league, team order, probability and original ti
   assert.equal(matchupCard('nba',{top:{...model.top,p:null}},0),'');
   assert.equal(matchupCard('nba',{top:{...model.top,opp:'MEM'}},0),'');
 });
+
+test('playbook links resolve within the saved NBA date and active NFL week only',async()=>{
+  const {forecastLink}=await import('../site/models.mjs');
+  const generated_at='2026-12-12T11:00:00Z';
+  const params=new URLSearchParams({issued:generated_at,match:'MEM-MIL',day:'2026-12-12'});
+  const game={away:'MIL',home:'MEM',gid:42};
+  const nba={generated_at,days:{'2026-12-12':[game],'2026-12-13':[{...game,gid:43}]}};
+  assert.equal(forecastLink('nba',nba,params).id,'42');
+  params.delete('day');
+  assert.equal(forecastLink('nba',nba,params),null);
+  const next={away_team:'TEN',home_team:'DET',week:14,season:2026,status:'scheduled',game_id:'next',kickoff_utc:'2026-12-13T18:00Z'};
+  const nfl={generated_at,games:[{...next,week:15,game_id:'rematch',kickoff_utc:'2026-12-20T18:00Z'},next]};
+  params.set('match','DET-TEN');
+  assert.equal(forecastLink('nfl',nfl,params).id,'next');
+  params.set('issued','2026-12-01T10:00Z');
+  assert.equal(forecastLink('nfl',nfl,params),null);
+});

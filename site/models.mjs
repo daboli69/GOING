@@ -26,6 +26,24 @@ export function updateModelClock(){
   if(time)time.textContent=ago(time.dateTime);
 }
 
+// Resolve the summary inside its published slate only. A different week can contain a rematch.
+export function forecastLink(s,feed,params){
+  const match=params.get('match');
+  if(!match||!/^[A-Z0-9]{2,4}-[A-Z0-9]{2,4}$/.test(match))return null;
+  const pair=(a,h)=>match===a+'-'+h||match===h+'-'+a;
+  const changed=Date.parse(params.get('issued'))!==Date.parse(feed.generated_at);
+  if(s==='nba'){
+    const day=params.get('day');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return null;
+    const rows=(feed.days?.[day]||[]).filter(g=>pair(g.away,g.home));
+    return rows.length===1?{id:String(rows[0].gid),day,changed}:null;
+  }
+  if(s!=='nfl'||changed)return null;
+  const next=feed.games.filter(g=>g.status!=='final').sort((a,b)=>a.kickoff_utc.localeCompare(b.kickoff_utc))[0];
+  const rows=next&&feed.games.filter(g=>g.season===next.season&&g.week===next.week&&g.status!=='final'&&pair(g.away_team,g.home_team));
+  return rows?.length===1?{id:rows[0].game_id,week:next.season*100+next.week,changed}:null;
+}
+
 export function setModelFeed(s,feed,gameId){
   S.model=feed;S.data={};S.injuries={};S.odds=[];
   if(s==='nfl'){
@@ -118,7 +136,7 @@ function nflAccuracyPanel(summary){
 }
 function nflDetail(x){
   const g=x.raw,fc=g.forecast||{},c=fc.champion||{},p=c.p_home;
-  if(p==null)return hero(x)+box('',empty('This game has no saved forecast yet.'));
+  if(p==null)return hero(x,true)+box('',empty('This game has no saved forecast yet.'));
   const [t,pf]=favored(p,x.h,x.a),mk=g.market||{},m=mk.at_forecast?.p_home_novig;
   const metrics=grid(4,[
     metric('Champion pick',`${logo(t)} ${esc(t)} ${pct(pf)}`,esc(fc.stage_label||''),heat(pf,.5,.12).replace(' heat','')),
@@ -141,7 +159,7 @@ function nflDetail(x){
   const market=table(['Price','Source','When',`${x.h} win (no-vig)`,'Spread','Total'],[
     ['At forecast',esc(mk.at_forecast?.source||'—'),when(mk.at_forecast?.timestamp),pct(mk.at_forecast?.p_home_novig),signed(mk.at_forecast?.spread_home,1),'—'],
     ['Latest',esc(latest.source||'—'),when(latest.retrieved_at),pct(latest.p_home_novig_current),signed(latest.spread_home_current,1),esc(latest.total_current??'—')]],{cls:'compact'});
-  return hero(x)+metrics+
+  return hero(x,true)+metrics+
     grid(2,[box('Six models',models,'Each model’s chance for each side. The champion row is the combined forecast the lab saves; heat marks how far each number leans from a coin flip.'),
       box('Forecast history',stages+'<h3 class="section-label">Challengers</h3>'+challengers,'Forecasts are frozen at fixed stages before kickoff. Challengers are tracked prospectively and are not promoted until they meet a pre-registered standard.')])+
     box('Availability',grid(2,[side('away',x.a),side('home',x.h)])+`<p class="tiny">${esc(g.player_intel?.lineup_note||'')}</p>`)+
@@ -233,7 +251,7 @@ function nbaPage(){
     nbaGameMarkets()+(S.game?nbaDetail(S.game,details[S.game.id],fit):'')+(m.reality_check?`<div class="callout">${esc(m.reality_check)}</div>`:'');
 }
 function nbaDetail(x,d,fit){
-  if(!d||!d.has_forecast)return hero(x)+box('',empty('This game has no saved forecast.'));
+  if(!d||!d.has_forecast)return hero(x,true)+box('',empty('This game has no saved forecast.'));
   const h=d.headline,e=d.expected||{},pc=applyPlatt(h.p_home,fit),[ct,cp]=favored(pc,x.h,x.a);
   const metrics=grid(5,[
     metric('Six-model pick',`${logo(h.favored)} ${esc(h.favored)} ${pct(h.p_favored)}`,esc(h.p_label||''),heat(h.p_favored,.5,.12).replace(' heat','')),
@@ -248,7 +266,7 @@ function nbaDetail(x,d,fit){
   const form=t=>{const mu=d.matchup?.[t];return `<div>${teamBanner(t,mu?.record||d.records?.[t]||'')}`+
     (mu?`<p class="subtle">Scores ${round(mu.pf,1)} · allows ${round(mu.pa,1)} · last ${mu.last?.length||0}: ${(mu.last||[]).map(r=>badge(r,r==='W'?'g':'r')).join(' ')}</p>`:'')+
     ((d.injuries?.teams?.[t]||[]).length?`<div class="chips">${d.injuries.teams[t].map(i=>badge(i.player+' · '+i.status,i.tone==='red'?'r':'')).join('')}</div>`:'<span class="tiny">No injury entries saved.</span>')+'</div>';};
-  return hero(x)+metrics+
+  return hero(x,true)+metrics+
     grid(2,[box('Six models',models,'Each model’s chance for each side. Several agreeing is expected because they see the same inputs.'),
       box('Score model range',marginChart(d,x)+research,'Bars show how often each final margin happens in the score model’s saved range. The shaded band holds 8 in 10 outcomes.')])+
     box('Teams and injuries',grid(2,[form(x.a),form(x.h)])+`<p class="tiny">Injury list retrieved ${ago(d.injuries?.retrieved)}. ${esc(d.forecast_warning||'')}</p>`);

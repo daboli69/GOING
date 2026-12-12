@@ -1,4 +1,4 @@
-import {sections} from './config.mjs';
+import {sections,href} from './config.mjs';
 import {directoryLinks} from './directory.mjs';
 import {dialog,local,keep} from './ui.mjs';
 import {gtaVisible} from './gta-event.mjs';
@@ -27,6 +27,21 @@ document.addEventListener('keydown',e=>{
   const trigger=document.querySelector('.explore');
   if(trigger){e.preventDefault();trigger.focus();trigger.click();}
 });
+
+// Compact, labeled shortcuts for the most frequently crossed sections.
+export function mobileNav(route){
+  const items=[
+    ['Home','','M3 10L12 3l9 7v11h-6v-7H9v7H3Z'],
+    ['NBA',sections.nba.home,'M12 2a10 10 0 1 0 .01 0M2 12h20M12 2v20M5 5q8 7 0 14M19 5q-8 7 0 14'],
+    ['NFL',sections.nfl.home,'M3 21Q1 1 21 3Q23 23 3 21ZM8 16l8-8M9 11l4 4M12 8l4 4'],
+    ['Tracker','tracker.html','M4 20v-7h3v7ZM11 20V4h3v16ZM18 20V9h3v11Z'],
+    ['My Plays','plays.html','M6 3h12v18l-6-4-6 4Z']
+  ];
+  return items.map(([label,path,d])=>{
+    const active=route.path===path?'page':route.sport===label.toLowerCase()?'location':null;
+    return `<a href="${href(path)}"${active?' aria-current="'+active+'"':''}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>${label}</a>`;
+  }).join('');
+}
 
 export function directory(query=''){
   const lists=directoryLinks(gtaVisible());
