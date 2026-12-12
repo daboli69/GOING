@@ -205,7 +205,7 @@ dialog::backdrop{backdrop-filter:blur(6px);background:#02060ab0}
 /* Navigation and reading hierarchy */
 :root{--lift:inset 0 1px #ffffff06,0 1px 2px #0002,0 10px 28px -18px #0009;--button-shadow:inset 0 1px #ffffff12,0 1px 2px #0004}
 .site-header{min-height:66px;gap:18px;padding-block:12px}
-.brand-glyph{width:33px;height:33px;padding:4px 5px 4px 3px;background:var(--accent);color:var(--accent-ink);border-radius:9px;box-shadow:inset 0 1px 1px #ffffff45,0 3px 6px #0002}
+.brand-glyph{width:32px;height:32px;color:var(--accent-text);filter:drop-shadow(0 2px 7px var(--accent-bd))}
 .brand-main{width:100px}.brand-chip{order:2;background:var(--cell);color:var(--sub);border:1px solid var(--edge)}
 .explore kbd{border:1px solid var(--rim);padding:2px 5px;color:var(--sub);border-radius:4px;font:600 10px var(--body)}
 .navbutton{font-size:13px;font-weight:600}
@@ -228,7 +228,7 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
 .draft-layout .panel:first-child .pill[data-act=parlayStat]{padding:8px 10px}
 /* Home */
 :root[data-view=home] main{max-width:1490px}
-.going-intro{flex-direction:column;align-items:center;text-align:center;gap:22px;padding:clamp(30px,4vw,68px) 0 38px}
+
 
 .going-update{justify-self:start;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none}
 .going-update .tiny{color:var(--yellow);margin:4px 0 0 22px}
@@ -328,9 +328,9 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
 }
 
 /* Primary actions share the current league's accent. */
-.site-header{max-width:1480px;width:calc(100% - 24px);margin:14px auto 0;border:1px solid var(--rim);border-radius:18px;box-shadow:inset 0 1px #ffffff10,0 8px 26px #0002}
+.site-header{max-width:1480px;width:calc(100% - 24px);margin:14px auto 0;border:1px solid var(--rim);border-radius:12px;box-shadow:inset 0 1px #ffffff10,0 8px 26px #0002}
 .nav-toggle{display:none}
-.pill,.explore{border-radius:99px}
+.pill,.explore{border-radius:9px}
 :is(.pill.primary,.site-header .explore){
  --glow:color-mix(in srgb,var(--accent) 36%,transparent);
  display:inline-flex;align-items:center;justify-content:center;gap:8px;
@@ -343,14 +343,36 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
  :root[data-motion=on] :is(.pill.primary,.explore):hover:not(:disabled){transform:translateY(-2px);background-position:0 0}
 }
 :is(.pill.primary,.site-header .explore):active:not(:disabled){box-shadow:inset 0 2px 5px #0004}
-:root[data-view=home] body{background:radial-gradient(ellipse 580px 395px at 50% 220px,color-mix(in srgb,var(--accent) 10%,transparent),transparent),var(--bg)}
-.day-stamp{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--accent-bd);padding:9px 16px;border-radius:30px;font:630 13px var(--body);background:var(--top);box-shadow:inset 0 1px #fff2,0 0 26px color-mix(in srgb,var(--accent) 10%,transparent)}
-.day-stamp svg{color:var(--accent-text)}
-.going-intro .going-title{font:850 clamp(32px,10.6vw,76px)/1.02 var(--body);letter-spacing:-.055em;margin:24px 0 0}
-.going-title span{color:var(--accent-text);background:linear-gradient(105deg,var(--accent-text),color-mix(in srgb,var(--accent-text),#03b6cf 45%));background-clip:text;-webkit-text-fill-color:transparent}
-.going-intro .lede{max-width:46ch;margin:20px auto 26px;color:var(--sub);font:450 clamp(16px,2vw,19px)/1.55 var(--body);text-wrap:balance}
-.going-intro .prop-launch{padding:0 29px;gap:15px;font:780 17px var(--body);letter-spacing:-.02em;min-height:56px;box-shadow:inset 0 2px 1px #ffffff88,0 7px 35px -4px var(--glow),0 4px 8px #0002}
+
+/* Playbook masthead and paired game records */
+.going-intro{display:grid;grid-template-columns:1fr minmax(360px,46%);gap:30px;align-items:center;padding:30px 0 36px}
+.day-stamp,.masthead .edition-label{display:flex;align-items:center;gap:10px;color:var(--sub);font:700 12px/1.4 var(--body);letter-spacing:.06em;text-transform:uppercase}
+.day-stamp:before,.masthead .edition-label:before{content:"";width:22px;height:12px;transform:skew(-24deg);margin-left:3px;background:repeating-linear-gradient(90deg,var(--accent) 0 5px,transparent 5px 8px)}
+.going-intro .going-title{font:840 clamp(39px,6vw,80px)/1.05 var(--body);letter-spacing:-.053em;margin:9px 0 21px}
+.board-actions{display:flex;gap:10px;margin-bottom:19px}
+.board-actions .pill{display:inline-flex;align-items:center;justify-content:center;min-height:49px;font-size:15px;padding:0 21px;text-decoration:none}
+.board-actions .prop-launch{gap:19px;padding-right:15px}
+.prop-launch svg{box-sizing:content-box;padding-left:13px;border-left:1px solid #0003}
 .going-update .tiny{margin-left:0}
+.accuracy-board{width:100%;border-collapse:collapse;table-layout:fixed;font:620 14px var(--body);font-variant-numeric:tabular-nums;color:var(--fg)}
+.accuracy-board caption{text-align:left;font-size:21px;font-weight:760;letter-spacing:-.035em;padding-bottom:14px}
+.accuracy-board caption span{float:right;color:var(--sub);font-size:12px;font-weight:550;letter-spacing:0;margin-top:6px}
+.accuracy-board tr{border-top:1px solid var(--edge)}
+.accuracy-board th,.accuracy-board td{padding:12px 0;text-align:left;white-space:normal;background:none}
+.accuracy-board thead th{font:580 13px var(--body);color:var(--sub)}
+.accuracy-board tbody th{font:760 19px var(--body)}
+.accuracy-board small{display:block;margin-top:3px;font:520 12px var(--body);color:var(--sub)}
+.accuracy-board td{font:740 23px var(--body);letter-spacing:-.03em;--bar:var(--accent-text)}
+.accuracy-board td:last-child{--bar:var(--sub)}
+.accuracy-board td:after{content:"";display:block;height:7px;width:88%;margin-top:8px;background:linear-gradient(90deg,var(--bar) var(--rate),var(--rim) var(--rate));transform:skew(-22deg);mask:repeating-linear-gradient(90deg,black 0 5px,transparent 5px 7px)}
+@media(max-width:850px){
+ .going-intro{grid-template-columns:minmax(0,1fr);gap:25px;padding:15px 2px 25px}
+ .going-intro .going-title{font-size:clamp(38px,12.7vw,60px);margin:7px 0 16px}
+ .board-actions{margin-bottom:14px;gap:8px}.board-actions .pill{padding:0 10px;font-size:14px;flex:1}.board-actions .prop-launch{flex:1.45;gap:10px}
+ .accuracy-board caption{font-size:17px;padding-bottom:10px}.accuracy-board caption span{font-size:11px;margin-top:4px}
+ .accuracy-board thead th{font-size:12px}.accuracy-board th,.accuracy-board td{padding:8px 0}
+ .accuracy-board tbody th{font-size:16px}.accuracy-board td{font-size:20px}
+}
 @media(max-width:760px){
  .site-header{padding:9px 10px;min-height:60px;gap:4px}
  .site-header:not(.expanded) .nav,.brand-chip,.explore kbd{display:none}
@@ -359,6 +381,6 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
  .site-header .icon{border-radius:50%;width:36px;height:36px;min-width:36px;min-height:36px}
  .brand .sport-wordmark{width:100px}.head-actions{gap:5px}
  .site-header .explore{padding:0 14px;min-height:38px;font-size:13px}
- .going-intro .going-title{font-size:clamp(32px,10.6vw,56px)}
+
 }
 @media(max-width:370px){.brand-glyph{display:none}.site-header .explore{padding:0 9px}.brand-main,.brand .sport-wordmark{width:79px}}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {routes,href} from '../site/config.mjs';
 import {directoryLinks} from '../site/directory.mjs';
-import {homePage} from '../site/home.mjs';
+import {homePage,accuracyBoard} from '../site/home.mjs';
 
 test('Explore keeps every registered view, including deep links and seasonal visibility',()=>{
   for(const visible of [false,true]){
@@ -37,4 +37,13 @@ test('art is pointer-transparent, motion is opt-in by system preference, and fon
     const data=await readFile(new URL('../site/'+font,import.meta.url));
     assert.equal(data.toString('ascii',0,4),'wOF2');
   }
+});
+
+test('winner comparison requires both rates for the same league and a positive game count',()=>{
+  const nba={games:42,modelAccuracy:0.5,marketAccuracy:0.625};
+  assert.equal(accuracyBoard(), '');
+  assert.equal(accuracyBoard({nba:{...nba,games:0},nfl:{...nba,marketAccuracy:null}}),'');
+  const board=accuracyBoard({nba,nfl:{...nba,modelAccuracy:1.1}});
+  assert.match(board,/NBA.*42 games.*50(?:\.0)?%.*62\.5%/);
+  assert.doesNotMatch(board,/NFL/);
 });
