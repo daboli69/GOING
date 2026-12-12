@@ -11,6 +11,8 @@ test('Explore keeps every registered view, including deep links and seasonal vis
     const active=routes.filter(r=>visible||r.id!=='gta-special');
     assert.deepEqual(links.map(m=>m[1]).sort(),active.map(r=>href(r.path)).sort());
     for(const sport of ['nba','nfl']){
+      const path=href((sport==='nba'?'up':'long')+'/suggested-parlays.html');
+      assert.ok(links.some(m=>m[1]===path&&m[2].includes('props')));
       const hits=links.filter(m=>m[2].includes(sport)&&m[2].includes('tracker'));
       assert.ok(hits.some(m=>m[1]===href(sport==='nba'?'up/parlay-tracker.html':'long/parlay-tracker.html')));
     }

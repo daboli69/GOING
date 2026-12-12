@@ -112,7 +112,10 @@ export function homePage(){
   }).join('');
   const introClock=clock('Live snapshot',summary.live?.updated,now);
   const day=dateKey(new Date(now));
-  return `<section class="going-intro"><div class="board-intro"><div class="edition-label"><span data-board-date>${boardDate(now)}</span></div><h1 class="going-title">Today’s matchups</h1></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></section>`+
+  return `<section class="going-intro"><div class="board-intro"><div class="day-stamp"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 2v6M17 2v6M3 11h18M7 15h4"/></svg><span data-board-date>${boardDate(now)}</span></div>
+      <h1 class="going-title">See the numbers<br><span>behind the line.</span></h1>
+      <p class="lede">Compare player props with recent form, injuries and matchups. See how past picks performed.</p>
+      <button type="button" class="pill primary prop-launch" data-act="explore" data-v="props">Explore player props <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></section>`+
     `<div class="home-actions"><a class="going-ladders-home" href="${href('ladders/')}"><span><strong>GOING Ladders</strong><span>Custom cash goals, deadlines, and wager tracking</span></span><b>Open ladders <span aria-hidden="true">↗</span></b></a>`+
     (day>=christmasLadder.start&&day<=christmasLadder.end?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">↗</span></b></a>`:'')+
     '</div>'+(gtaVisible(now,summary.gta)?`<nav class="tools gta-featured" aria-label="Featured research" data-gta-featured><a class="pill primary" href="${href('gta6-special.html')}">🎮 GTA 6 SPECIAL</a></nav>`:'')+

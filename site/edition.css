@@ -182,7 +182,7 @@ dialog::backdrop{backdrop-filter:blur(6px);background:#02060ab0}
 @media(max-width:960px){.draft-layout{display:block}}
 @media(max-width:640px){
  main:has(.draft-layout)>.masthead+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
- main:has(.draft-layout)>.masthead+.tools span.subtle{grid-column:1/-1}
+ main:has(.draft-layout)>.masthead+.tools :is(span.subtle,[data-act=nflParlayCheck]){grid-column:1/-1}
  .parlay-pool>li{padding:10px}.leg-rate{font-size:21px}
  .home-actions{gap:10px}.home-actions a{padding:12px}
 }
@@ -199,7 +199,7 @@ dialog::backdrop{backdrop-filter:blur(6px);background:#02060ab0}
 @media(max-width:640px){
  .pool-match{display:block;margin:5px 0}
  .parlay-pool-row{align-items:flex-start}
- main:has(.draft-layout)>.masthead+.tools .pill{justify-content:center;text-align:center}
+ main:has(.draft-layout)>.masthead+.tools .pill{justify-content:center;text-align:center;min-height:42px}
 }
 .matchhero .game-art{opacity:.24;mask-image:linear-gradient(90deg,transparent 25%,black)}
 /* Navigation and reading hierarchy */
@@ -211,7 +211,7 @@ dialog::backdrop{backdrop-filter:blur(6px);background:#02060ab0}
 .navbutton{font-size:13px;font-weight:600}
 .head-actions{margin-left:auto}
 .pill:not(.on,.primary),.sq,.explore,.icon,select{background-image:linear-gradient(#ffffff06,transparent);border-color:color-mix(in srgb,var(--rim) 75%,transparent)}
-.pill.on,.pill.primary{box-shadow:inset 0 1px #ffffff44,0 2px 5px #0002}
+
 .panel .heading,dialog h2,.league-heading h2{font:720 20px/1.22 var(--body);letter-spacing:-.035em;text-transform:none}
 .panel .heading:before{height:16px;width:3px;transform:none;border-radius:2px;box-shadow:none}
 .panel .heading .info{margin-left:0}
@@ -228,8 +228,8 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
 .draft-layout .panel:first-child .pill[data-act=parlayStat]{padding:8px 10px}
 /* Home */
 :root[data-view=home] main{max-width:1490px}
-.going-intro{display:flex;align-items:center;gap:14px;padding:6px 0 22px}
-.going-intro .going-title{font-size:clamp(29px,3vw,41px)}
+.going-intro{flex-direction:column;align-items:center;text-align:center;gap:22px;padding:clamp(30px,4vw,68px) 0 38px}
+
 .going-update{justify-self:start;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none}
 .going-update .tiny{color:var(--yellow);margin:4px 0 0 22px}
 .going-update .update-clock-icon{color:var(--accent-text)}
@@ -266,7 +266,6 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
 @media(max-width:640px){
  .brand .sport-wordmark{width:115px}.brand-glyph{width:27px;height:27px;border-radius:7px}.brand{gap:7px}
  .navbutton{font-size:12px}.site-header{padding:9px 12px}.brand-chip{font-size:10px}
- .going-intro{padding:4px 0 14px;gap:10px}
  .going-intro .game-art{opacity:.6;width:65%;mask-image:linear-gradient(90deg,transparent 30%,black)}
 
 
@@ -327,3 +326,39 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
  [data-view=nba-parlays] .ticket-lines tbody tr td:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
  [data-view=nba-parlays] .ticket-lines td:last-child .pill{margin:0;justify-content:center;text-align:center;min-height:40px}
 }
+
+/* Primary actions share the current league's accent. */
+.site-header{max-width:1480px;width:calc(100% - 24px);margin:14px auto 0;border:1px solid var(--rim);border-radius:18px;box-shadow:inset 0 1px #ffffff10,0 8px 26px #0002}
+.nav-toggle{display:none}
+.pill,.explore{border-radius:99px}
+:is(.pill.primary,.site-header .explore){
+ --glow:color-mix(in srgb,var(--accent) 36%,transparent);
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ color:var(--accent-ink);font-weight:780;border:1px solid var(--accent);
+ background:linear-gradient(112deg,transparent 35%,#ffffff35 50%,transparent 65%) 100% 0/300% 100%,
+ linear-gradient(color-mix(in srgb,var(--accent),white 31%),var(--accent) 41%,color-mix(in srgb,var(--accent),black 19%));
+ box-shadow:inset 0 1px 1px #ffffff99,inset 0 -2px 3px #0001,0 5px 21px -3px var(--glow),0 2px 4px #0003}
+.explore kbd{color:inherit;border-color:currentColor;opacity:.7}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){
+ :root[data-motion=on] :is(.pill.primary,.explore):hover:not(:disabled){transform:translateY(-2px);background-position:0 0}
+}
+:is(.pill.primary,.site-header .explore):active:not(:disabled){box-shadow:inset 0 2px 5px #0004}
+:root[data-view=home] body{background:radial-gradient(ellipse 580px 395px at 50% 220px,color-mix(in srgb,var(--accent) 10%,transparent),transparent),var(--bg)}
+.day-stamp{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--accent-bd);padding:9px 16px;border-radius:30px;font:630 13px var(--body);background:var(--top);box-shadow:inset 0 1px #fff2,0 0 26px color-mix(in srgb,var(--accent) 10%,transparent)}
+.day-stamp svg{color:var(--accent-text)}
+.going-intro .going-title{font:850 clamp(32px,10.6vw,76px)/1.02 var(--body);letter-spacing:-.055em;margin:24px 0 0}
+.going-title span{color:var(--accent-text);background:linear-gradient(105deg,var(--accent-text),color-mix(in srgb,var(--accent-text),#03b6cf 45%));background-clip:text;-webkit-text-fill-color:transparent}
+.going-intro .lede{max-width:46ch;margin:20px auto 26px;color:var(--sub);font:450 clamp(16px,2vw,19px)/1.55 var(--body);text-wrap:balance}
+.going-intro .prop-launch{padding:0 29px;gap:15px;font:780 17px var(--body);letter-spacing:-.02em;min-height:56px;box-shadow:inset 0 2px 1px #ffffff88,0 7px 35px -4px var(--glow),0 4px 8px #0002}
+.going-update .tiny{margin-left:0}
+@media(max-width:760px){
+ .site-header{padding:9px 10px;min-height:60px;gap:4px}
+ .site-header:not(.expanded) .nav,.brand-chip,.explore kbd{display:none}
+ .site-header.expanded .nav{padding-top:8px}
+ .nav-toggle{display:inline-grid;place-items:center;background:none;border:0;color:var(--fg);width:36px;height:40px;padding:0;cursor:pointer}
+ .site-header .icon{border-radius:50%;width:36px;height:36px;min-width:36px;min-height:36px}
+ .brand .sport-wordmark{width:100px}.head-actions{gap:5px}
+ .site-header .explore{padding:0 14px;min-height:38px;font-size:13px}
+ .going-intro .going-title{font-size:clamp(32px,10.6vw,56px)}
+}
+@media(max-width:370px){.brand-glyph{display:none}.site-header .explore{padding:0 9px}.brand-main,.brand .sport-wordmark{width:79px}}

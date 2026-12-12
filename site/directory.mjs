@@ -12,7 +12,7 @@ export function directoryLinks(specialVisible=false){
   }
   return [...groups].map(([name,entries])=>`<section><h3>${esc(name)}</h3>${entries.map(r=>{
     const title=r.id==='home'?'Home':r.title;
-    const keywords=[name,sections[r.sport]?.sport,r.sport,r.group,title,r.path].join(' ').toLowerCase();
+    const keywords=[name,sections[r.sport]?.sport,r.sport,r.group,title,r.path,['nba-parlays','nfl-parlays'].includes(r.id)?'player props':''].join(' ').toLowerCase();
     return `<a href="${href(r.path)}" data-find="${esc(keywords)}">${esc(title)}</a>`;
   }).join('')}</section>`).join('');
 }

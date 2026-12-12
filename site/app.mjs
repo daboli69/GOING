@@ -64,6 +64,7 @@ function positionNavMenu(){
 function focusNavMenu(key){
   $(`#site-header [data-act="menu"][data-v="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
 }
+let navExpanded=false;
 function header(){
   const s=S.route.sport, sec=sections[s];
   const menuHTML=(k,items)=>{
@@ -79,7 +80,10 @@ function header(){
   }).join('')+menuHTML('Sports',sportMenu):
     Object.entries(sections).filter(([k,x])=>x.home&&!isCollege(k)).map(([,x])=>`<a class="navbutton" href="${href(x.home)}">${x.league}</a>`).join('')+
     menuHTML('College',Object.entries(sections).filter(([k])=>isCollege(k)).map(([,x])=>[x.name+' · '+x.sport,x.home]));
-  $('#site-header').innerHTML=`<a class="brand" href="${href('')}" aria-label="${sec?`${esc(sec.name)} | `:''}GOING home"><svg aria-hidden="true" class="brand-glyph" viewBox="0 0 40 36" fill="currentColor"><path d="M39 3H17A15 15 0 0 0 17 33H32L37 15H18L16 22H26L25 25H17A7 7 0 0 1 17 11H32Z"/></svg>${sec?`<span class="brand-chip">${sec.league}</span>`:''}${sec?sportWordmark(sec,''):`<img class="going-wordmark brand-main" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="">`}</a><nav class="nav" aria-label="${sec?esc(sec.name)+' tools':'Sports'}">${nav}<a class="navbutton ${S.route.id==='tracker'?'active':''}" href="${href('tracker.html')}">Tracker</a><a class="navbutton ${S.route.id==='myplays'?'active':''}" href="${href('plays.html')}">My Plays</a></nav><div class="head-actions"><button class="explore" type="button" aria-label="Explore all GOING tools and display settings" ${action('explore','')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Explore<kbd>${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button type="button" class="icon" aria-label="Switch light/dark theme" title="Switch light/dark theme" ${action('theme','')}>${document.documentElement.dataset.theme==='light'?'☾':'☼'}</button></div>`;
+  $('#site-header').innerHTML=`<a class="brand" href="${href('')}" aria-label="${sec?`${esc(sec.name)} | `:''}GOING home"><svg aria-hidden="true" class="brand-glyph" viewBox="0 0 40 36" fill="currentColor"><path d="M39 3H17A15 15 0 0 0 17 33H32L37 15H18L16 22H26L25 25H17A7 7 0 0 1 17 11H32Z"/></svg>${sec?`<span class="brand-chip">${sec.league}</span>`:''}${sec?sportWordmark(sec,''):`<img class="going-wordmark brand-main" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="">`}</a><nav id="tools-nav" class="nav" aria-label="${sec?esc(sec.name)+' tools':'Sports'}">${nav}<a class="navbutton ${S.route.id==='tracker'?'active':''}" href="${href('tracker.html')}">Tracker</a><a class="navbutton ${S.route.id==='myplays'?'active':''}" href="${href('plays.html')}">My Plays</a></nav><div class="head-actions"><button class="explore" type="button" aria-label="Explore all GOING tools and display settings" ${action('explore','')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Explore<kbd>${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button type="button" class="icon" aria-label="Switch light/dark theme" title="Switch light/dark theme" ${action('theme','')}>${document.documentElement.dataset.theme==='light'?'☾':'☼'}</button>
+    <button class="nav-toggle" type="button" aria-label="Navigation" aria-controls="tools-nav" aria-expanded="${navExpanded}" data-act="navToggle">
+      <svg viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${navExpanded?'M5 5L19 19M19 5L5 19':'M2 6H22M2 12H22M2 18H22'}"/></svg></button></div>`;
+  $('#site-header').classList.toggle('expanded',navExpanded);
   positionNavMenu();
 }
 function render(options={}){
@@ -248,7 +252,7 @@ async function nbaPropPrices(d,games,published,previous){
 }
 const savedGames={};
 function start(){
-  S.route=route();S.sort=null;S.error=null;
+  navExpanded=false;S.route=route();S.sort=null;S.error=null;
   S.f=viewSetup(S.route,location.hash);S.game=null;S.games=[];
   // GOING UP's forecast board sets the day to its latest saved board, often last night. Pages priced from today's
   // live lines (the Jackpot, Suggested Parlays, the Same-Game Pricer) open on today instead of inheriting it.
@@ -640,8 +644,13 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');
   if(!t){if(menu&&!e.target.closest('.nav')){menu=null;header();}return;}
   const {act,v}=t.dataset;
+  if(act==='navToggle'){
+    navExpanded=!navExpanded;menu=null;header();
+    $(navExpanded?'#tools-nav .navbutton':'.nav-toggle').focus({preventScroll:true});
+    return;
+  }
   if(act==='menu'){menu=menu===v?null:v;header();focusNavMenu(v);return;}
-  if(act==='explore'){if(menu){menu=null;header();}directory();return;}
+  if(act==='explore'){if(menu){menu=null;header();}directory(v==='props'?'props':'');return;}
   if(act==='theme'){const theme=document.documentElement.dataset.theme==='light'?'dark':'light';keep('theme',theme);document.documentElement.dataset.theme=theme;header();window.dispatchEvent(new Event('going:palette'));return;}
   if(act==='close'){$('#dialog').close();lastDialog=null;return;}
   if(act==='info'){dialog('How to read this','<p class="subtle">'+esc(v)+'</p>');return;}
@@ -863,6 +872,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&menu&&!$('#dialog').open){
     const open=menu;
     menu=null;header();focusNavMenu(open);
+  }else if(e.key==='Escape'&&navExpanded&&!$('#dialog').open){
+    navExpanded=false;header();$('.nav-toggle').focus({preventScroll:true});
   }
 });
 window.addEventListener('popstate',()=>{dateHash=location.hash;start();});

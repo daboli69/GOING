@@ -28,7 +28,7 @@ document.addEventListener('keydown',e=>{
   if(trigger){e.preventDefault();trigger.focus();trigger.click();}
 });
 
-export function directory(){
+export function directory(query=''){
   const lists=directoryLinks(gtaVisible());
   dialog('Explore GOING',`<div class="find-bar"><input type="search" aria-label="Find a tool or league" placeholder="Search leagues, trackers, props…" autocomplete="off">
     <details><summary>Display</summary><div class="tools"><label><input type="checkbox" data-pref="designMotion" ${motion()?'checked':''} ${pixel.matches?'disabled':''}> Motion${pixel.matches?' (off in system settings)':''}</label>
@@ -52,7 +52,7 @@ export function directory(){
   input.onkeydown=e=>{
     if(e.key==='Enter'){e.preventDefault();d.querySelector('[data-find]:not([hidden])')?.click();}
   };
-  input.oninput();input.focus();
+  input.value=query;input.oninput();input.focus();
 }
 
 // Give only scrollable tables an extra tab stop. The native arrow keys scroll
