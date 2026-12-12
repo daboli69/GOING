@@ -140,8 +140,8 @@ const nfl=createParlays({
       games?games+' games with inactives reported for both teams':null].filter(Boolean).join(' · ');
     return tools(`<a class="pill" href="${href('long/parlay-tracker.html')}">NFL Leg Tracker</a> <a class="pill" href="${href('long/same-game-parlays.html')}">Same-Game Parlays</a>`+
       btn('Check for updates','nflParlayCheck','')+btn('View Full List','parlayNflMainJump','','outline')+btn('View Builder Legs','parlayNflBuilderJump','','outline')+`<span class="subtle">${esc(status||'Waiting for a timestamped injury report')}</span>`)+
-      '<p class="subtle">Qualifying legs are ranked by estimated hit chance. Both includes an Over and an Under when the same size ticket can fit them. Anytime TD suggestions use the Yes side. The draft updates as injuries, projections and published prices change.</p>'+
-      '<p class="subtle">Every leg is checked five ways: its hit rate at this exact line, the matchup against this defense, injuries and who’s out, the projection and price, and game script and weather. ✓ backs the leg, ✕ works against it, • is neutral. Why this leg? shows the game-by-game results, records against similar defenses and this week’s GOING LONG Trends for the game.</p>';
+      '<p class="subtle">Qualifying legs are ranked by estimated hit chance.</p><details class="draft-guide"><summary>How we rank legs and check matchups</summary><p class="subtle">Both includes an Over and an Under when the same size ticket can fit them. Anytime TD suggestions use the Yes side. The draft updates as injuries, projections and published prices change.</p>'+
+      '<p class="subtle">Every leg is checked five ways: its hit rate at this exact line, the matchup against this defense, injuries and who’s out, the projection and price, and game script and weather. ✓ backs the leg, ✕ works against it, • is neutral. Why this leg? shows the game-by-game results, records against similar defenses and this week’s GOING LONG Trends for the game.</p></details>';
   },
   recent:{key:'last8',label:'L8'},
   legText,

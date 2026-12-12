@@ -23,9 +23,24 @@ void main(){
   vec3 rgb=tint*(field+.18+.38*ray);
   float opacity=.68;
   vec2 q=mat2(.903,-.43,.43,.903)*p;
-  if(mode==0||mode==6){
-    // Lane lines for the hub and a rising series of rungs for ladders.
-    float d=mode==0?length(vec2(q.x*.48,q.y+1.04)):q.x;
+  if(mode==0){
+    // A swept mesh with a moving specular highlight. No frame loop at rest.
+    float t=uv.x;
+    float wave=.52+.19*sin(t*8.+.6)+.09*cos(t*13.)+.07*lightPos.y;
+    float spread=.16+.55*pow(sin(t*4.+.45),2.);
+    float height=(uv.y-wave)/spread;
+    float row=height*24.;
+    float col=t*64.+6.*height+sin(4.*height+5.*t)*1.5;
+    float lines=1.-smoothstep(.02,.04+fwidth(row)*.72,abs(fract(row)-.5));
+    float ribs=1.-smoothstep(.01,.015+fwidth(col)*.55,abs(fract(col)-.5));
+    float halo=exp(-3.1*abs(height));
+    float crest=exp(-8.*abs(height-.13));
+    float light=exp(-3.*abs(t-.69-.25*lightPos.x));
+    float mask=1.-smoothstep(.35,1.05,abs(height));
+    rgb=mix(tint*.65,tint,light)+vec3(.45)*crest*light;
+    opacity=mask*(.08+.39*halo+.18*ribs+lines*(.30+.38*light)+.27*crest);
+  }else if(mode==6){
+    float d=q.x;
     float f=fract(7.*d);
     float stroke=band(f-.45,.044);
     float beam=exp(-3.*length(p-lightPos*.44));

@@ -147,6 +147,8 @@ export function createParlays(opts){
       cfg.players.map(id=>btn(esc(playerLabel(id))+' ×','parlayIncludePlayer',id,'outline')).join(''));
   }
 
+  const generateButton=()=>btn(singleGame?'Generate & save':'Generate','parlayGenerate','','primary');
+
   function controls(data,cfg){
     return tools(number('Legs','legs',cfg.legs,...bounds.legs)+select('Sides','side',cfg.side,['Both','Over','Under'].map(side=>[side,side]))+
         (singleGame?'':check('One leg per game','perGame',cfg.perGame)))+
@@ -158,7 +160,7 @@ export function createParlays(opts){
       exclusions(data,cfg)+
       `<details data-parlay-weights ${S.f.parlayWeights?'open':''}><summary>${opts.rankByChance?'Tie-break weights':'Scoring weights'}</summary>${tools(Object.entries(weightNames).map(([key,label])=>
         number(label,'weight-'+key,cfg.weights[key],0,10,.5)).join(''))}</details>`+
-      tools(btn(singleGame?'Generate & save':'Generate','parlayGenerate','','primary')+btn('Regenerate','parlayRegenerate')+
+      tools(generateButton()+btn('Regenerate','parlayRegenerate')+
         btn('Reset filters','parlayReset','', 'outline'));
   }
 
@@ -269,7 +271,9 @@ export function createParlays(opts){
       box('Suggested ticket',(opts.liveDraft?`<p class="subtle">Last evaluated ${esc(timeLabel(state.evaluatedAt))} · ${esc(opts.poolSummary?.(report,cfg)??report.eligible.length+' eligible priced legs')}</p>`:'')+
         (state.message?`<p class="subtle" role="status">${esc(state.message)}</p>`:'')+
         shortage(data,cfg,report,activeDraft(state)?ticket.length:ticket.length||preview.length)+
-        (ticket.length?ticketTable(ticket,state.locked)+(ticket.length>=2?(opts.ticketSummary||mathSummary)(ticket):''):empty(activeDraft(state)?'No suggested legs match the current filters.':'Generate a ticket from the eligible legs.')))+
+        (ticket.length?ticketTable(ticket,state.locked)+(ticket.length>=2?(opts.ticketSummary||mathSummary)(ticket):''):
+          !activeDraft(state)&&preview.length?'<div class="draft-start">'+generateButton()+'<span>Generate a ticket from the eligible legs.</span></div>':
+          empty('No suggested legs match the current filters.')))+
       '</div>'+(opts.afterTicket?.(data,report,ticket,cfg,overlaps)||'')+box(singleGame?'SGP ticket history':'Ticket history',history());
   }
 

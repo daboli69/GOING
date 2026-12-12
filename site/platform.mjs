@@ -19,6 +19,14 @@ window.addEventListener('going:palette',()=>surface?.paint());
 pixel.addEventListener('change',applySettings);
 applySettings();
 
+// Keep native editing shortcuts and modal focus traps intact.
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.key.toLowerCase()!=='k')return;
+  if(document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,[contenteditable]'))return;
+  const trigger=document.querySelector('.explore');
+  if(trigger){e.preventDefault();trigger.focus();trigger.click();}
+});
+
 export function directory(){
   const lists=directoryLinks(gtaVisible());
   dialog('Explore GOING',`<div class="find-bar"><input type="search" aria-label="Find a tool or league" placeholder="Search leagues, trackers, props…" autocomplete="off">
@@ -46,8 +54,27 @@ export function directory(){
   input.oninput();input.focus();
 }
 
+// Give only scrollable tables an extra tab stop. The native arrow keys scroll
+// the focused region without changing the table's sort order or controls.
+const tables=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
+  for(const entry of entries){
+    const wrap=entry.target.closest('.tablewrap');
+    if(!wrap)continue;
+    const wide=wrap.scrollWidth>wrap.clientWidth+1;
+    if(wide||wrap.scrollHeight>wrap.clientHeight+1)wrap.tabIndex=0;
+    else wrap.removeAttribute('tabindex');
+    wrap.classList.toggle('wide-board',wide);
+  }
+}):null;
+
 // Reuse one canvas across SPA route changes, including refreshes of an open page.
 export function dressPage(main,route){
+  tables?.disconnect();
+  if(tables)for(const wrap of main.querySelectorAll('.tablewrap:not([tabindex])')){
+    tables.observe(wrap);
+    if(wrap.firstElementChild)tables.observe(wrap.firstElementChild);
+  }
+  const changed=root.dataset.view!==route.id;
   root.dataset.view=route.id;
   for(const table of main.querySelectorAll('.ticket-lines')){
     const labels=Array.from(table.tHead.rows[0].cells,c=>c.textContent);
@@ -73,6 +100,10 @@ export function dressPage(main,route){
   const sport=route.id.includes('ladder')?'ladder':route.sport;
   banner.dataset.art=sport;
   banner.append(drawing);
+  if(changed&&motion()&&banner.animate){
+    banner.animate([{opacity:.75,transform:'translateY(5px)'},{opacity:1,transform:'none'}],
+      {duration:220,easing:'cubic-bezier(.22,.61,.36,1)'});
+  }
   if(surface)surface.mount(sport);
   else if(!requested){
     requested=import('./game-art.mjs').then(module=>{
