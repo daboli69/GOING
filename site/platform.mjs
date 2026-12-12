@@ -12,8 +12,9 @@ let surface,requested;
 const motion=()=>!pixel.matches&&local('designMotion',true);
 function applySettings(){
   root.dataset.motion=motion()?'on':'off';
-  root.dataset.lighting=local('designLight',true)?'on':'off';
-  surface?.paint();
+  root.dataset.lighting=local('designLight',false)?'on':'off';
+  const banner=document.querySelector('main [data-art]');
+  if(banner)showArt(banner);
 }
 window.addEventListener('going:palette',()=>surface?.paint());
 pixel.addEventListener('change',applySettings);
@@ -31,7 +32,7 @@ export function directory(){
   const lists=directoryLinks(gtaVisible());
   dialog('Explore GOING',`<div class="find-bar"><input type="search" aria-label="Find a tool or league" placeholder="Search leagues, trackers, props…" autocomplete="off">
     <details><summary>Display</summary><div class="tools"><label><input type="checkbox" data-pref="designMotion" ${motion()?'checked':''} ${pixel.matches?'disabled':''}> Motion${pixel.matches?' (off in system settings)':''}</label>
-    <label><input type="checkbox" data-pref="designLight" ${local('designLight',true)?'checked':''}> Interactive lighting</label></div></details></div>
+    <label><input type="checkbox" data-pref="designLight" ${local('designLight',false)?'checked':''}> Illustrated headers</label></div></details></div>
     <p class="tiny" role="status" id="find-count"></p><div class="directory">${lists}</div>`,true);
   const d=document.querySelector('#dialog'),input=d.querySelector('input[type=search]');
   d.scrollTop=0;
@@ -99,12 +100,16 @@ export function dressPage(main,route){
   if(!banner)return;
   const sport=route.id.includes('ladder')?'ladder':route.sport;
   banner.dataset.art=sport;
-  banner.append(drawing);
   if(changed&&motion()&&banner.animate){
     banner.animate([{opacity:.75,transform:'translateY(5px)'},{opacity:1,transform:'none'}],
       {duration:220,easing:'cubic-bezier(.22,.61,.36,1)'});
   }
-  if(surface)surface.mount(sport);
+  showArt(banner);
+}
+function showArt(banner){
+  if(root.dataset.lighting!=='on'){drawing.remove();return;}
+  banner.append(drawing);
+  if(surface)surface.mount(banner.dataset.art);
   else if(!requested){
     requested=import('./game-art.mjs').then(module=>{
       surface=module.createArt(drawing,root);

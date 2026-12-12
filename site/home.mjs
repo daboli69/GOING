@@ -1,7 +1,7 @@
 // GOING landing: one door per sport, each carrying today's real slate and model numbers.
 import {gtaVisible} from './gta-event.mjs';
 import {sections,menus,href,christmasLadder} from './config.mjs';
-import {esc,get,dataURL,pct,dateKey,dateLabel,today,sportWordmark} from './ui.mjs';
+import {esc,get,dataURL,pct,dateKey,dateLabel,today} from './ui.mjs';
 
 let summary={},nextCheck=0,loading=null;
 export async function homeLoad(){
@@ -98,34 +98,23 @@ function facts(s){
   const C=summary.college?.[s];
   return C?.available?fact(C.date===today?'Today':dateLabel(C.date,true),plural(C.games,'game')):'';
 }
-// Playing surfaces use the league accent, with no image requests.
-function fieldArt(s){
-  const pitch={
-    nba:'<rect x="2" y="2" width="196" height="100"/><circle cx="100" cy="52" r="14"/><path d="M100 2v100 M2 14h16a41 41 0 0 1 0 76H2 M2 36h34v32H2 M198 14h-16a41 41 0 0 0 0 76h16 M198 36h-34v32h34"/><circle cx="36" cy="52" r="10"/><circle cx="164" cy="52" r="10"/>',
-    nfl:'<rect x="2" y="2" width="196" height="100"/><path d="M18 2v100M182 2v100 M100 2v100 M59 2v100 M141 2v100"/><path stroke-dasharray="1 5" stroke-width="6" d="M18 38h164M18 66h164"/>',
-    nhl:'<rect x="2" y="2" width="196" height="100" rx="26"/><path d="M100 2v100M74 2v100M126 2v100"/>'+[[100,52],[40,26],[40,78],[160,26],[160,78]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="13"/>`).join(''),
-    mlb:'<path d="M100 101L22 23Q100 -21 178 23Z M100 101l38-38-38-38-38 38Z"/><circle cx="100" cy="63" r="6"/>',
-    ufc:'<path d="M75 2h50l25 25v50l-25 25H75L50 77V27Z M79 11h42l20 20v42l-20 20H79L59 73V31Z"/>'
-  };
-  return `<svg class="surface-mark" aria-hidden="true" viewBox="0 0 200 104" fill="none" stroke="currentColor" stroke-width="1.8">${pitch[s==='fbs'?'nfl':s]||pitch.nba}</svg>`;
-}
 const boardDate=now=>new Intl.DateTimeFormat('en-US',{...eastern,weekday:'long',month:'long',day:'numeric'}).format(now);
 
 export function homePage(){
   const now=Date.now();
   const status=snapshotNotice(summary.live,now);
   const doors=Object.entries(sections).map(([s,x])=>{
-    const name=sportWordmark(x);
-    if(!x.home)return `<article class="door soon" data-door="${s}">${fieldArt(s)}<h2 class="door-name">${name}</h2><p class="door-sport">${esc(x.sport)} · ${esc(x.league)}</p><p class="door-soon">Coming soon. Baseball dashboards and models are not built yet.</p></article>`;
-    return `<article class="door" data-door="${s}">${fieldArt(s)}<h2 class="door-name"><a href="${href(x.home)}">${name}</a></h2><p class="door-sport">${esc(x.sport)} · ${esc(x.league)}</p>`+
+    const name=esc(x.league);
+    if(!x.home)return `<article class="door soon" data-door="${s}"><h2 class="door-name">${name}</h2><p class="door-sport">${esc(x.name)} · ${esc(x.sport)}</p><p class="door-soon">Coming soon. Baseball dashboards and models are not built yet.</p></article>`;
+    return `<article class="door" data-door="${s}"><h2 class="door-name"><a href="${href(x.home)}">${name}</a></h2><p class="door-sport">${esc(x.name)} · ${esc(x.sport)}</p>`+
       `<dl class="door-facts">${facts(s)||'<div><dt>Today</dt><dd class="muted">No snapshot yet</dd></div>'}</dl><nav class="door-links" aria-label="${esc(x.name)} shortcuts">${quick[s].map(t=>link(s,t)).join('')}</nav>`+
       `<div class="door-updates">${updates(s).map(([label,iso])=>clock(label,iso,now)).join('')}</div></article>`;
   }).join('');
   const introClock=clock('Live snapshot',summary.live?.updated,now);
   const day=dateKey(new Date(now));
-  return `<section class="going-intro"><div class="board-intro"><div class="edition-label"><span data-board-date>${boardDate(now)}</span></div><h1 class="going-title">Today’s board<span>.</span></h1><p class="lede">Game forecasts, player props and matchup research.</p></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></section>`+
+  return `<section class="going-intro"><div class="board-intro"><div class="edition-label"><span data-board-date>${boardDate(now)}</span></div><h1 class="going-title">Today’s matchups</h1></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></section>`+
     `<div class="home-actions"><a class="going-ladders-home" href="${href('ladders/')}"><span><strong>GOING Ladders</strong><span>Custom cash goals, deadlines, and wager tracking</span></span><b>Open ladders <span aria-hidden="true">↗</span></b></a>`+
     (day>=christmasLadder.start&&day<=christmasLadder.end?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">↗</span></b></a>`:'')+
     '</div>'+(gtaVisible(now,summary.gta)?`<nav class="tools gta-featured" aria-label="Featured research" data-gta-featured><a class="pill primary" href="${href('gta6-special.html')}">🎮 GTA 6 SPECIAL</a></nav>`:'')+
-    `<div class="league-heading"><h2>Explore by sport</h2><button type="button" data-act="explore" class="pill outline">Find any tool ↗</button></div><div class="doors">${doors}</div>`;
+    `<div class="league-heading"><h2>Sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool ↗</button></div><div class="doors">${doors}</div>`;
 }

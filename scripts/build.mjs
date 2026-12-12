@@ -111,8 +111,8 @@ for(const r of routes){
 await writeFile(join(dist,'404.html'),page(routes[0]));
 await writeFile(join(dist,'.nojekyll'),'');
 // Offline support: stamp the worker with this build's version and the files every page needs.
-const offline=['./',`app.mjs?v=${v}`,`style.css?v=${v}`,`edition.css?v=${v}`,`game-art.mjs?v=${v}`,...core.filter(f=>f!=='app.mjs').map(f=>`${f}?v=${v}`),
-  'fonts/archivo-latin-wght-normal.woff2','fonts/barlow-condensed-latin-800-italic.woff2','fonts/ibm-plex-mono-latin-600-normal.woff2','fonts/sofia-sans-condensed-latin.woff2','fonts/sofia-sans-semi-condensed-latin.woff2','brand/going-wordmark.svg'];
+const offline=['./',`app.mjs?v=${v}`,`style.css?v=${v}`,`edition.css?v=${v}`,...core.filter(f=>f!=='app.mjs').map(f=>`${f}?v=${v}`),
+  'fonts/archivo-latin-wght-normal.woff2','brand/going-wordmark.svg'];
 const worker=await readFile(join(site,'sw.js'),'utf8');
 await writeFile(join(dist,'sw.js'),worker.replace("'__VERSION__'",JSON.stringify(v)).replace('__CORE__',JSON.stringify(offline)));
 console.log(`Built ${written.size} pages into dist/ with base ${base}, code version ${v}`);

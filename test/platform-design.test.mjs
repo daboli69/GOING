@@ -30,6 +30,7 @@ test('art is pointer-transparent, motion is opt-in by system preference, and fon
   const css=await readFile(new URL('../site/edition.css',import.meta.url),'utf8');
   assert.match(css,/\.game-art\{[^}]*pointer-events:none/);
   assert.match(css,/prefers-reduced-motion:no-preference/);
+  assert.deepEqual([...css.matchAll(/@font-face\s*\{font-family:([^;]+)/g)].map(m=>m[1]),['Archivo']);
   for(const [,font] of css.matchAll(/url\((fonts\/[^)]+)\)/g)){
     const data=await readFile(new URL('../site/'+font,import.meta.url));
     assert.equal(data.toString('ascii',0,4),'wOF2');

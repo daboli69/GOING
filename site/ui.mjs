@@ -69,7 +69,7 @@ export function table(cols,rows,opts={}){
     const label=sortable?`<button class="sort-heading" type="button" ${action('sort',opts.sort+':'+i)}>${p.t}${arrow}</button>`:p.t;
     return `<th class="${p.cls||''} ${i===0?'left':''}" ${p.span?`colspan="${p.span}"`:''} ${p.style?`style="${p.style}"`:''} ${aria}>${label}</th>`;
   }).join('');
-  return `<div class="tablewrap ${opts.wrap||''}"><table class="board ${opts.cls||''}"><thead>${opts.groups?`<tr>${opts.groups.map(g=>`<th colspan="${g.span}" class="${g.t?'th-group':''}">${g.t}</th>`).join('')}</tr>`:''}<tr>${headers}</tr>${opts.extra?`<tr>${opts.extra.map(x=>`<th>${x}</th>`).join('')}</tr>`:''}</thead><tbody>${shown.map(r=>{const x=Array.isArray(r)?{cells:r}:r;return `<tr class="${x.cls||''}" ${x.act?action(x.act,x.v):''}>${x.cells.map(c=>typeof c==='object'&&c!==null?`<td class="${c.cls||''}" ${c.title?`title="${esc(c.title)}"`:''}>${c.html??'—'}</td>`:`<td>${c??'—'}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div>`+more;
+  return `<div class="tablewrap ${opts.wrap||''}"><table class="board ${opts.cls||'standard'}"><thead>${opts.groups?`<tr>${opts.groups.map(g=>`<th colspan="${g.span}" class="${g.t?'th-group':''}">${g.t}</th>`).join('')}</tr>`:''}<tr>${headers}</tr>${opts.extra?`<tr>${opts.extra.map(x=>`<th>${x}</th>`).join('')}</tr>`:''}</thead><tbody>${shown.map(r=>{const x=Array.isArray(r)?{cells:r}:r;return `<tr class="${x.cls||''}" ${x.act?action(x.act,x.v):''}>${x.cells.map(c=>typeof c==='object'&&c!==null?`<td class="${c.cls||''}" ${c.title?`title="${esc(c.title)}"`:''}>${c.html??'—'}</td>`:`<td>${c??'—'}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div>`+more;
 }
 function sortRows(rows,name){
   const s=current.sort;if(s?.table!==name)return rows;
@@ -155,8 +155,8 @@ export function saveImage(title,selector='main'){
   canvas.width=photo?Math.max(640,n*320+46):1450;
   canvas.height=110+(photo?Math.max(1,Math.ceil(cards.length/n))*96:tokens.length*31);
   ctx.fillStyle=v('bg');ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.fillStyle=v('accent-text');ctx.font='bold 29px Sofia Sans Condensed, Arial';ctx.fillText(title.toUpperCase(),24,43,canvas.width-48);
-  ctx.fillStyle=v('sub');ctx.font='16px Sofia Sans Semi Condensed, Arial';ctx.fillText((sections[current.route.sport]?.name||'GOING')+' · '+dateLabel(current.day,true),24,71);
+  ctx.fillStyle=v('accent-text');ctx.font='bold 29px '+v('body');ctx.fillText(title.toUpperCase(),24,43,canvas.width-48);
+  ctx.fillStyle=v('sub');ctx.font='16px '+v('body');ctx.fillText((sections[current.route.sport]?.name||'GOING')+' · '+dateLabel(current.day,true),24,71);
   const txt=x=>x.innerText.replace(/\s+/g,' ').trim();
   if(photo){
     const w=(canvas.width-48-(n-1)*10)/n;
@@ -164,20 +164,20 @@ export function saveImage(title,selector='main'){
     cards.forEach((c,i)=>{
       const x=24+i%n*(w+10),y=92+Math.floor(i/n)*96;
       ctx.fillStyle=v('cell');ctx.fillRect(x,y,w,81);
-      ctx.fillStyle=v('fg');ctx.font='bold 17px Sofia Sans Semi Condensed, Arial';ctx.fillText(txt(c.querySelector('h3')),x+12,y+29,w-24);
-      ctx.fillStyle=v('sub');ctx.font='15px Sofia Sans Semi Condensed, Arial';ctx.fillText(txt(c.querySelector('p')),x+12,y+57,w-24);
+      ctx.fillStyle=v('fg');ctx.font='bold 17px '+v('body');ctx.fillText(txt(c.querySelector('h3')),x+12,y+29,w-24);
+      ctx.fillStyle=v('sub');ctx.font='15px '+v('body');ctx.fillText(txt(c.querySelector('p')),x+12,y+57,w-24);
     });
   }else{
     tokens.forEach(({heading,cols,head},i)=>{
       const y=92+i*31;
-      if(heading){ctx.fillStyle=v('accent-text');ctx.font='bold 18px Sofia Sans Condensed, Arial';ctx.fillText(heading,24,y+20,canvas.width-48);return;}
+      if(heading){ctx.fillStyle=v('accent-text');ctx.font='bold 18px '+v('body');ctx.fillText(heading,24,y+20,canvas.width-48);return;}
       const weights=cols.map((c,j)=>(c.colSpan||1)*(j===0&&cols.length>4&&!head?2.0:1)),sum=weights.reduce((a,b)=>a+b,0);
       let x=23;
       cols.forEach((c,j)=>{
         const width=(canvas.width-46)*weights[j]/sum;
         ctx.fillStyle=head?v('high'):c.classList.contains('good')?v('green-bg'):c.classList.contains('mid')?v('yellow-bg'):c.classList.contains('bad')?v('red-bg'):v('cell');
         ctx.fillRect(x,y,width-3,28);
-        ctx.fillStyle=head?v('sub'):v('fg');ctx.font=(head?'bold 13px ':'15px ')+'Sofia Sans Semi Condensed, Arial';
+        ctx.fillStyle=head?v('sub'):v('fg');ctx.font=(head?'bold 13px ':'15px ')+v('body');
         ctx.fillText(txt(c),x+6,y+19,width-13);x+=width;
       });
     });
