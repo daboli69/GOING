@@ -4,7 +4,7 @@ import {href} from './config.mjs';
 import {current as S,box,btn,dateAdd,dateKey,dialog,empty,esc,grid,metric,select,table,tools} from './ui.mjs';
 import {pct,round,signed} from './math.mjs';
 import {add,blank,brier,breakeven,impliedProb,rate,roi} from './track-core.mjs';
-import {legKey} from './parlay-core.mjs';
+import {legKey,adjustedLegChance} from './parlay-core.mjs';
 import {trackerFeed} from './tracker-feed.mjs';
 export {round,signed,pct,impliedProb};
 
@@ -41,7 +41,8 @@ export {time};
 export function createTracker(opts){
 const feed=trackerFeed(opts.prefix);
 let index={},legs=[],notice='';
-const adjusted=leg=>opts.chance?.(leg)??(leg.form?.season?.n?(leg.form.season.hits+opts.prior)/(leg.form.season.n+2*opts.prior):null);
+const label=opts.estimateLabel||'Adjusted';
+const adjusted=leg=>opts.chance?.(leg)??(leg.form?.season?.n?adjustedLegChance(leg,opts.prior):null);
 const legText=opts.legText||(l=>l.side+' '+l.line+' '+l.stat);
 
 async function load(){
@@ -78,7 +79,7 @@ function calibration(rows){
     const bin=bins[Math.min(9,Math.floor(p*10))];
     bin.n++;bin.sum+=p;bin.wins+=Number(leg.result==='won');
   }
-  return box('Chance vs. actual hit rate',table(['Adjusted chance range','Decided legs','Average estimate','Actual hit rate'],
+  return box('Chance vs. actual hit rate',table([label+' chance range','Decided legs','Average estimate','Actual hit rate'],
     bins.flatMap((b,i)=>b.n?[[i*10+'–'+(i+1)*10+'%',b.n,pct(b.sum/b.n,1),pct(b.wins/b.n,1)]]:[]),
     {wrap:'box',empty:'Calibration appears after legs with a hit-rate estimate are decided.'}));
 }
@@ -111,7 +112,7 @@ function filtered(){
 function legTable(rows){
   const limit=S.f.legLimit||pageSize;
   const shown=[...rows].sort((a,b)=>b.tip.localeCompare(a.tip)||Number(!!a.alternate)-Number(!!b.alternate)||a.name.localeCompare(b.name)).slice(0,limit);
-  return table(['Date','Player','Matchup','Leg','Quote','Decision','Season',opts.recent.label,'Adjusted','First cut','Result','Actual',''],shown.map(l=>[
+  return table(['Date','Player','Matchup','Leg','Quote','Decision','Season',opts.recent.label,label,'First cut','Result','Actual',''],shown.map(l=>[
     esc(l.date),esc(l.name),esc(l.team+' vs '+l.opp),esc(legText(l)),esc(l.odds),
     esc(l.alternate?'Alternate · '+l.decision:l.decision),pct(l.form?.season?.rate),pct(l.form?.[opts.recent.key]?.rate),pct(adjusted(l),1),
     esc(l.cut||'—'),esc(result(l)),esc(l.value??'—'),btn('Details','parlayTrackDetail',l.k,'outline')]),
@@ -144,6 +145,15 @@ function page(){
   const head=`<h1>${esc(opts.title)}</h1><p><a class="pill" href="${href(opts.suggested)}">Suggested Parlays</a></p>
     ${index.updated?`<p class="subtle">Latest capture ${esc(time(index.updated))} · ${legs.length} distinct priced legs</p>`:''}`+
     (notice?`<p class="subtle" role="status">${esc(notice)}</p>`:'');
+  if(opts.linkedQuote&&typeof location!=='undefined'){
+    const query=new URLSearchParams(location.search);
+    if(query.has('leg')){
+      const match=opts.linkedQuote(legs,query);
+      return head+box('Quote check',match?detail(match,true):
+        empty('No exact pregame capture for this book, line, price and time in the loaded archive. A refresh may have replaced the quote. This is not a grade.'))+
+        `<a class="pill" href="${href(S.route.path)}">Open full tracker</a>`;
+    }
+  }
   const coverage=box('Capture coverage',table(['Slate','Games','Quoted lines','Matched legs','Archive available'],
     Object.entries(index.coverage||{}).map(([date,c])=>[esc(date),c.games??'—',c.prices??'—',c.legs,c.archive?'Yes':'No']),
     {empty:'The first scheduled capture is pending.'}),opts.coverage(index));
@@ -157,7 +167,7 @@ function page(){
     select('Result','legResult',['All','Pending',...Object.values(outcomes)])+
     select('Failed rule','legRule',['All',...rules])+
     `<input type="search" data-field="search" aria-label="Search player or team" placeholder="Search player or team" value="${esc(S.f.search||'')}">`);
-  return head+coverage+filters+
+  return head+coverage+filters+(opts.estimateHelp?`<p class="subtle">${esc(opts.estimateHelp)}</p>`:'')+
     grid(4,[metric('Decided legs',s.won+s.lost,s.won+' hits · '+s.lost+' misses'),
       metric('Hit rate',pct(rate(s),1),'Break-even '+pct(breakeven(s),1)),
       metric('Flat-stake ROI',roi(s)==null?'—':signed(roi(s)*100,1)+'%',s.stake?signed(s.units,1)+' hypothetical units':''),
@@ -172,15 +182,22 @@ function action(act,value){
   if(act!=='parlayTrackDetail')return false;
   const l=legs.find(leg=>leg.k===value);
   if(!l)return true;
-  dialog(l.name+' · '+legText(l),
+  dialog(l.name+' · '+legText(l),detail(l),true);
+  return true;
+}
+function detail(l,standalone=false){
+  const summary=opts.receipt?
+    (standalone?`<h3>${esc(l.name+' · '+legText(l))}</h3><p class="subtle">${notes([l.team+' vs '+l.opp,l.date,'Quoted '+time(l.capturedAt),l.decision])}</p>`:'')+
+    opts.receipt(l,adjusted(l))+`<p class="subtle">Price estimate uses today’s formula on the archived quote. ${esc(opts.estimateHelp)}</p>`:'';
+  const records=
     `<p>${notes([l.team+' vs '+l.opp,l.date,(opts.startLabel||'Tip')+' '+time(l.tip),l.decision,l.alternate?'Alternate line':opts.alternates?'Main line':''])}</p>
     <p>${notes([l.provider+' '+l.odds,'Quote '+time(l.capturedAt),'First seen '+time(l.firstSeen),'Last seen '+time(l.observedAt),
       l.firstDecision?'First decision '+l.firstDecision:'',l.firstOdds!=null?'First odds '+l.firstOdds:'',l.everSelected?'Previously selected':''])}</p>
     <p>${notes([result(l),l.value==null?'':'Actual '+l.value,l.resultSource,l.graded?'Graded '+time(l.graded):''])}</p>`+opts.detail(l)+
     table(opts.forms.map(x=>x[0]),[opts.forms.map(([,k])=>counts(l.form?.[k]))],{wrap:'box'})+
-    `<p>${notes([...l.reasons,...l.flags])}</p>`+
-    table(['Rule','Screen result'],Object.entries(l.checks||{}).map(([name,reason])=>[esc(name),esc(reason||'Passed')]),{wrap:'box'}),true);
-  return true;
+    `<p>${notes([...(opts.screenNotes?.(l)??l.reasons),...l.flags])}</p>`+
+    table(['Rule','Screen result'],Object.entries(l.checks||{}).map(([name,reason])=>[esc(name),esc(reason||'Passed')]),{wrap:'box'});
+  return summary?summary+'<details><summary>Quote history, matchup and screening rules</summary>'+records+'</details>':records;
 }
 return {load,page,action};
 }

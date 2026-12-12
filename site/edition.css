@@ -338,3 +338,10 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
  .tools:has(select[data-field=legWindow]) .field:last-of-type:nth-child(odd){grid-column:1/-1}
  .draft-layout>.panel:first-child .field :is(input[type=number],select),.tools:has(select[data-field=legWindow]) :is(select,input[type=search]){font-size:16px}
 }
+.leg-screen{margin:7px 0;font-weight:500;line-height:1.5}
+.leg-screen summary,.leg-screen p strong{color:var(--accent-text)}
+.leg-screen details div{padding-block:5px;border-bottom:1px solid var(--edge)}
+@media(max-width:640px){
+ [data-view=nba-parlays] .ticket-lines tbody tr td:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ [data-view=nba-parlays] .ticket-lines td:last-child .pill{margin:0;justify-content:center;text-align:center;min-height:40px}
+}

@@ -168,7 +168,7 @@ export function createParlays(opts){
     const sampleLabel=ticket.some(leg=>leg.context?.formSource==='comparable-role')?'Sample hit rate':'Season';
     // opts.evidenceCell, when given, replaces the Reasons and Flags columns with one evidence column.
     const evidence=opts.evidenceCell;
-    return table(['Player','Game','Leg','Quote',...(opts.rankByChance?['Est. hit chance']:[]),opts.recent.label,sampleLabel,...(evidence?['Evidence']:['Reasons','Flags']),''],ticket.map(leg=>{
+    return table(['Player','Game','Leg','Quote',...(opts.rankByChance?[opts.chanceLabel||'Est. hit chance']:[]),opts.recent.label,sampleLabel,...(evidence?['Evidence']:['Reasons','Flags']),''],ticket.map(leg=>{
       const key=legKey(leg), pinned=locked.includes(key);
       return [esc(leg.name+' · '+leg.team),esc(leg.team+' vs '+leg.opp+' · '+et({iso:leg.tip})+' ET'),esc(legText(leg)),
         esc(oddsText(leg.price)+' · '+leg.provider)+`<small class="muted"><br>Last updated ${esc(timeLabel(leg.capturedAt))}</small>`,

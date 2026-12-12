@@ -86,9 +86,10 @@ function render(options={}){
   if(!S.route)return;
   const main=$('#main'),row=main.querySelector('.matchup-row'),scroll=row?.scrollLeft||0,top=window.scrollY;
   const guideOpen=main.querySelector('.draft-guide[open]')&&document.documentElement.dataset.view===S.route.id;
-  const nbaDetails='details[data-parlay-ticket],details[data-parlay-weights]';
+  const nbaDetails='details[data-parlay-ticket],details[data-parlay-weights],details[data-screen]';
+  const detailKey=x=>x.dataset.parlayTicket??x.dataset.screen??'';
   const opened=S.loaded&&S.route.id==='nba-parlays'?
-    new Set([...main.querySelectorAll(nbaDetails)].filter(x=>x.open).map(x=>x.dataset.parlayTicket??'')):null;
+    new Set([...main.querySelectorAll(nbaDetails)].filter(x=>x.open).map(detailKey)):null;
   const cbbDetails=S.route.sport==='cbb'&&S.route.id==='college-slate'?
     new Set([...main.querySelectorAll('details[data-cbb-forecast][open]')].map(x=>x.dataset.cbbForecast)):null;
   const injuryDetails=main.querySelector('details[data-nfl-injuries]');
@@ -113,7 +114,7 @@ function render(options={}){
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
   if(guideOpen)main.querySelector('.draft-guide')?.setAttribute('open','');
-  if(opened)for(const panel of main.querySelectorAll(nbaDetails))panel.open=opened.has(panel.dataset.parlayTicket??'');
+  if(opened)for(const panel of main.querySelectorAll(nbaDetails))panel.open=opened.has(detailKey(panel));
   if(cbbDetails?.size)for(const panel of main.querySelectorAll('details[data-cbb-forecast]'))panel.open=cbbDetails.has(panel.dataset.cbbForecast);
   if(targetDetails?.size)for(const panel of main.querySelectorAll('details[data-nfl-target-detail]')){
     panel.open=targetDetails.has(panel.dataset.nflTargetDetail);

@@ -1,5 +1,6 @@
 // GOING UP Suggested Parlays: the shared parlay page (parlay-ui.mjs) with the NBA engine and filters.
 import {current as S,box,btn,esc,keep,local,playCheck,select,slate,tools} from './ui.mjs';
+import {legKey} from './parlay-core.mjs';
 import {href} from './config.mjs';
 import {builderLegs,buildNbaTicket,defaults,evaluate,markets,nbaLegEstimate,weights} from './nba-parlay-engine.mjs';
 import {poolRecordBox} from './jackpot-record-view.mjs';
@@ -8,13 +9,28 @@ import {nbaTicketsKey,resolveNbaTicketLeg} from './nba-parlay-results.mjs';
 import {discrepancyTable,legEvidenceButton,milestoneGrid} from './nba-evidence-view.mjs';
 export {toAmerican,fromAmerican} from './parlay-ui.mjs';
 
+// Keep the stored explanations intact. A lineup split contributes to the
+// context score, but the priced leg uses the market estimate.
+export const screenNotes=leg=>leg.reasons.map(text=>text.replace(' · hit estimate ',' · reference model only '));
+function nbaEvidence(leg,area='ticket'){
+  const [first,...more]=screenNotes(leg);
+  return '<div class="leg-screen">'+esc(first)+(more.length?
+    '<details data-screen="'+area+'-'+esc(legKey(leg)+'|'+leg.provider)+'"><summary>All screening factors</summary>'+more.map(s=>'<div>'+esc(s)+'</div>').join('')+'</details>':'')+
+    (leg.flags.length?'<p><strong>Watch</strong> '+esc(leg.flags.join(' · '))+'</p>':'')+'</div>';
+}
+export function trackerLink(leg){
+  const query=new URLSearchParams({leg:legKey(leg),book:leg.provider,price:leg.price,at:leg.capturedAt});
+  return href('up/parlay-tracker.html')+'?'+query;
+}
+const actions=leg=>legEvidenceButton(leg)+
+  ` <a class="pill outline" href="${esc(trackerLink(leg))}">Check tracker</a>`;
 const poolDisplay={
-  actions:legEvidenceButton,
+  actions,why:leg=>nbaEvidence(leg,'pool'),
   chance:nbaLegEstimate,
   legText:leg=>leg.side+' '+leg.line+' '+leg.stat,
   tag:leg=>leg.context.type&&leg.context.type!=='—'?'Type '+leg.context.type:'Type unavailable',
   form:({form:{season,last10}})=>`Season ${season.hits}/${season.n} · Last 10 ${last10.hits}/${last10.n}`,
-  note:'Estimated hit chance comes from the quoted price less a small margin. On graded legs that matched results, while season hit rates ran 10 to 20 points off at the extremes. Future results can differ.'
+  note:'Price sets the estimate. Form and matchup determine eligibility.'
 };
 const poolIds={main:'nba-main-legs',builder:'nba-builder-legs'};
 const poolSection=(name,body)=>'<div class="nba-parlay-pool-section" id="'+poolIds[name]+'" tabindex="-1">'+body+'</div>';
@@ -39,7 +55,7 @@ function builderPool(data,cfg,taken){
     actions:leg=>{
       const play={sport:'nba',date:leg.date,game:leg.game,id:leg.player,team:leg.team,market:leg.stat,
         side:leg.side,line:leg.line,odds:leg.price,provider:leg.provider,title:leg.name+' · '+leg.stat};
-      return legEvidenceButton(leg)+ `<p><label class="field">${playCheck(play)} Save to My Plays</label></p>`;
+      return actions(leg)+ `<p><label class="field">${playCheck(play)} Save to My Plays</label></p>`;
     }
   }));
 }
@@ -67,7 +83,7 @@ function fullList(data,report,ticket){
 
 const nba=createParlays({
   settingsKey:'nba-parlay-settings',ticketsKey:nbaTicketsKey,liveDraft:true,prefill:false,resolveSavedLeg:resolveNbaTicketLeg,
-  engine:{defaults,weights,markets,evaluate},build:buildNbaTicket,rankByChance:true,legAction:legEvidenceButton,
+  engine:{defaults,weights,markets,evaluate},build:buildNbaTicket,rankByChance:true,legAction:actions,evidenceCell:nbaEvidence,chanceLabel:'Price estimate',
   weightNames:{form:'Hit rates',matchup:'Matchup',line:'Line vs average',context:'Game context',mix:'Stat variety'},
   fields:[{key:'hit',label:'Min. hit rate %',min:0,max:100},{key:'sample',label:'Min. type sample',min:1,max:30,integer:true},
     {key:'spread',label:'Max. spread',min:0,max:14.5,step:.5},{key:'total',label:'Min. total',min:0,max:300,step:.5}],
@@ -77,7 +93,7 @@ const nba=createParlays({
   intro:()=>tools(`<a class="pill" href="${href('up/parlay-tracker.html')}">Parlay Leg Tracker</a>`+
     btn('Check for updates','nbaParlayCheck','')+
     btn('View Full List','parlayPoolJump','main','outline')+btn('View Builder Legs','parlayPoolJump','builder','outline'))+
-    '<p class="subtle">DraftKings main lines · No ticket here is expected to profit.</p><details class="draft-guide"><summary>How we rank legs and what they returned</summary><p class="subtle">Each leg’s hit chance comes from its price less a small margin. Tickets fill first with qualifying legs priced −190 to −700, most likely to hit first, because favorites have lost less against their prices than longer odds. Every price range has still lost money: from Nov. 13 to Dec. 8, DraftKings pool legs priced −190 to −700 returned −3.6% (95% range −6.3% to −0.9%, 2,505 legs) against −6.5% at other prices. Both includes an Over and an Under when they fit the same ticket.</p></details>'+
+    '<p class="subtle">DraftKings main lines · Estimates use price. No ticket here is expected to profit.</p><details class="draft-guide"><summary>How we rank legs and what they returned</summary><p class="subtle">Price sets the estimate after a margin adjustment. Tickets prioritize roughly −190 to −700, then hit chance. Both sides appear when feasible. From Nov. 13 to Dec. 8, those DraftKings legs returned −3.6% (2,505 legs, 95% range −6.3% to −0.9%). Other prices returned −6.5%.</p></details>'+
     (S.f.nbaPriceBoard?.source==='mirror'&&S.odds.length?'<p class="subtle">Main lines loaded from the separate NBA price feed.</p>':
       ['partial','unavailable'].includes(S.f.nbaPriceBoard?.source)&&S.odds.length?
         '<p class="subtle">Some DraftKings markets could not refresh. Recent verified main lines are shown where available.</p>':''),
