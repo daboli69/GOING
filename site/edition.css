@@ -384,3 +384,40 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
 
 }
 @media(max-width:370px){.brand-glyph{display:none}.site-header .explore{padding:0 9px}.brand-main,.brand .sport-wordmark{width:79px}}
+
+/* Forecast prints use the same logo sources and team palette as the game selector. */
+.match-prints{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:16px;order:3}
+.match-prints:empty{display:none}
+.match-print{position:relative;isolation:isolate;overflow:hidden;display:grid;gap:13px;padding:17px 22px;border-radius:14px;color:var(--fg);text-decoration:none;border:1px solid var(--rim);box-shadow:inset 0 1px #ffffff13,0 7px 18px #0002;background:linear-gradient(112deg,color-mix(in srgb,var(--pick) 38%,transparent),transparent 46%,color-mix(in srgb,var(--other) 35%,transparent)),var(--panel)}
+.match-print>svg{position:absolute;inset:0;width:100%;height:100%;opacity:.09;z-index:-1}
+.print-label,.print-teams,.match-print .update-clock-body{display:flex;align-items:center;justify-content:space-between}
+.print-label{font:740 12px var(--body);letter-spacing:.08em;text-transform:uppercase}
+.print-label span{font-size:18px}
+.print-teams{max-width:520px;width:100%;margin:auto}
+.club,.print-prob{display:grid;justify-items:center;gap:5px;align-content:center;line-height:1}
+.club{width:28%;font-weight:800;font-size:17px}
+.club>span{display:block;width:76px;height:76px}
+.club .team-mark{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 1px #ffffff60) drop-shadow(0 6px 5px #0005)}
+.print-prob{font-weight:620;font-size:14px}
+.print-prob strong{font:820 clamp(31px,4vw,48px)/1 var(--body);letter-spacing:-.055em}
+.match-print .update-clock{font-size:12px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--fg) 13%,transparent);color:var(--fg)}
+.match-print .update-clock-body{flex:1}.match-print .update-value{font-size:11px}
+.match-print:hover{border-color:var(--accent)}
+.ticket-lines td:first-child .team-mark{width:32px;height:32px;object-fit:contain;margin-right:7px}
+.game.on{background:linear-gradient(110deg,color-mix(in srgb,var(--away) 29%,transparent),transparent 50%,color-mix(in srgb,var(--home) 29%,transparent)),var(--accent-bg)}
+@media(max-width:850px){
+ .match-prints{order:0;gap:10px}
+ .match-print{padding:10px 14px;gap:7px}
+ .club>span{width:54px;height:54px}.club{font-size:15px}
+ .match-print .update-clock{padding-top:7px}
+}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-motion=on] :is(.club .team-mark,.game-logo img,.print-label span){transition:transform .25s cubic-bezier(.2,.8,.3,1)}
+ :root[data-motion=on] .match-print:is(:hover,:focus-visible) .team-mark{transform:translateY(-3px) scale(1.08)}
+ :root[data-motion=on] .match-print:is(:hover,:focus-visible) .print-label span{transform:translate(2px,-2px)}
+ :root[data-motion=on] .game:is(:hover,:focus-visible) img{transform:scale(1.14)}
+ :root[data-motion=on] .game.on .game-logo{animation:game-settle .32s ease-out}
+ :root[data-motion=on] .accuracy-board td:after{animation:rate-reveal .65s ease-out both}
+}
+@keyframes game-settle{from{transform:translateY(2px) scale(.92)}to{transform:none}}
+@keyframes rate-reveal{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}

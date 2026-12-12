@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {routes,href} from '../site/config.mjs';
 import {directoryLinks} from '../site/directory.mjs';
-import {homePage,accuracyBoard} from '../site/home.mjs';
+import {homePage,accuracyBoard,matchupCard} from '../site/home.mjs';
 
 test('Explore keeps every registered view, including deep links and seasonal visibility',()=>{
   for(const visible of [false,true]){
@@ -46,4 +46,15 @@ test('winner comparison requires both rates for the same league and a positive g
   const board=accuracyBoard({nba,nfl:{...nba,modelAccuracy:1.1}});
   assert.match(board,/NBA.*42 games.*50(?:\.0)?%.*62\.5%/);
   assert.doesNotMatch(board,/NFL/);
+});
+
+test('forecast graphics preserve league, team order, probability and original time',()=>{
+  const model={top:{team:'MEM',opp:'MIL',p:.6366},generated_at:'2026-12-12T11:07:05Z'};
+  const html=matchupCard('nba',model,Date.parse(model.generated_at)+60000);
+  assert.ok(html.includes(href('up/')));
+  assert.match(html,/mem.png.*63\.7%.*MEM win.*mil.png/);
+  assert.match(html,/1 min ago/);
+  assert.equal(matchupCard('nba',null,0),'');
+  assert.equal(matchupCard('nba',{top:{...model.top,p:null}},0),'');
+  assert.equal(matchupCard('nba',{top:{...model.top,opp:'MEM'}},0),'');
 });

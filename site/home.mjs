@@ -1,7 +1,7 @@
 // GOING landing: one door per sport, each carrying today's real slate and model numbers.
 import {gtaVisible} from './gta-event.mjs';
 import {sections,menus,href,christmasLadder} from './config.mjs';
-import {esc,get,dataURL,pct,dateKey,dateLabel,today} from './ui.mjs';
+import {logo,color,esc,get,dataURL,pct,dateKey,dateLabel,today} from './ui.mjs';
 
 let summary={},nextCheck=0,loading=null;
 export async function homeLoad(){
@@ -72,6 +72,21 @@ function updates(s){
 const fact=(k,v)=>v==null||v===''?'':`<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const pickLine=p=>p?`${esc(p.team)} ${pct(p.p)} <span class="muted">vs ${esc(p.opp)}</span>`:null;
+// Only the published top forecast belongs here. Team order denotes the pick, never home/away.
+export function matchupCard(s,model,now){
+  const p=model?.top;
+  if(!['nba','nfl'].includes(s)||!Number.isFinite(p?.p)||p.p<0||p.p>1||
+    ![p.team,p.opp].every(t=>typeof t==='string'&&/^[A-Z0-9]{2,4}$/.test(t))||p.team===p.opp)return '';
+  const field=s==='nba'?'<circle cx="150" cy="70" r="27"/><path d="M150 0v140M0 10H31a65 65 0 0 1 0 120H0M300 10h-31a65 65 0 0 0 0 120h31M0 47h58v46H0M300 47h-58v46h58"/><circle cx="58" cy="70" r="17"/><circle cx="242" cy="70" r="17"/>':
+    '<path d="M30 0v140M60 0v140M90 0v140M120 0v140M150 0v140M180 0v140M210 0v140M240 0v140M270 0v140"/><path stroke-width="6" stroke-dasharray="1 5" d="M0 52h300M0 88h300"/>';
+  const side=t=>`<span class="club"><span aria-hidden="true">${logo(t,s)}</span>${esc(t)}</span>`;
+  return `<a class="match-print" href="${href(sections[s].home)}" style="--pick:${color(p.team,s)};--other:${color(p.opp,s)}">
+    <svg viewBox="0 0 300 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true" fill="none" stroke="currentColor">${field}</svg>
+    <span class="print-label">${s.toUpperCase()} · Top forecast <span aria-hidden="true">↗</span></span>
+    <span class="print-teams">${side(p.team)}<span class="print-prob"><strong>${pct(p.p,1)}</strong>${esc(p.team)} win</span>${side(p.opp)}</span>
+    ${clock('Forecast',model.generated_at,now)}</a>`;
+}
+
 export function accuracyBoard(report){
   const rows=['nba','nfl'].map(s=>{
     const r=report?.[s];
@@ -124,7 +139,7 @@ export function homePage(){
   const day=dateKey(new Date(now));
   return `<section class="going-intro"><div class="board-intro"><div class="day-stamp" data-board-date>${boardDate(now)}</div>
       <h1 class="going-title">The Playbook</h1>
-      <div class="board-actions"><button type="button" class="pill primary prop-launch" data-act="explore" data-v="props">Player props <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><a class="pill" href="${href('tracker.html')}">Pick tracker</a></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></div>${accuracyBoard(summary.market)}</section>`+
+      <div class="board-actions"><button type="button" class="pill primary prop-launch" data-act="explore" data-v="props">Player props <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><a class="pill" href="${href('tracker.html')}">Pick tracker</a></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></div><div class="match-prints">${['nba','nfl'].map(s=>matchupCard(s,summary.models?.[s],now)).join('')}</div>${accuracyBoard(summary.market)}</section>`+
     `<div class="home-actions"><a class="going-ladders-home" href="${href('ladders/')}"><span><strong>GOING Ladders</strong><span>Custom cash goals, deadlines, and wager tracking</span></span><b>Open ladders <span aria-hidden="true">↗</span></b></a>`+
     (day>=christmasLadder.start&&day<=christmasLadder.end?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">↗</span></b></a>`:'')+
     '</div>'+(gtaVisible(now,summary.gta)?`<nav class="tools gta-featured" aria-label="Featured research" data-gta-featured><a class="pill primary" href="${href('gta6-special.html')}">🎮 GTA 6 SPECIAL</a></nav>`:'')+

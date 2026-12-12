@@ -170,7 +170,7 @@ export function createParlays(opts){
     const evidence=opts.evidenceCell;
     return table(['Player','Game','Leg','Quote',...(opts.rankByChance?[opts.chanceLabel||'Est. hit chance']:[]),opts.recent.label,sampleLabel,...(evidence?['Evidence']:['Reasons','Flags']),''],ticket.map(leg=>{
       const key=legKey(leg), pinned=locked.includes(key);
-      return [esc(leg.name+' · '+leg.team),esc(leg.team+' vs '+leg.opp+' · '+et({iso:leg.tip})+' ET'),esc(legText(leg)),
+      return [(['nba','nfl'].includes(S.route?.sport)?logo(leg.team,S.route.sport):'')+esc(leg.name+' · '+leg.team),esc(leg.team+' vs '+leg.opp+' · '+et({iso:leg.tip})+' ET'),esc(legText(leg)),
         esc(oddsText(leg.price)+' · '+leg.provider)+`<small class="muted"><br>Last updated ${esc(timeLabel(leg.capturedAt))}</small>`,
         ...(opts.rankByChance?[pct(opts.chance(leg),1)]:[]),pct(leg.form[opts.recent.key]?.rate),pct(leg.form.season.rate),...(evidence?[evidence(leg)]:[tagList(leg.reasons),tagList(leg.flags)]),
         (opts.legAction?.(leg)||'')+btn(pinned?'Unlock':'Lock','parlayLock',key,pinned?'on':'outline')+(pinned?'':btn('Swap','parlaySwap',key,'outline'))];

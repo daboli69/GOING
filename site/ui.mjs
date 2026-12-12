@@ -21,8 +21,10 @@ export const current={
 };
 export const gamesFor=t=>current.games.find(g=>g.a===t||g.h===t);
 export const teamName=(t,s=current.route.sport)=>s==='nfl'?nflTeams[t]?.[0]||t:s==='mlb'?mlbTeams[t]?.[0]||t:current.data?.teams?.[t]?.[0]||t;
+// ESPN palette from the 2026–27 NBA team archive for lightweight pages without a roster.
+const nbaPalette={ATL:'c8102e',BKN:'000000',BOS:'008348',CHA:'008ca8',CHI:'ce1141',CLE:'860038',DAL:'0064b1',DEN:'0e2240',DET:'1d428a',GS:'fdb927',HOU:'ce0e2d',IND:'0c2340',LAC:'12173f',LAL:'552583',MEM:'5d76a9',MIA:'98002e',MIL:'00471b',MIN:'266092',NO:'0a2240',NY:'1d428a',OKC:'007ac1',ORL:'0150b5',PHI:'1d428a',PHX:'29127a',POR:'e03a3e',SA:'000000',SAC:'5a2d81',TOR:'d91244',UTAH:'4e008e',WSH:'e31837'};
 export const color=(t,s=current.route.sport)=>{
-  const c=s==='nfl'?nflTeams[t]?.[1]:s==='nhl'?nhlColors[t]:s==='mlb'?mlbTeams[t]?.[2]:current.data?.teams?.[t]?.[2];
+  const c=s==='nfl'?nflTeams[t]?.[1]:s==='nhl'?nhlColors[t]:s==='mlb'?mlbTeams[t]?.[2]:s==='nba'?(current.route?.sport==='nba'?current.data?.teams?.[t]?.[2]:null)??nbaPalette[t]:current.data?.teams?.[t]?.[2];
   return '#'+(/^[\da-f]{6}$/i.test(c||'')?c:'657795');
 };
 export function logoURL(t,s=current.route.sport){
@@ -100,7 +102,7 @@ export function slate(opts={}){
     const on=opts.multi?(multi||[]).includes(g.id):current.game?.id===g.id&&!current.f.allGames;
     const caption=liveGame(g)?`${g.sa}–${g.sh} · Live`:s==='nfl'?dateLabel(gameDay(g),true).replace(/, (\w+) (\d+)/,(_,m,d)=>', '+(1+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(m))+'/'+d):final(g)?opts.score?`${g.sa}　　　　　 ${g.sh}`:'Final':liveGame(g)?`${g.sa}–${g.sh} · Live`:et(g);
     const b=opts.primetime&&g.time>='19:00'?badge('PRIMETIME','g'):opts.tall&&s==='nhl'&&current.lineups?.[g.a]&&current.lineups?.[g.h]?badge('✓ LINEUP','g'):'';
-    return `<button class="game ${opts.tall?'tall ':''}${on?'on':''}" ${action(opts.multi?'multi':'game',g.id)} aria-label="${g.a} @ ${g.h} ${esc(caption)}" aria-pressed="${!!on}"><span class="game-logo">${logo(g.a)}<span>@</span>${logo(g.h)}</span><span>${esc(caption)}</span>${b}</button>`;
+    return `<button style="--away:${color(g.a,s)};--home:${color(g.h,s)}" class="game ${opts.tall?'tall ':''}${on?'on':''}" ${action(opts.multi?'multi':'game',g.id)} aria-label="${g.a} @ ${g.h} ${esc(caption)}" aria-pressed="${!!on}"><span class="game-logo">${logo(g.a)}<span>@</span>${logo(g.h)}</span><span>${esc(caption)}</span>${b}</button>`;
   }).join(''):'<span class="subtle">No games on this slate.</span>'}</div>`,'','slate');
 }
 export const hero=(g)=>g?box('',`<h1>${logo(g.a)} ${esc(teamName(g.a))} <span class="muted">@</span> ${esc(teamName(g.h))} ${logo(g.h)}</h1><p class="subtle">${dateLabel(gameDay(g))} · ${et(g)} ET${g.tv?' · '+esc(g.tv):''}${final(g)?` · Final: ${g.a} ${g.sa}, ${g.h} ${g.sh}`:liveGame(g)?` · Live: ${g.a} ${g.sa}, ${g.h} ${g.sh}`:''}</p>`,'','matchhero'):'';
