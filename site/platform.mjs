@@ -1,0 +1,83 @@
+import {sections} from './config.mjs';
+import {directoryLinks} from './directory.mjs';
+import {dialog,local,keep} from './ui.mjs';
+import {gtaVisible} from './gta-event.mjs';
+
+const pixel=matchMedia('(prefers-reduced-motion: reduce)');
+const root=document.documentElement;
+const drawing=document.createElement('canvas');
+drawing.className='game-art';
+drawing.setAttribute('aria-hidden','true');
+let surface,requested;
+const motion=()=>!pixel.matches&&local('designMotion',true);
+function applySettings(){
+  root.dataset.motion=motion()?'on':'off';
+  root.dataset.lighting=local('designLight',true)?'on':'off';
+  surface?.paint();
+}
+window.addEventListener('going:palette',()=>surface?.paint());
+pixel.addEventListener('change',applySettings);
+applySettings();
+
+export function directory(){
+  const lists=directoryLinks(gtaVisible());
+  dialog('Explore GOING',`<div class="find-bar"><input type="search" aria-label="Find a tool or league" placeholder="Search leagues, trackers, props…" autocomplete="off">
+    <details><summary>Display</summary><div class="tools"><label><input type="checkbox" data-pref="designMotion" ${motion()?'checked':''} ${pixel.matches?'disabled':''}> Motion${pixel.matches?' (off in system settings)':''}</label>
+    <label><input type="checkbox" data-pref="designLight" ${local('designLight',true)?'checked':''}> Interactive lighting</label></div></details></div>
+    <p class="tiny" role="status" id="find-count"></p><div class="directory">${lists}</div>`,true);
+  const d=document.querySelector('#dialog'),input=d.querySelector('input[type=search]');
+  d.scrollTop=0;
+  for(const box of d.querySelectorAll('[data-pref]'))box.onchange=()=>{
+    keep(box.dataset.pref,box.checked);applySettings();
+  };
+  input.oninput=()=>{
+    const words=input.value.toLowerCase().trim().split(/\s+/);
+    let n=0;
+    for(const a of d.querySelectorAll('[data-find]')){
+      a.hidden=!words.every(w=>a.dataset.find.includes(w));
+      if(!a.hidden)n++;
+    }
+    for(const group of d.querySelectorAll('.directory section'))group.hidden=!group.querySelector('a:not([hidden])');
+    d.querySelector('#find-count').textContent=n?n+(n===1?' destination':' destinations'):'No matches. Try a sport or market.';
+  };
+  input.onkeydown=e=>{
+    if(e.key==='Enter'){e.preventDefault();d.querySelector('[data-find]:not([hidden])')?.click();}
+  };
+  input.oninput();input.focus();
+}
+
+// Reuse one canvas across SPA route changes, including refreshes of an open page.
+export function dressPage(main,route){
+  root.dataset.view=route.id;
+  for(const table of main.querySelectorAll('.ticket-lines')){
+    const labels=Array.from(table.tHead.rows[0].cells,c=>c.textContent);
+    for(const row of table.tBodies[0].rows){
+      Array.from(row.cells).forEach((cell,i)=>{cell.dataset.label=labels[i];});
+    }
+  }
+  let h=main.querySelector(':scope > h1');
+  let banner=main.querySelector('.going-intro,.going-ladder-hero,.christmas-hero,.matchhero');
+  if(!h&&!banner&&!main.querySelector('h1')&&!main.querySelector('[data-act="retry"]')){
+    h=document.createElement('h1');h.textContent=route.title;main.prepend(h);
+  }
+  if(h){
+    banner=document.createElement('div');
+    banner.className='masthead';
+    const label=document.createElement('div');
+    label.className='edition-label';
+    label.textContent=[sections[route.sport]?.name||'GOING',route.group].filter(Boolean).join('   /   ');
+    h.before(banner);
+    banner.append(label,h);
+  }
+  if(!banner)return;
+  const sport=route.id.includes('ladder')?'ladder':route.sport;
+  banner.dataset.art=sport;
+  banner.append(drawing);
+  if(surface)surface.mount(sport);
+  else if(!requested){
+    requested=import('./game-art.mjs').then(module=>{
+      surface=module.createArt(drawing,root);
+      if(drawing.isConnected)surface.mount(drawing.parentElement.dataset.art);
+    }).catch(()=>{}); // CSS artwork remains available offline or without graphics support.
+  }
+}

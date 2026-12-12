@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {routes,href} from '../site/config.mjs';
+import {directoryLinks} from '../site/directory.mjs';
+import {homePage} from '../site/home.mjs';
+
+test('Explore keeps every registered view, including deep links and seasonal visibility',()=>{
+  for(const visible of [false,true]){
+    const links=[...directoryLinks(visible).matchAll(/<a href="([^"]*)" data-find="([^"]*)"/g)];
+    const active=routes.filter(r=>visible||r.id!=='gta-special');
+    assert.deepEqual(links.map(m=>m[1]).sort(),active.map(r=>href(r.path)).sort());
+    for(const sport of ['nba','nfl']){
+      const hits=links.filter(m=>m[2].includes(sport)&&m[2].includes('tracker'));
+      assert.ok(hits.some(m=>m[1]===href(sport==='nba'?'up/parlay-tracker.html':'long/parlay-tracker.html')));
+    }
+  }
+});
+
+test('both parlay lists and leg trackers are directly reachable from home',()=>{
+  const page=homePage();
+  for(const sport of ['up','long'])for(const view of ['suggested-parlays','parlay-tracker']){
+    assert.ok(page.includes('href="'+href(sport+'/'+view+'.html')+'"'));
+  }
+});
+
+test('art is pointer-transparent, motion is opt-in by system preference, and fonts are local WOFF2',async()=>{
+  const {createArt}=await import('../site/game-art.mjs');
+  assert.equal(typeof createArt,'function');
+  const css=await readFile(new URL('../site/edition.css',import.meta.url),'utf8');
+  assert.match(css,/\.game-art\{[^}]*pointer-events:none/);
+  assert.match(css,/prefers-reduced-motion:no-preference/);
+  for(const [,font] of css.matchAll(/url\((fonts\/[^)]+)\)/g)){
+    const data=await readFile(new URL('../site/'+font,import.meta.url));
+    assert.equal(data.toString('ascii',0,4),'wOF2');
+  }
+});

@@ -128,7 +128,7 @@ const nfl=createParlays({
   period:()=>S.year+'-'+S.week,periodLabel:()=>S.year+' Week '+S.week,
   nav:()=>slate({navOnly:true}),
   evidenceCell:leg=>evidenceCell(leg,pageData),legAction:why,
-  afterTicket:(data,report,ticket,cfg,taken)=>fullList(data,report,ticket)+builderPool(data,cfg,taken)+quarterbackBoard(data.quarterbacks)+workBox(data)+workloadChanges(data,report,ticket)+injuryReport(),
+  afterTicket:(data,report,ticket,cfg,taken)=>'<div id="nfl-main-legs" tabindex="-1">'+fullList(data,report,ticket)+'</div>'+builderPool(data,cfg,taken)+quarterbackBoard(data.quarterbacks)+workBox(data)+workloadChanges(data,report,ticket)+injuryReport(),
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Kickoff'),
   intro:()=>{
     const availability=S.nflAvailability;
@@ -139,7 +139,7 @@ const nfl=createParlays({
     const status=[report?'ESPN injury report '+report:null,checked?'Last checked '+checked:null,
       games?games+' games with inactives reported for both teams':null].filter(Boolean).join(' · ');
     return tools(`<a class="pill" href="${href('long/parlay-tracker.html')}">NFL Leg Tracker</a> <a class="pill" href="${href('long/same-game-parlays.html')}">Same-Game Parlays</a>`+
-      btn('Check for updates','nflParlayCheck','')+btn('View Builder Legs','parlayNflBuilderJump','','outline')+`<span class="subtle">${esc(status||'Waiting for a timestamped injury report')}</span>`)+
+      btn('Check for updates','nflParlayCheck','')+btn('View Full List','parlayNflMainJump','','outline')+btn('View Builder Legs','parlayNflBuilderJump','','outline')+`<span class="subtle">${esc(status||'Waiting for a timestamped injury report')}</span>`)+
       '<p class="subtle">Qualifying legs are ranked by estimated hit chance. Both includes an Over and an Under when the same size ticket can fit them. Anytime TD suggestions use the Yes side. The draft updates as injuries, projections and published prices change.</p>'+
       '<p class="subtle">Every leg is checked five ways: its hit rate at this exact line, the matchup against this defense, injuries and who’s out, the projection and price, and game script and weather. ✓ backs the leg, ✕ works against it, • is neutral. Why this leg? shows the game-by-game results, records against similar defenses and this week’s GOING LONG Trends for the game.</p>';
   },
@@ -163,8 +163,8 @@ export function nflParlayAction(act,value,data,target){
     if(leg)dialog(leg.name+' · '+nflLegText(leg),whyPanel(leg,findRow(data,JSON.parse(value)),data),true);
     return false;
   }
-  if(act==='parlayNflBuilderJump'){
-    const panel=document.getElementById('nfl-builder-legs');
+  if(act==='parlayNflBuilderJump'||act==='parlayNflMainJump'){
+    const panel=document.getElementById(act==='parlayNflMainJump'?'nfl-main-legs':'nfl-builder-legs');
     panel?.focus({preventScroll:true});
     panel?.scrollIntoView();
     return false;

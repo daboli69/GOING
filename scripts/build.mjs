@@ -89,7 +89,7 @@ const describe=r=>{
   return sec?`${sec.name}: ${r.title} for ${sec.league==='CBB'||sec.league==='CWB'||sec.league==='FBS'?sec.sport.toLowerCase():sec.league} research, refreshed through the day.`:
     'GOING: models and matchup dashboards for the NBA, NFL, NHL, MLB, UFC and college basketball and football.';
 };
-const shell=(await readFile(join(site,'index.html'),'utf8')).replace('src="app.mjs"',`src="app.mjs?v=${v}"`).replace('href="style.css"',`href="style.css?v=${v}"`);
+const shell=(await readFile(join(site,'index.html'),'utf8')).replace('src="app.mjs"',`src="app.mjs?v=${v}"`).replace('href="style.css"',`href="style.css?v=${v}"`).replace('href="edition.css"',`href="edition.css?v=${v}"`);
 const page=r=>{
   const sec=sections[r.sport];
   const title=r.id==='home'?'GOING':(sec?sec.name:'GOING')+' · '+r.title;
@@ -111,8 +111,8 @@ for(const r of routes){
 await writeFile(join(dist,'404.html'),page(routes[0]));
 await writeFile(join(dist,'.nojekyll'),'');
 // Offline support: stamp the worker with this build's version and the files every page needs.
-const offline=['./',`app.mjs?v=${v}`,`style.css?v=${v}`,...core.filter(f=>f!=='app.mjs').map(f=>`${f}?v=${v}`),
-  'fonts/sofia-sans-condensed-latin.woff2','fonts/sofia-sans-semi-condensed-latin.woff2','brand/going-wordmark.svg'];
+const offline=['./',`app.mjs?v=${v}`,`style.css?v=${v}`,`edition.css?v=${v}`,`game-art.mjs?v=${v}`,...core.filter(f=>f!=='app.mjs').map(f=>`${f}?v=${v}`),
+  'fonts/archivo-latin-wght-normal.woff2','fonts/barlow-condensed-latin-800-italic.woff2','fonts/ibm-plex-mono-latin-600-normal.woff2','fonts/sofia-sans-condensed-latin.woff2','fonts/sofia-sans-semi-condensed-latin.woff2','brand/going-wordmark.svg'];
 const worker=await readFile(join(site,'sw.js'),'utf8');
 await writeFile(join(dist,'sw.js'),worker.replace("'__VERSION__'",JSON.stringify(v)).replace('__CORE__',JSON.stringify(offline)));
 console.log(`Built ${written.size} pages into dist/ with base ${base}, code version ${v}`);

@@ -2,7 +2,7 @@
 // suggested ticket with lock and swap, ticket math and the saved ticket history. Each sport passes its engine and the
 // filters that apply to it.
 import {american,pct,round} from './math.mjs';
-import {current as S,badge,box,btn,empty,esc,et,grid,keep,local,metric,table,toast,tools} from './ui.mjs';
+import {current as S,logo,badge,box,btn,empty,esc,et,grid,keep,local,metric,table,toast,tools} from './ui.mjs';
 import {buildTicket,legKey,ticketMath} from './parlay-core.mjs';
 
 const outcomes=['Pending','Hit','Miss','Push','Void'];
@@ -18,9 +18,9 @@ export function parlayPool({eligible},ticket,{chance,legText,tag,form,note,actio
   const onTicket=new Set(ticket.map(legKey));
   const ranked=eligible.map(leg=>({leg,chance:chance(leg)}))
     .sort((a,b)=>b.chance-a.chance||b.leg.form.season.n-a.leg.form.season.n||b.leg.score-a.leg.score);
-  const rows=ranked.map(({leg,chance})=>`<li><div class="parlay-pool-row"><div><strong>${esc(leg.name)}</strong> ${esc(leg.team+' vs '+leg.opp)}
+  const rows=ranked.map(({leg,chance})=>`<li><div class="parlay-pool-row"><div>${['nba','nfl'].includes(S.route?.sport)?logo(leg.team,S.route.sport):''}<strong>${esc(leg.name)}</strong> <span class="pool-match">${esc(leg.team+' vs '+leg.opp)}</span>
     <div>${esc(legText(leg)+' · '+oddsText(leg.price)+' '+leg.provider)} ${badge(esc(tag(leg)))} ${onTicket.has(legKey(leg))?badge('On ticket','g'):''}</div></div>
-    <strong>${pct(chance,1)}</strong></div>
+    <strong class="leg-rate">${pct(chance,1)}<meter aria-label="Estimated hit chance" min="0" max="1" value="${esc(chance)}"></meter></strong></div>
     <p class="subtle">${esc(form(leg))}</p>
     ${why?why(leg):`<p><strong>Why it qualifies</strong> ${esc(leg.reasons.join(' · '))}</p>
     ${leg.flags.length?`<p class="subtle"><strong>Watch</strong> ${esc(leg.flags.join(' · '))}</p>`:''}`}
@@ -172,7 +172,7 @@ export function createParlays(opts){
         esc(oddsText(leg.price)+' · '+leg.provider)+`<small class="muted"><br>Last updated ${esc(timeLabel(leg.capturedAt))}</small>`,
         ...(opts.rankByChance?[pct(opts.chance(leg),1)]:[]),pct(leg.form[opts.recent.key]?.rate),pct(leg.form.season.rate),...(evidence?[evidence(leg)]:[tagList(leg.reasons),tagList(leg.flags)]),
         (opts.legAction?.(leg)||'')+btn(pinned?'Unlock':'Lock','parlayLock',key,pinned?'on':'outline')+(pinned?'':btn('Swap','parlaySwap',key,'outline'))];
-    }),{wrap:'box'});
+    }),{wrap:'box',cls:'ticket-lines'});
   }
 
   function mathSummary(ticket){
@@ -265,12 +265,12 @@ export function createParlays(opts){
     });
     const intro=typeof opts.intro==='function'?opts.intro(data):opts.intro;
     return `<h1>${esc(opts.title||'Suggested Parlays')}</h1>${intro||''}`+opts.nav()+
-      box('Filters',controls(data,cfg))+
+      '<div class="draft-layout">'+box('Filters',controls(data,cfg))+
       box('Suggested ticket',(opts.liveDraft?`<p class="subtle">Last evaluated ${esc(timeLabel(state.evaluatedAt))} · ${esc(opts.poolSummary?.(report,cfg)??report.eligible.length+' eligible priced legs')}</p>`:'')+
         (state.message?`<p class="subtle" role="status">${esc(state.message)}</p>`:'')+
         shortage(data,cfg,report,activeDraft(state)?ticket.length:ticket.length||preview.length)+
         (ticket.length?ticketTable(ticket,state.locked)+(ticket.length>=2?(opts.ticketSummary||mathSummary)(ticket):''):empty(activeDraft(state)?'No suggested legs match the current filters.':'Generate a ticket from the eligible legs.')))+
-      (opts.afterTicket?.(data,report,ticket,cfg,overlaps)||'')+box(singleGame?'SGP ticket history':'Ticket history',history());
+      '</div>'+(opts.afterTicket?.(data,report,ticket,cfg,overlaps)||'')+box(singleGame?'SGP ticket history':'Ticket history',history());
   }
 
   function saveTicket(ticket,cfg){
