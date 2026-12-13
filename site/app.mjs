@@ -1,6 +1,6 @@
 import {directory,dressPage,mobileNav} from './platform.mjs';
 import {menus,routes,sections,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,nflTdSweepstakesGame} from './config.mjs';
-import {$,current as S,today,dateKey,dateAdd,get,dataURL,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,keep,action,dialog,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
+import {$,current as S,today,dateKey,dateAdd,get,dataURL,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,keep,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {homeLoad,homePage,tickHomeClocks} from './home.mjs';
 import {isCollege} from './college-core.mjs';
@@ -89,6 +89,7 @@ function header(){
 function render(options={}){
   if(!S.route)return;
   const main=$('#main'),row=main.querySelector('.matchup-row'),scroll=row?.scrollLeft||0,top=window.scrollY;
+  const checksOpen=main.querySelector('.tracker-models[open]');
   const guideOpen=main.querySelector('.draft-guide[open]')&&document.documentElement.dataset.view===S.route.id;
   const nbaDetails='details[data-parlay-ticket],details[data-parlay-weights],details[data-screen]';
   const detailKey=x=>x.dataset.parlayTicket??x.dataset.screen??'';
@@ -119,6 +120,8 @@ function render(options={}){
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
+  if(S.route.id==='going-ladders'&&S.loaded)M.goingLadders?.setupLadderForm(main.querySelector('[data-going-ladder=settings]'));
+  if(checksOpen&&main.querySelector('.tracker-models'))main.querySelector('.tracker-models').open=true;
   if(guideOpen)main.querySelector('.draft-guide')?.setAttribute('open','');
   if(opened)for(const panel of main.querySelectorAll(nbaDetails))panel.open=opened.has(detailKey(panel));
   if(cbbDetails?.size)for(const panel of main.querySelectorAll('details[data-cbb-forecast]'))panel.open=cbbDetails.has(panel.dataset.cbbForecast);
@@ -592,20 +595,39 @@ function graded(p){
   const threshold=Number(p.line)*(p.market==='Spread'?-1:1);
   return {value,label:value===threshold?'Push':(p.side==='Under'?value<threshold:value>threshold)?'Won':'Lost'};
 }
-function playList(){
-  return local('plays',[]).filter(p=>(S.f.when==='Everything'||S.f.when===p.date)&&(S.f.playType==='Every Type'||S.f.playType===p.market))
-    .map(p=>({p,r:graded(p)})).filter(({r})=>S.f.grade==='All'||S.f.grade===r.label).sort((a,b)=>b.p.saved-a.p.saved);
+function playList(rows=local('plays',[]).map(p=>({p,r:graded(p)}))){
+  const terms=(S.f.search||'').toLowerCase().trim().split(/\s+/);
+  return rows.filter(({p,r})=>(S.f.when==='Everything'||S.f.when===p.date)&&(S.f.playType==='Every Type'||S.f.playType===p.market)
+    &&(S.f.grade==='All'||S.f.grade===r.label)&&terms.every(word=>[p.title,p.team,p.sport,p.market,p.provider].join(' ').toLowerCase().includes(word)))
+    .sort((a,b)=>b.p.saved-a.p.saved);
 }
 function myPlays(){
-  const all=local('plays',[]),show=playList();
-  const grades=['All','Pending','Won','Lost','Push','Tracked'].filter(k=>k==='All'||all.some(p=>graded(p).label===k));
-  return `<h1>My Plays ${info('Check the box next to a player line to save it. When the public archive has a result, priced plays are graded against the saved line.')}</h1>`+
-    tools(grades.map(k=>btn(k+' ('+(k==='All'?all.length:all.filter(p=>graded(p).label===k).length)+')','set','grade:'+k,S.f.grade===k?'on':'')).join('')+
-      select('When','when',['Everything',...new Set(all.map(p=>p.date))])+select('Type','playType',['Every Type',...new Set(all.map(p=>p.market))])+
-      `<span class="right"></span>`+btn('Parlay Wheel','wheel','','primary')+btn('Photo Export','photo','','primary')+
-      btn('Back up','backup','')+`<label class="pill" title="Restore a GOING backup file">Restore<input type="file" accept=".json,application/json" data-restore hidden></label>`)+
-    box('',show.length?table(['Play','League','Date','Line','Price','Result','Status',''],show.map(({p,r})=>[esc(p.title),p.sport.toUpperCase(),esc(p.date),esc(p.line??'—'),cell(esc(p.odds??'—')+' '+btn('Edit','editPlayPrice',playKey(p),'outline')),r.value??'—',cell(r.label,r.label==='Won'?'good heat':r.label==='Lost'?'bad heat':''),btn('Remove','remove',playKey(p))]),{sort:'myplays',wrap:'box'}):
-      empty('Nothing saved yet. Check the box beside a play on any research page and it shows up here.'));
+  const all=local('plays',[]),rows=all.map(p=>({p,r:graded(p)}));
+  const counts={All:all.length};
+  for(const {r} of rows)counts[r.label]=(counts[r.label]||0)+1;
+  // Removing the last play in a filter must not leave an invisible filter applied.
+  if(!counts[S.f.grade])S.f.grade='All';
+  if(!all.some(p=>p.date===S.f.when))S.f.when='Everything';
+  if(!all.some(p=>p.market===S.f.playType))S.f.playType='Every Type';
+  const show=playList(rows);
+  const head=`<h1>My Plays ${info('Check the box next to a player line to save it. When the public archive has a result, priced plays are graded against the saved line.')}</h1>`;
+  const backupTools=btn('Back up','backup','')+`<button type="button" class="pill" data-act="restorePlays">Restore</button><input type="file" accept=".json,application/json" data-restore hidden>`;
+  const exports=btn('Parlay Wheel','wheel','')+btn('Photo Export','photo','');
+  if(!all.length)return head+box('Your first play',
+    `<p>Open a player prop and select <strong>Save to My Plays</strong>. Come back here to see the saved line, price and result.</p>
+    <nav class="start-plays" aria-label="Find player props"><a class="pill primary" href="${href('up/all-props.html')}">NBA props →</a><a class="pill" href="${href('long/player-props.html#receiving')}">NFL props →</a></nav>
+    <p class="subtle">Plays stay in this browser. Restore a backup to bring them over from another device.</p>`+tools(backupTools+exports,'play-actions'));
+  const grades=['All','Pending','Won','Lost','Push','Tracked'].filter(k=>counts[k]);
+  return head+tools(grades.map(k=>btn(k+' ('+counts[k]+')','set','grade:'+k,S.f.grade===k?'on':'')).join(''),'play-grades')+
+    tools(search('Player, team or book')+select('When','when',['Everything',...new Set(all.map(p=>p.date))])+
+      select('Type','playType',['Every Type',...new Set(all.map(p=>p.market))])+btn('Clear filters','clearPlaysView',''),'play-filters')+
+    tools(exports+backupTools,'play-actions')+
+    box('',show.length?table(['Play','League','Date','Line','Price','Result','Status',''],show.map(({p,r})=>[
+      esc(p.title),esc(p.sport.toUpperCase()),esc(p.date),esc(p.line??'—'),
+      cell(esc(p.odds??'—')+' '+esc(p.provider||'')+' '+btn('Edit','editPlayPrice',playKey(p),'outline')),
+      esc(r.value??'—'),cell(r.label,r.label==='Won'?'good heat':r.label==='Lost'?'bad heat':''),btn('Remove','remove',playKey(p))]),
+      {sort:'myplays',wrap:'box',cls:'standard record-list saved-plays'}):
+      empty('No saved plays match these filters.'));
 }
 // Backups hold every GOING setting saved in this browser: plays, picks, notes, saved parlays and filters.
 const PREFIX='suite:';
@@ -680,6 +702,11 @@ document.addEventListener('click',e=>{
   if(act==='theme'){const theme=document.documentElement.dataset.theme==='light'?'dark':'light';keep('theme',theme);document.documentElement.dataset.theme=theme;header();window.dispatchEvent(new Event('going:palette'));return;}
   if(act==='close'){$('#dialog').close();lastDialog=null;return;}
   if(act==='info'){dialog('How to read this','<p class="subtle">'+esc(v)+'</p>');return;}
+  if(act==='compareBout'){
+    S.f.fightBout=v;render();
+    const section=$('#fight-comparison');
+    section?.focus({preventScroll:true});section?.scrollIntoView({block:'start'});return;
+  }
   if(act==='modelBoard'){
     const active=$('#main .game.on');
     active?.focus({preventScroll:true});active?.scrollIntoView({block:'center',inline:'center'});return;
@@ -710,7 +737,14 @@ document.addEventListener('click',e=>{
   if(act==='nbaParlayCheck'){if(S.loaded&&nbaDraftPricing(S.route.id))tickNbaInputs(true);return;}
   if(act==='nbaCourtCheck'){if(S.loaded&&S.route.id==='court'&&S.day===dateKey())tickNbaInputs(true);return;}
   if(isModel(S.route.id)&&M.models?.modelAction(act,v)){clearForecastLink();render();return;}
-  if(S.route.id==='tracker'&&M.tracker?.trackerAction(act,v)){render();return;}
+  if(S.route.id==='tracker'&&M.tracker?.trackerAction(act,v)){
+    render();
+    if(['trackerBack','trackerDrill','trackerRestore','trackerReset'].includes(act)){
+      const section=$(act==='trackerBack'?'#tracker-compare':'#tracker-summary');
+      section?.focus({preventScroll:true});section?.scrollIntoView({block:'start'});
+    }
+    return;
+  }
   if(trackerOf(S.route.id)&&M[trackerOf(S.route.id)]?.parlayTrackerAction(act,v)){render();return;}
   if(act==='game'){chooseGame(S.games.find(g=>g.id===v));return;}
   if(act==='gameStep'){chooseGame(S.games[S.games.indexOf(S.game)+Number(v)],true);return;}
@@ -771,6 +805,8 @@ document.addEventListener('click',e=>{
     render();
     return;
   }
+  if(act==='restorePlays'){$('[data-restore]')?.click();return;}
+  if(act==='clearPlaysView'){S.f=viewSetup(S.route,'');S.sort=null;render();return;}
   if(act==='remove'){const p=local('plays',[]).find(p=>playKey(p)===v);if(p)savePlay(p,false);return;}
   if(act==='wheel'){wheel();return;}
   if(act==='wheelAll'){wheelState.checked=v==='yes'?new Set(playList().filter(x=>!wheelState.pending||x.r.label==='Pending').map(x=>playKey(x.p))):new Set();wheel(false);return;}

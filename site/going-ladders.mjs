@@ -1,7 +1,7 @@
 import {action,box,btn,current as S,dialog,esc,et,keep,local,toast} from './ui.mjs';
 import {href} from './config.mjs';
 import {amendSettings,canPlace,confirmWagerPrice,easternInput,easternTime,fairCeiling,goalBalance,newLadder,outcomes,
-  payout,pendingOf,recordWager,resolveWager,settleWager,validateSettings,wagerDay,weekendPreset} from './going-ladders-core.mjs';
+  payout,pendingOf,stakeChoices,recordWager,resolveWager,settleWager,validateSettings,wagerDay,weekendPreset} from './going-ladders-core.mjs';
 import {collectGoingOffers,gradeGoingWager,loadGoingOffers,markets,sports,standardBooks} from './going-ladders-data.mjs';
 import {eligibleOffers,planLadder,prefersWait} from './going-ladders-plan.mjs';
 export {loadGoingOffers};
@@ -60,6 +60,7 @@ function settingsForm(settings,books,editing){
       ${field('Protection amount ($ or %)',textInput('protectValue','number',s.protectMode==='profit-fixed'?s.protectValue/100:s.protectValue,'min="0" step=".01" required'))}
       ${field('Count protected cash toward goal',select('countProtected',{yes:'Yes, count all cash',no:'No, count available cash'},s.countProtected?'yes':'no'))}
     </div>
+    <div class="risk-preview" role="status"></div>
     <p class="subtle">The amount field applies to fixed-dollar and percentage rules. Recover bankroll sets aside the rest of the original principal after a win can cover it. Saved cash stays out of future stakes.</p>
     ${filters('Sportsbook preferences','books',Object.fromEntries(books.map(b=>[b,b])),s.books)}
     ${filters('Sports','sports',Object.fromEntries(Object.entries(sports).map(([key,x])=>[key,x.label])),s.sports)}
@@ -67,6 +68,40 @@ function settingsForm(settings,books,editing){
     <div class="tools"><button type="submit" class="pill primary">${editing?'Save settings':'Create ladder'}</button>
       ${editing||ledger().runs.length?btn('Cancel','laddersCancel',''):''}</div>
   </form>`;
+}
+
+// Preview only. Reuse the planner's cents, stake caps and rounding, without writing a wager.
+export function riskPreview(settings,bank){
+  const message=validateSettings(settings);
+  if(message)return esc(message);
+  const [stake=0]=stakeChoices(bank.available,settings);
+  const after=bank.available-stake;
+  return `<strong>At the full selected stake</strong>
+    <div class="risk-bar" aria-hidden="true" style="--risk:${100*stake/(bank.available+bank.protected||1)}%;--cash:${100*bank.available/(bank.available+bank.protected||1)}%"></div>
+    ${metrics([['At risk',money(stake)],['Unstaked',money(after)],['Protected',money(bank.protected)]])}
+    <p>If this wager loses, you keep <strong>${money(after+bank.protected)}</strong> including protected cash.</p>`;
+}
+
+export function setupLadderForm(form){
+  if(!form)return;
+  const run=form.dataset.edit==='true'?active(ledger()):null;
+  const show=()=>{
+    for(const key of ['stake','protect']){
+      const mode=form.elements[key+'Mode'].value,input=form.elements[key+'Value'];
+      const label=input.closest('label'),percent=mode.endsWith('percent');
+      label.hidden=input.disabled=!percent&&!mode.endsWith('fixed');
+      label.querySelector('span').textContent=(key==='stake'?'Stake':'Protection')+(percent?' (%)':' ($)');
+      input.step=percent?'1':'.01';
+      input.min=key==='stake'?(percent?'1':'.01'):'0';
+      input.max=percent?'100':'1000000';
+    }
+    const settings=settingsFrom(form,run?.settings);
+    const preview=form.querySelector('.risk-preview');
+    if(run&&pendingOf(run))preview.textContent='A wager is pending. Updated rules apply to future stakes.';
+    else preview.innerHTML=riskPreview(settings,run?.bank??{available:settings.initial-settings.upfront,protected:settings.upfront});
+  };
+  form.oninput=show;
+  show();
 }
 
 function settingsFrom(form,base){
@@ -180,6 +215,7 @@ export function goingLaddersPage(data,now=Date.now()){
   ${book.runs.length?`<form class="going-ladder-switch tools" data-going-ladder="switch">${field('Saved ladders',`<select name="id">${book.runs.map(l=>option(l.id,l.settings.name,book.active)).join('')}</select>`)}<button type="submit" class="pill">Open</button></form>`:''}
   ${create||editing?box(editing?'Edit ladder':'Create a ladder',settingsForm(editing?summary:weekendPreset(now),shops,!!editing)):
     box(esc(summary.name),`<p class="subtle">${esc(stamp(summary.from))} to ${esc(stamp(summary.until))} · ${summary.frequency==='daily'?'One wager per Eastern day':'Sequential wagers'}</p>
+      <label class="goal-meter"><span>Progress toward ${money(summary.goal)}</span><progress max="${summary.goal}" value="${Math.min(summary.goal,goalBalance(run.bank,summary))}"></progress></label>
       ${metrics([['Available balance',money(run.bank.available)],['Protected cash',money(run.bank.protected)],
         ['Pending wagers',money(pendingOf(run)?.stake??0)],['Settled cash toward goal',money(goalBalance(run.bank,summary))+' / '+money(summary.goal)]])}
       <div class="tools">${btn('Edit settings','laddersEdit','')}${btn('Refresh offers and results','laddersRefresh','')}</div>`)+planPanel(run,plan,coverage,now)+history(run)}

@@ -1,4 +1,4 @@
-import {current as S,esc,get,dataURL,dateLabel,tools,select,search,table,box,empty,round,pct,badge} from './ui.mjs';
+import {current as S,esc,get,dataURL,dateLabel,tools,select,search,btn,table,box,empty,round,pct,badge} from './ui.mjs';
 import {href} from './config.mjs';
 import {fightPick,fightTool,ufcEnsembleVersions,ufcMembers} from './fights-core.mjs';
 import {impliedProb} from './track-core.mjs';
@@ -153,12 +153,13 @@ function tape(b,profiles){
 }
 
 function cardPage(card,bouts,archive){
-  const rows=bouts.map(b=>[matchup(b),esc(b.segment??'—'),esc(b.division??'—'),b.rounds??'—',esc(boutResult(b)),picked(card,b)]);
+  const rows=bouts.map(b=>[`<div class="bout-pair">${b.fighters.map(f=>portrait(f,archive.fighters[f.id])).join(' <span class="muted">vs</span> ')}</div>`+
+    btn('Compare','compareBout',b.id,'outline'),esc(b.segment??'—'),esc(b.division??'—'),b.rounds??'—',esc(boutResult(b)),picked(card,b)]);
   const active=bouts.find(b=>b.id===S.f.fightBout)||bouts[0];
   return box('Card',table(['Bout','Card segment','Division','Scheduled rounds','Status / result','Winner forecast'],rows,
-    {sort:'ufc-card',empty:'No bouts match this card and search.'}),
+    {sort:'ufc-card',cls:'standard record-list bout-records',empty:'No bouts match this card and search.'}),
     'The tracker records forecasts before the event starts. Open Ensemble Forecasts for individual model probabilities and matchup history.')+
-    (active?tools(select('Compare bout','fightBout',bouts.map(b=>[b.id,b.fighters.map(f=>f.name).join(' vs ')])))+tape(active,archive.fighters):'');
+    (active?'<div id="fight-comparison" tabindex="-1">'+tools(select('Compare bout','fightBout',bouts.map(b=>[b.id,b.fighters.map(f=>f.name).join(' vs ')])))+tape(active,archive.fighters)+'</div>':'');
 }
 
 function marketPage(card,bouts){
@@ -171,7 +172,7 @@ function marketPage(card,bouts){
       picked(card,b),m?`${esc(m.provider)} · ${esc(stamp(m.checked))}`:'—'];
   });
   return box('Fight Lines',table(['Bout','Fighter 1 ML (implied)','Fighter 2 ML (implied)','Rounds','Over','Under','Winner forecast','Source / checked'],
-    rows,{sort:'ufc-lines',empty:'No scheduled bouts for this card.'}),
+    rows,{sort:'ufc-lines',cls:'standard record-list fight-lines',empty:'No scheduled bouts for this card.'}),
     'ESPN lists prices where the sportsbook supplies them. The tracker grades winner forecasts and uses the captured moneyline for hypothetical ROI. Round totals are shown for research.');
 }
 
@@ -180,7 +181,7 @@ function forecastPage(card,bouts,model){
   if(active)S.f.fightBout=active.id;
   const rows=bouts.map(b=>[matchup(b),esc(b.division??'—'),picked(card,b),b.forecast?.members?.length??'—',
     esc(boutResult(b))]);
-  return box('Card forecasts',table(['Bout','Division','Winner forecast','Components','Status'],rows,{sort:'ufc-forecasts'}))+
+  return box('Card forecasts',table(['Bout','Division','Winner forecast','Components','Status'],rows,{sort:'ufc-forecasts',cls:'standard record-list'}))+
     (active?tools(select('Compare bout','fightBout',bouts.map(b=>[b.id,b.fighters.map(f=>f.name).join(' vs ')])))+matchupForecast(active):'')+
     backtest(model);
 }
@@ -196,7 +197,7 @@ function directoryPage(snapshot){
       esc(f.stance??'—'),esc(f.reach??'—'),numeric(f.strikesPerMinute),numeric(f.takedowns)]);
   return tools(select('Fighters','fightRoster',['All listed fighters','Upcoming cards'])+search('Search fighters')+tracker)+
     box('Fighter Stats',table(['Fighter','MMA record','UFC Elo','UFC archive record','Stance','Reach','Sig. strikes/min','Takedowns/15 min'],
-      rows,{sort:'ufc-fighters'}),'Fighters listed on the upcoming and recent cards. Click a column heading to sort.');
+      rows,{sort:'ufc-fighters',cls:'standard record-list stat-records',limit:50}),'Fighters listed on the upcoming and recent cards. Use Sort by or select a column heading.');
 }
 
 export function fightsPage(){
@@ -209,7 +210,7 @@ export function fightsPage(){
   const q=(S.f.search||'').trim().toLowerCase();
   const bouts=card.bouts.filter(b=>b.fighters.some(f=>f.name.toLowerCase().includes(q))||(b.division||'').toLowerCase().includes(q));
   const options=cards.map(c=>[c.id,`${dateLabel(c.date,true)} · ${c.name} · ${cardStatus(c)}`]);
-  const controls=tools(select('Event','fightCard',options)+search('Search fighters or divisions')+tracker+
+  const controls=tools(select('Event','fightCard',options)+search('Fighter or division')+tracker+
     `<a class="pill" href="https://www.espn.com/mma/fightcenter/_/id/${encodeURIComponent(card.id)}/league/ufc" target="_blank" rel="noopener">ESPN FightCenter</a>`);
   const eventDetails=`<p class="subtle">${badge(cardStatus(card),card.status==='live'?'g':'')} ${esc(stamp(card.start))}${card.venue?' · '+esc(card.venue):''}</p>`;
   const body=id==='ufc-lines'?marketPage(card,bouts):id==='ufc-forecasts'?forecastPage(card,bouts,snapshot.model):cardPage(card,bouts,snapshot);

@@ -57,7 +57,7 @@ function rankPage(snapshot,fbs,q){
   const rows=teams.map(t=>[team(t),t.n,record(t),fmt(t.elo,0),fmt(t.pf),fmt(t.pa),fmt(t.recentMargin),
     ...(fbs?[]:[fmt(t.pace),fmt(t.offRtg),fmt(t.defRtg),percent(t.threes),percent(t.threeRate),fmt(t.paint)])]);
   return tools(search('Search teams'))+box('Team stats',table(['Team','Games','W–L','Elo','Pts/G','Allowed/G','Last 5 margin',
-    ...(fbs?[]:['Est. pace','Off/100','Def/100','3P%','3PA share','Paint pts'])],rows,{sort:'college-teams'}),
+    ...(fbs?[]:['Est. pace','Off/100','Def/100','3P%','3PA share','Paint pts'])],rows,{sort:'college-teams',cls:'standard record-list stat-records',limit:50}),
     'Season-to-date for the games available in the public feeds. Early-season ratings and teams with only a few games can move quickly.');
 }
 function playerPage(snapshot,q){
@@ -70,7 +70,7 @@ function playerPage(snapshot,q){
       fmt(p.steals),fmt(p.blocks),fmt(p.threes),fmt(p.threeAttempts),percent(p.threePct)]);
   return `<p class="subtle">Season ${snapshot.season} · Box scores checked ${esc(stamp(snapshot.checked))}</p>`+
     tools(search('Search players or teams')+select('Team','collegeTeam',[['','All teams'],...teams])+select('Minimum games','collegeSample',['1','3','5','10']))+
-    box('Player leaders',table(['Player','Team','Pos.','Games','Min','Pts','Reb','Ast','Stl','Blk','3PM','3PA','3P%'],rows,{sort:'college-players',limit:100}),
+    box('Player leaders',table(['Player','Team','Pos.','Games','Min','Pts','Reb','Ast','Stl','Blk','3PM','3PA','3P%'],rows,{sort:'college-players',cls:'standard record-list stat-records',limit:100}),
       'Per-game averages from completed box scores. Three-point percentage uses total makes and attempts. Games with no minutes are excluded.');
 }
 function quote(side,market){
@@ -87,7 +87,7 @@ function gameLines(games){
       esc(leans.join(' · ')||'—'),m?`${esc(m.provider)} · ${esc(stamp(g.marketAt))}`:'—'];
   });
   return box('Game lines',table(['Matchup','Away ML','Home ML','Away spread','Home spread','Total','Over','Under','Projected score','Tracked sides','Source / checked'],
-    rows,{sort:'college-lines',empty:'No scheduled games in this view.'}),
+    rows,{sort:'college-lines',cls:'standard record-list college-lines',empty:'No scheduled games in this view.'}),
     'Pregame moneyline, spread and total when the ESPN feed supplies them. A dash indicates a missing quote or forecast. The tracker grades priced sides from pregame snapshots.');
 }
 
@@ -216,7 +216,7 @@ export function collegePage(){
       fmt(a?.recentMargin)+' / '+fmt(h?.recentMargin),g.neutral?badge('Neutral'):'—'];
   });
   return head+controls+meta+box(fbs?'Game previews':'Slate standouts',table(['Matchup','Status','Away / home record','Winner baseline','Projected score','Last 5 margin · away / home','Site'],rows,
-    {sort:'college-slate',empty:checked?'No games match this slate and search.':'No schedule snapshot for this day.'}),
+    {sort:'college-slate',cls:'standard record-list college-games',empty:checked?'No games match this slate and search.':'No schedule snapshot for this day.'}),
     `The season-only baseline uses Elo for winner estimates and blends scoring averages for projected scores. It needs at least ${minCollegeGames} completed games per team. The winner percentages are rescaled by a slope fitted only on this season's earlier finals. The tracker records forecasts before the game and grades them against final scores.`)+
     keys;
 }

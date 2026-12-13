@@ -105,11 +105,19 @@ export function slate(opts={}){
     return `<button style="--away:${color(g.a,s)};--home:${color(g.h,s)}" class="game ${opts.tall?'tall ':''}${on?'on':''}" ${action(opts.multi?'multi':'game',g.id)} aria-label="${g.a} @ ${g.h} ${esc(caption)}" aria-pressed="${!!on}"><span class="game-logo">${logo(g.a)}<span>@</span>${logo(g.h)}</span><span>${esc(caption)}</span>${b}</button>`;
   }).join(''):'<span class="subtle">No games on this slate.</span>'}</div>`,'','slate');
 }
-export const hero=(g,forecast=false)=>g?box('',(forecast?
-  `<div class="forecast-heading" style="--away:${color(g.a)};--home:${color(g.h)}">
-    ${btn('↑ All games','modelBoard','','outline')}
-    <h2><span>${logo(g.a)}${esc(teamName(g.a))}</span><small>at</small><span>${logo(g.h)}${esc(teamName(g.h))}</span></h2>
-  </div>`:`<h1>${logo(g.a)} ${esc(teamName(g.a))} <span class="muted">@</span> ${esc(teamName(g.h))} ${logo(g.h)}</h1>`)+`<p class="subtle">${dateLabel(gameDay(g))} · ${et(g)} ET${g.tv?' · '+esc(g.tv):''}${final(g)?` · Final: ${g.a} ${g.sa}, ${g.h} ${g.sh}`:liveGame(g)?` · Live: ${g.a} ${g.sa}, ${g.h} ${g.sh}`:''}</p>`,'','matchhero'):'';
+export function hero(g,forecast=false){
+  if(!g)return '';
+  const branded=forecast||current.route?.sport==='nhl', tag=forecast?'h2':'h1';
+  const status=final(g)?'Final':liveGame(g)?'Live':'';
+  const scored=status&&g.sa!=null&&g.sh!=null;
+  const score=scored?`<span class="game-score">${esc(g.sa)}–${esc(g.sh)}<small>${status}</small></span>`:'<small>at</small>';
+  const heading=branded?`<div class="forecast-heading" style="--away:${color(g.a)};--home:${color(g.h)}">
+    ${forecast?btn('↑ All games','modelBoard','','outline'):''}
+    <${tag}><span>${logo(g.a)}${esc(teamName(g.a))}</span>${score}<span>${logo(g.h)}${esc(teamName(g.h))}</span></${tag}>
+  </div>`:`<h1>${logo(g.a)} ${esc(teamName(g.a))} <span class="muted">@</span> ${esc(teamName(g.h))} ${logo(g.h)}</h1>`;
+  const result=!branded&&scored?` · ${status}: ${esc(g.a)} ${esc(g.sa)}, ${esc(g.h)} ${esc(g.sh)}`:status&&!scored?' · '+status:'';
+  return box('',heading+`<p class="subtle">${dateLabel(gameDay(g))} · ${et(g)} ET${g.tv?' · '+esc(g.tv):''}${result}</p>`,'','matchhero');
+}
 export const matchup=()=>current.game||{a:current.f.away,h:current.f.home};
 export const versus=g=>`${team(g.a)} <span class="muted">@</span> ${team(g.h)}`;
 export const oddsNote=(g)=>g?.odds?.provider?'<span class="tiny">Game lines: '+esc(g.odds.provider)+' via ESPN.</span>':'';

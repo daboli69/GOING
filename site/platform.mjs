@@ -84,11 +84,11 @@ const tables=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
 }):null;
 
 // Reuse one canvas across SPA route changes, including refreshes of an open page.
-let stopParlayNav;
-function parlayNav(main,sport){
+let stopSectionNav;
+function sectionNav(main,sport){
   const bar=main.querySelector('.draft-jumps');
   if(!bar)return;
-  const targets={
+  const targets=bar.classList.contains('tracker-nav')?null:{
     filters:main.querySelector('.draft-layout>.panel'),
     ticket:main.querySelector('.draft-layout>.panel:nth-child(2)'),
     main:main.querySelector('#'+sport+'-main-legs'),
@@ -98,7 +98,7 @@ function parlayNav(main,sport){
   const items=[];
   let preferred;
   for(const button of bar.querySelectorAll('button')){
-    const key=button.dataset.v,target=targets[key];
+    const key=button.dataset.v,target=targets?targets[key]:main.querySelector('#tracker-'+key);
     if(!target){button.hidden=true;continue;}
     target.tabIndex=-1;
     target.classList.add('draft-target');
@@ -107,12 +107,13 @@ function parlayNav(main,sport){
     button.onclick=event=>{
       event.stopPropagation();
       preferred=target;
+      if(key==='checks')target.querySelector('details').open=true;
       schedule();
       target.focus({preventScroll:true});
       target.scrollIntoView({block:'start'});
     };
     items.push({button,target});
-    if(key!=='main'&&key!=='builder')continue;
+    if(!targets||key!=='main'&&key!=='builder')continue;
     const pool=target.querySelector('.parlay-pool');
     const rows=Array.from(pool?.children||[]);
     button.dataset.count=String(rows.length);
@@ -165,9 +166,38 @@ function parlayNav(main,sport){
   };
 }
 
+// On narrow screens reuse the existing sort actions while the headers become field labels.
+function recordSort(table,labels){
+  const headings=[...table.querySelectorAll('thead .sort-heading')];
+  if(!headings.length)return;
+  const select=document.createElement('select');
+  select.setAttribute('aria-label','Sort records');
+  select.add(new Option('Sort by…',''));
+  const active=headings.findIndex(button=>button.closest('th').hasAttribute('aria-sort'));
+  for(const [i,button] of headings.entries()){
+    select.add(new Option(labels[button.closest('th').cellIndex],String(i)));
+  }
+  if(active!==-1)select.value=String(active);
+  const toggle=document.createElement('button');
+  toggle.type='button';toggle.className='pill';toggle.disabled=active===-1;
+  toggle.textContent=active===-1?'Order':headings[active].closest('th').ariaSort==='ascending'?'↑ Ascending':'↓ Descending';
+  const controls=document.createElement('div');
+  controls.className='record-sort';controls.append(select,toggle);
+  table.closest('.tablewrap').before(controls);
+  const sort=i=>{
+    if(i==='')return;
+    const index=[...document.querySelectorAll('.record-sort')].indexOf(controls);
+    headings[i].click();
+    document.querySelectorAll('.record-sort')[index]?.querySelector('select')?.focus({preventScroll:true});
+  };
+  select.options[0].disabled=true;
+  select.onchange=()=>sort(select.value);
+  toggle.onclick=()=>sort(select.value);
+}
+
 export function dressPage(main,route){
-  stopParlayNav?.();
-  stopParlayNav=parlayNav(main,route.sport);
+  stopSectionNav?.();
+  stopSectionNav=sectionNav(main,route.sport);
   tables?.disconnect();
   if(tables)for(const wrap of main.querySelectorAll('.tablewrap:not([tabindex])')){
     tables.observe(wrap);
@@ -175,10 +205,26 @@ export function dressPage(main,route){
   }
   const changed=root.dataset.view!==route.id;
   root.dataset.view=route.id;
-  for(const table of main.querySelectorAll('.ticket-lines')){
-    const labels=Array.from(table.tHead.rows[0].cells,c=>c.textContent);
+  for(const table of main.querySelectorAll('.ticket-lines,.record-list')){
+    const labels=Array.from(table.tHead.rows[0].cells,c=>c.textContent.replace(/[▴▾]/g,'').trim());
+    if(table.classList.contains('record-list'))recordSort(table,labels);
     for(const row of table.tBodies[0].rows){
       Array.from(row.cells).forEach((cell,i)=>{cell.dataset.label=labels[i];});
+      if(table.matches('.hitter-records,.stat-records')&&row.cells.length>7){
+        const action=row.insertCell();
+        action.className='more-stats';
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='pill';
+        const toggle=open=>{
+          row.classList.toggle('stats-open',open);
+          button.textContent=open?'Fewer stats':'All stats';
+          button.setAttribute('aria-expanded',String(open));
+        };
+        button.onclick=e=>{e.stopPropagation();toggle(!row.classList.contains('stats-open'));};
+        action.append(button);
+        toggle(!!table.tHead.querySelector('th:nth-child(n+6)[aria-sort]'));
+      }
     }
   }
   let h=main.querySelector(':scope > h1');

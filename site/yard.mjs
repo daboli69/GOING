@@ -51,7 +51,7 @@ function boardPage(){
     slate({note:S.f.allGames?'Tap a game to filter':'Showing one game · tap it again for all'})+
     tools(toggles(['All','40+','55+','70+'],'floor')+select('Bats','bats',['All','R','L','S'])+select('Lineups','lineup',['All lineups','Confirmed only'])+search('Search hitters or teams')+
       `<label class="field"><input type="checkbox" data-field="hideThin" ${S.f.hideThin?'checked':''}> Hide thin samples</label>`)+
-    table(['#','Hitter','Opposing starter','Heat','Tier',...SIGNALS.map(([,l])=>l),'Park HR','HR L15','Trend'],rows,{sort:'yard-board',wrap:'box',cls:'wide',empty:'No hitters match these filters.'})+
+    table(['#','Hitter','Opposing starter','Heat','Tier',...SIGNALS.map(([,l])=>l),'Park HR','HR L15','Trend'],rows,{sort:'yard-board',wrap:'box',cls:'wide record-list hitter-records',empty:'No hitters match these filters.'})+
     (list.length>100?tools(btn(S.f.more?'Show top 100':'Show all '+list.length,'flip','more')):'');
 }
 

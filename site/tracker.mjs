@@ -130,7 +130,7 @@ function comparison(rows,f){
         <span aria-hidden="true"></span><strong>${signed(result*100,1)}%</strong></div>`;
       return [cell(btn(esc(label),'trackerDrill',JSON.stringify(dims.map((key,i)=>[key,values[i]])),'outline tracker-drill')),
         s.won+s.lost,s.stake,esc(record(s)),hitCell(s),pct(breakeven(s),1),unitsText(s.stake?s.units:null),bar,rangeCell(roiRange(s,z)),s.pending];
-    }),{sort:'tracker-comparison',limit:20,wrap:'box',empty:'No groups match these filters and sample size.'});
+    }),{sort:'tracker-comparison',cls:'standard record-list comparison-records',limit:20,wrap:'box',empty:'No groups match these filters and sample size.'});
   return box('Compare results',controls+body,
     'Select a group to filter the tracker to it. ROI uses one unit per priced win or loss, after Kalshi taker fees. Ranges treat each game as one draw and are widened for the '+groups.length+' groups compared, so only a range entirely above zero is evidence of an edge. A pick can appear in several tool rows and counts once within each row.');
 }
@@ -159,17 +159,17 @@ function history(picks,rows,f){
     return [esc(p.date),esc(p.sport.toUpperCase()),cell(describe(p)),esc([...toolsByPick.get(p.k)].join(' · ')),
       source==='Unpriced'?'—':esc(p.odds+' · '+source),pct(m.prob,1),cell(resultName[p.result]??'Pending',p.result==='won'?'good heat':p.result==='lost'?'bad heat':''),
       esc(p.value??'—'),u==null?'—':unitsText(u),p.at?esc(captureTime(p.at)):'—',esc(p.version??'—')];
-  }),{wrap:'box',empty:'No picks match this result filter.'});
+  }),{wrap:'box',cls:'standard record-list history-records',empty:'No picks match this result filter.'});
   const more=current.length>limit?tools(btn('Show '+Math.min(40,current.length-limit)+' more','trackerMoreHistory','','outline')+
     `<span class="subtle">${limit.toLocaleString()} of ${current.length.toLocaleString()}</span>`):'';
   return box('Pick history',tools(select('History result','trackerResult',results)+`<span class="subtle">${current.length.toLocaleString()} matching picks</span>`,'tracker-controls')+body+more);
 }
 
-function modelChecks(rows,picks){
+function modelChecks(rows,picks,all){
   const models=trackerGroups(rows.filter(r=>isModelTool(r.t)),['tool'],0,'Decisions');
   const modelTable=table(['Model','Decisions','Record','Hit rate','Brier','Log loss'],models.map(({values:[t],stats:s})=>[
     esc(toolLabel(t)),s.won+s.lost,esc(record(s)),hitCell(s),brierCell(s),s.brierN?round(s.ll/s.brierN,3):'—'
-  ]),{sort:'tracker-models',cls:'compact'});
+  ]),{sort:'tracker-models',cls:'compact record-list model-records'});
   const bins=Array.from({length:10},()=>({p:0,y:0,n:0}));
   for(const {p,m} of picks){
     if(!Number.isFinite(m.prob)||m.prob<0||m.prob>1||!['won','lost'].includes(p.result))continue;
@@ -180,6 +180,7 @@ function modelChecks(rows,picks){
     bins.flatMap((b,i)=>b.n?[[`${i*10}–${i*10+10}%`,b.n,pct(b.p/b.n,1),cell(pct(b.y/b.n,1),heat(b.y/b.n-b.p/b.n,0,.05))]]:[]),
     {cls:'compact'}),'Reliable probability estimates sit near the diagonal.'):empty('Calibration appears once picks with recorded chances have results.');
   return `<details class="details tracker-models"><summary>Model comparison and calibration</summary>
+    ${all.brierN?`<p class="subtle">Brier score · ${brierCell(all)} across ${all.brierN.toLocaleString('en-US')} decided picks with probabilities. Lower is better.</p>`:''}
     ${models.length?box('Models head to head',modelTable,'Lower Brier scores and log loss indicate better probability estimates.'):''}${calibration}</details>`;
 }
 
@@ -194,15 +195,28 @@ export function trackerPage(){
   const scoped=trackerScope(options,f);
   const picks=uniqueTrackerPicks(scoped), all=trackerStats(picks), even=breakeven(all);
   const metrics=grid(5,[
-    metric('Decided picks',all.won+all.lost,record(all)),
+    metric('Decided picks',(all.won+all.lost).toLocaleString('en-US'),record(all)),
     metric('Hit rate',pct(rate(all),1),even==null?'':'Captured break-even '+pct(even,1)),
     metric('Net units',unitsText(all.stake?all.units:null),all.stake+' priced decisions'),
     metric('ROI after fees',roi(all)==null?'—':signed(roi(all)*100,1)+'%',all.stake?roiNote(all):'Awaiting priced results'),
-    metric('Pending',all.pending,all.brierN?'Brier '+brierCell(all):'')
+    metric('Pending',all.pending.toLocaleString('en-US'),'Awaiting results')
   ]);
-  const controls=head+filters(f,options);
-  if(range.from&&range.to&&range.from>range.to)return controls+box('',empty('The From date must be on or before the Through date.'));
-  return controls+metrics+comparison(scoped,f)+history(picks,scoped,f)+modelChecks(scoped,picks);
+  const controls=filters(f,options);
+  if(range.from&&range.to&&range.from>range.to)return head+controls+box('',empty('The From date must be on or before the Through date.'));
+  const jumps=[['summary','Summary'],['filters','Filters'],['compare','Compare'],['history','History'],['checks','Models']];
+  const nav='<nav class="draft-jumps tracker-nav" aria-label="Tracker sections">'+jumps.map(([key,label])=>btn(label,'trackerJump',key)).join('')+'</nav>';
+  const context=[f.sport||'All leagues',f.kind||'All picks',f.market,f.window==='Custom'?[range.from||'Start',range.to||'Today'].join(' – '):f.window,
+    ...filterDimensions.slice(3).filter(key=>f[key]).map(key=>trackerLabel(key,f[key])),f.lean?'Tool leans only':''].filter(Boolean).join(' · ');
+  const decided=all.won+all.lost;
+  const split=decided?`<div class="tracker-split">
+    <span>${all.won.toLocaleString('en-US')} wins</span>
+    <span>${all.lost.toLocaleString('en-US')} losses</span>
+    <div aria-hidden="true" style="--wins:${100*all.won/decided}%"></div>
+  </div>`:'';
+  const summary=`<p class="subtle">${esc(context)}</p>`+metrics+split+
+    (f.trackerPrevious?tools(btn('Back to comparison','trackerBack','','outline')):'');
+  const bodies=[summary,controls,comparison(scoped,f),history(picks,scoped,f),modelChecks(scoped,picks,all)];
+  return head+nav+jumps.map(([key],i)=>`<div class="tracker-${key}" id="tracker-${key}">${bodies[i]}</div>`).join('');
 }
 function calChart(bins){
   const W=380,H=220,pad=30,X=v=>pad+v*(W-2*pad),Y=v=>H-pad-v*(H-2*pad);

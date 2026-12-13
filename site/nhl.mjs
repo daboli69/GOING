@@ -44,7 +44,9 @@ function shotsFor(t,against=false){
 }
 function gameLines(g){
   const o=g.odds||{},mlA=implied(o.am),mlH=implied(o.hm),sum=(mlA||0)+(mlH||0);
-  return grid(3,[metric('Moneyline · Win Chance',`${logo(g.a)} ${esc(o.am||'—')} <small style="display:inline">${pct(sum?mlA/sum:null)}</small>　${logo(g.h)} ${esc(o.hm||'—')} <small style="display:inline">${pct(sum?mlH/sum:null)}</small>`),
+  if(![o.am,o.hm,o.details,o.ao,o.ho,o.total,o.over,o.under].some(Boolean))
+    return '<p class="subtle">No sportsbook lines in this game’s snapshot.</p>';
+  return grid(3,[metric('Moneyline · Win Chance',`${logo(g.a)} ${esc(o.am||'—')} <small style="display:inline">${pct(mlA&&mlH?mlA/sum:null)}</small>　${logo(g.h)} ${esc(o.hm||'—')} <small style="display:inline">${pct(mlA&&mlH?mlH/sum:null)}</small>`),
     metric('Puck Line',esc(o.details||'—'),esc([o.ao,o.ho].filter(Boolean).join(' / '))),metric('Total Goals',esc(o.total??'—'),esc([o.over&&'O '+o.over,o.under&&'U '+o.under].filter(Boolean).join(' · ')))]);
 }
 function goalieBoard(t){
@@ -68,7 +70,7 @@ function hPreview(){
   const compared=(t,o)=>{const x=stats(t),y=stats(o);return table(['',logo(t)+' '+t+' OFF',logo(o)+' '+o+' ALLOWS'],[['Goals / Game',round(x.gf,2),round(y.ga,2)],['Shots / Game',round(x.sf),round(y.sa)],['Special Teams',pct(x.pp,1),pct(y.pk,1)],['Low Slot Share',pct(low(t),1),pct(rate(shotsFor(o,true),r=>zone(r)===areas[0]),1)]]);};
   const zoned=(t,o)=>{const own=shotsFor(t),opp=shotsFor(o,true);return table(['Zone','Shot Share','Opp Allows','Goals'],areas.map(z=>{const a=own.filter(x=>zone(x)===z),b=opp.filter(x=>zone(x)===z);return [z,pct(div(a.length,own.length)),pct(div(b.length,opp.length)),a.filter(x=>x[5]===2).length];}));};
   const recent=t=>table(['Date','Opp','Score','Result'],before(t).slice(-7).reverse().map(g=>{const a=g.a===t;return [esc(g.date),team(a?g.h:g.a),(a?g.sa:g.sh)+'–'+(a?g.sh:g.sa),(a?g.sa>g.sh:g.sh>g.sa)?badge('W','g'):badge('L','r')];}));
-  return newSlate()+hero(g)+box('The Line',gameLines(g)+`<p class="tiny">${oddsNote(g)}</p>`)+box('The Teams',grid(2,[teamTiles(a),teamTiles(h)]))+
+  return newSlate()+hero(g)+box('The Line',gameLines(g)+`<p class="tiny">${oddsNote(g)}</p>`)+box('The Teams',grid(2,[a,h].map(t=>'<div>'+teamTiles(t)+'</div>'),'ice-teams'))+
     box('Offense vs Defense',grid(2,[compared(a,h),compared(h,a)]),'Team rates are calculated from the NHL regular season.')+
     box('Where the Shots Come From',grid(2,[card(a,zoned(a,h)),card(h,zoned(h,a))]),'The zone breakdown uses cached NHL shot coordinates.')+
     box('Goalies',grid(2,[goalieBoard(a),goalieBoard(h)]),'The last five are the goalie’s most recent appearances with a recorded shot.')+

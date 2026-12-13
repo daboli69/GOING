@@ -75,3 +75,16 @@ test('playbook links resolve within the saved NBA date and active NFL week only'
   params.set('issued','2026-12-01T10:00Z');
   assert.equal(forecastLink('nfl',nfl,params),null);
 });
+
+test('ladder cash preview uses the full rule, protected balance and integer cents',async()=>{
+  const {riskPreview}=await import('../site/going-ladders.mjs');
+  const {weekendPreset}=await import('../site/going-ladders-core.mjs');
+  const settings={...weekendPreset(Date.parse('2026-12-12T17:00Z')),upfront:400,stakeMode:'percent',stakeValue:50};
+  const bank={available:1600,protected:400};
+  assert.match(riskPreview(settings,bank),/At risk.*\$8\.00.*Unstaked.*\$8\.00.*Protected.*\$4\.00/s);
+  assert.match(riskPreview(settings,bank),/keep <strong>\$12\.00/);
+  assert.match(riskPreview({...settings,stakeMode:'full'},bank),/keep <strong>\$4\.00/);
+  assert.match(riskPreview({...settings,stakeMode:'fixed',stakeValue:4000},bank),/keep <strong>\$4\.00/);
+  assert.match(riskPreview({...settings,stakeValue:101},bank),/whole percentage/);
+  assert.deepEqual(bank,{available:1600,protected:400});
+});
