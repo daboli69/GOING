@@ -89,6 +89,7 @@ function header(){
 function render(options={}){
   if(!S.route)return;
   const main=$('#main'),row=main.querySelector('.matchup-row'),scroll=row?.scrollLeft||0,top=window.scrollY;
+  const monitorOpen=main.querySelector('.film-monitor[open]');
   const checksOpen=main.querySelector('.tracker-models[open]');
   const guideOpen=main.querySelector('.draft-guide[open]')&&document.documentElement.dataset.view===S.route.id;
   const traces=new Set([...main.querySelectorAll('details[data-trace][open]')].map(el=>el.dataset.trace));
@@ -123,6 +124,7 @@ function render(options={}){
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
   if(S.route.id==='going-ladders'&&S.loaded)M.goingLadders?.setupLadderForm(main.querySelector('[data-going-ladder=settings]'));
   if(traces.size)for(const trace of main.querySelectorAll('details[data-trace]'))trace.open=traces.has(trace.dataset.trace);
+  if(monitorOpen&&main.querySelector('.film-monitor'))main.querySelector('.film-monitor').open=true;
   if(checksOpen&&main.querySelector('.tracker-models'))main.querySelector('.tracker-models').open=true;
   if(guideOpen)main.querySelector('.draft-guide')?.setAttribute('open','');
   if(opened)for(const panel of main.querySelectorAll(nbaDetails))panel.open=opened.has(detailKey(panel));
@@ -203,8 +205,8 @@ const nflDraftViews=new Set(['nfl-parlays','nfl-sgp']);
 const nflParlayViews=new Set([...nflDraftViews,'nfl-target-odds']);
 const nflTdViews=new Set(['nfl-tdboard','nfl-td-jackpot','nfl-td-sweepstakes']);
 const nflLiveViews=new Set([...nflParlayViews,...nflTdViews,'nfl-props','nfl-best','nfl-preview']);
-const nflProjectionViews=new Set([...nflParlayViews,'nfl-props']);
-const nflModelViews=new Set([...nflParlayViews,...nflTdViews]);
+const nflProjectionViews=new Set([...nflParlayViews,'nfl-props','nfl-preview']);
+const nflModelViews=new Set([...nflParlayViews,...nflTdViews,'nfl-preview']);
 const nflParlayInputs=(year,id)=>Promise.all([nflModelViews.has(id)?readSnapshot('models/nfl.json',25000):null,
   nflModelViews.has(id)?readSnapshot('nfl-extra-'+year+'.json',25000):null,
   nflModelViews.has(id)?readSnapshot('live/weather-nfl.json'):null,readSnapshot('live/nfl-availability.json'),
@@ -217,9 +219,9 @@ const nflParlayInputs=(year,id)=>Promise.all([nflModelViews.has(id)?readSnapshot
   }).then(x=>x.flat()).catch(()=>[]),
     id==='nfl-tdboard'?get(dataURL('tracker/td-board-backtest.json'),null).then(x=>x?.games||[]):[]])
     .then(([live,backtest])=>({live,backtest})):null,
-  nflParlayViews.has(id)?readSnapshot('nfl-qb-history-v2-'+(year-1)+'.json').then(x=>x??readSnapshot('nfl-qb-history-'+(year-1)+'.json')):null,
+  nflParlayViews.has(id)||id==='nfl-preview'?readSnapshot('nfl-qb-history-v2-'+(year-1)+'.json').then(x=>x??readSnapshot('nfl-qb-history-'+(year-1)+'.json')):null,
   ['nfl-target-odds','nfl-parlays'].includes(id)?readSnapshot('live/nfl-alternate-lines.json'):null,
-  nflParlayViews.has(id)?readSnapshot('nfl-teammate-history-'+(year-1)+'.json'):null,
+  nflParlayViews.has(id)||id==='nfl-preview'?readSnapshot('nfl-teammate-history-'+(year-1)+'.json'):null,
   // GOING LONG Trends for the Suggested Parlays evidence panel.
   id==='nfl-parlays'?readSnapshot('nfl-trends.json'):null])
   .then(([models,extra,weather,availability,projections,tdLog,qbHistory,nflAlternates,teammateHistory,trends])=>
@@ -543,6 +545,9 @@ function updateField(k,v){
     render();return;
   }
   if(k==='offense')S.f.player=null;
+  if(k==='filmSide'||k==='filmPlayer')delete S.f.filmYard;
+  if(k==='filmSide'){delete S.f.filmPlayer;delete S.f.filmQB;}
+  if(k==='filmPlayer'&&['QB links','Injuries','Defense DNA'].includes(S.f.filmPanel))S.f.filmPanel='Touchdowns';
   if(k==='pricing')S.f.touchedPricing=true;
   S.f[k]=v;
   if(S.route.id==='gta-special'){
@@ -1049,13 +1054,13 @@ async function refreshNflInputs(force,quiet){
   const since=state.nflParlayChecked??now;
   const jackpot=id==='nfl-td-jackpot';
   const sweepstakes=id==='nfl-td-sweepstakes';
-  const deadlineChanged=(nflParlayViews.has(id)||jackpot)&&(nflDeadlineChanged(S.odds,games,since,now)||
+  const deadlineChanged=(nflParlayViews.has(id)||jackpot||id==='nfl-preview')&&(nflDeadlineChanged(S.odds,games,since,now)||
     builder&&nflDeadlineChanged(S.nflAlternates||[],games,since,now));
   state.nflParlayChecked=now;
   state.nflParlayRemaining=remaining;
   if(!force&&(!games.length||state.nflParlayNext>now)){
     if(draft&&(kickoffChanged||deadlineChanged)){M.nfl.action('parlayRefreshDraft','');render({keepPosition:true});}
-    if((jackpot||sweepstakes||target)&&(kickoffChanged||deadlineChanged))render({keepPosition:true});
+    if((jackpot||sweepstakes||target||id==='nfl-preview')&&(kickoffChanged||deadlineChanged))render({keepPosition:true});
     return;
   }
   const nearKickoff=target&&games.some(g=>Date.parse(kickoff(g.date,g.time))-now<=110*60000);
@@ -1089,7 +1094,7 @@ async function refreshNflInputs(force,quiet){
     if(Array.isArray(fanaticsTd)&&JSON.stringify(fanaticsTd)!==JSON.stringify(S.fanaticsTd)){S.fanaticsTd=fanaticsTd;changed=true;}
     if(Array.isArray(alternates)&&different(alternates,S.nflAlternates)){S.nflAlternates=alternates;changed=true;}
     if(availability){
-      if((jackpot||sweepstakes||target)&&availability.reportAt!==S.nflAvailability?.reportAt)changed=true;
+      if((jackpot||sweepstakes||target||id==='nfl-preview')&&availability.reportAt!==S.nflAvailability?.reportAt)changed=true;
       if(JSON.stringify(availability.teams)===JSON.stringify(S.injuries))availability.teams=S.injuries;
       else{S.injuries=availability.teams;changed=true;}
       if(JSON.stringify(availability.games||{})===JSON.stringify(S.nflAvailability?.games||{}))availability.games=S.nflAvailability?.games;
@@ -1216,6 +1221,12 @@ async function tickOpenView(s,token){
     // Keep the selected matchup unless it has reached kickoff, and age the snapshot labels.
     render({keepPosition:true});
     return;
+  }
+  const clock=$('[data-film-clock]');
+  if(clock){
+    const left=Math.ceil((Number(clock.dataset.filmClock)-Date.now())/60000);
+    if(left<=0)render({keepPosition:true});
+    else clock.textContent=Math.floor(left/60)+'h '+left%60+'m';
   }
   if(nflLiveViews.has(S.route.id)){
     await tickNflInputs();

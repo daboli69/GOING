@@ -47,10 +47,13 @@ function matchupSide(data,defense,offense,view){
   </article>`;
 }
 
-export function defenseTargetsPanel(archive,game,view='top'){
+export function previewDefense(archive,game){
   const key=game.id.slice(0,4)+'|'+game.date;
   if(!memo||memo.archive!==archive||memo.key!==key)memo={archive,key,data:defenseTargets(archive,game)};
-  const {data}=memo;
+  return memo.data;
+}
+export function defenseTargetsPanel(archive,game,view='top'){
+  const data=previewDefense(archive,game);
   const last=data.latest?'Play-by-play through '+dateLabel(data.latest,true)+'. ':'';
   return box('Defense Targets',tools(select('Position or angle','nflDefenseGroup',options))+
     `<p class="subtle">${esc(last)}Rank 1 allows the least. Last 3 shows recent form against the season and league averages.</p>`+
