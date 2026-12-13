@@ -450,3 +450,41 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
  .matchhero:has(.forecast-heading)+.grid.five>:last-child{grid-column:1/-1}
  .forecast-heading [data-act=modelBoard]{min-height:40px}
 }
+
+/* Keep the ticket and both ranked pools reachable from deep in the list. */
+.draft-jumps{display:flex;align-items:stretch;gap:3px;position:sticky;top:0;z-index:8;background:var(--panel);border:1px solid var(--rim);border-radius:13px;box-shadow:0 5px 20px #0003,inset 0 1px #ffffff10;padding:4px;margin:14px 0}
+.draft-jumps .pill:not(.primary,.on){flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding:4px 2px;color:var(--sub);border:1px solid transparent;background:none;box-shadow:none}
+.draft-jumps .pill[hidden]{display:none!important}
+.draft-jumps .pill[data-count]:after{content:attr(data-count);font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent-text)}
+.draft-jumps .pill[aria-current]:not(.primary,.on),.draft-jumps .pill:hover:not(.primary,.on){background:var(--accent-bg);color:var(--fg);border-color:var(--accent-bd)}
+main .draft-target{scroll-margin-top:75px}
+.draft-target:focus{outline:none}
+.draft-target:focus-visible{outline:2px solid var(--accent-text);outline-offset:1px}
+.leg-search{display:flex;align-items:center;gap:12px;margin:12px 0 16px;max-width:540px}
+.leg-search input[type=search]{min-height:44px;font:500 16px var(--body);padding:11px 12px;border:1px solid var(--rim);border-radius:9px;background:var(--cell);color:var(--fg);min-width:0;flex:1}
+.leg-search span{font:640 12px var(--body);color:var(--sub);font-variant-numeric:tabular-nums}
+@media(max-width:640px){
+ .draft-jumps{gap:1px}
+ .draft-jumps .pill:not(.primary,.on){font-size:clamp(11px,3.2vw,13px);letter-spacing:-.02em;flex-direction:column;gap:2px}
+ .draft-jumps .pill[data-count]:after{font-size:11px}
+}
+
+.draft-target .parlay-pool-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:5px 10px}
+.draft-target .parlay-pool-row>div{display:contents}
+.draft-target .parlay-pool-row>div>strong{grid-area:1/1}
+.draft-target .parlay-pool-row>div>div{grid-column:1/-1;margin:4px 0 1px;font-weight:650}
+.draft-target .pool-match{grid-area:2/1;margin:0;font-size:12px}
+.draft-target .leg-rate{grid-area:1/2/3/3;align-self:center}
+.draft-target .parlay-pool-row .team-mark{grid-area:1/1/3/2;align-self:center;width:34px;height:34px;margin:0}
+.draft-target .parlay-pool-row:has(.team-mark) :is(.pool-match,div>strong:not(.leg-rate)){padding-left:42px}
+.draft-target .parlay-pool-row .badge{margin-left:4px}
+.draft-target .parlay-pool>li>.pill{min-height:40px}
+@media(max-width:350px){
+ .draft-target .parlay-pool-row>div>strong{font-size:16px}
+ .draft-target .leg-rate{font-size:18px}
+}
+
+.draft-target :is(input,button,select,summary,a){scroll-margin-top:74px}
+@media(min-width:980px){
+ .draft-target .parlay-pool{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;align-items:start}
+}

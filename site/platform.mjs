@@ -84,7 +84,90 @@ const tables=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
 }):null;
 
 // Reuse one canvas across SPA route changes, including refreshes of an open page.
+let stopParlayNav;
+function parlayNav(main,sport){
+  const bar=main.querySelector('.draft-jumps');
+  if(!bar)return;
+  const targets={
+    filters:main.querySelector('.draft-layout>.panel'),
+    ticket:main.querySelector('.draft-layout>.panel:nth-child(2)'),
+    main:main.querySelector('#'+sport+'-main-legs'),
+    builder:main.querySelector('#'+sport+'-builder-legs'),
+    history:main.querySelector(':scope>.panel:last-child')
+  };
+  const items=[];
+  let preferred;
+  for(const button of bar.querySelectorAll('button')){
+    const key=button.dataset.v,target=targets[key];
+    if(!target){button.hidden=true;continue;}
+    target.tabIndex=-1;
+    target.classList.add('draft-target');
+    target.id||='draft-'+key;
+    button.setAttribute('aria-controls',target.id);
+    button.onclick=event=>{
+      event.stopPropagation();
+      preferred=target;
+      schedule();
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+    };
+    items.push({button,target});
+    if(key!=='main'&&key!=='builder')continue;
+    const pool=target.querySelector('.parlay-pool');
+    const rows=Array.from(pool?.children||[]);
+    button.dataset.count=String(rows.length);
+    button.setAttribute('aria-label',button.textContent+', '+rows.length+' legs');
+    if(!rows.length)continue;
+    const find=document.createElement('div');
+    find.className='leg-search';
+    find.innerHTML=`<input type="search" data-pool="${key}" aria-label="Search ${button.textContent} legs" placeholder="Search legs" title="Player, team, stat or book" autocomplete="off"><span role="status"></span>`;
+    pool.before(find);
+    const input=find.firstChild;
+    const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    const index=rows.map((row,i)=>{
+      row.value=i+1;
+      return normalize(row.querySelector('.parlay-pool-row>div').textContent);
+    });
+    input.oninput=()=>{
+      const words=normalize(input.value).split(/\s+/);
+      let count=0;
+      rows.forEach((row,i)=>{
+        row.hidden=!words.every(w=>index[i].includes(w));
+        if(!row.hidden)count++;
+      });
+      find.lastChild.textContent=count?count+' of '+rows.length:'No matches';
+    };
+    input.oninput();
+  }
+  let frame;
+  const mark=()=>{
+    frame=0;
+    const line=bar.getBoundingClientRect().bottom+30;
+    let active=items[0];
+    for(const item of items){
+      const top=item.target.getBoundingClientRect().top;
+      if(top<=line&&(active.target!==preferred||active.target.getBoundingClientRect().top!==top))active=item;
+    }
+    if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-2)active=items.at(-1);
+    for(const item of items){
+      if(item===active)item.button.setAttribute('aria-current','location');
+      else item.button.removeAttribute('aria-current');
+    }
+  };
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(mark);};
+  schedule();
+  window.addEventListener('scroll',schedule,{passive:true});
+  window.addEventListener('resize',schedule);
+  return ()=>{
+    cancelAnimationFrame(frame);
+    window.removeEventListener('scroll',schedule);
+    window.removeEventListener('resize',schedule);
+  };
+}
+
 export function dressPage(main,route){
+  stopParlayNav?.();
+  stopParlayNav=parlayNav(main,route.sport);
   tables?.disconnect();
   if(tables)for(const wrap of main.querySelectorAll('.tablewrap:not([tabindex])')){
     tables.observe(wrap);

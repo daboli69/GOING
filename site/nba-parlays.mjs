@@ -91,8 +91,7 @@ const nba=createParlays({
   period:()=>S.day,periodLabel:()=>S.day,
   nav:()=>slate({navOnly:true,date:true}),
   intro:()=>tools(`<a class="pill" href="${href('up/parlay-tracker.html')}">Parlay Leg Tracker</a>`+
-    btn('Check for updates','nbaParlayCheck','')+
-    btn('View Full List','parlayPoolJump','main','primary')+btn('View Builder Legs','parlayPoolJump','builder','outline'))+
+    btn('Check for updates','nbaParlayCheck',''))+
     '<p class="subtle">DraftKings main lines · Estimates use price. No ticket here is expected to profit.</p><details class="draft-guide"><summary>How we rank legs and what they returned</summary><p class="subtle">Price sets the estimate after a margin adjustment. Tickets prioritize roughly −190 to −700, then hit chance. Both sides appear when feasible. From Nov. 13 to Dec. 8, those DraftKings legs returned −3.6% (2,505 legs, 95% range −6.3% to −0.9%). Other prices returned −6.5%.</p></details>'+
     (S.f.nbaPriceBoard?.source==='mirror'&&S.odds.length?'<p class="subtle">Main lines loaded from the separate NBA price feed.</p>':
       ['partial','unavailable'].includes(S.f.nbaPriceBoard?.source)&&S.odds.length?
@@ -116,12 +115,7 @@ const nba=createParlays({
 export const savedParlayTickets=nba.savedTickets;
 export const parlayPage=data=>nba.page(data);
 export function parlayAction(act,value,data,target){
-  if(act==='parlayPoolJump'&&Object.hasOwn(poolIds,value)){
-    const panel=document.getElementById(poolIds[value]);
-    panel?.focus({preventScroll:true});
-    panel?.scrollIntoView();
-    return false;
-  }
+
   if(act==='parlayFullListReset'){
     S.f.nbaFullContext=contexts[0];
     return true;

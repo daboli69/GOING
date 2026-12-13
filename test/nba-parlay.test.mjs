@@ -121,7 +121,8 @@ test('Full List ranks the entire eligible pool by price-based hit chance, even w
     const html=parlayPage({rows,alternates:[alternate],games:[],roster:[]});
     const mainStart=html.indexOf('id="nba-main-legs"'), builderStart=html.indexOf('id="nba-builder-legs"');
     assert.ok(mainStart>0&&mainStart<builderStart);
-    assert.match(html,/data-act="parlayPoolJump"[^>]*>View Full List/);
+    assert.match(html,/data-act="parlayPoolJump"[^>]*data-v="main"[^>]*>Full list/);
+    assert.match(html,/data-act="parlayPoolJump"[^>]*data-v="builder"[^>]*>Builder/);
     const mainSection=html.slice(mainStart,builderStart), builderSection=html.slice(builderStart);
     assert.match(mainSection,/Full List · Main Lines/);
     assert.match(mainSection,/Over 6\.5 Points · -110 DraftKings/);

@@ -107,9 +107,11 @@ function render(options={}){
   const ladderHelpOpen=S.route.id==='christmas-ladder'&&!!main.querySelector('.christmas-method[open]');
   const goingPoolOpen=S.route.id==='going-ladders'&&!!main.querySelector('[data-ladders-pool][open]');
   const active=document.activeElement;
-  const field=main.contains(active)?['field','parlay'].find(key=>active.dataset[key]):null;
+  const period=main.querySelector('.draft-jumps')?.dataset.period;
+  const searches=Object.fromEntries([...main.querySelectorAll('input[data-pool]')].map(el=>[el.dataset.pool,el.value]));
+  const field=main.contains(active)?['field','parlay','pool'].find(key=>active.dataset[key]):null;
   const focus=field?{selector:`[data-${field}="${CSS.escape(active.dataset[field])}"]`,
-    selection:['search','christmasSearch','nflTargetInput'].includes(active.dataset.field)?[active.selectionStart,active.selectionEnd]:null,value:active.value}:null;
+    selection:field==='pool'||['search','christmasSearch','nflTargetInput'].includes(active.dataset.field)?[active.selectionStart,active.selectionEnd]:null,value:active.value}:null;
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML=box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
@@ -130,7 +132,12 @@ function render(options={}){
   if(goingPoolOpen)main.querySelector('[data-ladders-pool]')?.setAttribute('open','');
   const next=main.querySelector('.matchup-row');
   if(next){next.scrollLeft=scroll;if(options.scrollGame)next.querySelector('.game.on')?.scrollIntoView({block:'nearest',inline:'nearest'});}
-  if(focus){
+  if(period&&period===main.querySelector('.draft-jumps')?.dataset.period){
+    for(const input of main.querySelectorAll('input[data-pool]')){
+      if(searches[input.dataset.pool]){input.value=searches[input.dataset.pool];input.oninput();}
+    }
+  }
+  if(focus&&(!active.dataset.pool||period===main.querySelector('.draft-jumps')?.dataset.period)){
     const input=main.querySelector(focus.selector);
     input?.focus({preventScroll:true});
     if(focus.selection&&input){input.value=focus.value;try{input.setSelectionRange(...focus.selection);}catch{}}

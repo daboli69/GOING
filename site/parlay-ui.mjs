@@ -267,6 +267,9 @@ export function createParlays(opts){
     });
     const intro=typeof opts.intro==='function'?opts.intro(data):opts.intro;
     return `<h1>${esc(opts.title||'Suggested Parlays')}</h1>${intro||''}`+opts.nav()+
+      (singleGame?'':`<nav class="draft-jumps" aria-label="Suggested parlay sections" data-period="${esc(opts.period())}">`+
+        [['filters','Filters'],['ticket','Ticket'],['main','Full list'],['builder','Builder'],['history','History']]
+          .map(([key,label])=>btn(label,'parlayPoolJump',key)).join('')+'</nav>')+
       '<div class="draft-layout">'+box('Filters',controls(data,cfg))+
       box('Suggested ticket',(opts.liveDraft?`<p class="subtle">Last evaluated ${esc(timeLabel(state.evaluatedAt))} · ${esc(opts.poolSummary?.(report,cfg)??report.eligible.length+' eligible priced legs')}</p>`:'')+
         (state.message?`<p class="subtle" role="status">${esc(state.message)}</p>`:'')+
