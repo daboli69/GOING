@@ -1015,3 +1015,19 @@ body:has(.filter-sheet[open]){overflow:hidden}
 .duel-usage>*:nth-child(3n+1){text-align:left}
 .duel-usage span{color:var(--sub)}
 .duel-usage i{display:block;background:var(--accent-text);border-radius:4px;height:4px;margin-top:4px}
+.arena-venue{gap:8px;bottom:12px}
+.arena-venue>span{order:-1;margin-right:6px}
+.arena-venue a{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:6px 14px;border:1px solid #a3c8db40;background:linear-gradient(#273441,#151d29);box-shadow:0 4px 12px #0006,inset 0 1px #fff1;color:#eef6ff;border-radius:10px;text-decoration:none}
+.arena-venue a:hover{border-color:#87f4ce}
+.arena-venue svg{color:#87f4ce}
+.arena-info .arena-count{font-weight:650;color:#96f1d6;font-variant-numeric:tabular-nums}
+.arena-info em{font-size:.32em}
+@media(max-width:600px){
+ .arena-scene{min-height:367px;padding-bottom:156px}
+ .arena-info a.pill{bottom:95px}
+ .arena-info strong{font-size:clamp(29px,9vw,49px);white-space:nowrap}
+ .arena-venue{bottom:12px;flex-wrap:wrap}
+ .arena-venue>span{order:1;width:100%;margin:0}
+ .arena-venue a{min-height:42px;padding:5px 10px}
+ .arena-info .arena-count{font-size:10px}
+}

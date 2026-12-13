@@ -37,6 +37,18 @@ const stadium=`<svg class="stadium" viewBox="0 0 1200 350" preserveAspectRatio="
   <path stroke="#c1eae550" fill="none" d="M0 242Q600 212 1200 242M0 273H1200M0 325H1200${Array.from({length:17},(_,i)=>'M'+(200+50*i)+' 232L'+(i*170-760)+' 350').join('')}"/>
   <path fill="url(#deck)" d="M0 0H1200V350H0Z"/>
 </svg>`;
+export function startLabel(start,now=Date.now()){
+  const minutes=Math.ceil((start-now)/60000);
+  if(minutes<=0)return 'Scheduled start · ET';
+  return 'Starts in '+(minutes>=60?Math.floor(minutes/60)+'h ':'')+minutes%60+'m';
+}
+export function tickArena(now){
+  const counter=document.querySelector('[data-arena-start]');
+  if(!counter)return;
+  const start=Number(counter.dataset.arenaStart);
+  counter.textContent=startLabel(start,now);
+  if(now>=start)document.querySelector('.arena-field')?.remove();
+}
 function face(g){
   const {a,h,sport:s,start}=g;
   const crest=t=>{
@@ -50,11 +62,11 @@ function face(g){
     ${stadium}<div class="arena-lights"></div>
     ${club(a)}<div class="arena-info">
       <small>${s.toUpperCase()}${s==='nfl'&&g.week?' / Week '+esc(g.week):''}</small>
-      <strong>${clock}<em> ${period}</em></strong>
-      <span>Eastern time</span>
+      <strong>${clock}<em> ${period} ET</em></strong>
+      <span class="arena-count" data-arena-start="${start}">${startLabel(start)}</span>
       <a href="${url}" class="pill primary">${s==='nba'?'Matchup keys':'Game preview'} <span aria-hidden="true">↗</span></a>
     </div>${club(h)}
-    <div class="arena-venue">${esc(g.venue||a+' at '+h)}${s==='nfl'&&start>Date.now()?`<a href="${url}&amp;view=field">Matchup field →</a>`:''}</div>
+    <div class="arena-venue">${s==='nfl'?`<a class="arena-map" href="${url}&amp;view=map"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 4h12m-6 6h12M1 16h9"/></svg> Matchup map</a>${start>Date.now()?`<a class="arena-field" href="${url}&amp;view=field">Matchup field →</a>`:''}`:''}<span>${esc(g.venue||a+' at '+h)}</span></div>
   </div>`;
 }
 function content(rows){

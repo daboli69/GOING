@@ -1,5 +1,5 @@
 // GOING landing: one door per sport, each carrying today's real slate and model numbers.
-import {arena} from './arena.mjs';
+import {arena,tickArena} from './arena.mjs';
 import {gtaVisible} from './gta-event.mjs';
 import {sections,menus,href,christmasLadder} from './config.mjs';
 import {logo,color,esc,get,dataURL,pct,dateKey,dateLabel,today} from './ui.mjs';
@@ -56,6 +56,7 @@ function clock(label,iso,now){
 }
 export function tickHomeClocks(){
   const now=Date.now();
+  tickArena(now);
   for(const time of document.querySelectorAll('[data-update-clock]')){
     const ms=Date.parse(time.dateTime);
     time.textContent=clockLabel(ms,now);

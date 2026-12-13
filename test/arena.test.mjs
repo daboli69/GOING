@@ -16,3 +16,11 @@ test('missing or malformed schedule data leaves the other leagues usable',()=>{
   assert.match(html,/A &amp; B/);
   assert.match(html,/aria-label="Next game" disabled/);
 });
+import {startLabel} from '../site/arena.mjs';
+test('home countdown reports scheduled time after kickoff and links to the matching map',()=>{
+  assert.equal(startLabel(3660000,0),'Starts in 1h 1m');
+  assert.equal(startLabel(5000,0),'Starts in 1m');
+  assert.equal(startLabel(0,0),'Scheduled start · ET');
+  const html=arena({nflGames:[{id:'2026_14_TB_BAL',date:day,time:'13:00',a:'TB',h:'BAL'}]},day);
+  assert.match(html,/long\/game-previews.html\?game=2026_14_TB_BAL&amp;view=map/);
+});
