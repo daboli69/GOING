@@ -9,7 +9,7 @@ import {fitTdCoScoring} from '../site/nfl-td-jackpot-estimates.mjs';
 import {sameGameChance} from '../site/nfl-td-joint.mjs';
 import {current as S} from '../site/ui.mjs';
 
-const jackpotTickets=(rows,source)=>findJackpotTickets(jackpotLegs(rows,source));
+const jackpotTickets=(rows,source)=>findJackpotTickets(jackpotLegs(rows,source),{minimumOdds:2000});
 const now=Date.parse('2026-11-21T18:00Z');
 const priceFor=p=>p>=.5?String(-Math.round(100*p/(1-p))):'+'+Math.round(100*(1-p)/p);
 const sunday={id:'2026_11_BUF_MIA',date:'2026-11-22',time:'20:20',a:'BUF',h:'MIA'};
@@ -53,7 +53,8 @@ test('Thursday includes all three Thanksgiving games and uses Eastern kickoff bo
   assert.equal(minimumOdds,1000);
   const [ticket]=findJackpotTickets(eligible,{minimumOdds});
   assert.equal(ticket.decimal,11);
-  assert.equal(findJackpotTickets(eligible).length,0);
+  assert.equal(jackpotSlates.Sunday.minimumOdds,1000);
+  assert.equal(findJackpotTickets(eligible,{minimumOdds:2000}).length,0);
   assert.equal(findJackpotTickets(eligible.slice(1),{minimumOdds}).length,0);
   assert.equal(jackpotLegs(candidates,'fanatics').length,0);
   const substitutes=[{...row('replacement',thanksgiving[2]),reference:{over:'+175'}},
@@ -80,7 +81,7 @@ test('the jackpot page switches days without mixing drafts and labels Thursday a
     const draft=S.f.jackpotState.slates.Thursday;
     S.f.jackpotDay='Sunday';
     const sundayPage=tdJackpotPage({rows:[...thursday,other]});
-    assert.match(sundayPage,/combined odds of \+2000 or higher/);
+    assert.match(sundayPage,/combined odds of \+1000 or higher/);
     assert.match(sundayPage,/Building a ticket requires three pregame Sunday games/);
     assert.match(sundayPage,/Player sunday/);
     assert.doesNotMatch(sundayPage,/Player thursday/);
@@ -245,11 +246,11 @@ test('swap keeps two legs and only offers eligible players that preserve +2000',
   const rows=[p('a','1',200,.7),p('b','2',200,.6),p('c','3',200,.5),p('value','4',250,.4),
     p('cheap','5',100,.4),p('same-game','2',250,.4),p('doubtful','6',250,.4,'Doubtful'),p('questionable','7',250,.4,'Questionable')];
   const pool=jackpotLegs(rows,'fanatics');
-  const [ticket]=findJackpotTickets(pool);
+  const [ticket]=findJackpotTickets(pool,{minimumOdds:2000});
   const old=jackpotLegKey(ticket.legs[2]);
-  const choices=jackpotReplacements(ticket,old,pool);
+  const choices=jackpotReplacements(ticket,old,pool,2000);
   assert.deepEqual(choices.map(({leg,ticket})=>[leg.row.id,ticket.legs.map(l=>l.row.id)]),[['value',['a','b','value']]]);
-  assert.equal(jackpotReplacements(ticket,old,jackpotLegs(rows,'fanatics',{minimum:.45})).length,0);
+  assert.equal(jackpotReplacements(ticket,old,jackpotLegs(rows,'fanatics',{minimum:.45}),2000).length,0);
   const optIn=jackpotLegs(rows,'fanatics',{questionable:true});
   assert.ok(optIn.some(leg=>leg.row.id==='questionable'));
   assert.ok(!optIn.some(leg=>leg.row.id==='doubtful'));

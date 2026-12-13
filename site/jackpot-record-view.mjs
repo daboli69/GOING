@@ -18,7 +18,7 @@ export function jackpotRecordBox(record,{sport}){
     esc(b.label),b.n.toLocaleString('en-US'),pct(b.market,1),cell(pct(b.model,1),Math.abs(b.model-b.actual)>.05?'bad':''),pct(b.actual,1)
   ]),{cls:'compact'});
   const summary='<p class="subtle">'+esc(`Replaying the last ${now.slates} ${nfl?'Sunday slates':'slates'} with the same rules `+
-    `(${nfl?'three scorers from three games':'three or more legs, one leg per player stat, cross-game only'}, +2000 or longer on the tracked prices): `+
+    `(${nfl?'three scorers from three games':'three or more legs, one leg per player stat, cross-game only'}, ${nfl?'+1000':'+2000'} or longer on the tracked prices): `+
     `${now.won} of ${now.slates} tickets hit. The price-based estimates added up to ${round(now.expected,1)} expected hits. `+
     `The previous method's tickets went ${previous.won} of ${previous.slates} and claimed ${round(previous.expected,1)} expected hits.`)+'</p>'+
     (r.sets?.current?.slates?'<p class="subtle">'+esc(`Four-ticket sets on the same Sundays: the set builder used ${round(r.sets.current.players,1)} different players a Sunday `+
@@ -33,7 +33,7 @@ export function jackpotRecordBox(record,{sport}){
   const note=nfl?'Until GOING’s Fanatics price archive has graded games, the replay uses Kalshi prices for both the odds and the estimate.':
     'Fanatics prices are not archived, so the replay uses tracked Kalshi and DraftKings prices for both the odds and the estimate.';
   return box('Track Record',intro+bands+summary+slates+(nfl&&r.forward?forwardTests(r.forward):''),
-    note+' At +2000 any ticket hits about 1 time in 21 before the book’s margin, so expect long losing runs.');
+    note+(nfl?' At +1000 any ticket hits about 1 time in 11':' At +2000 any ticket hits about 1 time in 21')+' before the book’s margin, so expect long losing runs.');
 }
 
 // Forward tests written down on 2026-12-09, before the games they grade. Pass rules are in jackpot-forward.mjs.

@@ -29,7 +29,7 @@ test('the NFL replay builds a Sunday ticket from three games and grades it',()=>
   assert.equal(r.replay.length,1); // Thursday the 26th is not replayed.
   const [day]=r.replay;
   assert.equal(day.date,'2026-11-22');
-  assert.ok(day.decimal>=21);
+  assert.ok(day.decimal>=11);
   assert.equal(new Set(day.legs.map(l=>l.name)).size,3);
   assert.equal(day.won,day.legs.every(l=>l.hit));
   assert.equal(r.calibration.n,5);
