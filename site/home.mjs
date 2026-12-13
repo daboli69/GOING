@@ -1,4 +1,5 @@
 // GOING landing: one door per sport, each carrying today's real slate and model numbers.
+import {arena} from './arena.mjs';
 import {gtaVisible} from './gta-event.mjs';
 import {sections,menus,href,christmasLadder} from './config.mjs';
 import {logo,color,esc,get,dataURL,pct,dateKey,dateLabel,today} from './ui.mjs';
@@ -8,9 +9,18 @@ export async function homeLoad(){
   if(loading)return loading;
   const feeds={live:'live/manifest.json',models:'models/summary.json',market:'models/market-compare.json',yard:'yard/summary.json',
     college:'college/summary.json',ufc:'fights/summary.json'};
+  const day=dateKey(new Date());
+  Object.assign(feeds,{nflGames:'nfl-schedule.json',nbaGames:'live/slate-nba-'+day+'.json',nhlGames:'live/slate-nhl-'+day+'.json'});
   if(gtaVisible())feeds.gta='gta-special-status.json';
   nextCheck=(Math.floor(Date.now()/60000)+5)*60000;
-  loading=Promise.all(Object.entries(feeds).map(async ([key,path])=>[key,await get(dataURL(path),null)]))
+  loading=Promise.all(Object.entries(feeds).map(async ([key,path])=>{
+    if(!key.endsWith('Games'))return [key,await get(dataURL(path),null)];
+    try{
+      const res=await fetch(dataURL(path),{signal:AbortSignal.timeout(3500)});
+      const rows=res.ok?await res.json():null;
+      return [key,Array.isArray(rows)?rows:null];
+    }catch{return [key,null];}
+  }))
     .then(rows=>{
       const changed=rows.filter(([key,value])=>value&&JSON.stringify(value)!==JSON.stringify(summary[key]));
       Object.assign(summary,Object.fromEntries(changed));
@@ -139,9 +149,9 @@ export function homePage(){
   }).join('');
   const introClock=clock('Live snapshot',summary.live?.updated,now);
   const day=dateKey(new Date(now));
-  return `<section class="going-intro"><div class="board-intro"><div class="day-stamp" data-board-date>${boardDate(now)}</div>
-      <h1 class="going-title">The Playbook</h1>
-      <div class="board-actions"><button type="button" class="pill primary prop-launch" data-act="explore" data-v="props">Player props <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><a class="pill" href="${href('tracker.html')}">Pick tracker</a></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></div><div class="match-prints">${['nba','nfl'].map(s=>matchupCard(s,summary.models?.[s],now)).join('')}</div>${accuracyBoard(summary.market)}</section>`+
+  return `<section class="going-intro desk"><div class="board-intro"><div class="day-stamp" data-board-date>${boardDate(now)}</div>
+      <h1 class="going-title">The <span>Playbook</span></h1></div>${arena(summary,day)}<div class="desk-tools">
+      <div class="board-actions"><button type="button" class="pill primary prop-launch" data-act="explore" data-v="props">Player props <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><a class="pill" href="${href('up/suggested-parlays.html')}">NBA parlays</a><a class="pill" href="${href('long/suggested-parlays.html')}">NFL parlays</a><a class="pill" href="${href('tracker.html')}">Pick tracker</a></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></div><div class="match-prints">${['nba','nfl'].map(s=>matchupCard(s,summary.models?.[s],now)).join('')}</div>${accuracyBoard(summary.market)}</section>`+
     `<div class="home-actions"><a class="going-ladders-home" href="${href('ladders/')}"><span><strong>GOING Ladders</strong><span>Custom cash goals, deadlines, and wager tracking</span></span><b>Open ladders <span aria-hidden="true">↗</span></b></a>`+
     (day>=christmasLadder.start&&day<=christmasLadder.end?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">↗</span></b></a>`:'')+
     '</div>'+(gtaVisible(now,summary.gta)?`<nav class="tools gta-featured" aria-label="Featured research" data-gta-featured><a class="pill primary" href="${href('gta6-special.html')}">🎮 GTA 6 SPECIAL</a></nav>`:'')+

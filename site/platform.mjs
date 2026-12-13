@@ -347,7 +347,7 @@ export function dressPage(main,route){
         {duration:380,delay:i*45,fill:'backwards',easing:ease});
     }
   }
-  showArt(banner);
+  if(banner.classList.contains('desk'))drawing.remove();else showArt(banner);
 }
 function showArt(banner){
   if(root.dataset.lighting!=='on'){drawing.remove();return;}

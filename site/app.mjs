@@ -2,6 +2,7 @@ import {directory,dressPage,mobileNav} from './platform.mjs';
 import {menus,routes,sections,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,nflTdSweepstakesGame} from './config.mjs';
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,keep,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
+import {switchGame} from './arena.mjs';
 import {homeLoad,homePage,tickHomeClocks} from './home.mjs';
 import {isCollege} from './college-core.mjs';
 import {refreshScores} from './live-scores.mjs';
@@ -271,6 +272,10 @@ function start(){
   // GOING UP's forecast board sets the day to its latest saved board, often last night. Pages priced from today's
   // live lines (the Jackpot, Suggested Parlays, the Same-Game Pricer) open on today instead of inheriting it.
   if(nbaDraftPricing(S.route.id)&&!(S.day>=dateKey()))S.day=dateKey();
+  if(['keys','nhl-preview'].includes(S.route.id)){
+    S.f.requestedGame=new URLSearchParams(location.search).get('game');
+    if(S.f.requestedGame)S.day=dateKey();
+  }
   if(S.route.id==='nfl-sgp'||S.route.id==='nfl-preview')S.f.requestedNflGame=new URLSearchParams(location.search).get('game');
   if(S.route.id==='nfl-td-sweepstakes')S.f.requestedNflGame=nflTdSweepstakesGame;
   if(S.route.id==='tracker'){
@@ -473,7 +478,9 @@ async function load(){
     }else if(dayGames)S.games=dayGames;
     else if(s==='nhl')S.games=[...new Map(Object.values(data.schedule||{}).flat().filter(g=>g.date===d).map(g=>[g.id,g])).values()].sort((a,b)=>a.iso.localeCompare(b.iso));
     else S.games=[];
-    const preferred=S.games.find(g=>g.id===S.f.requestedNflGame)||S.games.find(g=>g.id===savedGames[s]);
+    const preferred=S.games.find(g=>S.f.requestedGame&&String(g.id)===S.f.requestedGame)||S.games.find(g=>g.id===S.f.requestedNflGame)||S.games.find(g=>g.id===savedGames[s]);
+    S.f.requestedGame=null;
+    const jumpToField=id==='nfl-preview'&&preferred&&preferred.id===S.f.requestedNflGame&&new URLSearchParams(location.search).get('view')==='field';
     S.f.requestedNflGame=null;
     const future=id==='nfl-sgp'||id==='nfl-preview'?upcomingNflGames(S.games,Date.now()):[];
     const upcoming=id==='nfl-sgp'?future.find(g=>odds.some(q=>q.date===g.date&&q.a===g.a&&q.h===g.h)):future[0];
@@ -492,6 +499,7 @@ async function load(){
     S.loaded=true;
     S.f.proFailures=0;
     render();
+    if(jumpToField)$('.film')?.scrollIntoView({block:'start'});
     loadLineStats();
     tickScores();
   }catch(e){if(token!==req)return;proLoadFailed('The public data could not load.');console.error(e);}
@@ -513,6 +521,12 @@ function chooseGame(g,scroll=false){
   if(!g)return;
   // GOING YARD: a game filters the page; tapping the same game again shows every game.
   if(S.route.sport==='mlb'){S.f.allGames=!S.f.allGames&&S.game?.id===g.id;S.game=S.f.allGames?null:g;render({scrollGame:scroll});return;}
+  if(S.route.id==='nfl-preview'&&g.id!==S.game?.id){
+    for(const field of ['filmPlayer','filmYard','filmOffer','filmQB'])delete S.f[field];
+    const url=new URL(location.href);
+    url.searchParams.set('game',g.id);
+    history.replaceState(history.state,'',url);
+  }
   S.game=g;savedGames[S.route.sport]=g.id;
   rememberSgpGame();
   S.lineStats={};
@@ -533,6 +547,13 @@ function loadLineStats(){
 }
 function updateField(k,v){
   if(['christmasSearch','christmasSport','christmasType'].includes(k))S.f.christmasPoolLimit=24;
+  if(k==='filmGame'){
+    const game=upcomingNflGames(S.games,Date.now()).find(g=>g.id===v);
+    if(!game){render();return;}
+    chooseGame(game);
+    $('.film')?.scrollIntoView({block:'start'});
+    return;
+  }
   if(k==='date'){
     if(v&&v!==S.day){S.day=v;S.f.nbaFollowToday=v===dateKey();S.f.gameFilter='All games';S.sort=null;load();}
     return;
@@ -707,6 +728,7 @@ document.addEventListener('click',e=>{
     return;
   }
   if(act==='menu'){menu=menu===v?null:v;header();focusNavMenu(v);return;}
+  if(act==='arena'){switchGame(v);return;}
   if(act==='explore'){if(menu){menu=null;header();}directory(v==='props'?'props':'');return;}
   if(act==='theme'){const theme=document.documentElement.dataset.theme==='light'?'dark':'light';keep('theme',theme);document.documentElement.dataset.theme=theme;header();window.dispatchEvent(new Event('going:palette'));return;}
   if(act==='close'){$('#dialog').close();lastDialog=null;return;}

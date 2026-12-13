@@ -3,7 +3,7 @@ import {current as S,esc,logo,color,headshot,btn,select,local,teamName} from './
 import {defenseMatchMetrics} from './nfl-sgp-engine.mjs';
 import {div,mean,total,round,pct} from './math.mjs';
 import {href} from './config.mjs';
-import {kickoff,nflName,nflInjuryContext} from './nfl-availability.mjs';
+import {kickoff,upcomingNflGames,nflName,nflInjuryContext} from './nfl-availability.mjs';
 import {nflOut} from './nfl-workload.mjs';
 import {bucket,offenseTd} from './nfl-td.mjs';
 import {playerRole} from './nfl-defense-targets.mjs';
@@ -14,7 +14,7 @@ import {expectedQuarterback} from './nfl-quarterbacks.mjs';
 const stamp=iso=>Number.isFinite(Date.parse(iso))?new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' ET':'time unavailable';
 const number=(title,value)=>`<div><small>${esc(title)}</small><b>${esc(value)}</b></div>`;
 const choices=(key,items,active)=>`<div class="film-switch">${items.map(([v,label])=>btn(label,'set',key+':'+v,active===v?'on':'')).join('')}</div>`;
-const photo=p=>p.img?.startsWith('https://')?`<img class="film-face" alt="" src="${esc(headshot(p.img))}" onerror="this.remove()">`:'';
+const photo=p=>p.img?.startsWith('https://')?`<img class="film-face" style="visibility:hidden" onload="this.style.visibility='visible'" alt="" src="${esc(headshot(p.img))}" onerror="this.remove()">`:'';
 const bar=(label,value,width,tone='')=>`<div class="film-bar ${tone}"><span>${esc(label)}</span><i><b style="width:${Math.min(100,Math.max(0,width||0))}%"></b></i><strong>${esc(value)}</strong></div>`;
 const splitTitle={all:'All snaps',ahead:'Favored in game',close:'Competitive',behind:'Trailing outlook'};
 export function scriptSplit(games,state){
@@ -245,7 +245,8 @@ export function fieldRoom(g,{roster,games,angles,data,board}){
     selected?`<div class="film-profile"><span>${photo(selected)}</span><div><small>${esc(t+' / '+selected.pos+' · '+selected.gp+' activity games')}${selected.status?' · '+esc(selected.status):''}</small>
       <h3>${esc(selected.name)}</h3></div>${btn('Logs','player',selected.id,'outline')}</div>`:'';
   return `<section class="film" style="--club:${color(t)};--rival:${color(opp)}">
-    <div class="film-head"><h2>Matchup field</h2>${choices('filmSide',[['away',logo(g.a)+' '+esc(g.a)+' offense'],['home',logo(g.h)+' '+esc(g.h)+' offense']],t===g.a?'away':'home')}</div>
+    <div class="film-head"><h2>Matchup field</h2>
+    ${select('Game','filmGame',[[g.id,g.a+' @ '+g.h+' · '+g.time+' ET'],...upcomingNflGames(S.games,Date.now()).filter(x=>x.id!==g.id).map(x=>[x.id,x.a+' @ '+x.h+' · '+x.date.slice(5)+' '+x.time+' ET'])])}${choices('filmSide',[['away',logo(g.a)+' '+esc(g.a)+' offense'],['home',logo(g.h)+' '+esc(g.h)+' offense']],t===g.a?'away':'home')}</div>
     <div class="film-layout"><div class="film-left">
     ${choices('filmMode',[['TD','TD chance'],['Rush','Rush yds'],['Pass','Pass / rec yds'],['Catch','Catches']],mode)}
     <div class="film-turf"><div class="film-end">${logo(opp)} ${esc(teamName(opp))} · DEF</div>
