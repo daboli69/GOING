@@ -545,7 +545,7 @@ function updateField(k,v){
     render();return;
   }
   if(k==='offense')S.f.player=null;
-  if(k==='filmSide'||k==='filmPlayer')delete S.f.filmYard;
+  if(k==='filmSide'||k==='filmPlayer'){delete S.f.filmYard;delete S.f.filmOffer;}
   if(k==='filmSide'){delete S.f.filmPlayer;delete S.f.filmQB;}
   if(k==='filmPlayer'&&['QB links','Injuries','Defense DNA'].includes(S.f.filmPanel))S.f.filmPanel='Touchdowns';
   if(k==='pricing')S.f.touchedPricing=true;
@@ -561,6 +561,8 @@ function updateField(k,v){
   if(S.route.sport==='cbb'&&S.route.id==='college-slate'&&['collegeDay','cbbForecastFilter','cbbForecastOrder','cbbWinnerOdds','search'].includes(k))delete S.f['rows:cbb-forecast'];
   if(S.route.id==='myplays'&&lastDialog==='wheel'&&$('#dialog').open){wheel(false);return;}
   render();
+  if(k==='filmPlayer'&&matchMedia('(max-width:950px)').matches)
+    $('.film-right')?.scrollIntoView({block:'start'});
 }
 function clearForecastLink(){
   const url=new URL(location.href);

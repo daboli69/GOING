@@ -33,3 +33,10 @@ test('session monitor distinguishes line and provider changes and retains last c
   assert.match(next.changes[2],/Stale/);
   assert.equal(compareFeed(next,[...next.current.values()],[],3).now,2);
 });
+import {lineHistory} from '../site/nfl-field.mjs';
+test('line comparison counts each earlier game once and preserves pushes, zero and negative yards',()=>{
+  const gameLog=[-3,0,5,6,null,8,9].map((value,i)=>({game:String(i),date:'2026-10-0'+(i+1),value}));
+  const row={gameLog:[...gameLog.reverse(),...gameLog],date:'2026-10-06',quote:{line:5}};
+  assert.deepEqual(lineHistory(row).map(g=>g.result),['Under','Under','Push','Over']);
+  assert.deepEqual(lineHistory({...row,quote:{line:5.5}}).map(g=>g.result),['Under','Under','Under','Over']);
+});

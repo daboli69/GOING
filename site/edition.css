@@ -844,3 +844,30 @@ body:has(.filter-sheet[open]){overflow:hidden}
  :root[data-motion=on] .film-bar b{animation:spread-in .4s ease-out;transform-origin:left}
  :root[data-motion=on] .film-body{animation:unfold .22s ease-out}
 }
+.film-right{scroll-margin-top:100px}
+.film-zone button[aria-pressed=true]{background:white;outline:2px solid #20ac82;z-index:1}
+.film-history{display:flex;gap:4px;position:relative;margin:34px 0 54px;height:108px;background:repeating-linear-gradient(0deg,var(--edge) 0 1px,transparent 1px 25%)}
+.film-history:after,.film-history:before{content:"";position:absolute;inset:auto 0 var(--line);border-top:2px dashed currentColor;pointer-events:none}
+.film-history:before{bottom:var(--zero);border-top:1px solid var(--sub)}
+.film-game{position:relative;flex:1;text-align:center;font:700 13px Archivo;font-variant-numeric:tabular-nums}
+.film-game i{position:absolute;inset-inline:18%;border-radius:5px 5px 0 0;background:linear-gradient(#91edc8,#21976f);box-shadow:inset 0 1px #fff5,0 3px 9px #0002}
+.film-game.Under i{background:linear-gradient(#ffac97,#c66155)}
+.film-game.Push i{background:var(--sub)}
+.film-game b,.film-game span{position:absolute;inset-inline:0;bottom:calc(100% + 5px)}
+.film-game span{top:calc(100% + 4px);bottom:auto;font-size:11px;color:var(--sub)}
+.film-game img,.film-compare img{display:block;width:23px;height:23px;object-fit:contain;margin:0 auto}
+.film-compare,.film-screen{border-top:1px solid var(--edge);font-size:14px}
+.film-compare summary,.film-screen summary{padding:13px 0;font-weight:650}
+.film-compare details summary{display:flex;gap:9px;align-items:center;border-top:1px solid var(--edge);color:inherit}
+.film-compare img{margin:0}.film-compare strong{margin-left:auto}
+.film-compare details summary:after{content:'+'}.film-compare details[open] summary:after{content:'−'}
+.film-compare details div{display:grid;grid-template-columns:1fr 18% 18%;gap:4px;padding:9px;background:var(--cell);font-size:13px}
+.film-compare details div b{text-align:right}.film-compare details div b:first-child{text-align:left}
+.film-label{flex-wrap:wrap;gap:4px}
+@media(max-width:420px){.film-game span{font-size:10px}.film-game{font-size:12px}.film-body .field{display:flex;max-width:100%}}
+@media(prefers-reduced-motion:no-preference){:root[data-motion=on] .film-game i{animation:film-grow .35s ease-out;transform-origin:bottom}@keyframes film-grow{from{scale:1 0}}}
+.film-numbers>div{display:flex;flex-direction:column;justify-content:space-between}
+@media(max-width:420px){
+ .nfl-defense-side .team-banner{flex-wrap:wrap;gap:6px;font-size:15px}
+ .nfl-defense-side .team-banner .right{font-size:12px}
+}

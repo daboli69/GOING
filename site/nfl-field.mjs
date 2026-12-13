@@ -1,6 +1,7 @@
 // Game preview. Field positions are schematic; only the chart uses actual snap distances.
 import {current as S,esc,logo,color,headshot,btn,select,local,teamName} from './ui.mjs';
-import {div,mean,total,round,pct,signed} from './math.mjs';
+import {defenseMatchMetrics} from './nfl-sgp-engine.mjs';
+import {div,mean,total,round,pct} from './math.mjs';
 import {href} from './config.mjs';
 import {kickoff,nflName,nflInjuryContext} from './nfl-availability.mjs';
 import {nflOut} from './nfl-workload.mjs';
@@ -83,16 +84,56 @@ export function quoteWarning(iso,now=Date.now()){
   const age=now-Date.parse(iso);
   return !Number.isFinite(age)||age<0?'Unverified time · ':age>120*60000?'Stale quote · ':'';
 }
-function production(p,rows){
-  const stats=p.pos==='QB'?['Passing','Rushing']:p.pos==='RB'?['Rushing','Receiving']:['Receiving','Receptions'];
-  return stats.map(stat=>{
-    const row=rows.find(x=>x.player.id===p.id&&x.stat===stat&&Number.isFinite(x.quote.line));
-    if(!row)return `<p>${stat} · No matched quote</p>`;
-    const q=row.quote;
-    return `<div class="film-label">${stat} <span>${esc(q.provider)} · ${q.line}</span></div>
-      <div class="film-numbers">${number('Last 5 avg',round(row.recentAvg))}${number('Usage estimate',round(row.usage))}${number('GOING',round(row.projection))}</div>
-      <p class="film-caption">${esc(quoteWarning(q.capturedAt)+stamp(q.capturedAt))} · Over ${q.over??'—'} / Under ${q.under??'—'} · projection minus line ${row.projection==null?'—':signed(row.projection-q.line)}</p>`;
-  }).join('')+'<p class="film-caption">Usage uses recent volume and season efficiency. Differences alone don’t establish a pricing error.</p>';
+export function lineHistory(row){
+  const seen=new Set();
+  const games=(row.gameLog||[]).filter(x=>{
+    if(!x.game||!x.date||x.date>=row.date||!Number.isFinite(x.value)||seen.has(x.game))return false;
+    seen.add(x.game);
+    return true;
+  }).sort((a,b)=>a.date.localeCompare(b.date)).slice(-8);
+  return games.map(g=>({...g,result:g.value===row.quote.line?'Push':g.value>row.quote.line?'Over':'Under'}));
+}
+function chart(row){
+  const games=lineHistory(row),line=row.quote.line;
+  if(!games.length)return '<p>No dated activity games available.</p>';
+  const high=Math.max(1,line,...games.map(g=>g.value)),low=Math.min(0,line,...games.map(g=>g.value));
+  const y=x=>100*(x-low)/(high-low);
+  const counts=['Over','Under','Push'].map(r=>games.filter(g=>g.result===r).length+' '+r.toLowerCase());
+  return `<div class="film-label"><span>Last ${games.length} vs ${line}</span><span>${counts.join(' · ')}</span></div>
+    <div class="film-history" style="--line:${y(line)}%;--zero:${y(0)}%">
+      ${games.map(g=>`<div class="film-game ${g.result}" title="${esc(g.date+' · '+g.result)}">
+        <b>${g.value}</b><i style="bottom:${Math.min(y(g.value),y(0))}%;height:${Math.abs(y(g.value)-y(0))}%"></i>
+        <span>${logo(g.opp)}${esc(g.opp)}</span></div>`).join('')}
+    </div><p class="film-caption">Oldest to newest · dashed line is the selected quote, applied to prior activity games.</p>`;
+}
+function comparison(row,similar){
+  const games=similar(row);
+  if(!games.length)return '<p class="film-caption">No comparable defenses met the matchup criteria.</p>';
+  return `<details class="film-compare"><summary>Similar defenses · ${games.length} games</summary>
+    <p class="film-caption">Closest first. Expand a game to compare what both defenses allowed before kickoff. GOING balances all three measures and shows up to six close matches.</p>
+    ${games.map(g=>`<details><summary>${logo(g.opponent)} ${esc(g.opponent)} · ${esc(g.date.slice(5))} <strong>${g.value} · ${g.value===row.quote.line?'Push':g.value>row.quote.line?'Over':'Under'}</strong></summary>
+    <div><b>Defensive profile</b><b>${esc(row.opp)}</b><b>${esc(g.opponent)}</b></div>
+    ${defenseMatchMetrics(g.profile).map(m=>{
+      const fmt=v=>m.percentage?pct(v,1):round(v,2);
+      return `<div><span>${esc(m.label)}</span><b>${fmt(m.target)}</b><b>${fmt(m.past)}</b></div>`;
+    }).join('')}</details>`).join('')}</details>`;
+}
+function production(p,data,id){
+  const rows=data.rows.filter(x=>x.game.id===id&&x.player.id===p.id&&!['Anytime TD','First TD'].includes(x.stat)&&Number.isFinite(x.quote.line));
+  if(!rows.length)return '<p>No matching main prop quotes for this player. Check Touchdowns or Logs for player history.</p>';
+  const key=r=>JSON.stringify([r.stat,r.quote.provider,r.quote.line]);
+  const fresh=r=>!quoteWarning(r.quote.capturedAt);
+  const main=p.pos==='QB'?'Passing':p.pos==='RB'?'Rushing':'Receiving';
+  rows.sort((a,b)=>Number(fresh(b))-Number(fresh(a))||Number(b.stat===main)-Number(a.stat===main));
+  const row=rows.find(r=>key(r)===S.f.filmOffer)||rows[0],q=row.quote;
+  const checks=evaluate([row],defaults).screened;
+  return select('Line','filmOffer',rows.map(r=>[key(r),r.stat+' '+r.quote.line+' · '+r.quote.provider]))+
+    `<div class="film-label"><span>Over ${esc(q.over??'—')} · Under ${esc(q.under??'—')}</span><span>${esc(quoteWarning(q.capturedAt)+stamp(q.capturedAt))}</span></div>
+    <div class="film-numbers">${number('GOING',round(row.projection))}${number('Usage estimate',round(row.usage))}${number('Last 5 avg',round(row.recentAvg))}</div>
+    ${chart(row)}${comparison(row,data.similar)}
+    <details class="film-screen"><summary>Suggested Parlays · ${checks.some(l=>!l.cut)?'Qualifies':'Screened out'}</summary>
+    ${checks.map(l=>`<p>${l.side} · ${esc(l.cut||'Passes default checks')}</p>`).join('')||'<p>No priced sides checked.</p>'}
+    <p class="film-caption">Main lines under default filters. Usage uses recent volume and season efficiency. A projection gap alone does not qualify a leg.</p></details>`;
 }
 function script(games,p){
   const state=S.f.filmState||'all',sample=scriptSplit(games,state),all=scriptSplit(games,'all');
@@ -193,7 +234,7 @@ export function fieldRoom(g,{roster,games,angles,data,board}){
   const plays=games.flatMap(x=>x.off);
   const panel=tab==='Defense DNA'?defense(angles,mode):tab==='Injuries'?availability(g,t,ctx,data):
     tab==='QB links'?links(roster,plays,expected):!selected?'<p>No recent skill-player activity.</p>':
-    tab==='Game script'?script(games,selected):tab==='Production'?production(selected,data.rows.filter(x=>x.game.id===g.id)):touchdown(selected,selected.td,plays);
+    tab==='Game script'?script(games,selected):tab==='Production'?production(selected,data,g.id):touchdown(selected,selected.td,plays);
   const nodes=field.map((p,i)=>{
     if(!p)return '';
     const value=mode==='TD'?pct(p.td?.anytime):mode==='Rush'?round(mean(p.logs,x=>x.rushY)):mode==='Catch'?round(mean(p.logs,x=>x.rec)):round(mean(p.logs,x=>p.pos==='QB'?x.passY:x.recY));
