@@ -1,3 +1,4 @@
+import {rankMeter} from './visuals.mjs';
 import {favorable} from './parlay-core.mjs';
 import {badge,box,dateLabel,empty,esc,grid,round,select,teamBanner,teamName,tools} from './ui.mjs';
 import {defenseGroups,defenseTargets,topDefenseTargets} from './nfl-defense-targets.mjs';
@@ -16,6 +17,7 @@ function angle(row,leading){
   return `<li class="nfl-defense-angle">
     <div class="nfl-angle-name">${group}<strong>${esc(row.title)}</strong></div>
     ${badge(rankText,high?'r':low?'g':'')}
+    ${rankMeter(rank)}
     <dl class="nfl-angle-stats">
       <div><dt>${raw}</dt><dd>${esc(value(row.season))}</dd></div>
       <div><dt>${recent}</dt><dd>${esc(value(row.recent))}</dd></div>

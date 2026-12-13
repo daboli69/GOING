@@ -107,7 +107,7 @@ export function slate(opts={}){
 }
 export function hero(g,forecast=false){
   if(!g)return '';
-  const branded=forecast||current.route?.sport==='nhl', tag=forecast?'h2':'h1';
+  const branded=forecast||['nba','nfl','nhl'].includes(current.route?.sport), tag=forecast?'h2':'h1';
   const status=final(g)?'Final':liveGame(g)?'Live':'';
   const scored=status&&g.sa!=null&&g.sh!=null;
   const score=scored?`<span class="game-score">${esc(g.sa)}–${esc(g.sh)}<small>${status}</small></span>`:'<small>at</small>';
@@ -158,7 +158,10 @@ export function dialog(title,body,wide=false){
   if(!d.open)d.showModal();
 }
 let toastTimer;
-export function toast(text){$('#toast').textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',2800);}
+export function toast(text){
+  const note=$('#toast');
+  note.textContent=text;
+  if(document.documentElement.dataset.motion==='on')note.animate?.([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:210});clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',2800);}
 export function saveImage(title,selector='main'){
   const el=$(selector)||$('main'), computed=getComputedStyle(document.documentElement);
   const nodes=[...el.querySelectorAll('h1,h2,h3,table')].filter(x=>x.getClientRects().length);

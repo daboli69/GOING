@@ -1,4 +1,5 @@
 // Research views over the public pick record.
+import {series} from './visuals.mjs';
 import {current as S,esc,box,grid,metric,table,cell,info,empty,tools,btn,action,select,dateAdd,dateKey,round,pct,local,keep,toast} from './ui.mjs';
 import {href,viewDefaults,sections} from './config.mjs';
 import {heat,signed} from './math.mjs';
@@ -213,7 +214,22 @@ export function trackerPage(){
     <span>${all.lost.toLocaleString('en-US')} losses</span>
     <div aria-hidden="true" style="--wins:${100*all.won/decided}%"></div>
   </div>`:'';
-  const summary=`<p class="subtle">${esc(context)}</p>`+metrics+split+
+  const daily=new Map();
+  for(const {p} of picks){
+    if(!p.date||!['won','lost'].includes(p.result))continue;
+    const day=daily.get(p.date)||{count:0,hits:0,priced:0,net:0};
+    day.count++;
+    day.hits+=Number(p.result==='won');
+    const net=units(p.result,p.odds,p.provider);
+    if(Number.isFinite(net)){day.priced++;day.net+=net;}
+    daily.set(p.date,day);
+  }
+  const datesShown=[...daily.keys()].sort().slice(-14);
+  const trend=datesShown.length>1?series('Daily hit rate · last '+datesShown.length+' graded dates',datesShown.map(date=>{
+    const d=daily.get(date);
+    return {value:100*d.hits/d.count,label:date+' · '+d.hits+'/'+d.count+' hit · '+pct(d.hits/d.count,1)+(d.priced?' · '+unitsText(d.net)+' on '+d.priced+' priced':'')};
+  }),null,100):'';
+  const summary=`<p class="subtle">${esc(context)}</p>`+metrics+split+trend+
     (f.trackerPrevious?tools(btn('Back to comparison','trackerBack','','outline')):'');
   const bodies=[summary,controls,comparison(scoped,f),history(picks,scoped,f),modelChecks(scoped,picks,all)];
   return head+nav+jumps.map(([key],i)=>`<div class="tracker-${key}" id="tracker-${key}">${bodies[i]}</div>`).join('');
@@ -222,6 +238,6 @@ function calChart(bins){
   const W=380,H=220,pad=30,X=v=>pad+v*(W-2*pad),Y=v=>H-pad-v*(H-2*pad);
   const grid=[0,.25,.5,.75,1].map(v=>`<line x1="${X(0)}" x2="${X(1)}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--edge)"/><text x="${X(0)-6}" y="${Y(v)+4}" text-anchor="end" fill="var(--sub)" font-size="10">${v*100}%</text><text x="${X(v)}" y="${H-pad+14}" text-anchor="middle" fill="var(--sub)" font-size="10">${v*100}%</text>`).join('');
   const max=Math.max(...bins.map(b=>b.n));
-  const dots=bins.filter(b=>b.n).map(b=>`<circle cx="${X(b.p/b.n)}" cy="${Y(b.y/b.n)}" r="${3+7*Math.sqrt(b.n/max)}" fill="var(--accent)" fill-opacity=".8"><title>${b.n} picks: stated ${Math.round(b.p/b.n*100)}%, happened ${Math.round(b.y/b.n*100)}%</title></circle>`).join('');
-  return `<svg role="img" aria-label="Calibration: stated chance on the horizontal axis, how often it happened on the vertical axis" class="chart-svg" viewBox="0 0 ${W} ${H}">${grid}<line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}" stroke="var(--sub)" stroke-dasharray="4 4"/>${dots}<text x="${W/2}" y="${H-4}" text-anchor="middle" fill="var(--sub)" font-size="10">Stated chance</text></svg>`;
+  const dots=bins.filter(b=>b.n).map(b=>`<circle tabindex="0" data-reading aria-label="${b.n} picks · expected ${pct(b.p/b.n,1)} · actual ${pct(b.y/b.n,1)}" cx="${X(b.p/b.n)}" cy="${Y(b.y/b.n)}" r="${3+7*Math.sqrt(b.n/max)}" fill="var(--accent)" fill-opacity=".8"><title>${b.n} picks: stated ${Math.round(b.p/b.n*100)}%, happened ${Math.round(b.y/b.n*100)}%</title></circle>`).join('');
+  return `<div class="cal-read"><svg role="group" aria-label="Calibration: stated chance on the horizontal axis, how often it happened on the vertical axis" class="chart-svg" viewBox="0 0 ${W} ${H}">${grid}<line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}" stroke="var(--sub)" stroke-dasharray="4 4"/>${dots}<text x="${W/2}" y="${H-4}" text-anchor="middle" fill="var(--sub)" font-size="10">Stated chance</text></svg><output>Choose a point to compare expected and actual hit rates.</output></div>`;
 }

@@ -39,7 +39,7 @@ const builderRanges={core:[-300,-200],wider:[-400,-150],heavier:[-500,-300]};
 function builderPool(data,cfg,taken){
   const savedRange=local(builderRangeKey,'core'), range=Object.hasOwn(builderRanges,savedRange)?savedRange:'core';
   const [minPrice,maxPrice]=builderRanges[range], report=builderLegs(data.rows,data.alternates??[],cfg,{minPrice,maxPrice,taken});
-  return poolSection('builder',parlayPool(report,[],{
+  return poolSection('builder',parlayPool(report,[],{data,
     ...poolDisplay,title:'Builder Legs',
     intro:'<p class="subtle">Alternate overs only. Uses the matchup filters above and requires '+
       esc(Math.max(cfg.hit,70))+'% in both season and last-10 results at the alternate line. Kalshi prices are exchange quotes.</p>'+
@@ -70,7 +70,7 @@ function fullList(data,report,ticket){
   });
   const controls=select('Evidence filter','nbaFullContext',contexts)+(isFull?'':select('Minimum decided games','nbaFullSample',[3,5,10,15])+
     btn('Show full main-line pool','parlayFullListReset','','outline'));
-  return poolSection('main',parlayPool({...report,eligible:filtered},ticket,{...poolDisplay,title:'Full List · Main Lines',
+  return poolSection('main',parlayPool({...report,eligible:filtered},ticket,{data,...poolDisplay,title:'Full List · Main Lines',
     intro:'<p class="subtle">DraftKings main lines</p>'+tools(controls),
     form:leg=>{
       if(isFull)return poolDisplay.form(leg);

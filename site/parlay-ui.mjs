@@ -1,6 +1,8 @@
 // The Suggested Parlays page shared by GOING UP (nba-parlays.mjs) and GOING LONG (nfl-parlays.mjs): filters, the
 // suggested ticket with lock and swap, ticket math and the saved ticket history. Each sport passes its engine and the
 // filters that apply to it.
+import {propArt,historyChart,matchupRead,hitSplits} from './visuals.mjs';
+import {pin} from './pins.mjs';
 import {american,pct,round} from './math.mjs';
 import {current as S,logo,badge,box,btn,empty,esc,et,grid,keep,local,metric,table,toast,tools} from './ui.mjs';
 import {buildTicket,legKey,ticketMath} from './parlay-core.mjs';
@@ -13,18 +15,29 @@ export const toAmerican=d=>d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));
 export const fromAmerican=a=>Math.abs(a)<100?2:a>0?1+a/100:1+100/-a;
 const americanText=d=>oddsText(toAmerican(d));
 // why(leg), when given, replaces the Why it qualifies and Watch lines (GOING LONG's evidence scorecard).
-export function parlayPool({eligible},ticket,{chance,legText,tag,form,note,actions,why,title='Full List',intro='',emptyText='No priced legs pass the current filters.'}){
+export function parlayPool({eligible},ticket,{data,chance,legText,tag,form,note,actions,why,title='Full List',intro='',emptyText='No priced legs pass the current filters.'}){
   if(!eligible.length)return box(title,intro+empty(emptyText));
   const onTicket=new Set(ticket.map(legKey));
   const ranked=eligible.map(leg=>({leg,chance:chance(leg)}))
     .sort((a,b)=>b.chance-a.chance||b.leg.form.season.n-a.leg.form.season.n||b.leg.score-a.leg.score);
-  const rows=ranked.map(({leg,chance})=>`<li><div class="parlay-pool-row"><div>${['nba','nfl'].includes(S.route?.sport)?logo(leg.team,S.route.sport):''}<strong>${esc(leg.name)}</strong> <span class="pool-match">${esc(leg.team+' vs '+leg.opp)}</span>
+  const sources=new Map();
+  const key=(game,id,stat)=>JSON.stringify([String(game),id,stat]);
+  for(const row of [...data?.rows||[],...data?.alternates||[]]){
+    sources.set(key(row.game.id,row.player.id,row.stat),row);
+  }
+  const rows=ranked.map(({leg,chance})=>{
+    const source=sources.get(key(leg.game,leg.player,leg.stat));
+    return `<li><div class="parlay-pool-row" data-club="${esc(leg.team)}" data-athlete="${esc(leg.name)}"><div>${source?propArt(leg,source):''}<strong>${esc(leg.name)}</strong> <span class="pool-match">${esc(leg.team+' vs '+leg.opp)}</span>
     <div>${esc(legText(leg)+' · '+oddsText(leg.price)+' '+leg.provider)} ${badge(esc(tag(leg)))} ${onTicket.has(legKey(leg))?badge('On ticket','g'):''}</div></div>
     <strong class="leg-rate">${pct(chance,1)}<meter aria-label="Estimated hit chance" min="0" max="1" value="${esc(chance)}"></meter></strong></div>
+    ${source?matchupRead(leg,source):''}
     <p class="subtle">${esc(form(leg))}</p>
     ${why?why(leg):`<p><strong>Why it qualifies</strong> ${esc(leg.reasons.join(' · '))}</p>
     ${leg.flags.length?`<p class="subtle"><strong>Watch</strong> ${esc(leg.flags.join(' · '))}</p>`:''}`}
-    ${actions?.(leg)||''}</li>`);
+    ${source?`<details class="player-trace" data-trace="${esc(JSON.stringify([legKey(leg),leg.provider,title]))}"><summary>Game log & favorites</summary>
+      <div class="pin-pair">${pin(S.route.path,leg.name,'player',leg.name)}${esc(leg.name)} ${pin(S.route.path,leg.team,'team',leg.team)}${esc(leg.team)}</div>
+      ${hitSplits(leg)}${historyChart(leg,source)}<small>Recent appearances, oldest first. Each game is compared with the displayed line. Role filters may use fewer games.</small></details>`:''}
+    ${actions?.(leg)||''}</li>`;});
   return box(title,intro+`<p class="subtle">${ranked.length} eligible ${ranked.length===1?'leg':'legs'}, ranked by estimated hit chance. ${esc(note)}</p>
     <ol class="parlay-pool">${rows.join('')}</ol>`);
 }

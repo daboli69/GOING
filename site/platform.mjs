@@ -1,3 +1,5 @@
+import {connectCharts} from './visuals.mjs';
+import {bindPins,personalize} from './pins.mjs';
 import {sections,href} from './config.mjs';
 import {directoryLinks} from './directory.mjs';
 import {dialog,local,keep} from './ui.mjs';
@@ -84,8 +86,72 @@ const tables=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
 }):null;
 
 // Reuse one canvas across SPA route changes, including refreshes of an open page.
-let stopSectionNav;
-function sectionNav(main,sport){
+let stopSectionNav,drawer,priorScore,lastEvent;
+const compact=matchMedia('(max-width:700px)');
+const mainNode=document.querySelector('#main');
+bindPins(mainNode);
+connectCharts(mainNode);
+mainNode.addEventListener('click',event=>{
+  const action=event.target.closest('[data-act]')?.dataset.act;
+  lastEvent=action;
+  if(motion()&&/^(nbaJackpotBlock(Player|Leg)|tdJackpotBlock)$/.test(action)){
+    const card=event.target.closest('li');
+    if(!card){lastEvent=null;return;}
+    const bounds=card.getBoundingClientRect();
+    const ghost=document.createElement('div');
+    ghost.className='leaving-card';ghost.inert=true;
+    ghost.textContent=card.querySelector('strong')?.textContent||'';
+    Object.assign(ghost.style,{top:bounds.top+'px',left:bounds.left+'px',width:bounds.width+'px',height:bounds.height+'px'});
+    document.body.append(ghost);
+    const anim=ghost.animate([{opacity:.9},{opacity:0,translate:'30px 0'}],{duration:210,easing:'ease-out'});
+    anim.onfinish=anim.oncancel=()=>ghost.remove();
+  }
+  queueMicrotask(()=>{lastEvent=null;});
+},true);
+
+function openFilters(panel,trigger,scroll=0){
+  const sheet=document.createElement('dialog');
+  sheet.className='filter-sheet';
+  sheet.setAttribute('aria-label','Filters');
+  const done=document.createElement('button');
+  done.type='button';done.className='pill primary';done.textContent='Done';
+  const anchor=document.createComment('Filters');
+  panel.before(anchor);
+  sheet.append(panel,done);
+  anchor.parentNode.append(sheet);
+  const close=()=>{
+    compact.removeEventListener('change',resize);
+    if(drawer?.sheet===sheet)drawer=null;
+    if(!sheet.isConnected)return;
+    anchor.replaceWith(panel);sheet.remove();trigger.focus({preventScroll:true});
+  };
+  const resize=()=>{if(!compact.matches)sheet.close();};
+  compact.addEventListener('change',resize);
+  drawer={sheet,dispose:close};
+  sheet.onclose=close;
+  sheet.onclick=e=>{if(e.target===sheet||e.target.closest('[data-act=parlayGenerate]'))sheet.close();};
+  done.onclick=()=>sheet.close();
+  sheet.showModal();sheet.scrollTop=scroll;
+}
+function updateMotion(main,changed){
+  const score=main.querySelector('[data-score]');
+  const value=score?.parentElement.textContent;
+  if(!changed&&priorScore&&value&&value!==priorScore&&motion()){
+    score.parentElement.animate([{backgroundColor:'var(--accent-bg)',transform:'scale(1.05)'},{backgroundColor:'transparent',transform:'none'}],{duration:650});
+  }
+  priorScore=value;
+  if(!motion())return;
+  if(changed)document.querySelector('.brand-glyph')?.animate([
+    {opacity:.35,translate:'-8px 4px'},{opacity:1,translate:'0 0'}
+  ],{duration:410,easing:'ease-out'});
+  const reveal=/^parlay(Generate|Regenerate|Swap)$/.test(lastEvent)?'.ticket-lines tbody tr':
+    /Block(Player|Leg)?$/.test(lastEvent)?'.parlay-pool li,.jackpot-legs li':null;
+  if(reveal)Array.from(main.querySelectorAll(reveal)).slice(0,10).forEach((row,i)=>{
+    row.animate([{opacity:.4,translate:'-9px 0'},{opacity:1,translate:'0 0'}],{duration:270,delay:40*i,fill:'backwards',easing:'ease-out'});
+  });
+}
+
+function sectionNav(main,sport,changed){
   const bar=main.querySelector('.draft-jumps');
   if(!bar)return;
   const targets=bar.classList.contains('tracker-nav')?null:{
@@ -106,6 +172,10 @@ function sectionNav(main,sport){
     button.setAttribute('aria-controls',target.id);
     button.onclick=event=>{
       event.stopPropagation();
+      if(key==='filters'&&compact.matches&&typeof HTMLDialogElement!=='undefined'&&HTMLDialogElement.prototype.showModal){
+        openFilters(target,button);
+        return;
+      }
       preferred=target;
       if(key==='checks')target.querySelector('details').open=true;
       schedule();
@@ -129,15 +199,21 @@ function sectionNav(main,sport){
       row.value=i+1;
       return normalize(row.querySelector('.parlay-pool-row>div').textContent);
     });
+    const params=new URLSearchParams(location.search);
+    const follow=params.get('follow');
+    const attr=params.get('kind')==='team'?'club':'athlete';
     input.oninput=()=>{
       const words=normalize(input.value).split(/\s+/);
       let count=0;
       rows.forEach((row,i)=>{
-        row.hidden=!words.every(w=>index[i].includes(w));
+        row.hidden=follow&&input.value===follow
+          ?row.querySelector('.parlay-pool-row').dataset[attr]!==follow
+          :!words.every(w=>index[i].includes(w));
         if(!row.hidden)count++;
       });
       find.lastChild.textContent=count?count+' of '+rows.length:'No matches';
     };
+    if(follow&&changed)input.value=follow;
     input.oninput();
   }
   let frame;
@@ -150,6 +226,10 @@ function sectionNav(main,sport){
       if(top<=line&&(active.target!==preferred||active.target.getBoundingClientRect().top!==top))active=item;
     }
     if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-2)active=items.at(-1);
+    if(active){
+      bar.style.setProperty('--left',active.button.offsetLeft+'px');
+      bar.style.setProperty('--span',active.button.offsetWidth+'px');
+    }
     for(const item of items){
       if(item===active)item.button.setAttribute('aria-current','location');
       else item.button.removeAttribute('aria-current');
@@ -197,14 +277,18 @@ function recordSort(table,labels){
 
 export function dressPage(main,route){
   stopSectionNav?.();
-  stopSectionNav=sectionNav(main,route.sport);
+  const changed=root.dataset.view!==route.id;
+  const reopen=drawer&&!changed&&compact.matches&&lastEvent!=='parlayGenerate';
+  const scroll=drawer?.sheet.scrollTop||0;
+  drawer?.dispose();
+  stopSectionNav=sectionNav(main,route.sport,changed);
   tables?.disconnect();
   if(tables)for(const wrap of main.querySelectorAll('.tablewrap:not([tabindex])')){
     tables.observe(wrap);
     if(wrap.firstElementChild)tables.observe(wrap.firstElementChild);
   }
-  const changed=root.dataset.view!==route.id;
   root.dataset.view=route.id;
+  updateMotion(main,changed);
   for(const table of main.querySelectorAll('.ticket-lines,.record-list')){
     const labels=Array.from(table.tHead.rows[0].cells,c=>c.textContent.replace(/[▴▾]/g,'').trim());
     if(table.classList.contains('record-list'))recordSort(table,labels);
@@ -241,7 +325,14 @@ export function dressPage(main,route){
     h.before(banner);
     banner.append(label,h);
   }
+  const filter=main.querySelector('.draft-jumps [data-v=filters]');
+  if(reopen&&filter&&filter.hasAttribute('aria-controls'))openFilters(document.getElementById(filter.getAttribute('aria-controls')),filter,scroll);
+  personalize(main,route,changed);
   if(!banner)return;
+  if(changed&&new URLSearchParams(location.search).has('follow')){
+    const field=main.querySelector('.draft-target:has(.parlay-pool li:not([hidden])) .leg-search input')||main.querySelector('.leg-search input');
+    if(field)requestAnimationFrame(()=>field.scrollIntoView({block:'center'}));
+  }
   const sport=route.id.includes('ladder')?'ladder':route.sport;
   banner.dataset.art=sport;
   // Only on navigation. Silent refreshes and filter changes must stay still.

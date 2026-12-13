@@ -14,7 +14,7 @@ const shown=new Map();
 const why=leg=>{shown.set(JSON.stringify([leg.player,leg.stat,leg.side,leg.line,leg.game]),leg);return whyButton(leg);};
 
 const legText=nflLegText;
-const fullList=(data,report,ticket)=>parlayPool(report,ticket,{
+const fullList=(data,report,ticket)=>parlayPool(report,ticket,{data,
   why:leg=>scorecard(leg,data),actions:why,
   chance:leg=>leg.chance,legText,tag:leg=>leg.context.role,
   form:({form:{season,last8},context})=>`${context.formSource==='same-quarterback'?'Same QB':context.formSource==='qb-starts'?'Prior starts':context.formSource==='comparable-role'?'Comparable role':context.formSource==='teammate-out'?'Teammate out':'Season'} ${season.hits}/${season.n} · Last 8 ${last8.hits}/${last8.n}`,
@@ -29,7 +29,7 @@ function builderPool(data,cfg,taken){
   const report=nflBuilderLegs(data.alternates,cfg,{minPrice,maxPrice,taken});
   const controls=tools(Object.entries(builderRanges).map(([key,[min,max]])=>
     btn(min+' to '+max,'parlayNflBuilderRange',key,key===range?'on':'')).join(''));
-  return '<div id="nfl-builder-legs" tabindex="-1">'+parlayPool(report,[],{
+  return '<div id="nfl-builder-legs" tabindex="-1">'+parlayPool(report,[],{data,
     title:'Builder Legs',chance:leg=>leg.chance,legText,tag:leg=>'Reference '+leg.referenceLine,why:leg=>scorecard(leg,data),
     form:leg=>'Current role '+leg.form.season.hits+'/'+leg.form.season.n+' · Last 8 '+leg.form.last8.hits+'/'+leg.form.last8.n,
     note:'Estimated probabilities reflect the exact alternate threshold. Kalshi prices are exchange quotes.',

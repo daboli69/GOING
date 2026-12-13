@@ -449,9 +449,9 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
 .forecast-heading :is(h1,h2) span{display:grid;gap:7px;justify-items:center;align-self:start;text-wrap:balance}
 .forecast-heading :is(h1,h2) small{color:var(--sub);font-size:14px}
 .forecast-heading :is(h1,h2) img{width:56px;height:56px;object-fit:contain}
-.matchhero:has(.forecast-heading)+.grid{margin-bottom:16px}
+.win-strip+.grid,.matchhero:has(.forecast-heading)+.grid{margin-bottom:16px}
 @media(max-width:760px){
- .matchhero:has(.forecast-heading)+.grid.five>:last-child{grid-column:1/-1}
+ .win-strip+.grid.five>:last-child,.matchhero:has(.forecast-heading)+.grid.five>:last-child{grid-column:1/-1}
  .forecast-heading [data-act=modelBoard]{min-height:40px}
 }
 
@@ -660,4 +660,108 @@ main .draft-target{scroll-margin-top:75px}
   :root[data-motion=on] :is(.match-print,.home-actions a):hover{transform:translateY(-3px)}
   :root[data-motion=on] :is(.pill.primary,.site-header .explore):active:not(:disabled){transform:translateY(2px);transition-duration:.07s}
  }
+}
+
+/* Team graphics and projected game split */
+.masthead,.going-intro,.matchhero{position:relative;isolation:isolate}
+.masthead:after,.going-intro:after{
+ content:"";position:absolute;pointer-events:none;inset:-10px 0;z-index:-1;
+ background:radial-gradient(ellipse at 14% 45%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 60%)}
+.masthead:before{
+ content:"";position:absolute;pointer-events:none;right:4%;top:-5%;height:110%;aspect-ratio:1.6;z-index:-1;
+ opacity:.16;background:repeating-linear-gradient(115deg,transparent 0 12px,var(--accent) 12px 14px);mask-image:linear-gradient(90deg,transparent,#000)}
+[data-sport=nba] .masthead:before,[data-sport=cbb] .masthead:before,[data-sport=cwb] .masthead:before{
+ background:repeating-radial-gradient(circle at 80% 50%,transparent 0 19px,var(--accent) 20px 21px,transparent 22px 35px)}
+[data-sport=nfl] .masthead:before,[data-sport=fbs] .masthead:before{
+ background:repeating-linear-gradient(90deg,var(--accent) 0 2px,transparent 2px 35px),repeating-linear-gradient(90deg,var(--accent) 0 1px,transparent 1px 7px) center/100% 10px no-repeat;transform:skew(-16deg)}
+[data-sport=nhl] .masthead:before{background:radial-gradient(circle,var(--accent) 4%,transparent 5% 36%,var(--accent) 37% 38%,transparent 39%),linear-gradient(90deg,transparent 49%,var(--accent) 49% 51%,transparent 51%)}
+[data-sport=mlb] .masthead:before{background:repeating-linear-gradient(45deg,transparent 0 23px,var(--accent) 24px 26px),repeating-linear-gradient(-45deg,transparent 0 23px,var(--accent) 24px 26px)}
+.win-strip{max-width:670px;margin:-3px auto 22px;text-align:center}
+.win-strip>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.win-strip span{font-size:13px;color:var(--sub)}
+.split-rail{overflow:hidden;border-radius:10px;margin-top:8px;height:11px;background:color-mix(in srgb,var(--home),#a8cbff 44%);box-shadow:var(--button-shadow)}
+.split-rail i{display:block;height:100%;background:linear-gradient(#fff3,transparent),color-mix(in srgb,var(--away),#ffd6a5 43%);box-shadow:2px 0 var(--panel)}
+@media(max-width:580px){.win-strip span{order:3;width:100%}}
+.club-face{grid-area:1/1/3/2;width:55px;height:55px;border-radius:14px;position:relative;align-self:center;
+ background:radial-gradient(ellipse at bottom,color-mix(in srgb,var(--club),white 18%),var(--cell));box-shadow:inset 0 1px #fff2,0 4px 8px #0003;display:grid;place-items:center}
+.club-face .portrait{position:absolute;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:inherit}
+.draft-target .club-face:has(.portrait) .team-mark{position:absolute;right:-4px;bottom:-3px;width:23px;height:23px;z-index:1;filter:drop-shadow(0 2px 2px #0008)}
+.draft-target .parlay-pool-row:has(.club-face) :is(.pool-match,div>strong:not(.leg-rate)){padding-left:66px;overflow-wrap:anywhere}
+.match-read,.pin-pair{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:9px;font-size:13px}
+.match-read b{color:var(--accent-text)}
+.rank-line{position:relative;display:block;height:4px;margin:7px 4px;border-radius:3px;background:linear-gradient(90deg,#679af2,var(--rim),#ee9048)}
+.rank-line:after{content:"";position:absolute;top:-3px;left:var(--rank);width:6px;height:6px;border:2px solid var(--fg);border-radius:50%;background:var(--panel);transform:translateX(-50%)}
+.nfl-defense-angle .rank-line{grid-column:1/-1}
+.player-trace{margin:6px 0 12px;max-width:540px}
+.player-trace summary{padding:9px 0;font-size:14px;color:var(--accent-text)}
+.player-trace small{display:block;color:var(--sub)}
+.leg-rate meter{accent-color:var(--accent)}
+.read-chart{border-radius:12px;background:var(--panel);border:1px solid var(--edge);padding:14px;margin:12px 0;font-size:14px;box-shadow:var(--lift)}
+.plot{height:88px;position:relative;display:flex;gap:2px;margin:15px 0 8px;background:repeating-linear-gradient(0deg,var(--edge) 0 1px,transparent 1px 25%)}
+.plot:after{content:"";position:absolute;inset: auto 0 var(--guide);border-top:1px dashed var(--fg);pointer-events:none}
+.plot button{flex:1;position:relative;background:none;border:none;padding:0;min-width:0;color:var(--accent-text);border-radius:4px}
+.plot button:after{content:"";position:absolute;bottom:var(--base);left:12%;width:76%;height:max(2px,var(--height));background:linear-gradient(currentColor,color-mix(in srgb,currentColor 56%,var(--panel)));border-radius:4px 4px 0 0}
+.plot .miss{color:var(--red)}.plot .push{color:var(--sub)}
+.plot button:is(.reading,:hover,:focus-visible){background:var(--high)}
+.read-chart output,.cal-read output{font:600 13px/1.5 var(--body);color:var(--sub);display:block}
+.cal-read circle{cursor:pointer}.cal-read circle:is(.reading,:focus){stroke:var(--fg);stroke-width:2}
+.pin{background:var(--cell);border:1px solid var(--edge);border-radius:50%;color:var(--sub);display:inline-grid;place-items:center;min-height:38px;min-width:38px;font:22px/1 var(--body);letter-spacing:0;padding:0;cursor:pointer;box-shadow:var(--button-shadow)}
+.pin[aria-pressed=true],.pin:hover{color:var(--accent-text);border-color:var(--accent)}
+.masthead .pin{margin-left:auto}
+.forecast-heading>.pin,.going-ladder-hero>.pin{position:absolute;right:10px;top:10px}
+.going-ladder-hero{position:relative}
+.personal:empty{display:none}
+.personal{margin:14px 0 20px;display:grid;gap:16px}
+.personal h2{font-size:17px;margin-bottom:9px}
+.shortcuts{display:flex;gap:10px;overflow:auto;padding:2px 2px 9px;scroll-snap-type:x proximity}
+.shortcuts>span{display:flex;gap:14px;align-items:center;border-radius:12px;background:var(--panel);border:1px solid var(--edge);box-shadow:var(--button-shadow);padding:9px 12px;scroll-snap-align:start;flex:none;max-width:95%}
+.shortcuts a{font-weight:690;color:var(--fg);text-decoration:none;overflow-wrap:anywhere}
+.shortcuts small{display:block;color:var(--accent-text);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.draft-jumps:after{content:"";position:absolute;left:0;bottom:1px;width:var(--span,0);transform:translateX(var(--left,0));height:3px;background:var(--accent);border-radius:10px;pointer-events:none}
+.matchup-row{scroll-snap-type:x proximity}
+.matchup-row .game{scroll-snap-align:center}
+.skeleton{display:flex;gap:12px;margin:16px 0}
+.skeleton i{flex:1;height:110px;border-radius:12px;background:linear-gradient(115deg,var(--panel) 30%,var(--high),var(--panel) 70%) 100% 0/260% 100%}
+dialog.filter-sheet{margin:auto auto 0;padding:0 10px max(10px,env(safe-area-inset-bottom));width:100%;max-width:700px;height:auto;max-height:83dvh;background:var(--bg);border-radius:22px 22px 0 0;overscroll-behavior:contain}
+.filter-sheet::backdrop{background:#04091099;backdrop-filter:blur(5px)}
+.filter-sheet>.pill{position:sticky;bottom:0;width:100%;min-height:46px}
+.filter-sheet:before{content:"";display:block;background:var(--rim);border-radius:4px;height:4px;width:50px;margin:10px auto}
+body:has(.filter-sheet[open]){overflow:hidden}
+@media(max-width:700px){
+ .pin,.draft-layout .pill,.slate .sq,.player-trace summary{min-height:44px}
+ .pin,.slate .sq{min-width:44px}
+ .forecast-heading :is(h1,h2){padding-inline:28px}
+ .masthead .edition-label{min-height:44px}
+ .draft-layout .filter-sheet .panel{margin:0 0 8px}
+}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-motion=on] .draft-jumps:after{transition:transform .28s cubic-bezier(.18,.8,.2,1),width .28s}
+ :root[data-motion=on] .skeleton i{animation:scan 1.3s linear 3}
+ :root[data-motion=on] .filter-sheet[open]{animation:sheet-up .26s cubic-bezier(.15,.8,.26,1)}
+ :root[data-motion=on] .pin:active{transform:scale(.87)}
+ :root[data-motion=on] .pin{transition:transform .18s,color .18s}
+ :root[data-motion=on] .brand:hover .brand-glyph{animation:breakaway .48s ease-out}
+ :root[data-motion=on] .split-rail i,:root[data-motion=on] .player-trace[open] .plot button:after{animation:grow .45s ease-out;transform-origin:bottom}
+ :root[data-motion=on] .split-rail i{animation-name:spread-in;transform-origin:left}
+ @keyframes spread-in{from{scale:0 1}}
+ @keyframes grow{from{scale:1 0}}
+ @keyframes sheet-up{from{translate:0 55px;opacity:.6}}
+ @keyframes scan{to{background-position:0 0}}
+ @keyframes breakaway{35%{translate:-3px 2px}65%{translate:3px -2px;filter:drop-shadow(0 0 6px var(--accent))}}
+}
+
+.cal-read rect.reading{stroke:var(--fg);stroke-width:1}
+.filter-sheet .panel>.tools:last-child{margin-bottom:14px}
+.filter-sheet .panel .field:has(input[type=number],select){display:grid;gap:3px;flex:1;min-width:100px}
+.filter-sheet .panel .field :is(input[type=number],select){width:100%;height:42px;font-size:16px}
+.filter-sheet .panel>.tools:has(input[type=number]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.filter-sheet .panel>.tools :is(.subtle,.field:has(input[type=checkbox])){grid-column:1/-1}
+
+.split-hits{margin:12px 0;font-size:13px}
+.split-hits>div{display:grid;align-items:center;gap:8px;grid-template-columns:54px 1fr auto;margin:6px 0}
+.split-hits i,.split-hits b{height:6px;border-radius:4px;display:block;background:var(--edge)}
+.split-hits b{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 70%,var(--panel)),var(--accent))}
+.leaving-card{position:fixed;z-index:30;pointer-events:none;background:var(--panel);box-shadow:var(--lift);border-radius:12px;padding:14px;overflow:hidden}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-motion=on] .player-trace[open] .split-hits b{animation:spread-in .38s ease-out;transform-origin:left}
 }

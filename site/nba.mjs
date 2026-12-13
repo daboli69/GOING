@@ -1,3 +1,4 @@
+import {series,rankMeter} from './visuals.mjs';
 import {nbaPropTabs,href} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone,american} from './math.mjs';
 import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,keep,et,dateKey,dateAdd} from './ui.mjs';
@@ -178,7 +179,7 @@ function matchupDetail(g,key){
       const averages=teams().map(t=>[t,div(total([...(byDefense.get(t)?.values()||[])]),denominator(t))]);
       const rank=allowedRanks(averages).get(o);
       const own=div(total(rotation.filter(x=>x.p.pos===pos),x=>total(x.values)),denominator(t));
-      return [pos,round(averages.find(([team])=>team===o)?.[1]),rankLabel(rank),round(own)];
+      return [pos,round(averages.find(([team])=>team===o)?.[1]),rankLabel(rank)+rankMeter(rank),round(own)];
     });
     const stat=key==='threes'||key==='tpr'?'Threes':'Points';
     const rotationShots=rotation.flatMap(x=>(shots().players[x.p.id]||[]).filter(s=>s[1]===t&&eligibleShot(s)));
@@ -655,8 +656,9 @@ export function parlayData(quotes=S.odds){
       const assistContext=stat==='Assists'?assistData(player,opp):null;
       const lineup=teammateSplits(player.id,player.team,logs.map(r=>({...logGame(r),value:r[key]})),rotations.get(player.team));
       // Match the prop board's read inputs, including the position average per player appearance.
+      const gameLog=logs.map(r=>({date:r[1]}));
       return matches.map(quote=>({date:S.day,player,game,opp,stat,quote,spread:spread==null?null:Math.abs(spread),
-        total:gameNumber(game.odds?.total),avg,form:{season,last5,last10,home,away,venue:game.h===player.team?home:away},
+        total:gameNumber(game.odds?.total),avg,gameLog,form:{season,last5,last10,home,away,venue:game.h===player.team?home:away},
         reads:[mean(last5),mean(last10),avg,mean(home),mean(away),mean(vs.samples.get(opp)||[])].filter(x=>x!=null),
         assistResearch:assistContext,
         type:pType,typeDeltas:needsType&&pType!=='—'?defense.deltas.get(opp)||[]:[],typeRank:needsType?defense.rank.get(opp):null,posRank:vs.rank.get(opp),
@@ -839,7 +841,10 @@ function firstBasketView(){
     `<p class="subtle">Type your sportsbook price for any player (Kalshi prices fill in when Kalshi lists this market). No-vig: a full board is normalized to 100%; a partial board is divided by the hold above. Starters are projected from the last game and the injury report; scratch anyone ruled out when lineups post and the board re-runs.</p>`,
     'Your prices are saved in this browser for this date. First basket is a hard market: even good picks hit single digits to low double digits per leg, so size it as a small side bet.')+
   box('Suggested Plays',`<p class="subtle">Every starter whose signals line up: Strong at +5 conviction or more, Lean at +3 with a priced edge (+4 before a price is entered), and at least an 8% model chance. Several players from one game can qualify; each is a separate single.</p>`+suggestions)+
-  box('Regression Watch',`<p class="subtle">Scored his team's first points well below what his share of early attempts predicts (due for positive regression), or well above it (negative regression, a fade candidate). Flags need a gap of at least 1.5 scores and one standard deviation.</p>`+regression)+
+  box('Regression Watch',`<p class="subtle">Scored his team's first points well below what his share of early attempts predicts (due for positive regression), or well above it (negative regression, a fade candidate). Flags need a gap of at least 1.5 scores and one standard deviation.</p>`+(watch.length?series('Team-first scores above or below expected · largest gaps',watch.slice().sort((a,b)=>Math.abs(b.r.regression.diff)-Math.abs(a.r.regression.diff)).slice(0,10).map(({r})=>({
+    value:r.regression.actual-r.regression.expected,tone:r.regression.actual>r.regression.expected?'hit':'miss',
+    label:r.p.name+' · '+round(r.regression.expected,1)+' expected · '+r.regression.actual+' actual'
+  }))):'')+regression)+
   box('Round Robin',tools(`<label class="field">Plays <input type="number" min="2" max="8" data-field="fbRR" value="${esc(f.fbRR)}"></label>`+select('By','fbBy',[['2','2s'],['3','3s'],['4','4s']]))+rrBody)+
   box('Model Check',checks+'<p class="subtle">Across a game\'s ten starters the first-basket chances should total about 95–100% (the bench takes the rest). A total outside 90–100% means a starter is missing or a share is off.</p>')+
   fbCalibration();

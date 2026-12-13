@@ -91,6 +91,7 @@ function render(options={}){
   const main=$('#main'),row=main.querySelector('.matchup-row'),scroll=row?.scrollLeft||0,top=window.scrollY;
   const checksOpen=main.querySelector('.tracker-models[open]');
   const guideOpen=main.querySelector('.draft-guide[open]')&&document.documentElement.dataset.view===S.route.id;
+  const traces=new Set([...main.querySelectorAll('details[data-trace][open]')].map(el=>el.dataset.trace));
   const nbaDetails='details[data-parlay-ticket],details[data-parlay-weights],details[data-screen]';
   const detailKey=x=>x.dataset.parlayTicket??x.dataset.screen??'';
   const opened=S.loaded&&S.route.id==='nba-parlays'?
@@ -114,13 +115,14 @@ function render(options={}){
   const focus=field?{selector:`[data-${field}="${CSS.escape(active.dataset[field])}"]`,
     selection:field==='pool'||['search','christmasSearch','nflTargetInput'].includes(active.dataset.field)?[active.selectionStart,active.selectionEnd]:null,value:active.value}:null;
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
-  else if(!S.loaded)main.innerHTML=box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
+  else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
     try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
   if(S.route.id==='going-ladders'&&S.loaded)M.goingLadders?.setupLadderForm(main.querySelector('[data-going-ladder=settings]'));
+  if(traces.size)for(const trace of main.querySelectorAll('details[data-trace]'))trace.open=traces.has(trace.dataset.trace);
   if(checksOpen&&main.querySelector('.tracker-models'))main.querySelector('.tracker-models').open=true;
   if(guideOpen)main.querySelector('.draft-guide')?.setAttribute('open','');
   if(opened)for(const panel of main.querySelectorAll(nbaDetails))panel.open=opened.has(detailKey(panel));

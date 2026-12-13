@@ -1,5 +1,6 @@
 // Ensemble model views for GOING LONG (NFL lab feed) and GOING UP (NBA Game Center export).
 // Both feeds are published from the local labs by publishers/publish_models.py; nothing here is computed from betting prices.
+import {winStrip} from './visuals.mjs';
 import {current as S,esc,box,grid,metric,logo,team,teamName,teamBanner,table,cell,info,empty,slate,hero,badge,dateKey,dateLabel,round,pct,tools,select} from './ui.mjs';
 import {signed,heat} from './math.mjs';
 import {href} from './config.mjs';
@@ -159,7 +160,7 @@ function nflDetail(x){
   const market=table(['Price','Source','When',`${x.h} win (no-vig)`,'Spread','Total'],[
     ['At forecast',esc(mk.at_forecast?.source||'—'),when(mk.at_forecast?.timestamp),pct(mk.at_forecast?.p_home_novig),signed(mk.at_forecast?.spread_home,1),'—'],
     ['Latest',esc(latest.source||'—'),when(latest.retrieved_at),pct(latest.p_home_novig_current),signed(latest.spread_home_current,1),esc(latest.total_current??'—')]],{cls:'compact'});
-  return hero(x,true)+metrics+
+  return hero(x,true)+winStrip(x,p)+metrics+
     grid(2,[box('Six models',models,'Each model’s chance for each side. The champion row is the combined forecast the lab saves; heat marks how far each number leans from a coin flip.'),
       box('Forecast history',stages+'<h3 class="section-label">Challengers</h3>'+challengers,'Forecasts are frozen at fixed stages before kickoff. Challengers are tracked prospectively and are not promoted until they meet a pre-registered standard.')])+
     box('Availability',grid(2,[side('away',x.a),side('home',x.h)])+`<p class="tiny">${esc(g.player_intel?.lineup_note||'')}</p>`)+
@@ -266,7 +267,7 @@ function nbaDetail(x,d,fit){
   const form=t=>{const mu=d.matchup?.[t];return `<div>${teamBanner(t,mu?.record||d.records?.[t]||'')}`+
     (mu?`<p class="subtle">Scores ${round(mu.pf,1)} · allows ${round(mu.pa,1)} · last ${mu.last?.length||0}: ${(mu.last||[]).map(r=>badge(r,r==='W'?'g':'r')).join(' ')}</p>`:'')+
     ((d.injuries?.teams?.[t]||[]).length?`<div class="chips">${d.injuries.teams[t].map(i=>badge(i.player+' · '+i.status,i.tone==='red'?'r':'')).join('')}</div>`:'<span class="tiny">No injury entries saved.</span>')+'</div>';};
-  return hero(x,true)+metrics+
+  return hero(x,true)+winStrip(x,h.p_home,e)+metrics+
     grid(2,[box('Six models',models,'Each model’s chance for each side. Several agreeing is expected because they see the same inputs.'),
       box('Score model range',marginChart(d,x)+research,'Bars show how often each final margin happens in the score model’s saved range. The shaded band holds 8 in 10 outcomes.')])+
     box('Teams and injuries',grid(2,[form(x.a),form(x.h)])+`<p class="tiny">Injury list retrieved ${ago(d.injuries?.retrieved)}. ${esc(d.forecast_warning||'')}</p>`);
@@ -277,8 +278,8 @@ function marginChart(d,x){
   const W=380,H=150,pad=18,max=Math.max(...pts.map(p=>p.p)),lo=pts[0].x,hi=pts.at(-1).x,bw=(W-2*pad)/(hi-lo+1);
   const X=v=>pad+(v-lo)*bw,[a,b]=d.expected?.margin_range||[null,null];
   const band=a==null?'':`<rect x="${X(a)}" y="8" width="${X(b)-X(a)}" height="${H-34}" fill="var(--accent)" opacity=".12"/>`;
-  const bars=pts.map(p=>`<rect x="${X(p.x)+.5}" y="${H-26-(p.p/max)*(H-40)}" width="${Math.max(1,bw-1)}" height="${(p.p/max)*(H-40)}" fill="${p.x>=0?'var(--accent)':'var(--muted)'}"/>`).join('');
+  const bars=pts.map(p=>`<rect data-reading aria-label="${esc(p.x===0?'Even':(p.x>0?x.h:x.a)+' by '+Math.abs(p.x))} · ${pct(p.p,2)}" x="${X(p.x)+.5}" y="${H-26-(p.p/max)*(H-40)}" width="${Math.max(1,bw-1)}" height="${(p.p/max)*(H-40)}" fill="${p.x>=0?'var(--accent)':'var(--muted)'}"/>`).join('');
   const axis=`<line x1="${X(0)+bw/2}" x2="${X(0)+bw/2}" y1="6" y2="${H-24}" stroke="var(--sub)" stroke-dasharray="3 3"/>`+
-    [lo,0,hi].map(v=>`<text x="${X(v)+bw/2}" y="${H-8}" text-anchor="middle" fill="var(--sub)" font-size="11">${v===0?'Even':(v>0?x.h+' +':x.a+' +')+Math.abs(v)}</text>`).join('');
-  return `<svg role="img" aria-label="Score model margin distribution: ${esc(x.h)} wins on bars right of even" class="chart-svg" viewBox="0 0 ${W} ${H}">${band}${bars}${axis}</svg>`;
+    [lo,0,hi].map(v=>`<text x="${X(v)+bw/2}" y="${H-8}" text-anchor="${v===lo?'start':v===hi?'end':'middle'}" fill="var(--sub)" font-size="11">${v===0?'Even':(v>0?x.h+' +':x.a+' +')+Math.abs(v)}</text>`).join('');
+  return `<div class="cal-read"><svg role="img" aria-label="Score model margin distribution: ${esc(x.h)} wins on bars right of even" class="chart-svg" viewBox="0 0 ${W} ${H}">${band}${bars}${axis}</svg><output>Explore the bars for projected margins.</output></div>`;
 }
