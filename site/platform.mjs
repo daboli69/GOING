@@ -244,9 +244,17 @@ export function dressPage(main,route){
   if(!banner)return;
   const sport=route.id.includes('ladder')?'ladder':route.sport;
   banner.dataset.art=sport;
+  // Only on navigation. Silent refreshes and filter changes must stay still.
   if(changed&&motion()&&banner.animate){
-    banner.animate([{opacity:.75,transform:'translateY(5px)'},{opacity:1,transform:'none'}],
-      {duration:220,easing:'cubic-bezier(.22,.61,.36,1)'});
+    const ease='cubic-bezier(.18,.78,.22,1)';
+    const title=banner.querySelector('h1');
+    title?.animate([{opacity:.55,translate:'-10px 0'},{opacity:1,translate:'0 0'}],
+      {duration:360,easing:ease});
+    const cards=main.querySelectorAll('.match-print,.home-actions a,:scope > .panel,.draft-layout > .panel,.tracker-summary');
+    for(const [i,card] of Array.from(cards).slice(0,5).entries()){
+      card.animate([{opacity:.68,translate:'0 12px'},{opacity:1,translate:'0 0'}],
+        {duration:380,delay:i*45,fill:'backwards',easing:ease});
+    }
   }
   showArt(banner);
 }

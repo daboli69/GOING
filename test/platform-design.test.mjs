@@ -30,9 +30,11 @@ test('art is pointer-transparent, motion is opt-in by system preference, and fon
   const {createArt}=await import('../site/game-art.mjs');
   assert.equal(typeof createArt,'function');
   const css=await readFile(new URL('../site/edition.css',import.meta.url),'utf8');
+  assert.ok(css.includes(String.raw`[data-act=parlayStat]:before{content:"\2713"`));
+  assert.ok(css.includes(String.raw`.door-links a:after{content:"\2192"`));
   assert.match(css,/\.game-art\{[^}]*pointer-events:none/);
   assert.match(css,/prefers-reduced-motion:no-preference/);
-  assert.deepEqual([...css.matchAll(/@font-face\s*\{font-family:([^;]+)/g)].map(m=>m[1]),['Archivo']);
+  assert.deepEqual([...css.matchAll(/@font-face\s*\{font-family:([^;]+)/g)].map(m=>m[1]),['Archivo','Barlow']);
   for(const [,font] of css.matchAll(/url\((fonts\/[^)]+)\)/g)){
     const data=await readFile(new URL('../site/'+font,import.meta.url));
     assert.equal(data.toString('ascii',0,4),'wOF2');
