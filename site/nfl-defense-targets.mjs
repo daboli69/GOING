@@ -33,14 +33,15 @@ export const defenseGroups=[
   {key:'te',label:'Tight ends',min:20,metrics:catching},
 ];
 
-const bucket=()=>({opps:0,yards:0,catches:0,td:0,explosive:0});
+const bucket=()=>({uses:new Map(),opps:0,yards:0,catches:0,td:0,explosive:0});
 const gameStats=()=>Object.fromEntries(defenseGroups.map(({key})=>[key,bucket()]));
 const qualifying=(games,events,matchup)=>games.filter(g=>g.id.slice(0,4)===matchup.id.slice(0,4)&&
   g.date<matchup.date&&Number.isFinite(g.sa)&&Number.isFinite(g.sh)&&events[g.id]?.length)
   .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
 const validPass=p=>p[1]==='pass'&&p[10]&&!p[28];
 const receiverKey=p=>p[0]+'|'+p[11];
-const add=(target,yards,complete,score,explosive)=>{
+const add=(target,yards,complete,score,explosive,id)=>{
+  target.uses.set(id,(target.uses.get(id)||0)+1);
   target.opps++;
   target.yards+=yards;
   target.catches+=Number(complete);
@@ -49,7 +50,7 @@ const add=(target,yards,complete,score,explosive)=>{
 };
 
 export function defenseTargets({schedule=[],events={},players={}},matchup){
-  const finals=qualifying(schedule,events,matchup), profiles=new Map(), receivers=new Map();
+  const finals=qualifying(schedule,events,matchup), profiles=new Map(), offenses=new Map(), receivers=new Map();
   // Learn estimated roles from the same pregame archive, scoped to each player's offense.
   for(const game of finals)for(const p of events[game.id]){
     if(!validPass(p)||players[p[11]]?.[1]!=='WR'||(p[0]!==game.a&&p[0]!==game.h))continue;
@@ -80,26 +81,50 @@ export function defenseTargets({schedule=[],events={},players={}},matchup){
       const offensiveScore=p[8]===p[0]&&!p[22];
       if(run){
         const pos=skillPosition(players[p[12]]?.[1]), group=pos==='QB'?'qbRush':pos==='RB'?'rbRush':null;
-        if(group)add(defense[group],p[2],false,offensiveScore&&p[9]===p[12],p[2]>=10);
+        if(group)add(defense[group],p[2],false,offensiveScore&&p[9]===p[12],p[2]>=10,p[12]);
         continue;
       }
       const caught=Boolean(p[15]), yards=caught?p[2]:0, score=caught&&offensiveScore&&p[11]&&p[9]===p[11];
-      if(players[p[10]]?.[1]==='QB')add(defense.qbPass,yards,caught,Boolean(score),false);
+      if(players[p[10]]?.[1]==='QB')add(defense.qbPass,yards,caught,Boolean(score),false,p[10]);
       if(!p[11])continue;
       const pos=skillPosition(players[p[11]]?.[1]), role=pos==='WR'?wrRoles.get(receiverKey(p)):null;
       const group=pos==='RB'?'rbCatch':pos==='WR'?'wr':pos==='TE'?'te':null;
-      if(group)add(defense[group],yards,caught,Boolean(score),caught&&yards>=20);
-      if(role)add(defense[role],yards,caught,Boolean(score),caught&&yards>=20);
+      if(group)add(defense[group],yards,caught,Boolean(score),caught&&yards>=20,p[11]);
+      if(role)add(defense[role],yards,caught,Boolean(score),caught&&yards>=20,p[11]);
     }
     if(!away||!home)continue;
     for(const [team,groups] of Object.entries(sides)){
       if(!profiles.has(team))profiles.set(team,[]);
       profiles.get(team).push(groups);
+      // Each allowance is the other team's production on exactly the same plays.
+      const offense=team===g.a?g.h:g.a;
+      if(!offenses.has(offense))offenses.set(offense,[]);
+      offenses.get(offense).push(groups);
     }
     latest=g.date;
   }
 
+  return {latest,teams:rankProfiles(profiles),offenses:rankProfiles(offenses,true)};
+}
+
+function rankProfiles(profiles,withUsage=false){
   const rows=new Map([...profiles].map(([team,games])=>[team,{games:games.length,angles:[]}]));
+  if(withUsage)for(const [team,games] of profiles){
+    const usage={};
+    for(const {key} of defenseGroups){
+      const players=new Map();
+      games.forEach((game,i)=>{
+        for(const [id,n] of game[key].uses){
+          const entry=players.get(id)||{id,season:0,recent:0};
+          entry.season+=n;
+          if(i>=games.length-3)entry.recent+=n;
+          players.set(id,entry);
+        }
+      });
+      usage[key]=[...players.values()].sort((a,b)=>b.recent-a.recent||b.season-a.season);
+    }
+    rows.get(team).usage=usage;
+  }
   const value=(games,key,stat,min)=>{
     if(stat!=='efficiency')return mean(games,g=>g[key][stat]);
     const opportunities=total(games,g=>g[key].opps);
@@ -115,7 +140,7 @@ export function defenseTargets({schedule=[],events={},players={}},matchup){
         recent:value(recent,key,stat,Math.ceil(min/3)),recentGames:recent.length,opportunities:total(games,g=>g[key].opps)});
     }
   }
-  return {latest,teams:rows};
+  return rows;
 }
 
 export function topDefenseTargets(angles){

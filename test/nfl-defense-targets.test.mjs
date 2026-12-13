@@ -62,3 +62,28 @@ test('rank requires four archived games and the top board keeps one strong angle
   const top=topDefenseTargets([angle('slot',12),angle('slot',11),angle('rbCatch',10),angle('te',8,19,12),angle('outside',11,9)]);
   assert.deepEqual(top.map(x=>x.group),['slot','rbCatch']);
 });
+import {compareRoles} from '../site/nfl-matchup-map.mjs';
+test('offense production mirrors opponent allowances on the same earlier plays and counts recent users',()=>{
+  const data=defenseTargets({schedule,events,players},matchup);
+  const off=data.offenses.get('CIN'),def=data.teams.get('WAS');
+  assert.equal(off.games,4);
+  for(const [i,row] of off.angles.entries()){
+    assert.equal(row.season,def.angles[i].season);
+    assert.equal(row.recent,def.angles[i].recent);
+    assert.equal(row.opportunities,off.usage[row.group].reduce((n,x)=>n+x.season,0));
+  }
+  assert.deepEqual(off.usage.rbCatch,[{id:'back',season:8,recent:6}]);
+  assert.deepEqual(off.usage.qbPass,[{id:'thrower',season:40,recent:30}]);
+  assert.equal(compareRoles(off,def,'yards').length,8);
+  assert.ok(compareRoles(off,def,'yards').every(r=>r.label==='Limited data'));
+});
+test('map requires both sides, respects tied boundaries and suppresses sparse receiver splits',()=>{
+  const sample=(rank,end=rank,opportunities=40)=>({angles:[{group:'slot',stat:'yards',season:rank,league:16.5,rank:{rank,end,total:32},opportunities}]});
+  const label=(a,b)=>compareRoles(a,b,'yards')[0].label;
+  assert.equal(label(sample(28),sample(32)),'Both high');
+  assert.equal(label(sample(29),sample(3)),'Strength vs strength');
+  assert.equal(label(sample(2),sample(4)),'Both low');
+  assert.equal(label(sample(2,3,0),sample(4)),'Limited data');
+  assert.equal(label(sample(22,23),sample(26)),'Allows more');
+  assert.deepEqual(compareRoles(sample(20),null,'yards'),[]);
+});

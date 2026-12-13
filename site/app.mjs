@@ -277,6 +277,7 @@ function start(){
     if(S.f.requestedGame)S.day=dateKey();
   }
   if(S.route.id==='nfl-sgp'||S.route.id==='nfl-preview')S.f.requestedNflGame=new URLSearchParams(location.search).get('game');
+  if(S.route.id==='nfl-preview'&&new URLSearchParams(location.search).get('view')==='map')S.f.view='Matchup Map';
   if(S.route.id==='nfl-td-sweepstakes')S.f.requestedNflGame=nflTdSweepstakesGame;
   if(S.route.id==='tracker'){
     const league=new URLSearchParams(location.search).get('sport')?.toLowerCase();
@@ -499,6 +500,7 @@ async function load(){
     S.loaded=true;
     S.f.proFailures=0;
     render();
+    if(id==='nfl-preview'&&S.f.view==='Matchup Map'&&preferred) $('.duel')?.scrollIntoView({block:'start'});
     if(jumpToField)$('.film')?.scrollIntoView({block:'start'});
     loadLineStats();
     tickScores();
@@ -547,6 +549,14 @@ function loadLineStats(){
 }
 function updateField(k,v){
   if(['christmasSearch','christmasSport','christmasType'].includes(k))S.f.christmasPoolLimit=24;
+  const mapTop=k==='mapSide'||k==='mapStat'?$('.duel')?.getBoundingClientRect().top:null;
+  if(k==='mapSide')S.f.filmSide=v;
+  if(k==='view'&&S.route.id==='nfl-preview'){
+    const url=new URL(location.href);
+    if(v==='Matchup Map')url.searchParams.set('view','map');else url.searchParams.delete('view');
+    history.replaceState(history.state,'',url);
+  }
+
   if(k==='filmGame'){
     const game=upcomingNflGames(S.games,Date.now()).find(g=>g.id===v);
     if(!game){render();return;}
@@ -566,8 +576,8 @@ function updateField(k,v){
     render();return;
   }
   if(k==='offense')S.f.player=null;
-  if(k==='filmSide'||k==='filmPlayer'){delete S.f.filmYard;delete S.f.filmOffer;}
-  if(k==='filmSide'){delete S.f.filmPlayer;delete S.f.filmQB;}
+  if(k==='filmSide'||k==='mapSide'||k==='filmPlayer'){delete S.f.filmYard;delete S.f.filmOffer;}
+  if(k==='filmSide'||k==='mapSide'){delete S.f.filmPlayer;delete S.f.filmQB;}
   if(k==='filmPlayer'&&['QB links','Injuries','Defense DNA'].includes(S.f.filmPanel))S.f.filmPanel='Touchdowns';
   if(k==='pricing')S.f.touchedPricing=true;
   S.f[k]=v;
@@ -582,6 +592,7 @@ function updateField(k,v){
   if(S.route.sport==='cbb'&&S.route.id==='college-slate'&&['collegeDay','cbbForecastFilter','cbbForecastOrder','cbbWinnerOdds','search'].includes(k))delete S.f['rows:cbb-forecast'];
   if(S.route.id==='myplays'&&lastDialog==='wheel'&&$('#dialog').open){wheel(false);return;}
   render();
+  if(mapTop!=null&&$('.duel'))window.scrollBy(0,$('.duel').getBoundingClientRect().top-mapTop);
   if(k==='filmPlayer'&&matchMedia('(max-width:950px)').matches)
     $('.film-right')?.scrollIntoView({block:'start'});
 }

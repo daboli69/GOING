@@ -14,6 +14,7 @@ import {nflSgpPage,nflSgpAction} from './nfl-sgp.mjs';
 import {defenseProfiles,similarDefenseGames} from './nfl-sgp-engine.mjs';
 import {playerRole} from './nfl-defense-targets.mjs';
 import {fieldRoom} from './nfl-field.mjs';
+import {matchupMap} from './nfl-matchup-map.mjs';
 import {previewDefense,defenseTargetsPanel} from './nfl-defense-targets-ui.mjs';
 import {kickoff,nflInjuryContext,nflName} from './nfl-availability.mjs';
 import {nflOut as outNow,nflReplacementGames,nflTeammateGames,nflTeammateSplit,nflWorkload} from './nfl-workload.mjs';
@@ -210,8 +211,12 @@ function nflPreview(){
   if(!g)return top;
   const v=S.f.view||'Full Preview';
   const header=tools(btn('‹','gameStep',-1,'sq')+`<span class="period-label">Game ${S.games.indexOf(g)+1} of ${S.games.length}</span>`+btn('›','gameStep',1,'sq'),'center')+
-    tools(toggles(['Full Preview','Defense Targets','Build Your Model','Summary'],'view')+`<a class="pill" href="${href('long/same-game-parlays.html?game='+encodeURIComponent(g.id))}">Build a Same-Game Parlay</a>`);
+    tools(toggles(['Full Preview','Matchup Map','Defense Targets','Build Your Model','Summary'],'view')+`<a class="pill" href="${href('long/same-game-parlays.html?game='+encodeURIComponent(g.id))}">Build a Same-Game Parlay</a>`);
   const targets=()=>defenseTargetsPanel(S.data,g,S.f.nflDefenseGroup);
+  const teamCode=S.f.filmSide==='home'?h:a;
+  const pregame=Date.parse(kickoff(g.date,g.time))>Date.now()&&g.sa==null&&g.sh==null;
+  const map=()=>matchupMap(previewDefense(S.data,g),g,pregame?gameInjuries(g,teamCode):[]);
+  if(v==='Matchup Map')return top+header+map();
   if(v==='Defense Targets')return top+header+targets();
   const o=gameLines(g),weights=local('nfl-model',{Offense:35,Defense:35,'Recent form':20,'Home field':10});
   const statsBox=box('General Stats & Scheme',tools(toggles(['Raw Stats','vs Opponents'],'scheme'))+grid(2,[schemeTable(a,h,S.f.scheme==='vs Opponents'),schemeTable(h,a,S.f.scheme==='vs Opponents')]),'Success rate is the share of plays with positive expected points added. Opponent adjustment compares each team with the opponents it faced.');
@@ -222,12 +227,10 @@ function nflPreview(){
     return top+header+box('Build Your Model',`<p class="subtle">Set the weights used for this matchup. The projection uses season scoring, points allowed, recent margin, and home field.</p>`+grid(2,Object.entries(weights).map(([k,val])=>card(esc(k),`<label class="field"><input type="range" min="0" max="100" value="${val}" data-weight="${esc(k)}" aria-label="${esc(k)}"> <output>${val}</output></label>`)))+`<p>${metric('Projected home margin',signed(score,1),teamName(h))}</p>`)+statsBox+picks+notes();
   }
   if(v==='Summary')return top+header+box('Game Summary',tools(btn('Save image','export','NFL Game Preview','primary'))+grid(3,[metric('Spread',esc(o.spread)),metric('Total',esc(o.total)),metric('Moneyline',esc(o.ml))]))+statsBox+notes();
-  const teamCode=S.f.filmSide==='home'?h:a;
-  const pregame=Date.parse(kickoff(g.date,g.time))>Date.now()&&g.sa==null&&g.sh==null;
   const film=pregame?fieldRoom(g,{roster:footballPlayers(teamCode),games:logs(teamCode),
     angles:previewDefense(S.data,g).teams.get(teamCode===a?h:a)?.angles||[],
     data:nflSuggestedData(),board:tdBoardData().games.find(x=>x.g.id===g.id)}):'';
-  return top+header+film+box('Injuries','<p class="subtle">Latest ESPN injury report and reported game-day inactives.</p>'+
+  return top+header+film+map()+box('Injuries','<p class="subtle">Latest ESPN injury report and reported game-day inactives.</p>'+
     grid(2,[a,h].map(t=>card(t,injuryList(t,gameInjuries(g,t).filter(r=>outNow(r.status)||/questionable|doubtful/i.test(r.status||'')))))))+
     box('Odds',grid(3,[metric('Spread',esc(o.spread)),metric('Total',esc(o.total)),metric('Moneyline',esc(o.ml))]))+
     targets()+box('Recent Games',grid(2,[teamBanner(a)+recent(a),teamBanner(h)+recent(h)]))+statsBox+picks+notes();
