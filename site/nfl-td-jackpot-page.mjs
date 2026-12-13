@@ -226,7 +226,7 @@ export function tdJackpotPage(data){
   const header='<h1>Fanatics TD Jackpot</h1>'+slate({navOnly:true})+tools(
     select('Game day','jackpotDay',Object.keys(jackpotSlates))+btn('Check for updates','nflParlayCheck',''))+
     (thursday?'<p class="subtle">Three Thursday anytime TD scorers at +1000 or higher in projected odds. Includes SGP and SGPx automatically.</p>':
-      '<p class="subtle">Three different anytime TD scorers from three Sunday games, with combined odds of +2000 or higher. Winning entries share the jackpot under the terms in your Fanatics app.</p>');
+      '<p class="subtle">Three different anytime TD scorers from three Sunday games, with combined odds of +1000 or higher. Winning entries share the jackpot under the terms in your Fanatics app.</p>');
   const asOf=timeLabel(S.nflAvailability?.reportAt);
   const options=box('Ticket filters',tools(select('Minimum TD chance','jackpotMinChance',
     [['0','Any'],['15','15%'],['20','20%'],['25','25%'],['30','30%']])+select('Allow questionable players','jackpotQuestionable',['No','Yes'])+

@@ -59,7 +59,7 @@ export function nbaJackpotRecord(legs,{slates=10,modelChance}){
 }
 
 // NFL: graded Kalshi Anytime TD legs matched to the saved pregame TD Board. Sunday rules: three
-// players from three games at +2000 or longer on the tracked prices.
+// players from three games at +1000 or longer on the tracked prices.
 export function nflJackpotRecord(legs,boards,{slates=6,fanatics=[]}={}){
   const model=new Map();
   for(const game of boards)for(const [id,,,,p] of game.players||[])model.set(game.game+'|'+id,p);

@@ -6,7 +6,7 @@ import {thursdayOdds} from './nfl-td-jackpot-estimates.mjs';
 import {marketChance,marketMargin} from './market-chance.mjs';
 
 const jackpotQuoteAge=120*60_000;
-export const jackpotSlates={Sunday:{weekday:0,minimumOdds:2000},Thursday:{weekday:4,minimumOdds:1000}};
+export const jackpotSlates={Sunday:{weekday:0,minimumOdds:1000},Thursday:{weekday:4,minimumOdds:1000}};
 export const tdDefenseMetrics={
   rush:'Rushing TDs',goalLine:'Rush TDs from the 5 or closer',pass:'Receiving TDs',redZonePass:'Receiving TDs from the red zone',
   RB:'RB receiving TDs',WR:'WR receiving TDs',TE:'TE receiving TDs'
