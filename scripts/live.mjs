@@ -10,6 +10,7 @@ import { readDraftKingsMainLines,readDraftKingsMilestones } from '../site/nba-ma
 import { recentLines } from './lines-data.mjs';
 import { pruneShiftCache,shiftReader } from './nhl-shifts.mjs';
 import { kickoffHour,nflWeather } from './weather.mjs';
+import { priceStatus } from './freshness-policy.mjs';
 import { kickoff,refreshNflAvailability,upcomingNflGames } from '../site/nfl-availability.mjs';
 import { fetchSleeperNfl,mergeSleeperNfl } from '../site/nfl-workload.mjs';
 
@@ -29,12 +30,20 @@ async function json(url,ms=12000){
   return null;
 }
 const read=name=>readFile(join(data,name),'utf8').then(JSON.parse).catch(()=>null);
-const save=(name,value)=>writeFile(join(tmp,name),JSON.stringify(value));
+// Per-feed retrieval times for the manifest. A feed whose source failed keeps its previous file AND its previous
+// retrieval time, so the public manifest never presents old data as new (scripts/freshness-policy.mjs reads this).
+const previousFeeds=(await read('live/manifest.json'))?.feeds||{};
+const feeds={};
+const save=(name,value,status='fresh')=>{
+  feeds[name]=status==='kept'?{retrievedAt:previousFeeds[name]?.retrievedAt??null,status}:{retrievedAt:new Date().toISOString(),status};
+  return writeFile(join(tmp,name),JSON.stringify(value));
+};
 const note=[];
 async function backup(file,label){
   note.push(label);
   const old=await read('live/'+file);
-  if(old!=null)await save(file,old);
+  if(old!=null)await save(file,old,'kept');
+  else feeds[file]={retrievedAt:null,status:'missing'};
   return old;
 }
 const gameKey=g=>[g.date,g.a,g.h].join('|');
@@ -49,7 +58,7 @@ async function writeOdds(name,rows,failed,games,byLine=false){
       if(affected&&active.has(gameKey(q))&&!current.has(key(q))&&stamp<=now&&now-stamp<=120*60000)rows.push(q);
     }
   }
-  await save(name,rows);
+  await save(name,rows,priceStatus(rows,failed,now));
 }
 async function saveOdds(s,games,file,alternateFile){
   let failed=[], alternate=[];
@@ -149,7 +158,7 @@ for(const date of days.slice(0,2)){
   const files=['nhl-lineups-'+date+'.json',...(slates.nhl[date]||[]).map(g=>lineFile(date,g))];
   for(const file of files){
     const prior=await read('live/'+file);
-    if(prior!=null)await save(file,prior);
+    if(prior!=null)await save(file,prior,'kept');
   }
 }
 const year=Number(today.slice(0,4))-(today.slice(5,7)<'10'), season=''+year+(year+1);
@@ -202,7 +211,7 @@ await save('weather-nfl.json',weather);
 await save('manifest.json',{updated:new Date().toISOString(),archive_updated:archiveStamp?.updated||null,
   nba:{date:nbaDay,games:slates.nba[nbaDay]?.length??null},
   nhl:{date:nhlDay,games:slates.nhl[nhlDay]?.length??null,lineups:nhlDay===today?Object.keys(lineups).length:null},
-  nfl:{week:nextWeek?.week??null,games:nflWeek.length||null},missing:note});
+  nfl:{week:nextWeek?.week??null,games:nflWeek.length||null},missing:note,feeds});
 
 await rm(out,{recursive:true,force:true});await rename(tmp,out);
 console.log(`Live snapshot: ${Object.keys(slates.nba).length} NBA days, ${Object.keys(slates.nhl).length} NHL days, ${Object.keys(lineups).length} NHL lineups, ${archive&&shots?lineGames.length:0} line-matchup games.${note.length?' Missing: '+note.join(', '):''}`);

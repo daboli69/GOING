@@ -1,0 +1,13 @@
+# GOING freshness scheduler. Deploy: `npx wrangler deploy` from this folder, then
+# `npx wrangler secret put GITHUB_TOKEN` (fine-grained, daboli69/GOING only, Actions read and write).
+# It stays a dry run until ENABLED is set to "true" below and redeployed.
+name = "going-freshness-watch"
+main = "index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+ENABLED = "false"

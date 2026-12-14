@@ -11,16 +11,18 @@ import {publicQuotes} from '../scripts/market-data.mjs';
 
 const now=Date.parse('2026-11-16T02:00:00Z'), ago=m=>new Date(now-m*60000).toISOString();
 test('watchdog recovers stale published data once and never duplicates active or recent recoveries',async()=>{
-  assert.equal(deliveryDecision({updated:ago(34)},[],now).state,'fresh');
-  assert.equal(deliveryDecision({updated:ago(36)},[{status:'queued'}],now).state,'active');
-  assert.equal(deliveryDecision({updated:ago(36)},[{status:'completed',display_title:'GOING freshness recovery',created_at:ago(44)}],now).state,'cooldown');
+  assert.equal(deliveryDecision({updated:ago(24)},[],now).state,'fresh');
+  assert.equal(deliveryDecision({updated:ago(26)},[{status:'queued'}],now).state,'active');
+  assert.equal(deliveryDecision({updated:ago(26)},[{status:'completed',display_title:'GOING freshness recovery',created_at:ago(13)}],now).state,'cooldown');
+  assert.equal(deliveryDecision({updated:ago(26)},[{status:'completed',display_title:'GOING freshness recovery',created_at:ago(15)}],now).state,'recover');
   assert.equal(deliveryDecision(null,[],now).dispatch,true);
   assert.equal(deliveryDecision({updated:ago(-8)},[],now).dispatch,true);
   const events=[];
   const check=await monitorDelivery({manifest:{updated:ago(38)},runs:[],now,dispatch:async()=>events.push('dispatch'),
     report:async message=>events.push(message)});
   assert.equal(check.state,'recover');
-  assert.deepEqual(events,['dispatch','The public live snapshot is older than 35 minutes.']);
+  assert.equal(events[0],'dispatch');
+  assert.match(events[1],/public live snapshot \(manifest\): 38 min old, target 25 min, not republished/);
   await monitorDelivery({manifest:{updated:ago(1)},runs:[],now,dispatch:async()=>assert.fail('unexpected dispatch'),
     report:async message=>assert.equal(message,null)});
 });
