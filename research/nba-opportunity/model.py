@@ -28,7 +28,7 @@ def project(d, pri, h):
     """h: hyperparameters. Returns frame of pregame means per stat for C1, B0, B1 plus history counts."""
     rate, conv, mins = pri
     dec, dec_min, k, a2, a3, aft, carry = (h['decay'], h['decay_min'], h['k'], h['a2'], h['a3'], h['aft'], h['carry'])
-    out = np.full((len(d), 4*3 + 2), np.nan)   # C1 x4, B0 x4, B1 x4, n_season, n_all
+    out = np.full((len(d), 4*3 + 2 + 5), np.nan)   # C1 x4, B0 x4, B1 x4, n_season, n_all, M, p2, p3, pf, exp_pts_given_opps
     order = d.sort_values(['pid','date','gid']).index.values
     pid = d.pid.values; season = d.season.values; played = d.played.values; g = d.g.values
     evv = d[EV].values.astype(float); mn = d['min'].values.astype(float); st = d[STATS].values.astype(float)
@@ -56,12 +56,14 @@ def project(d, pri, h):
                 out[t, 4:8] = hs.mean(0)
                 out[t, 8:12] = hs[-10:].mean(0)
                 out[t, 12] = len(hist); out[t, 13] = nall
+                out[t, 14:18] = [M, p2, p3, pf]
+                out[t, 18] = 2*evv[t,0]*p2 + 3*evv[t,1]*p3 + evv[t,2]*pf   # this game's attempts at pregame make rates
             if played[t]:
                 S = S*dec + evv[t]; Smin = Smin*dec + mn[t]
                 Mw = Mw*dec_min + 1; Mx = Mx*dec_min + mn[t]
                 hist.append(st[t]); nall += 1
         i = j
-    cols = [f'{m}_{s}' for m in ('c1','b0','b1') for s in STATS] + ['n_season','n_all']
+    cols = [f'{m}_{s}' for m in ('c1','b0','b1') for s in STATS] + ['n_season','n_all','m_proj','p2','p3','pf','xpts_opps']
     return pd.DataFrame(out, index=d.index, columns=cols)
 
 def nb_logpmf(y, mu, size):

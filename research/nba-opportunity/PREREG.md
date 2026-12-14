@@ -63,3 +63,14 @@ in `frozen.json`. Validation NLL, C1 vs best baseline: points 3.145 vs 3.218, re
 Note (2026-12-14): the first Test A run never finished. 33 season-2026 rows had no athlete id, and the projection
 loop did not advance past them. It was stopped before printing anything, so no Test A outcome was seen. Those rows
 are now dropped when the dataset is built, and the loop raises an error on a missing id.
+
+## Addendum before Test C (2026-12-14, written before any season-2027 player-game likelihood was computed)
+
+Validation (season 2025) shows the single negative binomial size is wrong for high means: for projected 15+ points
+the observed standard deviation is 7.5 to 8.7 but the fitted one is 11 to 15, and P(Over a line just above the
+projection) is 0.42 against 0.49 actual. Candidate C1-D: the same means with a size that varies with the mean,
+log(size) = c0 + c1 log(mean), fit per stat on 2023-2024, or a discretized normal with sd = a + b mean; the better
+of the two on 2025 NLL is chosen. Test C (opened once): season-2027 player-games through 2026-12-14 with 5+ earlier
+games that season, C1-D vs C1 by NLL, bootstrap over dates; pass if the difference is at most -0.005 with the 95%
+interval below zero. Calibration of P(Over a half-point line just above the mean) is reported by projection range.
+Season-2027 games overlap the dates of Test B, so any re-scoring of DraftKings lines with C1-D is exploratory.

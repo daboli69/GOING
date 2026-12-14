@@ -1,0 +1,44 @@
+{
+ "2025_k3": {
+  "n": 20908,
+  "slope_luck": 0.012,
+  "se_luck": 0.021,
+  "slope_minutes_dev": 0.0,
+  "se_minutes_dev": 0.011
+ },
+ "2025_k5": {
+  "n": 20908,
+  "slope_luck": 0.013,
+  "se_luck": 0.027,
+  "slope_minutes_dev": -0.049,
+  "se_minutes_dev": 0.015
+ },
+ "2025_k10": {
+  "n": 20406,
+  "slope_luck": 0.096,
+  "se_luck": 0.039,
+  "slope_minutes_dev": -0.138,
+  "se_minutes_dev": 0.023
+ },
+ "2026_k3": {
+  "n": 21186,
+  "slope_luck": 0.002,
+  "se_luck": 0.021,
+  "slope_minutes_dev": 0.015,
+  "se_minutes_dev": 0.011
+ },
+ "2026_k5": {
+  "n": 21186,
+  "slope_luck": 0.013,
+  "se_luck": 0.027,
+  "slope_minutes_dev": -0.019,
+  "se_minutes_dev": 0.015
+ },
+ "2026_k10": {
+  "n": 20688,
+  "slope_luck": 0.076,
+  "se_luck": 0.039,
+  "slope_minutes_dev": -0.101,
+  "se_minutes_dev": 0.023
+ }
+}
