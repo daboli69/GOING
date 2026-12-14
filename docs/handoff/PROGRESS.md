@@ -80,3 +80,14 @@ Newest checkpoint last. Template fields follow the owner's brief.
   `correctNbaInactiveProvenance` rewrites the stored check time on the 96 rows with an appended
   `corrections` entry (field, from, to, at, reason); results are unchanged. Replay on the tracker shards: 96 corrected,
   0 rows left with a check time after their grade. Test in `test/audit-safety.test.mjs`.
+
+## 2026-12-14T15:42:09Z | Claude (cloud session) | branch claude/quant-foundation
+
+- NBA opportunity model (C1-D) researched, validated and implemented on the branch; see
+  `research/nba-opportunity/RESULTS.md` and `docs/handoff/VALIDATION-RESULTS.md`.
+- Decision archive: `site/decision-archive.mjs` (schema going.decisions/1) and a hook in
+  `scripts/track-nba-parlays.mjs` that appends the default Suggested Parlays menu for each slate to
+  `site/data/tracker/nba-decisions-YYYY-MM-DD.json` whenever it changes: every eligible DraftKings main-line leg with
+  price, estimate, rank score and position, the default ticket, and rejected legs grouped by reason. This fixes the
+  replay problem in `2026-12-14-ticket-ranking.md` (rebuilt tickets matched only 2 of 26 recorded ones) for future
+  slates. Not deployed; the files start appearing on the tracker branch once the branch is merged.

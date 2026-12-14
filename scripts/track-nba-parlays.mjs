@@ -1,5 +1,5 @@
 // Shares the public dashboard inputs and the existing Pages tracker branch.
-import {mkdir,readFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,rename} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {current as S,dateKey,dateAdd} from '../site/ui.mjs';
@@ -8,7 +8,8 @@ import {gradeNbaPropSettlement,loadNbaPropSettlements} from './nba-prop-settleme
 import {parlayData} from '../site/nba.mjs';
 import {captureLegs,reconcileNbaParlayLeg,observeLeg} from '../site/nba-parlay-tracking.mjs';
 import {confirmedBacklog} from './health.mjs';
-import {defaults} from '../site/nba-parlay-engine.mjs';
+import {defaults,nbaLegEstimate,nbaTicketRank} from '../site/nba-parlay-engine.mjs';
+import {appendRevision,menuRevision} from '../site/decision-archive.mjs';
 import {readNbaTracker,saveNbaTracker} from './nba-tracker-storage.mjs';
 import {applyNbaInactiveBackfill,correctNbaInactiveProvenance} from './nba-inactive-backfill.mjs';
 
@@ -35,10 +36,24 @@ for(const date of [today,dateAdd(today,1)]){
   const lines=new Map(official.filter(r=>r.quote.provider==='DraftKings').map(r=>[playerMarket(r),r.quote.line]));
   const easier=milestones?.length?parlayData(milestones).rows.filter(r=>r.quote.provider==='DraftKings'&&
     r.quote.milestone===r.quote.line+.5&&r.quote.line<lines.get(playerMarket(r))):[];
-  const legs=[...captureLegs(official,official,now),...captureLegs(alternates?.length?parlayData(alternates).rows:[],[],now),
+  const mainLegs=captureLegs(official,official,now);
+  const legs=[...mainLegs,...captureLegs(alternates?.length?parlayData(alternates).rows:[],[],now),
     ...captureLegs(easier,[],now)];
+  await recordDecisions(date,mainLegs.filter(leg=>leg.provider==='DraftKings'&&!leg.alternate));
   coverage[date].legs=legs.length;
   for(const leg of legs){observeLeg(store,leg);changed.add(leg.date);}
+}
+
+// Pregame decision archive: the default Suggested Parlays menu for each slate, appended when it changes.
+async function recordDecisions(date,menu){
+  if(!menu.length)return;
+  const file=join(out,`nba-decisions-${date}.json`);
+  const log=await readFile(file,'utf8').then(JSON.parse).catch(()=>[]);
+  const policy={id:'nba-suggested-parlays-default',rank:'window-then-estimate',estimate:'market-logit-minus-0.05',
+    settings:{legs:defaults.legs,side:defaults.side,hit:defaults.hit,sample:defaults.sample,spread:defaults.spread,perGame:defaults.perGame}};
+  const next=appendRevision(log,menuRevision(menu,{now,policy,score:leg=>({estimate:nbaLegEstimate(leg),rank:nbaTicketRank(leg)})}));
+  if(next===log)return;
+  await writeFile(file+'.tmp',JSON.stringify(next));await rename(file+'.tmp',file);
 }
 
 const hourMs=3600000, weekMs=7*24*hourMs;
