@@ -106,6 +106,13 @@ const baseHints={'Odds range':'Widen the odds range.','Existing tickets':'Allow 
    prior                    wins and losses added per leg for the adjusted chance (default 5)
    chanceNote               how the adjusted chance is described
 */
+// Books multiply leg odds only across different games. A same-game ticket is repriced on the betslip, so its product
+// is labeled as an estimate and shows no payout.
+export function ticketOddsLabel(m){
+  return m.sameGame?{label:'Leg odds multiplied',note:'Not the book’s same-game price: check the betslip'}:
+    {label:'Combined line odds',note:'Gross return $'+round(10*m.decimal,2)+' per $10 if every leg wins at these prices'};
+}
+
 export function createParlays(opts){
   const {settingsKey,ticketsKey,engine,weightNames,singleGame,resolveSavedLeg,build=buildTicket}=opts;
   const {defaults,weights,markets,evaluate}=engine;
@@ -194,7 +201,8 @@ export function createParlays(opts){
     const m=ticketMath(ticket,opts.prior,opts.chance);
     const warnings=opts.warnings?opts.warnings(ticket):[];
     const formNote=ticket.some(leg=>leg.context?.formSource==='comparable-role')?'Applicable history for each leg':'Season rates multiplied';
-    return grid(4,[metric('Combined line odds',esc(american(m.quoted)), 'Gross return $'+round(10*m.decimal,2)+' per $10'),
+    const o=ticketOddsLabel(m);
+    return grid(4,[metric(o.label,esc(american(m.quoted)),o.note),
       metric('Adjusted chance estimate',pct(m.adjusted,2),opts.chanceNote||'Season rates shrunk toward 50%'),
       metric('Raw hit-rate product',pct(m.naive,2),formNote),
       metric('Quote-implied chance',pct(m.quoted,2),'Individual quotes multiplied')])+

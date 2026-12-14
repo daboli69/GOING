@@ -38,3 +38,16 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Release note (pending, `site/releases.mjs` is PC-only): "Parlay Leg Tracker (GOING UP): 96 legs for six players who
   sat out on Dec. 12 and 13 are now graded void, using the NBA's official inactive lists. Other results are unchanged."
 - Tests: `npm test` 379 pass. Rollback: revert this commit; the voided rows would need re-grading by hand.
+
+## 2026-12-14T15:40Z | Claude (cloud session)
+
+- Handoff P0 "honest ticket math": the shared Suggested Parlays summary (`site/parlay-ui.mjs`, used by NBA and NFL)
+  showed "Combined line odds" and a gross return for every ticket. Books multiply leg odds only across different
+  games, so for a same-game ticket that payout was not a real price.
+- Change: new `ticketOddsLabel` in `site/parlay-ui.mjs`. Same-game tickets show "Leg odds multiplied" with "Not the
+  book's same-game price: check the betslip" and no payout. Cross-game tickets keep "Combined line odds" and the gross
+  return, now worded "if every leg wins at these prices". Test in `test/audit-safety.test.mjs`. `npm test` 380 pass.
+- Release note (pending, `site/releases.mjs` is PC-only): "Suggested Parlays (GOING UP and GOING LONG): tickets with
+  two legs from the same game no longer show a payout, because books price same-game parlays on the betslip. The
+  multiplied leg odds are labeled as an estimate."
+- Rollback: revert this commit.

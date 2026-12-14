@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {applyNbaInactiveBackfill} from '../scripts/nba-inactive-backfill.mjs';
+import {ticketOddsLabel} from '../site/parlay-ui.mjs';
+import {ticketMath} from '../site/parlay-core.mjs';
 import {legOutcomeChances,overChance} from '../site/fair-ladder.mjs';
 import {bindSgpBook,priceTicket,sgpAction,sgpExpectedReturn} from '../site/nba-sgp.mjs';
 import {nhlEnsembleRows} from '../site/nhl.mjs';
@@ -94,6 +96,16 @@ test('NBA backfill handles several inactive players from one game and only those
   assert.deepEqual(['a','b','c','d'].map(k=>store.get(k).result),['void','void','void',undefined]);
   assert.match(store.get('a').resultSourceUrl,/20261213\/20261213_BOSBKN\.pdf$/);
   assert.deepEqual([...changed],['2026-12-13']);
+});
+
+test('same-game tickets show multiplied leg odds as an estimate without a payout',()=>{
+  const legs=[{game:'1',price:'-200',form:{season:{rate:.6}}},{game:'2',price:'-200',form:{season:{rate:.6}}}];
+  const cross=ticketOddsLabel(ticketMath(legs));
+  assert.equal(cross.label,'Combined line odds');
+  assert.match(cross.note,/Gross return \$22\.50 per \$10/);
+  const same=ticketOddsLabel(ticketMath(legs.map(l=>({...l,game:'1'}))));
+  assert.equal(same.label,'Leg odds multiplied');
+  assert.doesNotMatch(same.note,/return/);
 });
 
 test('sortable headers expose native buttons and the current sort direction',t=>{
