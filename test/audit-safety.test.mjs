@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {applyNbaInactiveBackfill} from '../scripts/nba-inactive-backfill.mjs';
+import {applyNbaInactiveBackfill,correctNbaInactiveProvenance} from '../scripts/nba-inactive-backfill.mjs';
 import {ticketOddsLabel} from '../site/parlay-ui.mjs';
 import {ticketMath} from '../site/parlay-core.mjs';
 import {legOutcomeChances,overChance} from '../site/fair-ladder.mjs';
@@ -106,6 +106,22 @@ test('same-game tickets show multiplied leg odds as an estimate without a payout
   const same=ticketOddsLabel(ticketMath(legs.map(l=>({...l,game:'1'}))));
   assert.equal(same.label,'Leg odds multiplied');
   assert.doesNotMatch(same.note,/return/);
+});
+
+test('inactive-void check times are corrected with an audit trail and never after the grade',()=>{
+  const leg={k:'x',date:'2026-12-13',game:'401910098',player:'4251',name:'Paul George',team:'BOS',provider:'DraftKings',
+    result:'void',graded:'2026-12-14T14:39:12.000Z',resultSource:'NBA official final scorer report · Inactive',
+    resultSourceCheckedAt:'2026-12-14T15:05:00Z'};
+  const store=new Map([[leg.k,leg]]),changed=new Set(),now=Date.parse('2026-12-14T20:00Z');
+  assert.equal(correctNbaInactiveProvenance({store,changed},now),1);
+  const fixed=store.get('x');
+  assert.equal(fixed.result,'void');
+  assert.ok(fixed.resultSourceCheckedAt<=fixed.graded);
+  assert.deepEqual(fixed.corrections.map(c=>[c.field,c.from,c.to]),[['resultSourceCheckedAt','2026-12-14T15:05:00Z','2026-12-14T14:33:55Z']]);
+  assert.equal(correctNbaInactiveProvenance({store,changed},now),0);
+  const other={...leg,k:'y',resultSource:'ESPN final · DNP'};
+  const s2=new Map([['y',other]]);
+  assert.equal(correctNbaInactiveProvenance({store:s2,changed:new Set()},now),0);
 });
 
 test('sortable headers expose native buttons and the current sort direction',t=>{

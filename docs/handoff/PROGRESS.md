@@ -67,3 +67,16 @@ Newest checkpoint last. Template fields follow the owner's brief.
   the settlement time now comes from the game's last play instead of when GOING checked the result. If neither is
   available, the ledger says the deadline is unconfirmed rather than marking the wager late."
 - Tests: `npm test` 380 pass. Rollback: revert this commit.
+
+## 2026-12-14T17:30Z | Claude (cloud session) | branch claude/quant-foundation
+
+- Correction to my own earlier entries: the checkpoint headings "15:20Z", "15:40Z" and "16:05Z" above were estimates,
+  not recorded times. Commit times in `git log` are the authoritative times. From here on headings use `date -u`.
+- Provenance defect confirmed (raised by an independent review): the 96 inactive voids from `ce99101` carry
+  `resultSourceCheckedAt: 2026-12-14T15:05:00Z`, an estimate I entered, which is later than their `graded` time
+  (14:39Z). The reports were actually downloaded at 14:33:55Z (BOSBKN, LACSAS, NOPSAC) and 14:34:02Z (MINPHX), from
+  the saved files' timestamps. The five Dec 11 entries (17:08:04Z, graded 17:35Z) are consistent.
+- Fix on the branch, not deployed: the backfill list uses the real download times, and
+  `correctNbaInactiveProvenance` rewrites the stored check time on the 96 rows with an appended
+  `corrections` entry (field, from, to, at, reason); results are unchanged. Replay on the tracker shards: 96 corrected,
+  0 rows left with a check time after their grade. Test in `test/audit-safety.test.mjs`.
