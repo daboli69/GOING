@@ -114,10 +114,10 @@ function confirmedPrice(raw){
   return /^(?:[+-]?\d{3,7}|even)$/i.test(value)?americanNumber(value):null;
 }
 
-export function settleWager(run,id,result,now,source,settled=now){
+export function settleWager(run,id,result,now,source,settled=now,settledFrom){
   const pending=pendingOf(run);
   if(!pending||pending.id!==id||!Object.hasOwn(outcomes,result)||!Number.isFinite(settled)||settled<pending.at||settled>now)return null;
   const {returned,saved,...bank}=resolveWager(run.bank,pending,result,pending.rules);
-  const settlement={result,settled,recorded:now,source,returned,saved,after:bank};
+  const settlement={result,settled,recorded:now,source,returned,saved,after:bank,...(settledFrom?{settledFrom}:{})};
   return {...run,bank,wagers:run.wagers.map(w=>w===pending?{...w,...settlement}:w)};
 }

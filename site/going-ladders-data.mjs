@@ -266,8 +266,19 @@ export async function gradeGoingWager(wager,now=Date.now(),read=readJson,snapsho
   const grade=offer.leg?(offer.sport==='nba'?ladderParlayGrade({legs:[offer.leg]},[summary],now):ladderNflGrade(offer.leg,summary,now)):
     {result:gradeGoingGame(offer,summary)};
   if(!grade?.result)return null;
-  const competition=summary.header?.competitions?.find(game=>String(game.id)===String(id));
+  const {at,from}=finalTime(summary,id,offer.tip,now);
+  return {result:grade.result,source:grade.resultSource??'ESPN final',settled:at??now,settledFrom:from};
+}
+
+// When the game ended. ESPN's NBA summaries often omit endDate, so the last play's wall clock stands in. Without
+// either, the caller records the check time, which can be hours late: settledFrom says which one was used.
+export function finalTime(summary,id,tip,now){
+  const ok=t=>Number.isFinite(t)&&t>=tip&&t<=now;
+  const competition=summary?.header?.competitions?.find(game=>String(game.id)===String(id));
   const ended=Date.parse(competition?.endDate);
-  return {result:grade.result,source:grade.resultSource??'ESPN final',
-    settled:ended>=offer.tip&&ended<=now?ended:now};
+  if(ok(ended))return {at:ended,from:'ESPN end time'};
+  const plays=[...(summary?.plays||[]),...(summary?.drives?.previous||[]).flatMap(drive=>drive.plays||[])];
+  const last=Math.max(...plays.map(play=>Date.parse(play.wallclock)).filter(ok));
+  if(ok(last))return {at:last,from:'ESPN last play'};
+  return {at:null,from:'Time checked'};
 }

@@ -152,7 +152,7 @@ function history(run){
   if(!run.wagers.length)return box('Wager history','<p class="subtle">Your recorded wagers and results will appear here.</p>');
   return box('Wager history',`<div class="going-ladder-history">${[...run.wagers].reverse().map(w=>`<article>
     <strong>${esc(w.offer.label)}</strong><span>${esc(w.offer.book+' '+price(w.price))} · ${money(w.stake)} · ${esc(stamp(w.at))}</span>
-    <span>${w.result?`${outcomes[w.result]} · ${money(w.returned)} returned · ${money(w.saved)} protected · ${esc(w.source)} · ${esc(stamp(w.settled))}${w.settled>run.settings.until?' · After deadline':''}`:'Pending'}</span>
+    <span>${w.result?`${outcomes[w.result]} · ${money(w.returned)} returned · ${money(w.saved)} protected · ${esc(w.source)} · ${esc(stamp(w.settled))}${w.settled>run.settings.until?(w.settledFrom==='Time checked'?' · End time not reported, so the deadline is unconfirmed':' · After deadline'):''}`:'Pending'}</span>
     ${w.priceChanges?.length?`<small>Confirmed price previously ${w.priceChanges.map(p=>price(p.previous)).join(', ')}</small>`:''}
   </article>`).join('')}</div>`);
 }
@@ -300,7 +300,7 @@ export async function gradeGoingLadders(now=Date.now()){
   const runs=latest.runs.map(run=>{
     const item=byRun.get(run.id);
     if(!item)return run;
-    const {w,grade}=item, updated=settleWager(run,w.id,grade.result,now,grade.source,grade.settled??now);
+    const {w,grade}=item, updated=settleWager(run,w.id,grade.result,now,grade.source,grade.settled??now,grade.settledFrom);
     if(updated)changed=true;
     return updated??run;
   });

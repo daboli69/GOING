@@ -51,3 +51,19 @@ Newest checkpoint last. Template fields follow the owner's brief.
   two legs from the same game no longer show a payout, because books price same-game parlays on the betslip. The
   multiplied leg odds are labeled as an estimate."
 - Rollback: revert this commit.
+
+## 2026-12-14T16:05Z | Claude (cloud session)
+
+- Audit P1 "GOING Ladders": `gradeGoingWager` used the competition `endDate` as the settlement time and fell back to
+  the time the grade was checked. ESPN NBA summaries currently omit `endDate` (checked on 401910098), so a result
+  checked late could be stamped after the ladder deadline even when the game ended well before it.
+- Change: `finalTime` in `site/going-ladders-data.mjs` uses `endDate`, else the last play's wall clock (NBA `plays`,
+  NFL `drives.previous[].plays`), within tip..now. Only when neither exists does it use the check time, marked
+  `settledFrom: 'Time checked'`. Saved wagers keep `settledFrom`, and the ledger then says "End time not reported, so
+  the deadline is unconfirmed" instead of "After deadline". Test added to `test/going-ladders.test.mjs`.
+- Not changed: the goal check in `site/going-ladders-core.mjs` still uses the stored time. Wagers already settled
+  keep their stored time; nothing in saved history is rewritten.
+- Release note (pending, `site/releases.mjs` is PC-only): "GOING Ladders: when ESPN doesn't report when a game ended,
+  the settlement time now comes from the game's last play instead of when GOING checked the result. If neither is
+  available, the ledger says the deadline is unconfirmed rather than marking the wager late."
+- Tests: `npm test` 380 pass. Rollback: revert this commit.

@@ -140,6 +140,16 @@ test('auto-grading verifies the original game and grades exact spread and total 
   const grade=await gradeGoingWager({offer:pick},now+4*hour,async()=>summary);
   assert.equal(grade.result,'push');
   assert.equal(grade.settled,now+3*hour);
+  assert.equal(grade.settledFrom,'ESPN end time');
+  // ESPN NBA summaries often omit endDate: the last play's wall clock is used, not the time the grade was checked.
+  const noEnd=structuredClone(summary);delete noEnd.header.competitions[0].endDate;
+  const lastPlay=now+2.5*hour;
+  noEnd.plays=[{wallclock:new Date(now+2*hour).toISOString()},{wallclock:new Date(lastPlay).toISOString()},{wallclock:'bad'}];
+  const byPlay=await gradeGoingWager({offer:pick},now+6*hour,async()=>noEnd);
+  assert.deepEqual([byPlay.settled,byPlay.settledFrom],[lastPlay,'ESPN last play']);
+  delete noEnd.plays;
+  const unknown=await gradeGoingWager({offer:pick},now+6*hour,async()=>noEnd);
+  assert.deepEqual([unknown.settled,unknown.settledFrom],[now+6*hour,'Time checked']);
 });
 
 test('a large model disagreement is retained for review and capped for ladder ranking',()=>{
