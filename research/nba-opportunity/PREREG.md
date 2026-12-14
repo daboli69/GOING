@@ -1,0 +1,53 @@
+# NBA opportunity model: pre-registration
+
+Written 2026-12-14, before any model output was compared with outcomes. Disclosure: before writing this I had
+seen aggregate won/lost counts per market in the tracker (about 50% for DraftKings main lines), and nothing else
+about outcomes. The NBA winner trial (`docs/nba-winner-shadow.md`) is not touched by this study.
+
+## Question
+
+Does a projection built from opportunities (expected minutes times per-minute attempt and event rates, with
+shrunk conversion rates) predict NBA player points, rebounds, assists and threes better than the simple averages
+GOING shows today? And does its probability for an exact DraftKings line add information to the no-vig market
+price?
+
+## Data
+
+- Player box scores: hoopR / SportsDataverse `espn_nba_player_boxscores/player_box_{2023..2027}.csv`
+  (season = ending year), regular season only (`season_type == 2`). Rows with `did_not_play` or 0 minutes are
+  excluded from outcomes; a missed game is a void for props, so every model is conditional on playing.
+- Prices: GOING tracker branch `parlay-legs-2026-11-13 .. 2026-12-14`, DraftKings main lines (not alternate) where
+  both Over and Under at the same line were recorded. No-vig = proportional de-vig of the two recorded prices.
+  Graded result from the tracker (`won`/`lost`; pushes and voids excluded).
+
+## Periods
+
+| Use | Period |
+|---|---|
+| Fit (rates, priors, dispersion) | seasons 2023 and 2024 |
+| Validation (choose decay, shrinkage, distribution) | season 2025 |
+| Test A, opened once | season 2026 (all regular-season player-games) |
+| Test B, opened once | DraftKings main-line pairs, 2026-11-13 to 2026-12-14 (season 2027) |
+
+Every projection for a game uses only games played before that game's date. Within Test B a logistic blend of market
+and model is fit on dates up to 2026-11-30 and scored on 2026-12-01 to 2026-12-14.
+
+## Models
+
+- B0, season average to date (what the player page shows), with a Poisson-type distribution of that mean.
+- B1, last-10 average.
+- B2, the existing GOING hit-rate reference for a line: (hits + 5) / (decided + 10) over the season to date.
+- C1, opportunity model: minutes = decayed average of recent minutes; per-minute rates for 2PA, 3PA, FTA, OREB,
+  DREB, AST shrunk toward a position prior; make rates (2P%, 3P%, FT%) shrunk toward the player's earlier seasons and
+  the league. Points = minutes x (2 x 2PA x 2P% + 3 x 3PA x 3P% + FTA x FT%). Outcome distribution chosen on
+  validation among Poisson, negative binomial (dispersion by stat) and normal.
+
+## Metrics and pass rules
+
+- Test A primary: mean negative log-likelihood of the observed integer outcome under each model's distribution
+  (lower is better); secondary MAE of the mean. C1 passes for a stat if its NLL is lower than the best of B0 and B1 by
+  at least 0.01 nats per player-game with a 95% interval (bootstrap over game dates) excluding zero.
+- Test B primary: log loss on Over outcome, market vs blend (market + C1 on the logit scale) on 2026-12-01..12-14.
+  The blend passes if it lowers log loss by at least 0.002 with the 95% interval (bootstrap over game dates) below
+  zero. C1 alone and B2 alone are also reported against the market. No betting edge is claimed from Test A.
+- Every test run is reported, including failures. With 4 stats x 2 tests, Benjamini-Hochberg at 10% is applied.
