@@ -48,7 +48,7 @@ for(const date of [today,dateAdd(today,1)]){
 async function recordDecisions(date,menu){
   if(!menu.length)return;
   const file=join(out,`nba-decisions-${date}.json`);
-  const log=await readFile(file,'utf8').then(JSON.parse).catch(()=>[]);
+  const log=await readFile(file,'utf8').then(JSON.parse).catch(()=>null);
   const policy={id:'nba-suggested-parlays-default',rank:'window-then-estimate',estimate:'market-logit-minus-0.05',
     settings:{legs:defaults.legs,side:defaults.side,hit:defaults.hit,sample:defaults.sample,spread:defaults.spread,perGame:defaults.perGame}};
   const next=appendRevision(log,menuRevision(menu,{now,policy,score:leg=>({estimate:nbaLegEstimate(leg),rank:nbaTicketRank(leg)})}));

@@ -18,14 +18,15 @@ test('a revision keeps unselected eligible legs, rejected reasons and the ticket
 
 test('identical menus are not appended, a price change is, and rejected lists are shared by reference',()=>{
   const t=h=>Date.parse(`2026-12-14T${h}:00Z`);
-  let log=[];
-  log=appendRevision(log,menuRevision(legs(),{now:t('18:00'),policy,score}));
+  let log=appendRevision(null,menuRevision(legs(),{now:t('18:00'),policy,score}));
+  assert.deepEqual(log.keys,['c|DraftKings','d|DraftKings']);
+  assert.deepEqual(log.revisions[0].rejected,{'Hit rate':[0,1]});
   const same=appendRevision(log,menuRevision(legs(),{now:t('18:15'),policy,score}));
   assert.equal(same,log);
   log=appendRevision(log,menuRevision(legs('-210'),{now:t('18:30'),policy,score}));
-  assert.equal(log.length,2);
-  assert.equal(log[1].rejected,null);
-  assert.equal(log[1].rejectedFrom,'2026-12-14T18:00:00.000Z');
+  assert.equal(log.revisions.length,2);
+  assert.equal(log.revisions[1].rejected,null);
+  assert.equal(log.revisions[1].rejectedFrom,1);
   const at=menuAt(log,'2026-12-14T18:20:00Z');
   assert.equal(at.revision,1);assert.equal(at.eligible[0].price,'-200');
   const later=menuAt(log,'2026-12-14T19:00:00Z');

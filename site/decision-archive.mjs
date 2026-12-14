@@ -26,22 +26,29 @@ export function menuRevision(legs,{now,policy,score}){
     counts:{eligible:eligible.length,rejected:legs.length-eligible.length,ticket:ticket.length}};
 }
 
-// Append when the menu or the rejected list changed. An unchanged rejected list is stored as a reference to the
-// revision that holds it. Returns the same array object when nothing changed.
+// A day's log is {schema, keys, revisions}. Leg keys are stored once in `keys`; rejected legs are lists of
+// indices into it. A revision is appended when the menu or the rejected list changed; an unchanged rejected list is
+// a reference to the revision that holds it. Returns the same object when nothing changed.
 export function appendRevision(log,revision){
-  const last=log.at(-1);
+  log=log?.revisions?log:{schema:'going.decisions/1',keys:[],revisions:[]};
+  const last=log.revisions.at(-1);
   if(last&&last.menuHash===revision.menuHash&&last.rejectedHash===revision.rejectedHash)return log;
-  const holder=[...log].reverse().find(r=>r.rejectedHash===revision.rejectedHash&&r.rejected);
-  const stored=holder?{...revision,rejected:null,rejectedFrom:holder.decidedAt}:revision;
-  return [...log,{...stored,revision:log.length+1}];
+  const keys=[...log.keys], index=new Map(keys.map((k,i)=>[k,i]));
+  const id=k=>{if(!index.has(k)){index.set(k,keys.length);keys.push(k);}return index.get(k);};
+  const holder=[...log.revisions].reverse().find(r=>r.rejectedHash===revision.rejectedHash&&r.rejected);
+  const rejected=holder?null:Object.fromEntries(Object.entries(revision.rejected).map(([cut,list])=>[cut,list.map(id)]));
+  const {schema,...rest}=revision;
+  const stored={...rest,rejected,...(holder?{rejectedFrom:holder.revision}:{}),revision:log.revisions.length+1};
+  return {...log,keys,revisions:[...log.revisions,stored]};
 }
 
-// The menu as it stood at a moment: the last revision at or before `at`, with its rejected list resolved.
+// The menu as it stood at a moment: the last revision at or before `at`, with rejected legs resolved to keys.
 export function menuAt(log,at){
-  const t=Date.parse(at);
-  const rev=[...log].reverse().find(r=>Date.parse(r.decidedAt)<=t);
+  const t=Date.parse(at), revs=log?.revisions||[];
+  const rev=[...revs].reverse().find(r=>Date.parse(r.decidedAt)<=t);
   if(!rev)return null;
-  const rejected=rev.rejected??log.find(r=>r.decidedAt===rev.rejectedFrom)?.rejected??null;
+  const source=rev.rejected??revs.find(r=>r.revision===rev.rejectedFrom)?.rejected??null;
+  const rejected=source&&Object.fromEntries(Object.entries(source).map(([cut,list])=>[cut,list.map(i=>log.keys[i])]));
   return {...rev,rejected};
 }
 
