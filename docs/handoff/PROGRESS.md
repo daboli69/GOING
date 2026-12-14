@@ -117,3 +117,15 @@ Newest checkpoint last. Template fields follow the owner's brief.
      note. Results did not change.
 - Next task: merge the PC commits, then the NFL ranking change (roadmap REJECTED item 2).
 - Commands: see `research/nba-opportunity/RESULTS.md` (Commands) and `npm test`.
+
+## 2026-12-14T18:35:11Z | Claude (cloud session) | branch claude/infra-reliability
+
+- Infrastructure assignment. Findings, ledger, architecture, deployment steps and remaining requirements are in
+  `docs/handoff/AD-READINESS.md`. Verdict there: NOT READY until the Cloudflare scheduler is deployed with a token
+  and observed for 7 days.
+- Changed: `scripts/live.mjs` (manifest.feeds), `scripts/freshness-policy.mjs` (new), `scripts/watch-delivery.mjs`,
+  `workers/freshness-watch/` (new, not deployed), `scripts/coverage-report.mjs` (new), `site/parlay-ui.mjs`,
+  `site/nba-parlays.mjs`, deploy.yml run name for Cloudflare dispatches. Tests: `npm test` 400 pass.
+- Pending What's New entry (unreleased): "Suggested Parlays (GOING UP): when prices are too old to use, the page now
+  says so and shows their age, instead of suggesting that your filters removed every leg."
+- Production: not changed by this branch. Codex branch and `site/releases.mjs` still unavailable on GitHub.
