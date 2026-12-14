@@ -71,6 +71,11 @@ async function main(){
       }
     }
   });
+  // Restart the keeper (the in-GitHub scheduler) if no run of it is queued or running.
+  const keeper=await github('/actions/workflows/keeper.yml/runs?per_page=5').catch(()=>null);
+  if(keeper&&!keeper.workflow_runs?.some(run=>['queued','in_progress','waiting','pending','requested'].includes(run.status))){
+    await github('/actions/workflows/keeper.yml/dispatches','POST',{ref:'main'}).then(()=>console.log('Keeper restarted.'),e=>console.log('Keeper restart failed: '+e.message));
+  }
   console.log(check.state+(check.problem?' — '+check.problem:''));
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await main();

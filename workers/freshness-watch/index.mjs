@@ -24,7 +24,7 @@ export async function check(env,now=Date.now(),read=fetch){
   let dispatched=false;
   if(decision.action==='dispatch'&&env.ENABLED==='true'){
     const r=await read(`https://api.github.com/repos/${repo}/actions/workflows/deploy.yml/dispatches`,{method:'POST',
-      headers:{...headers,'content-type':'application/json'},body:JSON.stringify({ref:'main',inputs:{mode:'live',trigger:'cloudflare'}})});
+      headers:{...headers,'content-type':'application/json'},body:JSON.stringify({ref:'main',inputs:{mode:'live',trigger:env.TRIGGER||'cloudflare'}})});
     if(r.status!==204)throw new Error('GitHub dispatch HTTP '+r.status);
     dispatched=true;
   }

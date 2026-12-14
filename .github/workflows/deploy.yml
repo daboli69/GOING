@@ -1,5 +1,5 @@
 name: Refresh and deploy
-run-name: ${{ inputs.trigger == 'watchdog' && 'GOING freshness recovery' || inputs.trigger == 'cloudflare' && 'Refresh and deploy (Cloudflare schedule)' || 'Refresh and deploy' }}
+run-name: ${{ inputs.trigger == 'watchdog' && 'GOING freshness recovery' || inputs.trigger == 'cloudflare' && 'Refresh and deploy (Cloudflare schedule)' || inputs.trigger == 'keeper' && 'Refresh and deploy (keeper schedule)' || 'Refresh and deploy' }}
 
 # Every 15 minutes: slates, injuries, public prices and NHL lineups. GitHub can delay or drop a scheduled run.
 # The first run after 7am Eastern every morning (DST-proof), and the first after 17:00 UTC, also rebuilds the

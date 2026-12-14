@@ -1,0 +1,30 @@
+name: GOING keeper
+# Starts a live refresh whenever the public data is due (scripts/keeper.mjs), then hands off to its next run before the
+# 6-hour job limit. The hourly cron and the delivery check restart it if the chain ever breaks.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '45 * * * *'
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: going-keeper
+  cancel-in-progress: false
+jobs:
+  keep:
+    if: github.repository == 'daboli69/GOING'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node scripts/keeper.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
