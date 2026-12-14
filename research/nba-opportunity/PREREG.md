@@ -74,3 +74,16 @@ of the two on 2025 NLL is chosen. Test C (opened once): season-2027 player-games
 games that season, C1-D vs C1 by NLL, bootstrap over dates; pass if the difference is at most -0.005 with the 95%
 interval below zero. Calibration of P(Over a half-point line just above the mean) is reported by projection range.
 Season-2027 games overlap the dates of Test B, so any re-scoring of DraftKings lines with C1-D is exploratory.
+
+## Addendum before Test D: opponent adjustment (2026-12-14, before computing any opponent-adjusted likelihood)
+
+Hypothesis: an opponent's effect on a stat, measured as what earlier opponents' players produced relative to their
+own C1 projections (opponent-quality adjusted), improves C1; a raw "defense vs position" effect (production relative
+to the players' season averages, not adjusted for their opportunities) is the comparison.
+- Factor for (season, opponent, position group, stat) from that season's earlier dates only:
+  adjusted = (sum actual + tau) / (sum C1 mean + tau); raw = (sum actual + tau) / (sum season-average + tau).
+  Mean becomes C1 mean x factor; distribution = the Test C negative binomial.
+- tau per stat chosen on season 2025 (grid), fit nothing else.
+- Test D on season 2026, opened once for this hypothesis. Disclosure: season 2026 was Test A's holdout for a
+  different question (C1 vs averages); its outcomes have been seen in aggregate. Pass: adjusted minus plain C1 NLL at
+  most -0.002 with the 95% date-bootstrap interval below zero, per stat; raw reported the same way.
