@@ -129,3 +129,12 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Pending What's New entry (unreleased): "Suggested Parlays (GOING UP): when prices are too old to use, the page now
   says so and shows their age, instead of suggesting that your filters removed every leg."
 - Production: not changed by this branch. Codex branch and `site/releases.mjs` still unavailable on GitHub.
+
+## 2026-12-14T18:50:32Z | Claude (cloud session) | branch claude/infra-reliability
+
+- Owner asked to move everything off the PC. Added `cloud-labs/` (private labs repo template, one-time setup script
+  `setup-going-cloud.ps1`) and a lab trigger in the Worker (13:07 and 21:07 UTC). This session could not create the
+  private repository (GitHub API 403 for this integration) or reach the PC's lab folders (no shared folder), so the
+  script does those steps on the PC. Open item: each lab's `going-daily.sh` refresh command, to be written once
+  `daboli69/going-labs` is attached to a session. PowerShell was not available here to run the script; it was
+  reviewed by hand.

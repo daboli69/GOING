@@ -14,7 +14,9 @@ param(
   [string]$Research = (Join-Path $HOME 'OneDrive\Documents\ChatGPT\GOING\research'),
   [string]$Owner = 'daboli69'
 )
-$ErrorActionPreference = 'Stop'
+# Native tools write progress to stderr; check their exit codes instead of letting PowerShell treat that as an error.
+$ErrorActionPreference = 'Continue'
+function Check($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed (exit $LASTEXITCODE)." } }
 function Step($t) { Write-Host "`n== $t" -ForegroundColor Cyan }
 function Need($cmd, $hint) { if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "$cmd is not installed. $hint" } }
 function ReadSecret($prompt) {
@@ -27,7 +29,7 @@ Step 'Checking tools'
 Need git 'Install Git for Windows.'
 Need gh 'Install the GitHub CLI (winget install GitHub.cli) and run: gh auth login'
 Need npx 'Install Node.js 22 (winget install OpenJS.NodeJS.LTS).'
-gh auth status | Out-Null
+gh auth status *> $null; Check 'gh auth status (run: gh auth login)'
 $labs = @(
   @{ From = Join-Path $Research 'nfl-ensemble-lab'; To = 'labs\nfl-ensemble-lab' },
   @{ From = Join-Path $Research 'NBA ensemble';     To = 'labs\nba-ensemble' }
@@ -37,10 +39,10 @@ foreach ($l in $labs) { if (-not (Test-Path $l.From)) { throw "Lab folder not fo
 Step '1. Private repository daboli69/going-labs'
 $repo = "$Owner/going-labs"
 gh repo view $repo 2>$null | Out-Null
-if ($LASTEXITCODE -ne 0) { gh repo create $repo --private --description 'GOING ensemble labs (cloud runs)' | Out-Null; Write-Host "Created $repo (private)." }
+if ($LASTEXITCODE -ne 0) { gh repo create $repo --private --description 'GOING ensemble labs (cloud runs)' | Out-Null; Check 'Creating the repository'; Write-Host "Created $repo (private)." }
 else { Write-Host "$repo already exists." }
 $work = Join-Path $env:TEMP ('going-labs-' + [guid]::NewGuid().ToString('N').Substring(0,8))
-gh repo clone $repo $work -- --quiet 2>$null
+gh repo clone $repo $work -- --quiet *> $null
 if (-not (Test-Path (Join-Path $work '.git'))) { New-Item -ItemType Directory $work | Out-Null; git -C $work init -q -b main; git -C $work remote add origin "https://github.com/$repo.git" }
 Copy-Item -Recurse -Force (Join-Path $Going 'cloud-labs\template\*') $work
 Copy-Item -Recurse -Force (Join-Path $Going 'cloud-labs\template\.github') $work
@@ -56,7 +58,7 @@ $size = [math]::Round(((Get-ChildItem -Recurse -File (Join-Path $work 'labs') | 
 Write-Host "Labs copied: $size MB."
 git -C $work add -A
 git -C $work -c user.name="GOING setup" -c user.email="$Owner@users.noreply.github.com" commit -q -m "Labs snapshot $(Get-Date -Format s)" 2>$null
-git -C $work push -q -u origin HEAD:main
+git -C $work push -q -u origin HEAD:main; Check 'Pushing the labs'
 Write-Host "Pushed the labs to $repo."
 
 Step '2. Token the labs use to publish to GOING'
@@ -68,24 +70,25 @@ Create a fine-grained token at https://github.com/settings/personal-access-token
 "@
 Start-Process 'https://github.com/settings/personal-access-tokens/new'
 $t1 = ReadSecret 'Paste the GOING model publisher token'
-$t1 | gh secret set GOING_PUSH_TOKEN -R $repo
+gh secret set GOING_PUSH_TOKEN -R $repo --body $t1; Check 'Saving GOING_PUSH_TOKEN'
 Remove-Variable t1
 $bdl = ReadSecret 'If the labs use BALLDONTLIE, paste its API key (or press Enter to skip)'
-if ($bdl) { $bdl | gh secret set BALLDONTLIE_API_KEY -R $repo }
+if ($bdl) { gh secret set BALLDONTLIE_API_KEY -R $repo --body $bdl; Check 'Saving BALLDONTLIE_API_KEY' }
 Remove-Variable bdl
 
 Step '3. Cloudflare Worker (free plan)'
-git -C $Going fetch -q origin main claude/infra-reliability 2>$null
+git -C $Going fetch -q origin main claude/infra-reliability *> $null
 $ref = 'origin/main'
-git -C $Going cat-file -e "${ref}:workers/freshness-watch/index.mjs" 2>$null
+git -C $Going cat-file -e "${ref}:workers/freshness-watch/index.mjs" *> $null
 if ($LASTEXITCODE -ne 0) { $ref = 'origin/claude/infra-reliability' }
 $tree = Join-Path $env:TEMP ('going-worker-' + [guid]::NewGuid().ToString('N').Substring(0,8))
 git -C $Going worktree add -q --detach $tree $ref
 Push-Location (Join-Path $tree 'workers\freshness-watch')
 try {
   Write-Host 'A browser window opens to sign in to Cloudflare (create a free account if you have none).'
-  npx --yes wrangler@4 login
-  npx --yes wrangler@4 deploy --var ENABLED:true
+  npx --yes wrangler@4 login; Check 'Cloudflare sign-in'
+  $deploy = npx --yes wrangler@4 deploy --var ENABLED:true 2>&1 | Tee-Object -Variable deployOut; Check 'Deploying the Worker'
+  $url = ($deployOut | Out-String | Select-String -Pattern 'https://\S+workers\.dev').Matches.Value | Select-Object -First 1
   Write-Host @"
 Create a second fine-grained token at https://github.com/settings/personal-access-tokens/new
   Name: GOING Cloudflare scheduler
@@ -93,14 +96,12 @@ Create a second fine-grained token at https://github.com/settings/personal-acces
   Permissions: Actions = Read and write (nothing else)
 "@
   Start-Process 'https://github.com/settings/personal-access-tokens/new'
-  $t2 = ReadSecret 'Paste the GOING Cloudflare scheduler token'
-  $t2 | npx --yes wrangler@4 secret put GITHUB_TOKEN
-  Remove-Variable t2
-  $url = (npx --yes wrangler@4 deployments list 2>$null | Select-String -Pattern 'https://\S+workers\.dev' | Select-Object -First 1).Matches.Value
+  Write-Host 'Wrangler now asks for the secret value: paste the GOING Cloudflare scheduler token there.'
+  npx --yes wrangler@4 secret put GITHUB_TOKEN; Check 'Saving the Worker token'
 } finally { Pop-Location; git -C $Going worktree remove --force $tree }
 
 Step '4. First cloud run'
-gh workflow run publish-models.yml -R $repo
+gh workflow run publish-models.yml -R $repo; Check 'Starting the labs workflow'
 Write-Host "Labs run started: https://github.com/$repo/actions"
 if ($url) { Write-Host "Worker status (read-only): $url"; Start-Process $url }
 else { Write-Host 'Worker status: Cloudflare dashboard -> Workers -> going-freshness-watch -> its workers.dev URL.' }
