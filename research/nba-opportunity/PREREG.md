@@ -51,3 +51,11 @@ and model is fit on dates up to 2026-11-30 and scored on 2026-12-01 to 2026-12-1
   The blend passes if it lowers log loss by at least 0.002 with the 95% interval (bootstrap over game dates) below
   zero. C1 alone and B2 alone are also reported against the market. No betting edge is claimed from Test A.
 - Every test run is reported, including failures. With 4 stats x 2 tests, Benjamini-Hochberg at 10% is applied.
+
+## Frozen before Test A (2026-12-14)
+
+Validation (season 2025, 23,506 player-games with 5+ prior games that season) chose: decay 0.97 per game for rates,
+0.75 for minutes, shrinkage k = 35 minutes toward position rates (k 20 to 60 were within 0.003 nats), 60% of the
+previous season carried over, negative binomial outcomes (Poisson and normal were worse on every stat). Settings are
+in `frozen.json`. Validation NLL, C1 vs best baseline: points 3.145 vs 3.218, rebounds 2.211 vs 2.251, assists
+1.789 vs 1.852, threes 1.337 vs 1.386.

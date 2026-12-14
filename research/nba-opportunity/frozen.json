@@ -1,0 +1,10 @@
+{
+ "decay": 0.97,
+ "decay_min": 0.75,
+ "k": 35,
+ "a2": 150,
+ "a3": 200,
+ "aft": 60,
+ "carry": 0.6,
+ "family": "negative binomial, size fit per stat on 2023-2024"
+}
