@@ -1,0 +1,62 @@
+# Runs the GOING ensemble labs in the cloud and publishes their forecasts to daboli69/GOING (branch model-feeds),
+# replacing publishers/publish_models.bat on the owner's PC. Started by the GOING Cloudflare Worker (twice a day) or by
+# hand from the Actions tab. GitHub's own schedule is a backup only; it is unreliable for low-traffic repositories.
+name: Publish model feeds
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 13,21 * * *'
+concurrency:
+  group: publish-models
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: labs-repo
+      - uses: actions/checkout@v4
+        with:
+          repository: daboli69/GOING
+          path: GOING
+          token: ${{ secrets.GOING_PUSH_TOKEN }}
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare each lab's virtual environment
+        run: |
+          set -e
+          for lab in "labs-repo/labs/nfl-ensemble-lab" "labs-repo/labs/nba-ensemble"; do
+            [ -d "$lab" ] || { echo "::warning::$lab is missing"; continue; }
+            python -m venv "$lab/.venv"
+            if [ -f "$lab/requirements.txt" ]; then "$lab/.venv/bin/pip" install -q -r "$lab/requirements.txt";
+            elif [ -f "$lab/pyproject.toml" ]; then "$lab/.venv/bin/pip" install -q -e "$lab";
+            else echo "::warning::$lab has no requirements.txt or pyproject.toml"; fi
+          done
+      - name: Refresh the labs (each lab's going-daily.sh, if present)
+        env:
+          # Add any data-provider keys the labs need as repository secrets with these names.
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+        run: |
+          for lab in "labs-repo/labs/nfl-ensemble-lab" "labs-repo/labs/nba-ensemble"; do
+            if [ -f "$lab/going-daily.sh" ]; then
+              (cd "$lab" && PATH="$PWD/.venv/bin:$PATH" bash going-daily.sh) || echo "::warning::$lab daily refresh failed; publishing its last saved forecasts"
+            else
+              echo "::notice::$lab has no going-daily.sh; publishing its saved forecasts without refreshing them"
+            fi
+          done
+      - name: Publish to GOING
+        working-directory: GOING
+        env:
+          GOING_NFL_LAB: ${{ github.workspace }}/labs-repo/labs/nfl-ensemble-lab
+          GOING_NBA_LAB: ${{ github.workspace }}/labs-repo/labs/nba-ensemble
+          GH_TOKEN: ${{ secrets.GOING_PUSH_TOKEN }}
+        run: |
+          git config user.name "GOING model publisher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python publishers/publish_models.py --push

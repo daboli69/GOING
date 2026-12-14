@@ -32,9 +32,26 @@ export async function check(env,now=Date.now(),read=fetch){
     published:freshness.published==null?null:Math.round(freshness.published),stale:describe(freshness)};
 }
 
+// Model labs (private repo, see cloud-labs/ in GOING): start its publish workflow on the labs cron unless a run is
+// already queued or running. Same token; it needs Actions read and write on that repository too.
+export async function startLabs(env,now=Date.now(),read=fetch){
+  const repo=env.LABS_REPO;
+  if(!repo)return {action:'no-labs-repo'};
+  const headers={accept:'application/vnd.github+json','user-agent':'going-freshness-watch',
+    ...(env.GITHUB_TOKEN?{authorization:'Bearer '+env.GITHUB_TOKEN}:{})};
+  const base=`https://api.github.com/repos/${repo}/actions/workflows/publish-models.yml`;
+  const runs=await read(`${base}/runs?per_page=5`,{headers}).then(r=>r.ok?r.json():Promise.reject(new Error('labs runs HTTP '+r.status)));
+  if((runs.workflow_runs||[]).some(run=>['queued','in_progress','waiting','pending','requested'].includes(run.status)))return {action:'active'};
+  if(env.ENABLED!=='true')return {action:'dispatch',dispatched:false,dryRun:true};
+  const r=await read(`${base}/dispatches`,{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({ref:'main'})});
+  if(r.status!==204)throw new Error('labs dispatch HTTP '+r.status);
+  return {action:'dispatch',dispatched:true,at:new Date(now).toISOString()};
+}
+
 export default {
   async scheduled(event,env,ctx){
-    ctx.waitUntil(check(env).then(r=>console.log(JSON.stringify(r)),e=>console.error('freshness-watch: '+e.message)));
+    const job=event.cron===env.LABS_CRON?startLabs(env):check(env);
+    ctx.waitUntil(job.then(r=>console.log(JSON.stringify(r)),e=>console.error('freshness-watch: '+e.message)));
   },
   // Read-only status for a person or an outside uptime monitor. Never dispatches, never shows the token.
   async fetch(request,env){

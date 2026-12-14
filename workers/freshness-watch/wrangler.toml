@@ -1,13 +1,18 @@
-# GOING freshness scheduler. Deploy: `npx wrangler deploy` from this folder, then
-# `npx wrangler secret put GITHUB_TOKEN` (fine-grained, daboli69/GOING only, Actions read and write).
-# It stays a dry run until ENABLED is set to "true" below and redeployed.
+# GOING freshness scheduler. Deployed by cloud-labs/setup-going-cloud.ps1, or by hand:
+#   npx wrangler deploy            (from this folder)
+#   npx wrangler secret put GITHUB_TOKEN
+# GITHUB_TOKEN: fine-grained, repositories daboli69/GOING and daboli69/going-labs, Actions read and write only.
+# It stays a dry run until ENABLED is "true" (the setup script deploys with --var ENABLED:true).
 name = "going-freshness-watch"
 main = "index.mjs"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
 [triggers]
-crons = ["*/5 * * * *"]
+# Every 5 minutes: site freshness. 13:07 and 21:07 UTC: run the model labs (must match LABS_CRON).
+crons = ["*/5 * * * *", "7 13,21 * * *"]
 
 [vars]
 ENABLED = "false"
+LABS_REPO = "daboli69/going-labs"
+LABS_CRON = "7 13,21 * * *"

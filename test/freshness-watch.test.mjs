@@ -62,3 +62,18 @@ test('failure injection: site down, bad JSON, timeouts and GitHub errors',async(
   const {read}=network({dispatch:response(403,{})});
   await assert.rejects(check({GITHUB_TOKEN:'x',ENABLED:'true'},now,read),/dispatch HTTP 403/);
 });
+
+test('labs trigger: dry run by default, no overlap, one dispatch when enabled',async()=>{
+  const {startLabs}=await import('../workers/freshness-watch/index.mjs');
+  const calls=[];
+  const read=(runs,dispatch={status:204})=>async(url,init={})=>{calls.push([init.method||'GET',url]);return url.endsWith('/dispatches')?dispatch:{ok:true,status:200,json:async()=>runs};};
+  assert.equal((await startLabs({},now,read({workflow_runs:[]}))).action,'no-labs-repo');
+  const env={LABS_REPO:'daboli69/going-labs',GITHUB_TOKEN:'x'};
+  assert.deepEqual(await startLabs(env,now,read({workflow_runs:[]})),{action:'dispatch',dispatched:false,dryRun:true});
+  assert.equal((await startLabs({...env,ENABLED:'true'},now,read({workflow_runs:[{status:'in_progress'}]}))).action,'active');
+  calls.length=0;
+  const r=await startLabs({...env,ENABLED:'true'},now,read({workflow_runs:[{status:'completed'}]}));
+  assert.equal(r.dispatched,true);
+  assert.ok(calls.some(([m,u])=>m==='POST'&&u.endsWith('/going-labs/actions/workflows/publish-models.yml/dispatches')));
+  await assert.rejects(startLabs({...env,ENABLED:'true'},now,read({workflow_runs:[]},{status:404})),/labs dispatch HTTP 404/);
+});

@@ -1,0 +1,115 @@
+<#
+GOING cloud setup. Run once on the PC, from PowerShell, inside your GOING checkout:
+    powershell -ExecutionPolicy Bypass -File cloud-labs\setup-going-cloud.ps1
+It moves everything that runs on this PC to free cloud services, so the PC can be off:
+  1. Creates the private repository daboli69/going-labs and copies your two ensemble labs into it (without .venv).
+  2. Stores the token the labs need to publish to GOING as a secret of that repository.
+  3. Deploys the Cloudflare Worker (free plan) that keeps the site fresh every 5 minutes and runs the labs twice a day.
+  4. Runs the labs once in the cloud and shows the Worker's status.
+  5. Offers to turn off the PC's own GOING scheduled tasks.
+Nothing secret is written to disk or printed. Re-running it is safe.
+#>
+param(
+  [string]$Going = (Resolve-Path "$PSScriptRoot\.."),
+  [string]$Research = (Join-Path $HOME 'OneDrive\Documents\ChatGPT\GOING\research'),
+  [string]$Owner = 'daboli69'
+)
+$ErrorActionPreference = 'Stop'
+function Step($t) { Write-Host "`n== $t" -ForegroundColor Cyan }
+function Need($cmd, $hint) { if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "$cmd is not installed. $hint" } }
+function ReadSecret($prompt) {
+  $s = Read-Host -AsSecureString $prompt
+  $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+  try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
+
+Step 'Checking tools'
+Need git 'Install Git for Windows.'
+Need gh 'Install the GitHub CLI (winget install GitHub.cli) and run: gh auth login'
+Need npx 'Install Node.js 22 (winget install OpenJS.NodeJS.LTS).'
+gh auth status | Out-Null
+$labs = @(
+  @{ From = Join-Path $Research 'nfl-ensemble-lab'; To = 'labs\nfl-ensemble-lab' },
+  @{ From = Join-Path $Research 'NBA ensemble';     To = 'labs\nba-ensemble' }
+)
+foreach ($l in $labs) { if (-not (Test-Path $l.From)) { throw "Lab folder not found: $($l.From). Pass -Research <folder>." } }
+
+Step '1. Private repository daboli69/going-labs'
+$repo = "$Owner/going-labs"
+gh repo view $repo 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) { gh repo create $repo --private --description 'GOING ensemble labs (cloud runs)' | Out-Null; Write-Host "Created $repo (private)." }
+else { Write-Host "$repo already exists." }
+$work = Join-Path $env:TEMP ('going-labs-' + [guid]::NewGuid().ToString('N').Substring(0,8))
+gh repo clone $repo $work -- --quiet 2>$null
+if (-not (Test-Path (Join-Path $work '.git'))) { New-Item -ItemType Directory $work | Out-Null; git -C $work init -q -b main; git -C $work remote add origin "https://github.com/$repo.git" }
+Copy-Item -Recurse -Force (Join-Path $Going 'cloud-labs\template\*') $work
+Copy-Item -Recurse -Force (Join-Path $Going 'cloud-labs\template\.github') $work
+Copy-Item -Force (Join-Path $Going 'cloud-labs\template\.gitignore') $work
+foreach ($l in $labs) {
+  $dest = Join-Path $work $l.To
+  robocopy $l.From $dest /MIR /XD .venv venv __pycache__ .git node_modules .ipynb_checkpoints /XF *.pyc /NFL /NDL /NJH /NJS /NP | Out-Null
+  if ($LASTEXITCODE -ge 8) { throw "Copying $($l.From) failed (robocopy $LASTEXITCODE)." }
+}
+$big = Get-ChildItem -Recurse -File (Join-Path $work 'labs') | Where-Object { $_.Length -gt 95MB }
+if ($big) { $big | ForEach-Object { Write-Host "Too large for GitHub (100 MB limit): $($_.FullName)" -ForegroundColor Yellow }; throw 'Remove or shrink the files above, then run again.' }
+$size = [math]::Round(((Get-ChildItem -Recurse -File (Join-Path $work 'labs') | Measure-Object Length -Sum).Sum / 1MB), 1)
+Write-Host "Labs copied: $size MB."
+git -C $work add -A
+git -C $work -c user.name="GOING setup" -c user.email="$Owner@users.noreply.github.com" commit -q -m "Labs snapshot $(Get-Date -Format s)" 2>$null
+git -C $work push -q -u origin HEAD:main
+Write-Host "Pushed the labs to $repo."
+
+Step '2. Token the labs use to publish to GOING'
+Write-Host @"
+Create a fine-grained token at https://github.com/settings/personal-access-tokens/new
+  Name: GOING model publisher     Expiration: your choice (a year is fine; repeat this step when it expires)
+  Repository access: Only select repositories -> $Owner/GOING
+  Permissions: Contents = Read and write, Actions = Read and write
+"@
+Start-Process 'https://github.com/settings/personal-access-tokens/new'
+$t1 = ReadSecret 'Paste the GOING model publisher token'
+$t1 | gh secret set GOING_PUSH_TOKEN -R $repo
+Remove-Variable t1
+$bdl = ReadSecret 'If the labs use BALLDONTLIE, paste its API key (or press Enter to skip)'
+if ($bdl) { $bdl | gh secret set BALLDONTLIE_API_KEY -R $repo }
+Remove-Variable bdl
+
+Step '3. Cloudflare Worker (free plan)'
+git -C $Going fetch -q origin main claude/infra-reliability 2>$null
+$ref = 'origin/main'
+git -C $Going cat-file -e "${ref}:workers/freshness-watch/index.mjs" 2>$null
+if ($LASTEXITCODE -ne 0) { $ref = 'origin/claude/infra-reliability' }
+$tree = Join-Path $env:TEMP ('going-worker-' + [guid]::NewGuid().ToString('N').Substring(0,8))
+git -C $Going worktree add -q --detach $tree $ref
+Push-Location (Join-Path $tree 'workers\freshness-watch')
+try {
+  Write-Host 'A browser window opens to sign in to Cloudflare (create a free account if you have none).'
+  npx --yes wrangler@4 login
+  npx --yes wrangler@4 deploy --var ENABLED:true
+  Write-Host @"
+Create a second fine-grained token at https://github.com/settings/personal-access-tokens/new
+  Name: GOING Cloudflare scheduler
+  Repository access: Only select repositories -> $Owner/GOING and $Owner/going-labs
+  Permissions: Actions = Read and write (nothing else)
+"@
+  Start-Process 'https://github.com/settings/personal-access-tokens/new'
+  $t2 = ReadSecret 'Paste the GOING Cloudflare scheduler token'
+  $t2 | npx --yes wrangler@4 secret put GITHUB_TOKEN
+  Remove-Variable t2
+  $url = (npx --yes wrangler@4 deployments list 2>$null | Select-String -Pattern 'https://\S+workers\.dev' | Select-Object -First 1).Matches.Value
+} finally { Pop-Location; git -C $Going worktree remove --force $tree }
+
+Step '4. First cloud run'
+gh workflow run publish-models.yml -R $repo
+Write-Host "Labs run started: https://github.com/$repo/actions"
+if ($url) { Write-Host "Worker status (read-only): $url"; Start-Process $url }
+else { Write-Host 'Worker status: Cloudflare dashboard -> Workers -> going-freshness-watch -> its workers.dev URL.' }
+
+Step '5. Turn off the PC tasks'
+$tasks = schtasks /Query /FO CSV 2>$null | ConvertFrom-Csv | Where-Object { $_.TaskName -match 'GOING' } | Select-Object -ExpandProperty TaskName -Unique
+if (-not $tasks) { Write-Host 'No GOING scheduled tasks found on this PC.' }
+foreach ($t in $tasks) {
+  $a = Read-Host "Disable scheduled task '$t'? (y/N)"
+  if ($a -match '^[yY]') { schtasks /Change /TN $t /DISABLE | Out-Null; Write-Host "Disabled $t (re-enable: schtasks /Change /TN `"$t`" /ENABLE)." }
+}
+Write-Host "`nDone. Check the labs run finished green, then the site updates without this PC." -ForegroundColor Green
