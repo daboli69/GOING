@@ -27,9 +27,12 @@ export const inTicketWindow=leg=>{
   const p=implied(leg.price);
   return p>=nbaTicketWindow.min&&p<=nbaTicketWindow.max;
 };
+// Leg order only: a window preference plus the estimate. It is not a chance, so tickets are never scored by
+// multiplying it. A whole ticket ranks by legs in the window first, then by the estimated chance all legs hit.
 export const nbaTicketRank=leg=>nbaLegEstimate(leg)+(inTicketWindow(leg)?1:0);
+export const nbaTicketValue=ticket=>[ticket.filter(inTicketWindow).length,ticket.reduce((p,leg)=>p*nbaLegEstimate(leg),1)];
 export function buildNbaTicket(legs,cfg,options={}){
-  return buildMixedTicket(legs,cfg,{...options,rules:{...options.rules,rank:nbaTicketRank}});
+  return buildMixedTicket(legs,cfg,{...options,rules:{...options.rules,rank:nbaTicketRank,ticketValue:nbaTicketValue}});
 }
 
 export function assess(row,side,cfg,context){
