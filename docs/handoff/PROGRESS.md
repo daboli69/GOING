@@ -20,3 +20,21 @@ Newest checkpoint last. Template fields follow the owner's brief.
   slightly less likely ticket. Past tickets and tracker results are unchanged."
 - Rollback: `git revert 516b82e`.
 - Next: P0 grading and feed integrity items that do not overlap the PC-only commits.
+
+## 2026-12-14T15:20Z | Claude (cloud session)
+
+- Found: the six fixes proposed from the platform audit (NHL cutoff, CBB -110 default, SGP price identity and push,
+  MLB doubleheader, NBA inactive backfill, sortable headers) were already on main in `556d7ef` (2026-12-11).
+- Health feed at 2026-12-14T14:14Z: "NBA parlay leg tracker: 96 unresolved records across 4 confirmed final games".
+  All 96 are DraftKings legs for six players missing from ESPN box scores: Terrence Shannon Jr. (401910095), Paul
+  George, Payton Pritchard, Neemias Queta (401910098), Dylan Harper (401910102), Keegan Murray (401910103).
+- Evidence: each is listed Inactive on the official NBA final scorer report (statsdmz.nba.com 20261212_MINPHX,
+  20261213_BOSBKN, 20261213_LACSAS, 20261213_NOPSAC); finals match ESPN (131-119, 115-105, 111-106 OT, 122-110).
+- Change: added them to `scripts/nba-inactive-backfill.mjs` (now one entry per player, so a game can have several),
+  with a test in `test/audit-safety.test.mjs`. Replay on the tracker shards: 96 voided, 0 left pending.
+- Not done here: automatic official-inactive grading. It exists only in the PC commit `e7a9e72`
+  (`scripts/nba-official-inactives.mjs`); merge that rather than building a second one. Until then, new cases need a
+  reviewed entry in the backfill list.
+- Release note (pending, `site/releases.mjs` is PC-only): "Parlay Leg Tracker (GOING UP): 96 legs for six players who
+  sat out on Dec. 12 and 13 are now graded void, using the NBA's official inactive lists. Other results are unchanged."
+- Tests: `npm test` 379 pass. Rollback: revert this commit; the voided rows would need re-grading by hand.

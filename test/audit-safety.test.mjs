@@ -86,6 +86,16 @@ test('NBA backfill voids only exact pending DraftKings legs and records official
   assert.deepEqual([...store.values()].slice(1),fixtures.slice(1));
 });
 
+test('NBA backfill handles several inactive players from one game and only those players',()=>{
+  const leg=(k,player,name)=>({k,date:'2026-12-13',game:'401910098',player,name,team:'BOS',provider:'DraftKings'});
+  const legs=[leg('a','4251','Paul George'),leg('b','4066354','Payton Pritchard'),leg('c','4397424','Neemias Queta'),leg('d','3917376','Jaylen Brown')];
+  const store=new Map(legs.map(l=>[l.k,l])),changed=new Set();
+  assert.equal(applyNbaInactiveBackfill({store,changed},Date.parse('2026-12-14T16:00Z')),3);
+  assert.deepEqual(['a','b','c','d'].map(k=>store.get(k).result),['void','void','void',undefined]);
+  assert.match(store.get('a').resultSourceUrl,/20261213\/20261213_BOSBKN\.pdf$/);
+  assert.deepEqual([...changed],['2026-12-13']);
+});
+
 test('sortable headers expose native buttons and the current sort direction',t=>{
   const prior=S.sort;
   t.after(()=>{S.sort=prior;});
