@@ -26,6 +26,10 @@ export function noVigChance(price,pairedPrice){
   return p>0&&p<1&&q>0&&q<1?p/(p+q):null;
 }
 export const nbaLegEstimate=leg=>noVigChance(leg.price,leg.pairedPrice)??marketChance(leg.price,marketMargin.nba)??nbaLegChance(leg);
+// Which method produced nbaLegEstimate, for labels: 'no-vig' (both sides quoted by the same book), 'price-less-margin'
+// (one side only; an estimate, not an exact no-vig chance) or 'hit-rate' (no usable price).
+export const nbaEstimateSource=leg=>noVigChance(leg.price,leg.pairedPrice)!=null?'no-vig':
+  marketChance(leg.price,marketMargin.nba)!=null?'price-less-margin':'hit-rate';
 // Qualifying legs priced from -700 to -190 (66% to 87.5% implied) have done best against their prices: about
 // break-even in the first half of the sample and +1.3% a bet in the second. That is not a proven edge. Tickets fill
 // from that window first, most likely to hit first, and reach outside it only when needed.

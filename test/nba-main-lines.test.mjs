@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {draftKingsMainLines,draftKingsMilestones,missingNbaPropMarkets,nbaMainLineBoard,nbaPropMarketKey} from '../site/nba-main-lines.mjs';
-import {buildNbaTicket,defaults,inTicketWindow,legKey,nbaLegEstimate,nbaTicketValue,noVigChance} from '../site/nba-parlay-engine.mjs';
+import {buildNbaTicket,defaults,inTicketWindow,legKey,nbaEstimateSource,nbaLegEstimate,nbaTicketValue,noVigChance} from '../site/nba-parlay-engine.mjs';
 import {marketChance,marketMargin} from '../site/market-chance.mjs';
 
 const now=Date.parse('2026-11-17T23:15Z');
@@ -199,4 +199,5 @@ test('a two-sided quote gives Over and Under estimates that sum to 1; one-sided 
   assert.ok(Math.abs(over-(130/230)/((130/230)+(100/210)))<1e-12);
   assert.ok(Math.abs(nbaLegEstimate({price:-130})-marketChance(-130,marketMargin.nba))<1e-12);
   assert.equal(noVigChance(-130,'bad'),null);
+  assert.deepEqual([nbaEstimateSource({price:-130,pairedPrice:110}),nbaEstimateSource({price:-130}),nbaEstimateSource({price:null,form:{season:{hits:1,n:2}}})],['no-vig','price-less-margin','hit-rate']);
 });

@@ -91,3 +91,29 @@ Newest checkpoint last. Template fields follow the owner's brief.
   price, estimate, rank score and position, the default ticket, and rejected legs grouped by reason. This fixes the
   replay problem in `2026-12-14-ticket-ranking.md` (rebuilt tickets matched only 2 of 26 recorded ones) for future
   slates. Not deployed; the files start appearing on the tracker branch once the branch is merged.
+
+## 2026-12-14T15:48:14Z | Claude (cloud session) | branch claude/quant-foundation
+
+- Repository daboli69/GOING. Branch started from main `7a6c01d`; current head after this entry is on
+  `origin/claude/quant-foundation`. Production: unchanged, not approved for deployment.
+- PC-only work (Codex `3a3d7c1` and parents, `site/releases.mjs`, `scripts/nba-official-inactives.mjs`) is on
+  none of the 105 remote branches; nothing here duplicates it.
+- Done on the branch: tracker provenance correction; NBA opportunity model research (Tests A to D) and production
+  module; decision archive; paired no-vig NBA estimate; Ladders 'unconfirmed' status; NFL chance evaluation.
+  Results: `docs/handoff/VALIDATION-RESULTS.md`. Interfaces: `docs/handoff/ASTRA-INTEGRATION.md`. Next steps:
+  `docs/handoff/QUANTITATIVE-ROADMAP.md`.
+- Tests: `npm test` 389 pass, 0 fail.
+- Untouched holdouts: NBA winner trial; all games from 2026-12-15.
+- Pending What's New entries (add to `site/releases.mjs` on merge, one version):
+  1. Suggested Parlays (GOING UP): hit chances for DraftKings lines now remove the book's margin using both sides of
+     the line, so Over and Under chances add up to 100%. One-sided prices keep the old estimate. Past results are
+     unchanged.
+  2. GOING UP player projections: a new projection built from expected minutes and per-minute opportunities, which
+     predicted points, rebounds, assists and threes better than season or recent averages in testing. It is a
+     projection, not a betting edge. (Only once Astra shows it.)
+  3. GOING Ladders: when the time a game ended is unknown, a win recorded after the deadline is shown as unconfirmed
+     instead of missed.
+  4. Parlay Leg Tracker: 96 inactive-player voids now show the time the NBA report was checked, with a correction
+     note. Results did not change.
+- Next task: merge the PC commits, then the NFL ranking change (roadmap REJECTED item 2).
+- Commands: see `research/nba-opportunity/RESULTS.md` (Commands) and `npm test`.
