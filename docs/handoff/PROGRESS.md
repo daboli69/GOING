@@ -68,10 +68,10 @@ Newest checkpoint last. Template fields follow the owner's brief.
   available, the ledger says the deadline is unconfirmed rather than marking the wager late."
 - Tests: `npm test` 380 pass. Rollback: revert this commit.
 
-## 2026-12-14T17:30Z | Claude (cloud session) | branch claude/quant-foundation
+## 2026-12-14 (commit f59ba0e) | Claude (cloud session) | branch claude/quant-foundation
 
 - Correction to my own earlier entries: the checkpoint headings "15:20Z", "15:40Z" and "16:05Z" above were estimates,
-  not recorded times. Commit times in `git log` are the authoritative times. From here on headings use `date -u`.
+  not recorded times. Commit times in `git log` are the authoritative times. From here on headings use `date -u` or a commit id. (The next heading was first written as "17:30Z", also an estimate; the system clock read 15:39Z shortly after. Corrected to the commit id.)
 - Provenance defect confirmed (raised by an independent review): the 96 inactive voids from `ce99101` carry
   `resultSourceCheckedAt: 2026-12-14T15:05:00Z`, an estimate I entered, which is later than their `graded` time
   (14:39Z). The reports were actually downloaded at 14:33:55Z (BOSBKN, LACSAS, NOPSAC) and 14:34:02Z (MINPHX), from

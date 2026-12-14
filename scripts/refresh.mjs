@@ -66,7 +66,9 @@ const archives=async()=>{
     ['nfl-ngs-receiving.csv.gz',`${nflBase}/nextgen_stats/ngs_receiving.csv.gz`],
     [`nba-box-${hoops}.csv`,`${nbaBase}/espn_nba_player_boxscores/player_box_${hoops}.csv`],
     [`nba-team-${hoops}.csv`,`${nbaBase}/espn_nba_team_boxscores/team_box_${hoops}.csv`],
-    [`nba-pbp-${hoops}.csv`,`${nbaBase}/espn_nba_pbp/play_by_play_${hoops}.csv`]
+    [`nba-pbp-${hoops}.csv`,`${nbaBase}/espn_nba_pbp/play_by_play_${hoops}.csv`],
+    // GOING UP opportunity projections carry 60% of last season's rates forward (scripts/nba-opportunity-state.py).
+    [`nba-box-${hoops-1}.csv`,`${nbaBase}/espn_nba_player_boxscores/player_box_${hoops-1}.csv`]
   ];
   const seasons=[year-2,year-1], history='nfl-qb-history-v2-'+(year-1);
   const teammateHistory='nfl-teammate-history-'+(year-1);
@@ -81,6 +83,13 @@ const archives=async()=>{
   await new Promise((resolve,reject)=>{
     const p=spawn(process.env.PYTHON || 'python',[join(root,'scripts','normalize.py'),year,hoops],{stdio:'inherit',windowsHide:true});
     p.on('error',reject);p.on('exit',code=>code===0?resolve():reject(new Error('Archive normalization failed.')));
+  });
+  // Optional: a failure leaves the previous projection file in place and is reported, not fatal.
+  await new Promise(resolve=>{
+    const p=spawn(process.env.PYTHON || 'python',[join(root,'scripts','nba-opportunity-state.py'),
+      join(cache,`nba-box-${hoops-1}.csv`),join(cache,`nba-box-${hoops}.csv`),join(out,'models','nba-opportunity.json')],{stdio:'inherit',windowsHide:true});
+    p.on('error',err=>{console.log('::warning::NBA opportunity projections skipped: '+err.message);resolve();});
+    p.on('exit',code=>{if(code!==0)console.log('::warning::NBA opportunity projections failed (exit '+code+').');resolve();});
   });
   if(needsHistory){
     const inputs=await Promise.all(seasons.map(season=>
