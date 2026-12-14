@@ -4,7 +4,7 @@ import {legKey} from './parlay-core.mjs';
 import {href} from './config.mjs';
 import {builderLegs,buildNbaTicket,defaults,evaluate,markets,nbaLegEstimate,weights} from './nba-parlay-engine.mjs';
 import {poolRecordBox} from './jackpot-record-view.mjs';
-import {createParlays,parlayPool,parlayPoolSummary,timeLabel} from './parlay-ui.mjs';
+import {createParlays,parlayPool,parlayPoolSummary,staleQuoteNotice,timeLabel} from './parlay-ui.mjs';
 import {nbaTicketsKey,resolveNbaTicketLeg} from './nba-parlay-results.mjs';
 import {discrepancyTable,legEvidenceButton,milestoneGrid} from './nba-evidence-view.mjs';
 export {toAmerican,fromAmerican} from './parlay-ui.mjs';
@@ -77,9 +77,16 @@ function fullList(data,report,ticket){
       const r=data.trendSample?.(leg,context);
       return poolDisplay.form(leg)+(r?' · '+context+' '+r.hits+'/'+r.n+(r.pushes?' ('+r.pushes+' push)':''):'');
     },
-    emptyText:!report.eligible.length?'No main lines pass the current filters.':'No qualifying legs meet this evidence filter.'
+    emptyText:!data.rows.length?noRowsText():!report.eligible.length?staleQuoteNotice(report)||'No main lines pass the current filters.':'No qualifying legs meet this evidence filter.'
   }));
 }
+
+// Why there is nothing to rank, shared by the ticket and the Full List so neither blames the visitor's filters.
+const noRowsText=()=>S.f.nbaPriceBoard?.source==='no-games'?'No upcoming NBA games on this slate.':
+  S.f.nbaPriceBoard?.source==='unavailable'||S.f.nbaPriceBoard?.source==='partial'?
+    'The DraftKings main-line feed is unavailable or out of date. We’ll retry automatically.':
+  S.odds.length?'Available DraftKings main lines could not be matched to the player data.':
+    'DraftKings hasn’t posted main player lines for this slate yet. We’ll check again automatically.';
 
 const nba=createParlays({
   settingsKey:'nba-parlay-settings',ticketsKey:nbaTicketsKey,liveDraft:true,prefill:false,resolveSavedLeg:resolveNbaTicketLeg,
@@ -103,11 +110,7 @@ const nba=createParlays({
   chance:nbaLegEstimate,
   chanceNote:'From leg prices with the book’s margin removed',
   recent:{key:'last10',label:'L10'},
-  noRows:()=>S.f.nbaPriceBoard?.source==='no-games'?'No upcoming NBA games on this slate.':
-    S.f.nbaPriceBoard?.source==='unavailable'||S.f.nbaPriceBoard?.source==='partial'?
-      'The DraftKings main-line feed is unavailable. We’ll retry automatically.':
-    S.odds.length?'Available DraftKings main lines could not be matched to the player data.':
-      'DraftKings hasn’t posted main player lines for this slate yet. We’ll check again automatically.',
+  noRows:noRowsText,
   hints:{'Maximum spread':'Raise maximum spread toward 14.5.','Minimum total':'Lower the minimum game total.',
     'Type sample':'Try a smaller type-edge sample.','Season or L10 hit rate':'Try a lower minimum hit rate.',
     'Quote older than two hours or untimestamped':'Check again after the next price refresh.'},

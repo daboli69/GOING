@@ -57,3 +57,22 @@ test('a total price failure is reported as kept data, not a fresh retrieval',()=
   assert.equal(priceStatus([q(90)],[{market:'Points'},{market:'Rebounds'}],now),'kept');
   assert.equal(priceStatus([],[{market:'Points'}],now),'kept');   // empty successful-looking file after a failure
 });
+
+test('coverage report explains each scheduled game, including ones with no quotes',async()=>{
+  const {gameCoverage}=await import('../scripts/coverage-report.mjs');
+  const games=[{a:'BKN',h:'DET',status:'FUT'},{a:'PHI',h:'ORL',status:'FUT'},{a:'GS',h:'MEM',status:'STATUS_FINAL'}];
+  const rows=gameCoverage(games,[{a:'BKN',h:'DET',market:'Points',capturedAt:new Date().toISOString()}]);
+  assert.deepEqual(rows.map(r=>[r.game,r.quotes,r.reason]),[['BKN @ DET',1,null],['PHI @ ORL',0,'no quotes published for this game'],
+    ['GS @ MEM',0,'game started or finished']]);
+  assert.equal(rows[0].markets.Points,1);
+});
+
+test('an empty parlay pool caused only by old quotes says so instead of blaming filters',async()=>{
+  const {staleQuoteNotice}=await import('../site/parlay-ui.mjs');
+  const t=Date.parse('2026-12-14T18:30:00Z');
+  const leg=(min,checks)=>({capturedAt:new Date(t-min*60000).toISOString(),checks});
+  const old={screened:[leg(154,{'Quote freshness':'Quote expired'}),leg(160,{'Quote freshness':'Quote expired'})]};
+  assert.match(staleQuoteNotice(old,t),/newest published prices are 2 h 34 min old.*your filters are not the cause/);
+  assert.equal(staleQuoteNotice({screened:[leg(154,{'Quote freshness':'x'}),leg(5,{'Hit rate':'low'})]},t),null);
+  assert.equal(staleQuoteNotice({screened:[]},t),null);
+});

@@ -15,6 +15,17 @@ export const toAmerican=d=>d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));
 export const fromAmerican=a=>Math.abs(a)<100?2:a>0?1+a/100:1+100/-a;
 const americanText=d=>oddsText(toAmerican(d));
 // why(leg), when given, replaces the Why it qualifies and Watch lines (GOING LONG's evidence scorecard).
+// When every priced leg was cut only because its quote is too old, say so: the cause is a delayed price update, not
+// the visitor's filters. Returns null otherwise.
+export function staleQuoteNotice(report,now=Date.now()){
+  const priced=(report?.screened||[]).filter(leg=>!leg.checks?.Quote&&!leg.checks?.['Tip time']);
+  if(!priced.length||!priced.every(leg=>leg.checks?.['Quote freshness']))return null;
+  const newest=Math.max(...priced.map(leg=>Date.parse(leg.capturedAt)).filter(Number.isFinite));
+  const minutes=Number.isFinite(newest)?Math.max(0,Math.round((now-newest)/60000)):null;
+  return (minutes==null?'The published prices have no capture time':`The newest published prices are ${minutes>=120?Math.floor(minutes/60)+' h '+(minutes%60)+' min':minutes+' min'} old`)+
+    ', past the limit for suggestions. Legs return after the next price update; your filters are not the cause.';
+}
+
 export function parlayPool({eligible},ticket,{data,chance,legText,tag,form,note,actions,why,title='Full List',intro='',emptyText='No priced legs pass the current filters.'}){
   if(!eligible.length)return box(title,intro+empty(emptyText));
   const onTicket=new Set(ticket.map(legKey));
@@ -262,6 +273,8 @@ export function createParlays(opts){
     if(!data.rows.length)return empty(typeof opts.noRows==='function'?opts.noRows():opts.noRows);
     if(!cfg.stats.length)return empty('Select at least one stat type.');
     if(!report.screened.length)return empty('No published prices match these sides and stat types.'+(cfg.side==='Under'?' Few Under prices are published; try Both or Over.':''));
+    const stale=staleQuoteNotice(report);
+    if(stale)return empty(stale);
     const ranked=[...report.cuts].sort((a,b)=>b[1]-a[1]);
     const limited=cfg.perGame&&new Set(report.eligible.map(leg=>leg.game)).size<cfg.legs&&report.eligible.length>=cfg.legs;
     const suggestion=limited?'Lower the leg count or allow same-game legs.':
