@@ -36,6 +36,7 @@ def project(d, pri, h):
     while i < n:
         j = i
         while j < n and pid[order[j]] == pid[order[i]]: j += 1
+        if j == i: raise ValueError('missing player id in projection input')
         S = np.zeros(len(EV)); Smin = 0.0; Mw = 0.0; Mx = 0.0; last_season = None; nall = 0
         hist = []   # this season's played stat rows
         for t in order[i:j]:

@@ -25,7 +25,8 @@ d = d.rename(columns={'athlete_id':'pid','game_id':'gid','team_abbreviation':'te
   'three_point_field_goals_attempted':'tpa','free_throws_made':'ftm','free_throws_attempted':'fta',
   'offensive_rebounds':'oreb','defensive_rebounds':'dreb','rebounds':'reb','assists':'ast','points':'pts',
   'athlete_position_abbreviation':'pos','athlete_display_name':'name'})
-d['pid'] = d.pid.astype(str); d['gid'] = d.gid.astype(str)
+d = d[d.pid.notna() & d.gid.notna()]   # 33 rows in season 2026 have no athlete id
+d['pid'] = d.pid.astype('int64').astype(str); d['gid'] = d.gid.astype('int64').astype(str)
 d = d.drop_duplicates(['gid','pid']).sort_values(['date','gid','pid']).reset_index(drop=True)
 d.to_pickle(out)
 print(d.groupby('season').agg(rows=('pid','size'), played=('played','sum'), games=('gid','nunique')))

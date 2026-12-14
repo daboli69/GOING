@@ -59,3 +59,7 @@ Validation (season 2025, 23,506 player-games with 5+ prior games that season) ch
 previous season carried over, negative binomial outcomes (Poisson and normal were worse on every stat). Settings are
 in `frozen.json`. Validation NLL, C1 vs best baseline: points 3.145 vs 3.218, rebounds 2.211 vs 2.251, assists
 1.789 vs 1.852, threes 1.337 vs 1.386.
+
+Note (2026-12-14): the first Test A run never finished. 33 season-2026 rows had no athlete id, and the projection
+loop did not advance past them. It was stopped before printing anything, so no Test A outcome was seen. Those rows
+are now dropped when the dataset is built, and the loop raises an error on a missing id.

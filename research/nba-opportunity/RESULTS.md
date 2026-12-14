@@ -1,0 +1,76 @@
+# NBA opportunity model: results
+
+Plan: `PREREG.md` (committed before any outcome comparison). Settings frozen in `frozen.json` before Test A.
+Reproduce: see "Commands" at the end.
+
+## Short answer
+
+The opportunity model (C1) predicts player points, rebounds, assists and threes clearly better than the season or
+last-10 averages GOING shows today. That is a real forecasting improvement. It does not beat DraftKings: blended
+with the no-vig price it improves log loss by only 0.0007, which fails the pre-registered bar, and alone it is worse
+than the market. So C1 is a better independent GOING projection, not a betting edge.
+
+## Test A: projection quality, season 2026 (opened once)
+
+23,782 player-games on 157 dates (player played, 5+ earlier games that season). Negative log-likelihood of the exact
+outcome under each model's negative binomial (lower is better); 95% interval from 2,000 bootstraps over game dates.
+
+| Stat | C1 | Season avg (B0) | Last 10 (B1) | C1 minus best | 95% interval | MAE C1 / B0 / B1 | Pass |
+|---|---|---|---|---|---|---|---|
+| Points | 3.1457 | 3.2015 | 3.1992 | -0.0536 | -0.0669 to -0.0427 | 4.63 / 4.74 / 4.72 | yes |
+| Rebounds | 2.1969 | 2.2364 | 2.2404 | -0.0395 | -0.0472 to -0.0323 | 1.89 / 1.93 / 1.95 | yes |
+| Assists | 1.7890 | 1.8382 | 1.8544 | -0.0491 | -0.0597 to -0.0393 | 1.35 / 1.38 / 1.39 | yes |
+| Threes | 1.3267 | 1.3763 | 1.4200 | -0.0496 | -0.0632 to -0.0370 | 0.90 / 0.90 / 0.91 | yes |
+
+Most of the gain is in the shape of the distribution rather than the mean (MAE improves 2% for points and not at all
+for threes): modeling threes as attempts times a shrunk make rate, and minutes separately from per-minute rates,
+gives better probabilities across the whole range of outcomes.
+
+## Test B: exact DraftKings lines, 2026-11-13 to 2026-12-14 (opened once)
+
+10,467 two-sided DraftKings main-line props matched to box scores (285 players, 25 dates). Blend fit on 6,265 pairs
+through 11-30, scored on 4,202 pairs from 12-01. Log loss on the Over result (lower is better).
+
+| Comparison | Log loss | Difference vs market | 95% interval | Result |
+|---|---|---|---|---|
+| Market no-vig (test half) | 0.68447 | | | |
+| Blend market + C1 (test half) | 0.68381 | -0.00066 | -0.00226 to +0.00050 | fails (needed -0.002, interval below 0) |
+| C1 alone (whole period) | 0.69265 | +0.00943 | +0.00644 to +0.01260 | worse than market |
+| GOING hit-rate reference B2 (whole period) | 0.69751 | +0.01429 | +0.01077 to +0.01796 | worse than market |
+| C1 minus B2 (whole period, secondary) | | -0.00486 | -0.00773 to -0.00195 | C1 better than today's reference |
+
+Blend weights: 1.21 on the market logit, 0.11 on C1. Benjamini-Hochberg across the 5 primary tests: the four Test A
+results pass; Test B does not.
+
+## Exploratory, not pre-registered
+
+- DraftKings' no-vig probability is slightly under-confident on these main lines: a logistic fit of results on the
+  market logit has slope 1.32 (to 11-30) and 1.19 (from 12-01), where 1 would be calibrated. If it holds forward, the
+  current GOING estimate (market logit minus 0.05) shrinks in the wrong direction for the favored side. This needs a
+  prospective test before any change.
+
+## What this supports
+
+- READY FOR APPROVAL (as a projection, not a pick rule): replace the season/L10 averages and the (hits+5)/(n+10)
+  reference with C1's mean and distribution wherever GOING shows an independent statistical estimate.
+- SHADOW ONLY: the market-slope correction; the C1 blend.
+- REJECTED for now: using C1 to pick bets against the DraftKings price.
+
+## Limits
+
+- Everything is conditional on the player playing; a missed game voids a prop.
+- No lineup, injury or opponent adjustment is in C1 yet. Those are the next candidate improvements, each to be tested
+  against C1 the same way.
+- Test B covers one month and one book.
+
+## Commands
+
+```
+# box scores: https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_{2023..2027}.csv saved as RAW/box-{year}.csv
+python3 -I research/nba-opportunity/build_dataset.py RAW pg.pkl
+python3 -I research/nba-opportunity/tune.py pg.pkl tune.json        # fit + validation only
+python3 -I research/nba-opportunity/validate.py pg.pkl tune.json
+python3 -I research/nba-opportunity/test_a.py pg.pkl test_a_results.json
+# tracker legs: git show origin/tracker:parlay-legs-*.json into LEGS/
+python3 -I research/nba-opportunity/test_b.py pg.pkl LEGS test_b_results.json
+```
