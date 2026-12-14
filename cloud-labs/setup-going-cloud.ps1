@@ -52,6 +52,20 @@ foreach ($l in $labs) {
   robocopy $l.From $dest /MIR /XD .venv venv __pycache__ .git node_modules .ipynb_checkpoints /XF *.pyc /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "Copying $($l.From) failed (robocopy $LASTEXITCODE)." }
 }
+# The NBA daily refresh script lives outside the lab folder.
+$nbaDaily = Join-Path $env:LOCALAPPDATA 'GOING\runtime\nba-daily'
+if (Test-Path $nbaDaily) {
+  robocopy $nbaDaily (Join-Path $work 'labs\runtime\nba-daily') /MIR /XD __pycache__ .venv /XF *.pyc /NFL /NDL /NJH /NJS /NP | Out-Null
+  Write-Host 'Copied the NBA daily refresh script.'
+}
+# Save the schedule and command of every GOING-related Windows task, so each can be rebuilt in the cloud.
+$taskDir = Join-Path $work 'pc-tasks'
+New-Item -ItemType Directory -Force $taskDir | Out-Null
+Get-ScheduledTask | Where-Object { $_.TaskPath -eq '\' -and $_.TaskName -match 'GOING|Ensemble|NFL Lab|GoingLong|mlb|Ladder' } | ForEach-Object {
+  $safe = ($_.TaskName -replace '[^\w\- ]', '_')
+  Export-ScheduledTask -TaskName $_.TaskName -TaskPath $_.TaskPath | Set-Content -Encoding UTF8 (Join-Path $taskDir "$safe.xml")
+}
+Write-Host "Saved $((Get-ChildItem $taskDir).Count) task definitions to pc-tasks/."
 $big = Get-ChildItem -Recurse -File (Join-Path $work 'labs') | Where-Object { $_.Length -gt 95MB }
 if ($big) { $big | ForEach-Object { Write-Host "Too large for GitHub (100 MB limit): $($_.FullName)" -ForegroundColor Yellow }; throw 'Remove or shrink the files above, then run again.' }
 $size = [math]::Round(((Get-ChildItem -Recurse -File (Join-Path $work 'labs') | Measure-Object Length -Sum).Sum / 1MB), 1)
@@ -106,11 +120,6 @@ Write-Host "Labs run started: https://github.com/$repo/actions"
 if ($url) { Write-Host "Worker status (read-only): $url"; Start-Process $url }
 else { Write-Host 'Worker status: Cloudflare dashboard -> Workers -> going-freshness-watch -> its workers.dev URL.' }
 
-Step '5. Turn off the PC tasks'
-$tasks = schtasks /Query /FO CSV 2>$null | ConvertFrom-Csv | Where-Object { $_.TaskName -match 'GOING' } | Select-Object -ExpandProperty TaskName -Unique
-if (-not $tasks) { Write-Host 'No GOING scheduled tasks found on this PC.' }
-foreach ($t in $tasks) {
-  $a = Read-Host "Disable scheduled task '$t'? (y/N)"
-  if ($a -match '^[yY]') { schtasks /Change /TN $t /DISABLE | Out-Null; Write-Host "Disabled $t (re-enable: schtasks /Change /TN `"$t`" /ENABLE)." }
-}
+Step '5. PC tasks'
+Write-Host 'Leave the PC tasks on for now. They are turned off once the cloud versions are built and checked.'
 Write-Host "`nDone. Check the labs run finished green, then the site updates without this PC." -ForegroundColor Green
