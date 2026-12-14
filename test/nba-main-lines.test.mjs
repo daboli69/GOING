@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {draftKingsMainLines,draftKingsMilestones,missingNbaPropMarkets,nbaMainLineBoard,nbaPropMarketKey} from '../site/nba-main-lines.mjs';
-import {buildNbaTicket,defaults,inTicketWindow,legKey,nbaLegEstimate,nbaTicketValue} from '../site/nba-parlay-engine.mjs';
+import {buildNbaTicket,defaults,inTicketWindow,legKey,nbaLegEstimate,nbaTicketValue,noVigChance} from '../site/nba-parlay-engine.mjs';
 import {marketChance,marketMargin} from '../site/market-chance.mjs';
 
 const now=Date.parse('2026-11-17T23:15Z');
@@ -191,4 +191,12 @@ test('Both respects retained legs and exclusions and keeps the leg count if the 
   assert.deepEqual(buildNbaTicket(legs,settings,{locked,excluded:new Set([legKey(other)])}).ticket,[one,two]);
   assert.deepEqual(buildNbaTicket([one,two],settings).ticket,[one,two]);
   assert.deepEqual(buildNbaTicket(legs,settings,{locked:[legKey(one),legKey(two)]}).ticket,[one,two]);
+});
+
+test('a two-sided quote gives Over and Under estimates that sum to 1; one-sided quotes keep the margin estimate',()=>{
+  const over=nbaLegEstimate({price:-130,pairedPrice:110}), under=nbaLegEstimate({price:110,pairedPrice:-130});
+  assert.ok(Math.abs(over+under-1)<1e-12);
+  assert.ok(Math.abs(over-(130/230)/((130/230)+(100/210)))<1e-12);
+  assert.ok(Math.abs(nbaLegEstimate({price:-130})-marketChance(-130,marketMargin.nba))<1e-12);
+  assert.equal(noVigChance(-130,'bad'),null);
 });

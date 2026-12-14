@@ -92,7 +92,7 @@ const nba=createParlays({
   nav:()=>slate({navOnly:true,date:true}),
   intro:()=>tools(`<a class="pill" href="${href('up/parlay-tracker.html')}">Parlay Leg Tracker</a>`+
     btn('Check for updates','nbaParlayCheck',''))+
-    '<p class="subtle">DraftKings main lines · Estimates use price. No ticket here is expected to profit.</p><details class="draft-guide"><summary>How we rank legs and what they returned</summary><p class="subtle">Price sets the estimate after a margin adjustment. Tickets prioritize roughly −190 to −700, then hit chance. Both sides appear when feasible. From Nov. 13 to Dec. 8, those DraftKings legs returned −3.6% (2,505 legs, 95% range −6.3% to −0.9%). Other prices returned −6.5%.</p></details>'+
+    '<p class="subtle">DraftKings main lines · Estimates use price. No ticket here is expected to profit.</p><details class="draft-guide"><summary>How we rank legs and what they returned</summary><p class="subtle">Price sets the estimate: the book’s margin is removed using both sides of the line when both are quoted, otherwise a small margin is taken off. Tickets prioritize roughly −190 to −700, then hit chance. Both sides appear when feasible. From Nov. 13 to Dec. 8, those DraftKings legs returned −3.6% (2,505 legs, 95% range −6.3% to −0.9%). Other prices returned −6.5%.</p></details>'+
     (S.f.nbaPriceBoard?.source==='mirror'&&S.odds.length?'<p class="subtle">Main lines loaded from the separate NBA price feed.</p>':
       ['partial','unavailable'].includes(S.f.nbaPriceBoard?.source)&&S.odds.length?
         '<p class="subtle">Some DraftKings markets could not refresh. Recent verified main lines are shown where available.</p>':''),
@@ -101,7 +101,7 @@ const nba=createParlays({
     poolRecordBox(S.jackpotRecord),
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Tip time'),
   chance:nbaLegEstimate,
-  chanceNote:'From leg prices, less a small margin',
+  chanceNote:'From leg prices with the book’s margin removed',
   recent:{key:'last10',label:'L10'},
   noRows:()=>S.f.nbaPriceBoard?.source==='no-games'?'No upcoming NBA games on this slate.':
     S.f.nbaPriceBoard?.source==='unavailable'||S.f.nbaPriceBoard?.source==='partial'?

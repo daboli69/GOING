@@ -17,8 +17,15 @@ const typed=stat=>stat==='Points'||stat==='Threes';
 // The hit-rate model: season record pulled toward 50%, plus any teammate-split adjustment. Kept for reference.
 export const nbaLegChance=(leg,priorChance=.5)=>clamp(adjustedLegChance(leg,5,priorChance)+(leg.context?.lineup?.adjustment??0),0,1);
 // Graded legs (Nov 13 to Dec 6, 2026) hit about as often as their prices implied, and the hit-rate model ran
-// 10 to 20 points off at the extremes, so the estimate comes from the price less a small margin.
-export const nbaLegEstimate=leg=>marketChance(leg.price,marketMargin.nba)??nbaLegChance(leg);
+// 10 to 20 points off at the extremes, so the estimate comes from the price. When the same book quotes both sides
+// the two prices are de-vigged proportionally (no-vig chance); otherwise the price less a small margin. The margin
+// method gave Over and Under estimates that summed to about 104% and scored 0.0009 worse in log loss than no-vig
+// on 10,467 two-sided DraftKings lines (docs/handoff/VALIDATION-RESULTS.md).
+export function noVigChance(price,pairedPrice){
+  const p=implied(price),q=implied(pairedPrice);
+  return p>0&&p<1&&q>0&&q<1?p/(p+q):null;
+}
+export const nbaLegEstimate=leg=>noVigChance(leg.price,leg.pairedPrice)??marketChance(leg.price,marketMargin.nba)??nbaLegChance(leg);
 // Qualifying legs priced from -700 to -190 (66% to 87.5% implied) have done best against their prices: about
 // break-even in the first half of the sample and +1.3% a bet in the second. That is not a proven edge. Tickets fill
 // from that window first, most likely to hit first, and reach outside it only when needed.
@@ -42,6 +49,7 @@ export function assess(row,side,cfg,context){
   const price=quote[over?'over':'under'], prob=implied(price);
   const leg={date:row.date,game:String(game.id),tip:game.iso,player:player.id,name:player.name,
     team:player.team,opp:row.opp,stat,side,line:quote.line,price,provider:quote.provider,
+    ...(implied(quote[over?'under':'over'])?{pairedPrice:quote[over?'under':'over']}:{}),
     ...(quote.milestone!=null?{milestone:quote.milestone}:{}),
     capturedAt:quote.capturedAt||null,reasons:[],flags:[],score:0};
   const checks={};
