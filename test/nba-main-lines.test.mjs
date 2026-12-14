@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {draftKingsMainLines,draftKingsMilestones,missingNbaPropMarkets,nbaMainLineBoard,nbaPropMarketKey} from '../site/nba-main-lines.mjs';
-import {buildNbaTicket,defaults,legKey,nbaLegEstimate} from '../site/nba-parlay-engine.mjs';
+import {buildNbaTicket,defaults,inTicketWindow,legKey,nbaLegEstimate,nbaTicketValue} from '../site/nba-parlay-engine.mjs';
 import {marketChance,marketMargin} from '../site/market-chance.mjs';
 
 const now=Date.parse('2026-11-17T23:15Z');
@@ -163,6 +163,22 @@ test('Both chooses the highest-chance mixed NBA ticket at the available size',()
   assert.deepEqual(ticket.map(x=>x.player),['1','5','3']);
   assert.equal(new Set(ticket.map(x=>x.game)).size,3);
   assert.deepEqual(buildNbaTicket(under,{...settings,side:'Under'}).ticket,under);
+});
+
+// The window rank is a preference, not a chance. Between equally windowed mixed tickets, the higher estimated
+// all-hit chance wins (u1 + o2 at 51.80% over o1 + u2 at 51.49%, which a product of ranks would keep).
+test('Both compares mixed tickets by window legs first, then estimated all-hit chance',()=>{
+  const leg=(player,game,side,price)=>({date:'2026-12-14',game,player,stat:'Points',side,line:20.5,price,score:0});
+  const legs=[leg('o1','g1','Over',-420),leg('u1','g1','Under',-270),leg('o2','g2','Over',-270),leg('u2','g2','Under',-190)];
+  assert.ok(legs.every(inTicketWindow));
+  const {ticket}=buildNbaTicket(legs,{...defaults,legs:2,side:'Both'});
+  assert.deepEqual(ticket.map(l=>l.player).sort(),['o2','u1']);
+  const chance=t=>t.reduce((p,l)=>p*nbaLegEstimate(l),1);
+  assert.ok(chance(ticket)>chance([legs[0],legs[3]]));
+  assert.deepEqual(nbaTicketValue(ticket),[2,chance(ticket)]);
+  // More window legs still beats a higher chance: the documented policy is unchanged.
+  const wide=[leg('a','g1','Over',-1000),leg('b','g1','Under',-200),leg('c','g2','Over',-1000),leg('d','g2','Under',-200)];
+  assert.ok(nbaTicketValue([wide[1],wide[3]])[0]>nbaTicketValue([wide[0],wide[2]])[0]);
 });
 
 test('Both respects retained legs and exclusions and keeps the leg count if the sides cannot fit',()=>{

@@ -62,6 +62,13 @@ export function buildTicket(eligible,cfg,{locked=[],avoid=new Set(),excluded=new
   return {ticket,invalidLock:false};
 }
 
+// Candidate tickets compare by rules.ticketValue when given (a number or an array compared in order), otherwise by
+// the product of leg ranks. Use ticketValue when a rank is a preference score rather than a chance.
+const better=(a,b)=>{
+  const x=[a].flat(), y=[b].flat();
+  for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]>y[i];
+  return false;
+};
 export function buildMixedTicket(legs,cfg,{locked=[],avoid=new Set(),excluded=new Set(),rules}){
   const base=buildTicket(legs,cfg,{locked,avoid,excluded,rules});
   const hasBoth=ticket=>ticket.some(leg=>leg.side!==ticket[0].side);
@@ -69,16 +76,17 @@ export function buildMixedTicket(legs,cfg,{locked=[],avoid=new Set(),excluded=ne
 
   // Look for a mixed ticket of the same size under the same game, player and market constraints.
   const side=base.ticket[0].side, count=base.ticket.length, sameSize={...cfg,legs:count};
-  let best, bestRepeated=Infinity, bestChance=-1;
+  const value=rules.ticketValue??(ticket=>ticket.reduce((p,pick)=>p*rules.rank(pick),1));
+  let best, bestRepeated=Infinity, bestValue;
   for(const leg of legs){
     const key=legKey(leg);
     if(leg.side===side||excluded.has(key))continue;
     const {ticket}=buildTicket(legs,sameSize,{locked:[...locked,key],avoid,excluded,rules});
     if(ticket.length!==count||!hasBoth(ticket))continue;
     const repeated=ticket.filter(pick=>avoid.has(legKey(pick))).length;
-    const chance=ticket.reduce((p,pick)=>p*rules.rank(pick),1);
-    if(repeated<bestRepeated||repeated===bestRepeated&&chance>bestChance){
-      best=ticket;bestRepeated=repeated;bestChance=chance;
+    const current=value(ticket);
+    if(repeated<bestRepeated||repeated===bestRepeated&&(best===undefined||better(current,bestValue))){
+      best=ticket;bestRepeated=repeated;bestValue=current;
     }
   }
   if(!best)return base;
