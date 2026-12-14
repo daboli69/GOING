@@ -74,3 +74,40 @@ python3 -I research/nba-opportunity/test_a.py pg.pkl test_a_results.json
 # tracker legs: git show origin/tracker:parlay-legs-*.json into LEGS/
 python3 -I research/nba-opportunity/test_b.py pg.pkl LEGS test_b_results.json
 ```
+
+## Test C: mean-dependent dispersion (pre-registered addendum, opened once)
+
+Season-2027 player-games through 2026-12-14 (5,802, 5+ earlier games). Size = exp(c0 + c1 log mean), fit on
+2023-2024, chosen over a discretized normal on 2025 for every stat.
+
+| Stat | NLL constant size | NLL mean-dependent | Difference | 95% interval | Pass |
+|---|---|---|---|---|---|
+| Points | 3.1355 | 3.0496 | -0.0860 | -0.0978 to -0.0741 | yes |
+| Rebounds | 2.1777 | 2.1662 | -0.0115 | -0.0167 to -0.0069 | yes |
+| Assists | 1.7804 | 1.7736 | -0.0068 | -0.0096 to -0.0043 | yes |
+| Threes | 1.3504 | 1.3446 | -0.0058 | -0.0089 to -0.0029 | yes |
+
+Calibration of P(Over a half-point line just above the projection), top third of projected points: constant size
+0.425, mean-dependent 0.450, actual 0.451. Fitted coefficients are in `test_c_results.json` (`fit`).
+
+Exploratory re-score of the Test B DraftKings lines with this distribution: blend minus market -0.00061 (interval
+-0.00219 to +0.00054), C1 alone +0.0101 vs market. The better spread does not close the gap to the market at the
+lines books post, which sit close to each player's mean. The market's remaining advantage is information C1 does
+not have (lineups, injuries, rest, news), not distribution shape.
+
+## Reality Check evidence (exploratory)
+
+`reality_check.py`, seasons 2025 and 2026, players with 10+ earlier games. Next-game points residual (actual minus
+C1 mean) regressed on recent shooting luck (actual points minus points expected from that game's own attempts at
+the pregame make rates) and recent minutes above projection.
+
+| Window | Luck slope 2025 | Luck slope 2026 | Minutes-above-projection slope 2025 | 2026 |
+|---|---|---|---|---|
+| Last 3 games | 0.012 (se 0.021) | 0.002 (0.021) | 0.000 (0.011) | 0.015 (0.011) |
+| Last 5 games | 0.013 (0.027) | 0.013 (0.027) | -0.049 (0.015) | -0.019 (0.015) |
+| Last 10 games | 0.096 (0.039) | 0.076 (0.039) | -0.138 (0.023) | -0.101 (0.023) |
+
+Reading: a hot or cold shooting stretch of 3 to 5 games carries no information beyond C1, so GOING can say with
+evidence that such a stretch should not move the projection. Over 10 games a little of it persists (about 8 to 10%
+of the luck), and C1 over-reacts to recent minutes (a player who played more than projected for 10 games scores
+less than C1 expects). A slower minutes update is the next candidate, to be tested the same way.

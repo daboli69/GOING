@@ -24,7 +24,13 @@ j['r'] = [row.get((g, p), -1) for g, p in zip(j.game.astype(str), j.player.astyp
 j = j[j.r >= 0]
 j['s'] = j.stat.map(key)
 mu = np.array([P.iloc[r][f'c1_{s}'] for r, s in zip(j.r, j.s)])
-j['c1'] = [float(nb_sf(l, m, size[s])) for l, m, s in zip(j.line, mu, j.s)]
+VAR = os.environ.get('DIST') == 'var'          # exploratory re-score with the Test C distribution
+if VAR:
+    cfit = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'test_c_results.json')))['fit']
+    sz = lambda s, m: float(np.exp(cfit[s]['nb_var'][0] + cfit[s]['nb_var'][1]*np.log(max(m, .05))))
+else:
+    sz = lambda s, m: size[s]
+j['c1'] = [float(nb_sf(l, m, sz(s, m))) for l, m, s in zip(j.line, mu, j.s)]
 # B2: GOING hit-rate reference over this season's earlier games
 pl = d[d.played & (d.season == 2027)]
 hist = {k: g for k, g in pl.groupby('pid')}

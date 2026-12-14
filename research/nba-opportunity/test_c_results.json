@@ -1,0 +1,186 @@
+{
+ "fit": {
+  "pts": {
+   "nb_var": [
+    -1.9148,
+    1.3584
+   ],
+   "normal_var": [
+    3.4372,
+    0.2235
+   ]
+  },
+  "reb": {
+   "nb_var": [
+    0.3335,
+    1.2492
+   ],
+   "normal_var": [
+    1.3448,
+    0.2576
+   ]
+  },
+  "ast": {
+   "nb_var": [
+    1.07,
+    1.1148
+   ],
+   "normal_var": [
+    0.7544,
+    0.381
+   ]
+  },
+  "tpm": {
+   "nb_var": [
+    1.3416,
+    1.4109
+   ],
+   "normal_var": [
+    0.2773,
+    0.71
+   ]
+  }
+ },
+ "validation": {
+  "pts": {
+   "nb_const": 3.145,
+   "nb_var": 3.0528,
+   "normal_var": 3.1791
+  },
+  "reb": {
+   "nb_const": 2.2108,
+   "nb_var": 2.1941,
+   "normal_var": 2.2933
+  },
+  "ast": {
+   "nb_const": 1.7887,
+   "nb_var": 1.7803,
+   "normal_var": 1.9168
+  },
+  "tpm": {
+   "nb_const": 1.3344,
+   "nb_var": 1.3285,
+   "normal_var": 1.4997
+  }
+ },
+ "chosen": {
+  "pts": "nb_var",
+  "reb": "nb_var",
+  "ast": "nb_var",
+  "tpm": "nb_var"
+ },
+ "test_c": {
+  "pts": {
+   "n": 5802,
+   "nll_old": 3.1355,
+   "nll_new": 3.0496,
+   "diff": -0.086,
+   "ci95": [
+    -0.0978,
+    -0.0741
+   ],
+   "pass": true,
+   "calibration": {
+    "mean_tercile_0.33": {
+     "old": 0.42,
+     "new": 0.375,
+     "actual": 0.399
+    },
+    "mean_tercile_0.66": {
+     "old": 0.425,
+     "new": 0.426,
+     "actual": 0.426
+    },
+    "mean_tercile_1.0": {
+     "old": 0.425,
+     "new": 0.45,
+     "actual": 0.451
+    }
+   }
+  },
+  "reb": {
+   "n": 5802,
+   "nll_old": 2.1777,
+   "nll_new": 2.1662,
+   "diff": -0.0115,
+   "ci95": [
+    -0.0167,
+    -0.0069
+   ],
+   "pass": true,
+   "calibration": {
+    "mean_tercile_0.33": {
+     "old": 0.446,
+     "new": 0.421,
+     "actual": 0.451
+    },
+    "mean_tercile_0.66": {
+     "old": 0.437,
+     "new": 0.433,
+     "actual": 0.418
+    },
+    "mean_tercile_1.0": {
+     "old": 0.452,
+     "new": 0.46,
+     "actual": 0.462
+    }
+   }
+  },
+  "ast": {
+   "n": 5802,
+   "nll_old": 1.7804,
+   "nll_new": 1.7736,
+   "diff": -0.0068,
+   "ci95": [
+    -0.0096,
+    -0.0043
+   ],
+   "pass": true,
+   "calibration": {
+    "mean_tercile_0.33": {
+     "old": 0.415,
+     "new": 0.39,
+     "actual": 0.381
+    },
+    "mean_tercile_0.66": {
+     "old": 0.452,
+     "new": 0.443,
+     "actual": 0.451
+    },
+    "mean_tercile_1.0": {
+     "old": 0.452,
+     "new": 0.457,
+     "actual": 0.447
+    }
+   }
+  },
+  "tpm": {
+   "n": 5802,
+   "nll_old": 1.3504,
+   "nll_new": 1.3446,
+   "diff": -0.0058,
+   "ci95": [
+    -0.0089,
+    -0.0029
+   ],
+   "pass": true,
+   "calibration": {
+    "mean_tercile_0.33": {
+     "old": 0.306,
+     "new": 0.279,
+     "actual": 0.258
+    },
+    "mean_tercile_0.66": {
+     "old": 0.403,
+     "new": 0.397,
+     "actual": 0.39
+    },
+    "mean_tercile_1.0": {
+     "old": 0.445,
+     "new": 0.451,
+     "actual": 0.465
+    }
+   }
+  }
+ }
+}
