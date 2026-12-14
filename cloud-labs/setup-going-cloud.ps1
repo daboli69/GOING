@@ -49,13 +49,13 @@ Copy-Item -Recurse -Force (Join-Path $Going 'cloud-labs\template\.github') $work
 Copy-Item -Force (Join-Path $Going 'cloud-labs\template\.gitignore') $work
 foreach ($l in $labs) {
   $dest = Join-Path $work $l.To
-  robocopy $l.From $dest /MIR /XD .venv venv __pycache__ .git node_modules .ipynb_checkpoints /XF *.pyc /NFL /NDL /NJH /NJS /NP | Out-Null
+  robocopy $l.From $dest /MIR /XD .venv* venv* env site-packages __pycache__ .git node_modules .ipynb_checkpoints .pytest_cache /XF *.pyc *.pyd *.dll /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "Copying $($l.From) failed (robocopy $LASTEXITCODE)." }
 }
 # The NBA daily refresh script lives outside the lab folder.
 $nbaDaily = Join-Path $env:LOCALAPPDATA 'GOING\runtime\nba-daily'
 if (Test-Path $nbaDaily) {
-  robocopy $nbaDaily (Join-Path $work 'labs\runtime\nba-daily') /MIR /XD __pycache__ .venv /XF *.pyc /NFL /NDL /NJH /NJS /NP | Out-Null
+  robocopy $nbaDaily (Join-Path $work 'labs\runtime\nba-daily') /MIR /XD __pycache__ .venv* venv* site-packages /XF *.pyc /NFL /NDL /NJH /NJS /NP | Out-Null
   Write-Host 'Copied the NBA daily refresh script.'
 }
 # Save the schedule and command of every GOING-related Windows task, so each can be rebuilt in the cloud.
@@ -67,7 +67,16 @@ Get-ScheduledTask | Where-Object { $_.TaskPath -eq '\' -and $_.TaskName -match '
 }
 Write-Host "Saved $((Get-ChildItem $taskDir).Count) task definitions to pc-tasks/."
 $big = Get-ChildItem -Recurse -File (Join-Path $work 'labs') | Where-Object { $_.Length -gt 95MB }
-if ($big) { $big | ForEach-Object { Write-Host "Too large for GitHub (100 MB limit): $($_.FullName)" -ForegroundColor Yellow }; throw 'Remove or shrink the files above, then run again.' }
+if ($big) {
+  # GitHub rejects files over 100 MB. Leave them out, list them, and keep going.
+  $list = Join-Path $work 'labs\LARGE_FILES_NOT_UPLOADED.txt'
+  foreach ($f in $big) {
+    $rel = $f.FullName.Substring($work.Length + 1)
+    Write-Host "Left out (over 95 MB): $rel" -ForegroundColor Yellow
+    Add-Content $list "$rel  ($([math]::Round($f.Length / 1MB)) MB)"
+    Remove-Item $f.FullName -Force
+  }
+}
 $size = [math]::Round(((Get-ChildItem -Recurse -File (Join-Path $work 'labs') | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Host "Labs copied: $size MB."
 git -C $work add -A
