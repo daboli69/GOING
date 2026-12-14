@@ -59,6 +59,17 @@ export function goalReached(run){
   return run.wagers.some(w=>w.settled>=s.from&&w.settled<=s.until&&goalBalance(w.after,s)>=s.goal);
 }
 
+// A wager that reached the goal but whose settlement time was not reported (settledFrom 'Time checked') and was
+// recorded after the deadline may still have settled in time: the game started before the deadline. Such a ladder is
+// 'unconfirmed' until the time is known, never counted as missed or reached on the check time alone.
+export function goalStatus(run){
+  if(goalReached(run))return 'reached';
+  const s=run.settings;
+  const maybe=run.wagers.some(w=>w.settledFrom==='Time checked'&&w.settled>s.until&&
+    (w.offer?.tip??Infinity)<=s.until&&goalBalance(w.after,s)>=s.goal);
+  return maybe?'unconfirmed':'not_reached';
+}
+
 export function amendSettings(run,settings,now){
   const next={...settings,initial:run.settings.initial,upfront:run.settings.upfront};
   if(validateSettings(next))return null;

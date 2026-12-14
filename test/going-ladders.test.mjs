@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {amendSettings,canPlace,confirmWagerPrice,easternInput,easternTime,goalReached,newLadder,recordWager,
+import {amendSettings,canPlace,confirmWagerPrice,easternInput,easternTime,goalReached,goalStatus,newLadder,recordWager,
   resolveWager,settleWager,stakeChoices,weekendPreset} from '../site/going-ladders-core.mjs';
 import {collectGoingOffers,gradeGoingGame,gradeGoingWager} from '../site/going-ladders-data.mjs';
 import {planLadder,prefersWait} from '../site/going-ladders-plan.mjs';
@@ -210,4 +210,19 @@ test('winner evidence deduplicates revisions and rejects late predictions and un
   const bins=goingWinnerEvidence(valid,now);
   assert.equal(bins['nba||70–79'].n,1);
   assert.equal(bins['nba||70–79'].wins,0);
+});
+
+test('a winning result with no reported end time after the deadline leaves the goal unconfirmed, not missed',()=>{
+  // Goal 4000 from a 2000 stake at even money; deadline 5 hours after now; game starts in 1 hour.
+  const s={goal:4000,until:now+5*hour,protectMode:'none'};
+  const pending=record(s);
+  const late=now+8*hour;
+  const checked=settleWager(pending,pending.wagers.at(-1).id,'won',late,'ESPN final',late,'Time checked');
+  assert.equal(goalReached(checked),false);
+  assert.equal(goalStatus(checked),'unconfirmed');
+  assert.equal(planLadder(checked,[],late).status,'unconfirmed');
+  const known=settleWager(pending,pending.wagers.at(-1).id,'won',late,'ESPN final',now+3*hour,'ESPN last play');
+  assert.equal(goalStatus(known),'reached');
+  const missed=settleWager(pending,pending.wagers.at(-1).id,'won',late,'ESPN final',late,'ESPN end time');
+  assert.equal(goalStatus(missed),'not_reached');
 });

@@ -23,7 +23,7 @@ const titleCase=s=>s.toUpperCase();
 const asDollars=v=>Math.round(Number(v)*100);
 const protectionLabels={none:'No automatic protection','profit-fixed':'Fixed cash from profit','profit-percent':'Percentage of profit',
   'return-percent':'Percentage of entire payout',recover:'Recover the original bankroll'};
-const statusText={reached:'Target reached by the deadline.',pending:'Waiting for the recorded wager to settle.',expired:'This ladder’s deadline has passed.',
+const statusText={reached:'Target reached by the deadline.',unconfirmed:'The winning result came in, but ESPN did not report when the game ended, so it is not yet confirmed whether the target was reached before the deadline. Check when your book credited it.',pending:'Waiting for the recorded wager to settle.',expired:'This ladder’s deadline has passed.',
   noFunds:'No available balance remains. Protected cash stays set aside.',
   noPath:'No credible path to the target in the current priced menu and settlement windows.'};
 

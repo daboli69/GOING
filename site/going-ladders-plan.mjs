@@ -1,5 +1,5 @@
 import {dateAdd} from './ui.mjs';
-import {easternTime,goalBalance,goalReached,pendingOf,resolveWager,stakeChoices,wagerDay} from './going-ladders-core.mjs';
+import {easternTime,goalBalance,goalReached,goalStatus,pendingOf,resolveWager,stakeChoices,wagerDay} from './going-ladders-core.mjs';
 import {sportPriority} from './going-ladders-evidence.mjs';
 
 const matching=(selected,value)=>!selected.length||selected.includes(value);
@@ -43,6 +43,7 @@ export function planLadder(run,offers,now=Date.now(),{steps=5,compareProtection=
   const rules=run.settings, start=Math.max(now,rules.from,availableAt);
   const menu=eligibleOffers(offers,rules,now);
   if(goalReached(run))return {status:'reached',menu,choices:[],wait:null};
+  if(goalStatus(run)==='unconfirmed')return {status:'unconfirmed',menu,choices:[],wait:null};
   const pending=pendingOf(run);
   if(pending){
     const settle=Math.max(now,pending.offer.settle);
