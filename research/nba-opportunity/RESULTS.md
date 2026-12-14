@@ -111,3 +111,21 @@ Reading: a hot or cold shooting stretch of 3 to 5 games carries no information b
 evidence that such a stretch should not move the projection. Over 10 games a little of it persists (about 8 to 10%
 of the luck), and C1 over-reacts to recent minutes (a player who played more than projected for 10 games scores
 less than C1 expects). A slower minutes update is the next candidate, to be tested the same way.
+
+## Test D: opponent adjustment (pre-registered addendum, season 2026 reused with disclosure)
+
+Shrinkage tau chosen on 2025 (points 1000, rebounds 1000, assists 300, threes 300 stat units; several at the edge of
+the grid, meaning heavy shrinkage). Difference in NLL vs plain C1-D (negative is better), 95% date-bootstrap interval.
+
+| Stat | Opponent-adjusted (vs players' C1 projections) | Raw defense-vs-position (vs season averages) |
+|---|---|---|
+| Points | -0.0019 (-0.0028 to -0.0010), fails bar | -0.0021 (-0.0030 to -0.0011), passes |
+| Rebounds | -0.0019 (-0.0025 to -0.0013), fails bar | -0.0020 (-0.0027 to -0.0014), passes |
+| Assists | -0.0025 (-0.0034 to -0.0016), passes | -0.0027 (-0.0037 to -0.0017), passes |
+| Threes | -0.0012 (-0.0017 to -0.0006), fails bar | -0.0011 (-0.0017 to -0.0006), fails |
+
+Reading: opponent effects exist but are about a twentieth of C1's gain over averages, and adjusting for the quality
+of the players an opponent faced does not beat the raw version at this level of detail (position group, season to
+date). The hypothesis that raw defense-vs-position rankings mislead because of opponent quality is not supported for
+these four stats in aggregate. Decision: RESEARCH ONLY. Not worth adding to projections now; the matchup labels on
+the site should be described as small effects.
