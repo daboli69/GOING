@@ -49,12 +49,13 @@ def tip_for(tips, day, teams):
 
 NBA_TO_KALSHI = {'GS': 'GSW', 'NY': 'NYK', 'SA': 'SAS', 'NO': 'NOP', 'UTAH': 'UTA', 'WSH': 'WAS', 'PHO': 'PHX'}
 
-def tips_from_reports(store):
+def tips_from_reports(store, days=None):
     """Tip times from the official injury reports' Game Date, Game Time and Matchup columns (knowable before tip)."""
     import glob
     from zoneinfo import ZoneInfo
     out = {}
     for f in sorted(glob.glob(os.path.join(store, 'injury', 'meta', '*', '*.json'))):
+        if days and os.path.basename(os.path.dirname(f)) not in days: continue
         for r in json.load(open(f)).get('rows') or []:
             try:
                 m, d = r['matchup'].split('@'), datetime.strptime(r['game_date'] + ' ' + r['game_time'].split(' ')[0], '%m/%d/%Y %I:%M')
@@ -66,8 +67,9 @@ def tips_from_reports(store):
 
 if __name__ == '__main__':
     store = sys.argv[1]
-    tips = tips_from_reports(store) if sys.argv[2] == '--from-reports' else json.load(open(sys.argv[2]))
     start, end = date.fromisoformat(sys.argv[3]), date.fromisoformat(sys.argv[4])
+    window = {(start + timedelta(n)).isoformat() for n in range((end - start).days + 1)}
+    tips = tips_from_reports(store, window) if sys.argv[2] == '--from-reports' else json.load(open(sys.argv[2]))
     n = {'new': 0, 'stored': 0, 'no_tip': 0}
     for series in SERIES:
         for day, teams, ev in events(series, start, end):
