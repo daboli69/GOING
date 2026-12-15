@@ -18,8 +18,7 @@ Sportsbook prices are not collected for this study.
 
 ## Common definitions
 
-- Mid = (best Yes bid + best Yes ask) / 2 from the 1-minute candle closing at or before the time (at most 3 minutes
-  stale). A quote is usable when bid > 0, ask < 1 and ask - bid <= 0.06.
+- Mid = (best Yes bid + best Yes ask) / 2 from the last 1-minute candle closing at or before the time (see amendment 1). A quote is usable when bid > 0, ask < 1 and ask - bid <= 0.06.
 - Close = mid at tip - 2 minutes. Tip = the ESPN scheduled start.
 - Taker cost = ask (buying Yes) or 1 - bid (buying No) plus the fee 0.07 x P x (1 - P) per contract (100-lot orders, so
   rounding is negligible). Maker: a resting buy at the bid fills only if a later trade before tip printed at or below
@@ -68,3 +67,9 @@ bootstrap.
 - A signal that fails is reported as "priced in" with its numbers. One not yet at its minimum sample is "not
   decidable yet" with the count still needed.
 - Multiple testing: S1 and S2 primary tests are two families; Benjamini-Hochberg at 10% across them.
+
+## Amendment 1 (2026-12-15, before any analysis of the downloaded prices)
+
+Kalshi returns a candle only for minutes in which the quote or a trade changed: in a sample market all 32 gaps between
+candles opened exactly at the previous close. A 3-minute staleness cap would therefore discard valid unchanged quotes.
+The as-of price is the last candle at or before the time, with no cap, and no price before a market's first candle.

@@ -1,0 +1,73 @@
+"""Kalshi NBA player prop ladders: every strike's 1-minute bid/ask candles from tip - 6 hours to tip + 5 minutes, raw
+API responses kept unchanged (gzip) with the fetch time. Append-only: an event already stored is skipped.
+Usage: python3 capture_kalshi.py STORE TIPS.json START_DATE END_DATE
+TIPS.json: {"YYYY-MM-DD|TEAM|TEAM": "tip ISO UTC"} with Kalshi team codes (built by tips.py)."""
+import sys, os, gzip, json, time, urllib.request, urllib.error, re
+from datetime import datetime, timedelta, timezone, date
+API = 'https://api.elections.kalshi.com/trade-api/v2'
+SERIES = ('KXNBAPTS', 'KXNBAREB', 'KXNBAAST', 'KXNBA3PT')
+MONTHS = {m: i for i, m in enumerate(('JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'), 1)}
+
+def get(path, **q):
+    url = API + path + ('?' + '&'.join(f'{k}={v}' for k, v in q.items() if v is not None) if q else '')
+    for attempt in range(8):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'GOING research'}), timeout=60) as r:
+                rem, reset, cost = (float(r.headers.get(h) or 0) for h in ('x-ratelimit-remaining', 'x-ratelimit-reset', 'x-ratelimit-cost'))
+                body = json.load(r)
+            if cost and rem < 2 * cost: time.sleep(reset + .2)
+            return body
+        except urllib.error.HTTPError as e:
+            if e.code == 429: time.sleep(3 + 2 * attempt); continue
+            if e.code >= 500: time.sleep(2 + attempt); continue
+            raise
+        except (urllib.error.URLError, TimeoutError): time.sleep(2 + attempt)
+    raise RuntimeError('Kalshi request failed: ' + url)
+
+def event_date(ticker):
+    m = re.match(r'[A-Z0-9]+-(\d{2})([A-Z]{3})(\d{2})([A-Z]+)$', ticker)
+    return (date(2000 + int(m[1]), MONTHS[m[2]], int(m[3])), m[4]) if m else (None, None)
+
+def events(series, start, end):
+    out, cursor = [], None
+    while True:
+        d = get('/events', series_ticker=series, limit=200, cursor=cursor)
+        for e in d.get('events', []):
+            day, teams = event_date(e['event_ticker'])
+            if day and start <= day <= end: out.append((day, teams, e['event_ticker']))
+        cursor = d.get('cursor')
+        days = [event_date(e['event_ticker'])[0] for e in d.get('events', [])]
+        if not cursor or (days and min(x for x in days if x) < start): return out
+
+def tip_for(tips, day, teams):
+    for k, v in tips.items():
+        d, a, h = k.split('|')
+        if d == day.isoformat() and teams in (a + h, h + a): return datetime.fromisoformat(v)
+    return None
+
+if __name__ == '__main__':
+    store, tips = sys.argv[1], json.load(open(sys.argv[2]))
+    start, end = date.fromisoformat(sys.argv[3]), date.fromisoformat(sys.argv[4])
+    n = {'new': 0, 'stored': 0, 'no_tip': 0}
+    for series in SERIES:
+        for day, teams, ev in events(series, start, end):
+            path = os.path.join(store, 'kalshi', day.isoformat(), ev + '.json.gz')
+            if os.path.exists(path): n['stored'] += 1; continue
+            tip = tip_for(tips, day, teams)
+            if not tip: n['no_tip'] += 1; print('no tip for', ev, flush=True); continue
+            markets, cursor = [], None
+            while True:
+                d = get('/markets', event_ticker=ev, limit=200, cursor=cursor); markets += d.get('markets', []); cursor = d.get('cursor')
+                if not cursor: break
+            a, b = int((tip - timedelta(hours=6)).timestamp()), int((tip + timedelta(minutes=5)).timestamp())
+            candles = []
+            tickers = [m['ticker'] for m in markets]
+            for i in range(0, len(tickers), 25):   # the API caps a call at 10,000 requested candles (25 x 365 minutes)
+                candles += get('/markets/candlesticks', market_tickers=','.join(tickers[i:i + 25]), start_ts=a, end_ts=b, period_interval=1).get('markets', [])
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with gzip.open(path, 'wt') as f:
+                json.dump({'event': ev, 'series': series, 'tip': tip.isoformat(), 'fetched_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                           'window': [a, b], 'markets': markets, 'candles': candles}, f)
+            n['new'] += 1
+            if n['new'] % 20 == 0: print(series, day, n, flush=True)
+    print('done', n, flush=True)
