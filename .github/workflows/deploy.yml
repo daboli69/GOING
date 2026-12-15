@@ -324,6 +324,13 @@ jobs:
       - name: Build Fanatics Jackpot record
         run: node --max-old-space-size=6144 scripts/jackpot-record.mjs || echo "::warning::Jackpot record failed; the previous record is still published."
 
+      # Source Tracker: outside picks from the published Google Sheet (repository variable SOURCE_SHEET_CSV), graded
+      # against the NBA leg tracker just updated above. Unset variable: the page shows setup steps.
+      - name: Grade Source Tracker picks
+        env:
+          SOURCE_SHEET_CSV: ${{ vars.SOURCE_SHEET_CSV }}
+        run: node scripts/source-tracker.mjs || echo "::warning::Source tracker failed; the previous report is still published."
+
       - name: Save pick record
         run: |
           set -e

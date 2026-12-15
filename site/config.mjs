@@ -60,7 +60,8 @@ export const routes=[
   {group:'',title:'Christmas Ladder',path:christmasLadder.path,id:'christmas-ladder',sport:'going'},
   {group:'',title:'GOING Ladders',path:'ladders/',id:'going-ladders',sport:'going'},
   {group:'',title:'My Plays',path:'plays.html',id:'myplays',sport:'going'},
-  {group:'',title:'Pick Tracker',path:'tracker.html',id:'tracker',sport:'going'}
+  {group:'',title:'Pick Tracker',path:'tracker.html',id:'tracker',sport:'going'},
+  {group:'',title:'Source Tracker',path:'sources.html',id:'sources',sport:'going'}
 ];
 // Filters each view opens with. The tracker (scripts/track.mjs) renders views with these same settings.
 export const viewDefaults={

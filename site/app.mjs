@@ -28,6 +28,7 @@ const loaders={
   college:()=>import('./college.mjs'),
   ufc:()=>import('./fights.mjs').then(m=>({page:m.fightsPage,load:m.fightsLoad,refresh:m.fightsRefresh})),
   tracker:()=>import('./tracker.mjs'),
+  sources:()=>import('./sources.mjs'),
   parlayTracker:()=>import('./nba-parlay-tracker.mjs'),
   nbaResults:()=>import('./nba-parlay-results.mjs'),
   nflParlayTracker:()=>import('./nfl-parlay-tracker.mjs'),
@@ -119,7 +120,7 @@ function render(options={}){
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
-    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
+    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
@@ -335,6 +336,11 @@ async function load(){
       render();
       if(await M.christmasLadder.refreshLadderResults()&&token===req)render({keepPosition:true});
     }catch(e){if(token===req)proLoadFailed('The Christmas Ladder could not load.');console.error(e);}
+    return;
+  }
+  if(id==='sources'){
+    try{await need('sources');await M.sources.sourcesLoad();if(token!==req)return;S.loaded=true;render();}
+    catch(e){if(token!==req)return;S.error=failed('The Source Tracker could not load. Try again in a moment.');console.error(e);render();}
     return;
   }
   if(id==='tracker'){
@@ -781,6 +787,7 @@ document.addEventListener('click',e=>{
   if(act==='nbaParlayCheck'){if(S.loaded&&nbaDraftPricing(S.route.id))tickNbaInputs(true);return;}
   if(act==='nbaCourtCheck'){if(S.loaded&&S.route.id==='court'&&S.day===dateKey())tickNbaInputs(true);return;}
   if(isModel(S.route.id)&&M.models?.modelAction(act,v)){clearForecastLink();render();return;}
+  if(S.route.id==='sources'&&M.sources?.sourcesAction(act,v)){render();return;}
   if(S.route.id==='tracker'&&M.tracker?.trackerAction(act,v)){
     render();
     if(['trackerBack','trackerDrill','trackerRestore','trackerReset'].includes(act)){
