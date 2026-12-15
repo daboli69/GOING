@@ -6,7 +6,7 @@ measure reactions on an hourly grid. Two new captures make minutes measurable:
 
 - ESPN's NFL injury feed, saved whenever it changes, checked every 5 minutes in NFL game windows and every 30
   minutes otherwise (server/nfl-espn in going-labs, since 2026-12-15).
-- Kalshi order books for every NFL game market (winner, spread, total), every 5 minutes on Sundays from 6 am Eastern
+- Kalshi order books for NFL spread and total ladders, every 5 minutes on Sundays from 6 am Eastern
   (the lab's dense capture, `data/raw/archive/dense_books`).
 
 ## Question
@@ -21,14 +21,16 @@ edge and the work should go elsewhere.
 - Event: a key player's status becomes Out, Doubtful or Injured Reserve in an ESPN snapshot, having been in none of
   those in the previous snapshot. Event time t0 = that snapshot's retrieval time (file name). Detection gap = t0
   minus the previous snapshot's time; only events with a gap of 35 minutes or less are used.
-- The team's next game must kick off within 8 hours of t0 and the Kalshi winner market must have order books from
+- The team's next game must kick off within 8 hours of t0 and that game's spread contracts must have order books from
   t0 - 30 minutes to t0 + 60 minutes (at most one missing 5-minute pass in that span).
 
 ## Measures
 
-- Price: the team's Kalshi winner Yes mid, (best Yes bid + (1 - best No bid)) / 2, at each 5-minute pass, taken
-  as of the pass at or before the time.
-- Signed move M(h) = p(t0 - 5 min) - p(t0 + h), so a drop in the team's chance is positive; h in
+- Price: the Kalshi spread contract of either team in the game whose Yes mid, (best Yes bid + (1 - best No bid)) / 2,
+  is nearest 50% at t0 - 5 minutes; the same contract is followed through the window, taken as of the pass at or
+  before each time (within 10 minutes). If the contract belongs to the injured player's team, its fall is the
+  expected direction; if it belongs to the opponent, its rise is.
+- Signed move M(h): the contract's change from t0 - 5 minutes to t0 + h, signed so the expected direction is positive; h in
   {0, 5, 10, 15, 30, 60} minutes. Final move F = M(60).
 - Already priced share = M(0) / F; remaining after a 5-minute fetch R5 = (F - M(5)) / F; also R15. Shares are
   computed for events with F >= 1 cent; all events count for the cent-valued measures.
@@ -47,3 +49,9 @@ watched into significance. Analysis: going-labs `server/studies/news_timing.py`,
 
 Player props: the dense capture records game markets only, so teammates' prop repricing cannot be timed at minute
 scale yet. The NBA has no minute-scale injury or price capture.
+
+## Amendment 1 (2026-12-15, before any event's reaction was computed)
+
+The first plumbing run (counts only) found no winner markets in the dense capture: it records spread and total ladders
+(`KXNFLSPREAD`, `KXNFLTOTAL`). The price measure above was changed from the winner contract to the spread contract
+nearest 50%, with the sign rule stated. Nothing else changed. The placebo uses the same contract choice.
