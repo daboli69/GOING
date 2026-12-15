@@ -23,6 +23,9 @@ the holdout was scored a single time after settings were frozen. Detail and comm
 | G | Recent shooting luck (3 to 5 games) predicting next-game points beyond C1 | | | slope 0.002 to 0.013 (se 0.021 to 0.027) | about 21,000 a season | 2025, 2026 (exploratory) | Not predictive |
 | H | Recent minutes above projection (10 games) | | | slope -0.10 to -0.14 (se 0.023) | same | same | C1 over-reacts to minutes; next candidate |
 | I | DraftKings no-vig calibration slope on main lines | 1.0 if calibrated | 1.32 / 1.19 (two halves) | | 10,467 lines | 11-13 to 12-14 (exploratory) | Shadow test |
+| J | NBA prop probabilities at DraftKings lines: calibration | slope 1 if calibrated | raw C1-D 0.49 (0.40 to 0.60); walk-forward recalibrated 0.84 | recalibrated minus no-vig +0.0042 (+0.0017 to +0.0063) | 10,467 lines | 11-17 to 12-13 (re-read of Test B lines) | Fair prices only; no edge size profitable (research/fair-price) |
+| K | NFL C1-NFL vs season and last-4 averages (receptions, receiving yards, passing yards) | | | -0.017, -0.041, -0.051 NLL, all intervals below 0 | 4,872 / 4,872 / 484 player-games | 2025 season, opened once | Passes (rushing yards ties, rush attempts worse) |
+| L | NFL C1-NFL at Kalshi lines | Kalshi no-vig 0.6654 | raw 0.7059; recalibrated still +0.016 behind | slope raw 0.52, Kalshi 1.51 | 3,007 lines | 11-19 to 12-14 (exploratory) | Reference price only |
 
 Earlier swarm and edge studies (research/edge) remain valid: no tested Kalshi or DraftKings market was beaten after
 fees, and the NBA winner trial (docs/nba-winner-shadow.md) is untouched.

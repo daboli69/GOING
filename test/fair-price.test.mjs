@@ -54,3 +54,20 @@ test('Kalshi quotes are priced net of the taker fee',async()=>{
   assert.equal(kalshiNetAmerican('+100'),String(-Math.round(100/(48/52))));
   assert.ok(americanProfit(kalshiNetAmerican('+150'))<1.5);
 });
+
+test('NFL opportunity chain: means from decayed sums, a full distribution, and push at whole lines',async()=>{
+  const {nflMeans,nflLineProbabilities,nflFairChain}=await import('../site/nfl-opportunity.mjs');
+  const params={settings:{k:2,a:20,b:20,e:60},priors:{WR:{tgt:4,car:.2,att:0,cr:.6,ypt:8,ypc:5,ypa:0}},
+    dispersion:{rec:{family:'nb',c0:.11,c1:1.75},recyd:{family:'nb',c0:-4.7,c1:1.32},passyd:{family:'normal',c0:5.07,c1:-.13}},
+    recalibration:{Receptions:{a:0,b:.5}},validated:{rec:true,recyd:true}};
+  const wr={group:'WR',games:5,sums:{targets:40,receptions:26,receiving_yards:320,carries:0,rushing_yards:0,attempts:0,passing_yards:0}};
+  const m=nflMeans(wr,params);
+  assert.ok(Math.abs(m.targets-(40+2*4)/7)<1e-12);
+  assert.ok(Math.abs(m.rec-m.targets*(26+20*.6)/60)<1e-12);
+  const half=nflLineProbabilities('rec',m.rec,4.5,params), whole=nflLineProbabilities('rec',m.rec,4,params);
+  assert.equal(half.push,0);assert.ok(Math.abs(half.over+half.under-1)<1e-9);
+  assert.ok(whole.push>0&&Math.abs(whole.over+whole.under+whole.push-1)<1e-9);
+  const f=nflFairChain(wr,'Receptions',4.5,{over:'-120',under:'+100'},params);
+  assert.ok(Math.abs((f.fair.over-.5))<Math.abs(half.over-.5));   // slope .5 map pulls toward 50%
+  assert.equal(nflFairChain(wr,'Anytime TD',.5,{},params),null);
+});

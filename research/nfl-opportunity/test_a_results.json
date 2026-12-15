@@ -1,0 +1,129 @@
+{
+ "settings": {
+  "decay": 0.9,
+  "carry": 0.3,
+  "k": 2,
+  "a": 20,
+  "b": 20,
+  "e": 60
+ },
+ "family": {
+  "rec": "nb",
+  "recyd": "nb",
+  "ratt": "nb",
+  "rushyd": "nb",
+  "passyd": "normal"
+ },
+ "stats": {
+  "rec": {
+   "n": 4872,
+   "nll": {
+    "c1": 1.5597,
+    "b0": 1.5764,
+    "b1": 1.604
+   },
+   "baseline": "b0",
+   "diff": -0.0167,
+   "interval": [
+    -0.0302,
+    -0.0053
+   ],
+   "p_one_sided": 0.001,
+   "mae": {
+    "c1": 1.2,
+    "b0": 1.16,
+    "b1": 1.17
+   },
+   "bh_pass": true,
+   "pass": true
+  },
+  "recyd": {
+   "n": 4872,
+   "nll": {
+    "c1": 3.333,
+    "b0": 3.3737,
+    "b1": 3.429
+   },
+   "baseline": "b0",
+   "diff": -0.0407,
+   "interval": [
+    -0.0571,
+    -0.0251
+   ],
+   "p_one_sided": 0.0,
+   "mae": {
+    "c1": 15.55,
+    "b0": 14.92,
+    "b1": 15.32
+   },
+   "bh_pass": true,
+   "pass": true
+  },
+  "ratt": {
+   "n": 4872,
+   "nll": {
+    "c1": 0.9042,
+    "b0": 0.8785,
+    "b1": 0.8912
+   },
+   "baseline": "b0",
+   "diff": 0.0257,
+   "interval": [
+    0.0134,
+    0.0378
+   ],
+   "p_one_sided": 0.9995,
+   "mae": {
+    "c1": 1.07,
+    "b0": 0.98,
+    "b1": 0.98
+   },
+   "bh_pass": false,
+   "pass": false
+  },
+  "rushyd": {
+   "n": 4872,
+   "nll": {
+    "c1": 1.3084,
+    "b0": 1.3089,
+    "b1": 1.344
+   },
+   "baseline": "b0",
+   "diff": -0.0005,
+   "interval": [
+    -0.0153,
+    0.0136
+   ],
+   "p_one_sided": 0.4845,
+   "mae": {
+    "c1": 5.94,
+    "b0": 5.48,
+    "b1": 5.62
+   },
+   "bh_pass": false,
+   "pass": false
+  },
+  "passyd": {
+   "n": 484,
+   "nll": {
+    "c1": 5.8371,
+    "b0": 5.8878,
+    "b1": 5.8991
+   },
+   "baseline": "b0",
+   "diff": -0.0507,
+   "interval": [
+    -0.0785,
+    -0.0211
+   ],
+   "p_one_sided": 0.0005,
+   "mae": {
+    "c1": 66.21,
+    "b0": 66.68,
+    "b1": 69.01
+   },
+   "bh_pass": true,
+   "pass": true
+  }
+ }
+}

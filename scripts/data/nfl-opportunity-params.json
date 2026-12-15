@@ -1,0 +1,246 @@
+{
+ "version": "C1-NFL 2026-12-15",
+ "settings": {
+  "decay": 0.9,
+  "carry": 0.3,
+  "k": 2,
+  "a": 20,
+  "b": 20,
+  "e": 60
+ },
+ "priors": {
+  "QB": {
+   "tgt": 0.03945,
+   "car": 3.3168,
+   "att": 27.62489,
+   "cr": 0.79412,
+   "ypt": 6.10294,
+   "ypc": 4.3524,
+   "ypa": 7.11761
+  },
+  "RB": {
+   "tgt": 1.92878,
+   "car": 6.57529,
+   "att": 0.00384,
+   "cr": 0.76916,
+   "ypt": 5.74356,
+   "ypc": 4.28321,
+   "ypa": 5.34286
+  },
+  "TE": {
+   "tgt": 2.36455,
+   "car": 0.0284,
+   "att": 0.00331,
+   "cr": 0.68989,
+   "ypt": 7.30881,
+   "ypc": 4.16379,
+   "ypa": 10.37037
+  },
+  "WR": {
+   "tgt": 3.87687,
+   "car": 0.1648,
+   "att": 0.00843,
+   "cr": 0.63266,
+   "ypt": 8.0217,
+   "ypc": 6.02472,
+   "ypa": 11.38136
+  }
+ },
+ "dispersion": {
+  "rec": {
+   "family": "nb",
+   "c0": 0.11094,
+   "c1": 1.74688
+  },
+  "recyd": {
+   "family": "nb",
+   "c0": -4.72254,
+   "c1": 1.32404
+  },
+  "ratt": {
+   "family": "nb",
+   "c0": -0.60679,
+   "c1": 0.75495
+  },
+  "rushyd": {
+   "family": "nb",
+   "c0": -3.74713,
+   "c1": 1.06373
+  },
+  "passyd": {
+   "family": "normal",
+   "c0": 5.07301,
+   "c1": -0.12714
+  }
+ },
+ "markets": {
+  "Receptions": "rec",
+  "Receiving": "recyd",
+  "Rush Attempts": "ratt",
+  "Rushing": "rushyd",
+  "Passing": "passyd"
+ },
+ "recalibration": {
+  "Receptions": {
+   "a": 0.0431,
+   "b": 0.5429
+  },
+  "Receiving": {
+   "a": 0.3805,
+   "b": 0.7758
+  },
+  "Rush Attempts": {
+   "a": -0.2007,
+   "b": 0.239
+  },
+  "Rushing": {
+   "a": 0.0548,
+   "b": 0.4423
+  },
+  "Passing": {
+   "a": 0.342,
+   "b": 0.3182
+  }
+ },
+ "validated": {
+  "rec": true,
+  "recyd": true,
+  "ratt": false,
+  "rushyd": false,
+  "passyd": true
+ },
+ "evidence": {
+  "testA": {
+   "rec": {
+    "n": 4872,
+    "diff": -0.0167,
+    "interval": [
+     -0.0302,
+     -0.0053
+    ],
+    "baseline": "b0",
+    "pass": true
+   },
+   "recyd": {
+    "n": 4872,
+    "diff": -0.0407,
+    "interval": [
+     -0.0571,
+     -0.0251
+    ],
+    "baseline": "b0",
+    "pass": true
+   },
+   "ratt": {
+    "n": 4872,
+    "diff": 0.0257,
+    "interval": [
+     0.0134,
+     0.0378
+    ],
+    "baseline": "b0",
+    "pass": false
+   },
+   "rushyd": {
+    "n": 4872,
+    "diff": -0.0005,
+    "interval": [
+     -0.0153,
+     0.0136
+    ],
+    "baseline": "b0",
+    "pass": false
+   },
+   "passyd": {
+    "n": 484,
+    "diff": -0.0507,
+    "interval": [
+     -0.0785,
+     -0.0211
+    ],
+    "baseline": "b0",
+    "pass": true
+   }
+  },
+  "testB": {
+   "lines": 3007,
+   "dates": [
+    "2026-11-19",
+    "2026-12-14"
+   ],
+   "raw": {
+    "log_loss": 0.70587,
+    "slope": 0.515,
+    "slope_interval": [
+     0.3692,
+     0.5947
+    ]
+   },
+   "market": {
+    "log_loss": 0.6654,
+    "slope": 1.509,
+    "slope_interval": [
+     1.2764,
+     1.7562
+    ]
+   },
+   "rawMinusMarket": {
+    "mean": 0.04046,
+    "interval": [
+     0.0275,
+     0.0557
+    ]
+   },
+   "walkForward": {
+    "lines": 2045,
+    "log_loss": 0.68708,
+    "minus_market": {
+     "mean": 0.01636,
+     "interval": [
+      0.0015,
+      0.0289
+     ]
+    },
+    "slope": 0.801,
+    "backtest_net_of_fee": [
+     {
+      "min_edge": 0,
+      "bets": 1457,
+      "roi": -0.065,
+      "interval": [
+       -0.1413,
+       0.0256
+      ]
+     },
+     {
+      "min_edge": 0.02,
+      "bets": 1305,
+      "roi": -0.0619,
+      "interval": [
+       -0.1338,
+       0.0244
+      ]
+     },
+     {
+      "min_edge": 0.05,
+      "bets": 1084,
+      "roi": -0.0459,
+      "interval": [
+       -0.136,
+       0.0657
+      ]
+     },
+     {
+      "min_edge": 0.08,
+      "bets": 880,
+      "roi": -0.0517,
+      "interval": [
+       -0.162,
+       0.0652
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

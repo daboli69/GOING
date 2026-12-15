@@ -78,13 +78,23 @@ const archives=async()=>{
   for(const season of archiveSeasons)files.push(
     [`nfl-${season}.csv.gz`,`${nflBase}/pbp/play_by_play_${season}.csv.gz`],
     [`nfl-roster-${season}.csv`,`${nflBase}/rosters/roster_${season}.csv`]);
-  if(needsTeammates)files.push([`nfl-snaps-${year-1}.csv`,`${nflBase}/snap_counts/snap_counts_${year-1}.csv`]);
-  await Promise.all(files.map(x=>download(...x)));
+  // GOING LONG opportunity projections (scripts/nfl-opportunity-state.py): weekly stats and snaps for two seasons.
+  files.push([`nfl-week-${year-1}.csv`,`${nflBase}/stats_player/stats_player_week_${year-1}.csv`],
+    [`nfl-week-${year}.csv`,`${nflBase}/stats_player/stats_player_week_${year}.csv`],['nfl-players.csv',`${nflBase}/players/players.csv`],
+    [`nfl-snaps-${year-1}.csv`,`${nflBase}/snap_counts/snap_counts_${year-1}.csv`]);
+  await Promise.all([...new Map(files.map(x=>[x[0],x])).values()].map(x=>download(...x)));   // one download per file
   await new Promise((resolve,reject)=>{
     const p=spawn(process.env.PYTHON || 'python',[join(root,'scripts','normalize.py'),year,hoops],{stdio:'inherit',windowsHide:true});
     p.on('error',reject);p.on('exit',code=>code===0?resolve():reject(new Error('Archive normalization failed.')));
   });
   // Optional: a failure leaves the previous projection file in place and is reported, not fatal.
+  await new Promise(resolve=>{
+    const p=spawn(process.env.PYTHON || 'python',[join(root,'scripts','nfl-opportunity-state.py'),
+      join(cache,`nfl-week-${year-1}.csv`),join(cache,`nfl-week-${year}.csv`),join(cache,`nfl-snaps-${year-1}.csv`),join(cache,`nfl-snaps-${year}.csv`),
+      join(cache,'nfl-players.csv'),join(out,'models','nfl-opportunity.json')],{stdio:'inherit',windowsHide:true});
+    p.on('error',err=>{console.log('::warning::NFL opportunity projections skipped: '+err.message);resolve();});
+    p.on('exit',code=>{if(code!==0)console.log('::warning::NFL opportunity projections failed (exit '+code+').');resolve();});
+  });
   await new Promise(resolve=>{
     const p=spawn(process.env.PYTHON || 'python',[join(root,'scripts','nba-opportunity-state.py'),
       join(cache,`nba-box-${hoops-1}.csv`),join(cache,`nba-box-${hoops}.csv`),join(out,'models','nba-opportunity.json')],{stdio:'inherit',windowsHide:true});

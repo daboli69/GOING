@@ -1,0 +1,135 @@
+{
+ "lines": 3007,
+ "dates": [
+  "2026-11-19",
+  "2026-12-14"
+ ],
+ "slates": 14,
+ "raw": {
+  "log_loss": 0.70587,
+  "slope": 0.515,
+  "slope_interval": [
+   0.3692,
+   0.5947
+  ]
+ },
+ "market": {
+  "log_loss": 0.6654,
+  "slope": 1.509,
+  "slope_interval": [
+   1.2764,
+   1.7562
+  ]
+ },
+ "raw_minus_market": {
+  "mean": 0.04046,
+  "interval": [
+   0.0275,
+   0.0557
+  ]
+ },
+ "by_stat": {
+  "Passing": {
+   "n": 167,
+   "model": 0.74892,
+   "market": 0.67938,
+   "slope": 0.072
+  },
+  "Receiving": {
+   "n": 1241,
+   "model": 0.70354,
+   "market": 0.66979,
+   "slope": 0.776
+  },
+  "Receptions": {
+   "n": 909,
+   "model": 0.69069,
+   "market": 0.66234,
+   "slope": 0.516
+  },
+  "Rush Attempts": {
+   "n": 194,
+   "model": 0.73207,
+   "market": 0.65112,
+   "slope": 0.054
+  },
+  "Rushing": {
+   "n": 496,
+   "model": 0.71475,
+   "market": 0.66091,
+   "slope": 0.392
+  }
+ },
+ "walk_forward": {
+  "lines": 2045,
+  "log_loss": 0.68708,
+  "minus_market": {
+   "mean": 0.01636,
+   "interval": [
+    0.0015,
+    0.0289
+   ]
+  },
+  "slope": 0.801,
+  "backtest_net_of_fee": [
+   {
+    "min_edge": 0,
+    "bets": 1457,
+    "roi": -0.065,
+    "interval": [
+     -0.1413,
+     0.0256
+    ]
+   },
+   {
+    "min_edge": 0.02,
+    "bets": 1305,
+    "roi": -0.0619,
+    "interval": [
+     -0.1338,
+     0.0244
+    ]
+   },
+   {
+    "min_edge": 0.05,
+    "bets": 1084,
+    "roi": -0.0459,
+    "interval": [
+     -0.136,
+     0.0657
+    ]
+   },
+   {
+    "min_edge": 0.08,
+    "bets": 880,
+    "roi": -0.0517,
+    "interval": [
+     -0.162,
+     0.0652
+    ]
+   }
+  ]
+ },
+ "frozen_map": {
+  "Passing": {
+   "a": 0.342,
+   "b": 0.3182
+  },
+  "Receiving": {
+   "a": 0.3805,
+   "b": 0.7758
+  },
+  "Receptions": {
+   "a": 0.0431,
+   "b": 0.5429
+  },
+  "Rush Attempts": {
+   "a": -0.2007,
+   "b": 0.239
+  },
+  "Rushing": {
+   "a": 0.0548,
+   "b": 0.4423
+  }
+ }
+}

@@ -6,6 +6,8 @@ import {nflOut} from './nfl-workload.mjs';
 import {buildNflTicket,defaults,evaluate,nflBuilderLegs,markets,weights,ticketRules,warnings,PRIOR} from './nfl-parlay-engine.mjs';
 import {createParlays,parlayPool,parlayPoolSummary} from './parlay-ui.mjs';
 import {legKey} from './parlay-core.mjs';
+import {nflFairChain} from './nfl-opportunity.mjs';
+import {pct} from './math.mjs';
 import {quarterbackBoard} from './nfl-quarterback-ui.mjs';
 import {scorecard,evidenceCell,whyButton,whyPanel,findRow,nflLegText,milestoneGrid,MILESTONES} from './nfl-leg-evidence.mjs';
 
@@ -14,8 +16,22 @@ const shown=new Map();
 const why=leg=>{shown.set(JSON.stringify([leg.player,leg.stat,leg.side,leg.line,leg.game]),leg);return whyButton(leg);};
 
 const legText=nflLegText;
+// Model fair price (C1-NFL, research/nfl-opportunity): the projection's chance at this line, recalibrated, its fair
+// odds and the edge at the listed price (after Kalshi's fee). Validated stats only beat recent averages; none beat
+// Kalshi's price out of sample, so this is a reference price, never a ranking input or a bet signal.
+const fairLine=leg=>{
+  const st=S.nflOpportunity,p=st?.players?.[leg.player];
+  if(!p||leg.line==null)return '';
+  const over=leg.side!=='Under',paired=leg.pairedPrice??null;
+  const f=nflFairChain(p,leg.stat,leg.line,{over:over?leg.price:paired,under:over?paired:leg.price,provider:leg.provider},st.params);
+  if(!f)return '';
+  const side=over?'over':'under',e=f.edge[side];
+  return `<p class="subtle"><strong>Model fair price</strong> ${pct(f.fair[side],1)} (${esc(f.fairOdds[side]||'—')}) · projection ${round(f.mean,1)}`+
+    (f.market?` · no-vig ${pct(f.market[side],1)}`:'')+(e!=null?` · ${e>=0?'+':''}${pct(e,1)} at ${esc(leg.price)}${leg.provider==='Kalshi'?' after fee':''}`:'')+
+    `. ${f.validated?'Beat recent averages out of sample but trails Kalshi’s price, so it is a reference, not a bet signal.':'Not validated for this stat; reference only.'}</p>`;
+};
 const fullList=(data,report,ticket)=>parlayPool(report,ticket,{data,
-  why:leg=>scorecard(leg,data),actions:why,
+  why:leg=>scorecard(leg,data)+fairLine(leg),actions:why,
   chance:leg=>leg.chance,legText,tag:leg=>leg.context.role,
   form:({form:{season,last8},context})=>`${context.formSource==='same-quarterback'?'Same QB':context.formSource==='qb-starts'?'Prior starts':context.formSource==='comparable-role'?'Comparable role':context.formSource==='teammate-out'?'Teammate out':'Season'} ${season.hits}/${season.n} · Last 8 ${last8.hits}/${last8.n}`,
   note:'Every qualifying leg appears here, including legs left off the ticket. Small samples are adjusted toward 50%, or toward the quoted chance for touchdown legs.'+
@@ -160,7 +176,7 @@ export function nflParlayAction(act,value,data,target){
   if(act==='parlayNflBuilderRange'&&Object.hasOwn(builderRanges,value)){keep(builderKey,value);return true;}
   if(act==='parlayNflWhy'){
     const leg=shown.get(value);
-    if(leg)dialog(leg.name+' · '+nflLegText(leg),whyPanel(leg,findRow(data,JSON.parse(value)),data),true);
+    if(leg)dialog(leg.name+' · '+nflLegText(leg),fairLine(leg)+whyPanel(leg,findRow(data,JSON.parse(value)),data),true);
     return false;
   }
 
