@@ -35,7 +35,7 @@ export const menus={
     Props:[['All Props','up/all-props.html','nba-props'],['Points','up/points.html','nba-props'],['Threes','up/threes.html','nba-props'],['Assists','up/assists.html','nba-props'],['Rebounds','up/rebounds.html','nba-props'],['Assist Spots','up/assist-spots.html','nba-props'],['1st Basket','up/first-basket.html','basket']],
     Parlays:[['Suggested Parlays','up/suggested-parlays.html','nba-parlays'],['Same-Game Pricer','up/same-game-pricer.html','nba-sgp'],['Parlay Leg Tracker','up/parlay-tracker.html','nba-parlay-tracker']],
     Promos:[['King of the Court','up/promo-tools.html','court'],['Fanatics NBA Jackpot','up/fanatics-nba-jackpot.html','nba-jackpot']],
-    Research:[['Research Log','up/research-log.html','nba-lab']]
+    Research:[['Research Log','up/research-log.html','nba-lab'],['Fair Price Calibration','up/fair-prices.html','nba-fair']]
   },
   nhl:{
     Previews:[['Game Previews','goal/','nhl-preview'],['Line Matchups','goal/lines.html','nhl-lines'],['Market Watch','goal/market-watch.html','market-watch']],

@@ -446,6 +446,8 @@ async function load(){
     S.lab=lab||S.lab||null;
     const priceBoard=nbaDraftPricing(id)?await nbaDraftPrices(d,dayGames||[],publishedOdds,S.f.nbaPriceBoard):null;
     const propBoard=id==='nba-props'?await nbaPropPrices(d,dayGames||[],publishedOdds,S.f.nbaPropBoard):null;
+    // Fair price columns: the GOING UP opportunity projections built at the last archive refresh.
+    if(id==='nba-props')S.opportunity=await readSnapshot('models/nba-opportunity.json',20000).catch(()=>null)||S.opportunity||null;
     if(token!==req)return;
     const odds=priceBoard?.quotes??propBoard?.quotes??publishedOdds;
     if(priceBoard)S.f.nbaPriceBoard=priceBoard;

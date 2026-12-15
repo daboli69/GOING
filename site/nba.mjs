@@ -7,6 +7,9 @@ import {parlayPage,parlayAction} from './nba-parlays.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from './nba-jackpot-page.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
 import {propQuotes} from './ui.mjs';
+import {nbaFairChain,verdictText} from './fair-price.mjs';
+import {nbaFairEvidence} from './nba-fair-evidence.mjs';
+import {fairPricePage} from './nba-fair-page.mjs';
 import {allowedRanks,markets} from './nba-parlay-engine.mjs';
 import {rotationTeammates,teammateSplits} from './nba-lineup-splits.mjs';
 import {priceDesk,sgpAction,sgpPage} from './nba-sgp.mjs';
@@ -321,6 +324,25 @@ function assistPanel(player,opponent,line){
   ]),'HoopR assisted field goals. Lineup splits compare whole games with and without each teammate.');
 }
 
+// Fair price chain (site/fair-price.mjs): model distribution at tonight's line, recalibrated out of sample, priced.
+const fairFor=(p,m,price)=>{
+  const st=S.opportunity,row=st?.players?.[String(p.id)];
+  return row&&price?.line!=null?nbaFairChain(row,m,price.line,{over:price.over,under:price.under,provider:price.provider},st.params):null;
+};
+const fairCells=f=>{
+  if(!f)return ['—','—','—','—'];
+  const r=f.range,pct1=x=>x==null?'—':pct(x,1);
+  const model=cell(round(f.mean)+(r?'<br><small>'+r[.1]+'–'+r[.9]+' (80%)</small>':''),'','Model mean and the middle 80% of its distribution');
+  const fair=cell(pct1(f.fair.over)+' / '+pct1(f.fair.under)+'<br><small>'+esc(f.fairOdds.over||'—')+' / '+esc(f.fairOdds.under||'—')+(f.push>.005?' · push '+pct1(f.push):'')+'</small>','',
+    'Calibrated chance of Over / Under and the fair odds for each side');
+  const mk=f.market?cell(pct1(f.market.over)+'<br><small>hold '+pct1(f.market.hold)+'</small>','','Over after removing the book margin from both sides'):'—';
+  const e=f.best==null?'—':cell((f.best>=0?'+':'')+pct(f.best,1)+'<br><small>'+(f.side==='over'?'Over':'Under')+(f.netOfFees?' · after fee':'')+'</small>',f.best>0?heat(f.best,0,.05):'',verdictText[f.verdict]);
+  return [model,fair,mk,e];
+};
+const fairNote=()=>{
+  const e=nbaFairEvidence,w=e.walkForward;
+  return `<p class="tiny">Fair Price: the GOING UP model's distribution for tonight (no market inputs), its chance at the exact line, recalibrated on ${w.lines.toLocaleString()} later DraftKings lines it had not seen, and the fair odds. Edge is the expected profit per unit at the listed price, after Kalshi's fee on Kalshi quotes. Out of sample the recalibrated model was still less accurate than DraftKings' no-vig price (log loss ${w.logLoss.recalibrated_model} vs ${w.logLoss.no_vig_market}), and betting its edges lost money at every size tested, so these are fair prices to compare, not bet signals. ${S.opportunity?'':'Model projections are not loaded for this slate.'} <a href="${href('up/fair-prices.html')}">Calibration and backtest</a>.</p>`;
+};
 const navProps=()=>`<div class="subnav">${nbaPropTabs.map(r=>`<a href="${href(r.path)}" class="${S.route.path===r.path?'on':''}" ${S.route.path===r.path?'aria-current="page"':''}>${esc(r.title)}</a>`).join('')}</div>`;
 const hitCell=(l,key,line)=>{
   if(line==null)return cell('—','none');
@@ -361,6 +383,7 @@ function propTable(){
     const saved=savedPlays.filter(x=>x.sport==='nba'&&x.date===S.day&&x.id===p.id&&x.market===m&&String(x.game)===String(g?.id)&&line!=null&&x.line!=null&&Number.isFinite(Number(x.line))&&Number(x.line)!==Number(line));
     const alt=side=>saved.some(x=>(x.side||'Over')===side)?' '+badge('✓ Alt','g'):'';
     const b=[person(p),...(all?[badge(m)]:[]),line??'—',over+alt('Over'),under+alt('Under'),cell(round(avg),heat(avg,line??(m==='Points'?12:2),m==='Points'?4:1))];
+    const fc=ast?[]:fairCells(fairFor(p,m,price));
     if(ast){
       const data=assistData(p,opp),[targets,types,lineup]=data.signals;
       const research=btn('Research','assistResearch',p.id,'outline')+(line==null?'':legEvidenceButton({player:p.id,stat:m,side:'Over',line}));
@@ -377,19 +400,20 @@ function propTable(){
     const reads=[trend,mean(l.slice(-10),r=>r[k]),avg,mean(l.filter(x=>x[4]==='home'),r=>r[k]),mean(l.filter(x=>x[4]==='away'),r=>r[k]),mean(vs)];
     const last=l.at(-1)?.[k],gap=last==null||avg==null?null:last-avg;
     const lastGame=cell(last==null?'—':last+' <small>'+signed(gap)+'</small>',gap==null?'':heat(gap,0,Math.max(1,avg*.2)),'Last game vs season average');
-    return [...b,...(!all?[round(m==='Threes'?mean(l,r=>r[11]):p.min),round(m==='Points'?mean(l,r=>r[10]):m==='Threes'?mean(l,r=>r[11]):p.min)]:[]),lastGame,
+    return [...b,...fc,...(!all?[round(m==='Threes'?mean(l,r=>r[11]):p.min),round(m==='Points'?mean(l,r=>r[10]):m==='Threes'?mean(l,r=>r[11]):p.min)]:[]),lastGame,
       hitCell(l.slice(-5),k,line),hitCell(l.slice(-10),k,line),hitCell(l,k,line),hitCell(l.filter(x=>x[4]==='home'),k,line),hitCell(l.filter(x=>x[4]==='away'),k,line),
       round(mean(vs)),type(p.id),opp?team(opp):'—',line==null?'—':reads.filter(x=>x!=null&&x>line).length,line==null?'—':reads.filter(x=>x!=null&&x<line).length,opp?round(teamStat(opp).game.pace):'—',esc(g?.odds?.details||'—'),g?.odds?.total??'—',line==null?'—':legEvidenceButton({player:p.id,stat:m,side:'Over',line}),cell(esc((S.injuries[teamName(p.team)]||[]).slice(0,2).map(x=>x.name).join(' · ')||'—'))];
   });
-  const columns=ast?['Player','Line','Over','Under','AVG','AST/36','L5','Season','Targets','Types','Lineup','Read','Chances','Volume']:['Player',...(all?['Stat']:[]),'Line','Over','Under','AVG',...(!all?[a==='Threes'?'3PA':'MIN','Volume']:[]),'Last Game','L5','L10','Season','Home','Away','Opp Allows','Type','Matchup','O','U','Pace','Spread','Total','Evidence','Teammates on the report'];
+  const columns=ast?['Player','Line','Over','Under','AVG','AST/36','L5','Season','Targets','Types','Lineup','Read','Chances','Volume']:['Player',...(all?['Stat']:[]),'Line','Over','Under','AVG','Model','Fair O / U','No-vig Over','Edge at price',...(!all?[a==='Threes'?'3PA':'MIN','Volume']:[]),'Last Game','L5','L10','Season','Home','Away','Opp Allows','Type','Matchup','O','U','Pace','Spread','Total','Evidence','Teammates on the report'];
   return navProps()+box(title,`<p class="lede">Research ${all?'points, threes, assists, and rebounds':a.toLowerCase()} with real game logs, recent hit rates, and opponent context.</p>`+
     '','Click a player to open the game log. K marks a public Kalshi quote. DraftKings main lines fill markets without recent exchange quotes. Guard and forward sub-positions are inferred from box scores when the feed only lists G or F.')+
     slate({date:true})+tools(select('Position','position',positions)+toggles(['With A Line','Every Player'],'pricing')+(!S.f.allGames?btn('All games','flip','allGames'):''))+
     box('',tools(btn('Filters ▾','flip','filters','outline')+(all?Object.keys(nbaKeys).map(k=>btn(k,'marketFilter',k,S.f.markets?.includes(k)??true?'on':'')).join(''):''),'tight')+
       (expanded?tools(search()+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+tools(bounds)+savedScreens:''),'','slate')+
+    (ast?'':fairNote())+
     `<p class="tiny">${list.length} ${priced?'priced markets':'player and market rows'}${!S.odds.length?' · No player price feed connected. Season averages are available under Every Player.':''}</p>`+
     table(columns,rows,{cls:'wide',wrap:'box',sort:'nba-props',empty:priced?'No prices match these filters. Choose Every Player to see the public game logs.':'No players match these filters.',
-      groups:ast?[group('',6),group('Hit Rate – Over Tonight’s Line',2),group('Reads',4),group('Tonight’s Game',2)]:[group('',all?7:8),group('Hit Rate – Over Tonight’s Line',5),group('Reads',5),group('Tonight’s Game',5)]});
+      groups:ast?[group('',6),group('Hit Rate – Over Tonight’s Line',2),group('Reads',4),group('Tonight’s Game',2)]:[group('',all?6:5),group('Fair Price',4),group('',all?1:3),group('Hit Rate – Over Tonight’s Line',5),group('Reads',5),group('Tonight’s Game',5)]});
 }
 const cardCats=['All','Points','Threes','Paint & Mid-Range','Rebounds','Turnovers','Free Throws','Pace & Total'];
 const features=[['Points','Scoring','ppg'],['Threes','Three-Point Volume','threes'],['Paint & Mid-Range','Paint Scoring','paint'],['Rebounds','Glass','oreb'],['Turnovers','Ball Security','tov'],['Free Throws','Free Throw Rate','ftr'],['Pace & Total','Pace','pace']];
@@ -1121,6 +1145,7 @@ export function nbaPage(){
     alternates:S.f.nbaPriceBoard?.builderQuotes?.length?parlayData(S.f.nbaPriceBoard.builderQuotes).rows:[]}),
     'nba-sgp':()=>sgpPage({desk:sgpDesk(),games:S.games,table:pricingTable(S.lab?.correlations)}),
     'nba-lab':()=>labPage(S.lab),
+    'nba-fair':()=>fairPricePage(),
     league,keys,standouts,zones:zoneTargets,types:typePage,shotcharts:shotCharts,basket,court:kotc})[S.route.id]();
 }
 export function nbaResult(p){

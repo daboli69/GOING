@@ -1,0 +1,163 @@
+{
+ "scored_lines": 7181,
+ "scored_dates": [
+  "2026-11-24",
+  "2026-12-13"
+ ],
+ "min_training_dates": 7,
+ "log_loss": {
+  "recalibrated_model": 0.68773,
+  "raw_model": 0.69424,
+  "no_vig_market": 0.68356
+ },
+ "recalibrated_minus_market": {
+  "mean": 0.00417,
+  "interval": [
+   0.0017,
+   0.0063
+  ]
+ },
+ "recalibrated_slope_out_of_sample": 0.842,
+ "backtest_recalibrated": [
+  {
+   "min_edge": 0,
+   "bets": 3103,
+   "avg_claimed_edge": 0.0648,
+   "roi": -0.0617,
+   "roi_interval": [
+    -0.0926,
+    -0.0258
+   ]
+  },
+  {
+   "min_edge": 0.01,
+   "bets": 2645,
+   "avg_claimed_edge": 0.0752,
+   "roi": -0.0604,
+   "roi_interval": [
+    -0.097,
+    -0.0176
+   ]
+  },
+  {
+   "min_edge": 0.02,
+   "bets": 2239,
+   "avg_claimed_edge": 0.0861,
+   "roi": -0.0793,
+   "roi_interval": [
+    -0.1181,
+    -0.035
+   ]
+  },
+  {
+   "min_edge": 0.03,
+   "bets": 1880,
+   "avg_claimed_edge": 0.0978,
+   "roi": -0.0824,
+   "roi_interval": [
+    -0.1203,
+    -0.0391
+   ]
+  },
+  {
+   "min_edge": 0.05,
+   "bets": 1396,
+   "avg_claimed_edge": 0.1179,
+   "roi": -0.0646,
+   "roi_interval": [
+    -0.1044,
+    -0.0148
+   ]
+  },
+  {
+   "min_edge": 0.08,
+   "bets": 869,
+   "avg_claimed_edge": 0.1508,
+   "roi": -0.0715,
+   "roi_interval": [
+    -0.1326,
+    0.0042
+   ]
+  }
+ ],
+ "backtest_raw": [
+  {
+   "min_edge": 0,
+   "bets": 4501,
+   "avg_claimed_edge": 0.1022,
+   "roi": -0.032,
+   "roi_interval": [
+    -0.0632,
+    0.0045
+   ]
+  },
+  {
+   "min_edge": 0.01,
+   "bets": 4121,
+   "avg_claimed_edge": 0.1112,
+   "roi": -0.0323,
+   "roi_interval": [
+    -0.0644,
+    0.0047
+   ]
+  },
+  {
+   "min_edge": 0.02,
+   "bets": 3770,
+   "avg_claimed_edge": 0.1202,
+   "roi": -0.0318,
+   "roi_interval": [
+    -0.0673,
+    0.007
+   ]
+  },
+  {
+   "min_edge": 0.03,
+   "bets": 3412,
+   "avg_claimed_edge": 0.1302,
+   "roi": -0.0206,
+   "roi_interval": [
+    -0.0552,
+    0.0165
+   ]
+  },
+  {
+   "min_edge": 0.05,
+   "bets": 2772,
+   "avg_claimed_edge": 0.1511,
+   "roi": -0.0361,
+   "roi_interval": [
+    -0.0694,
+    -0.0015
+   ]
+  },
+  {
+   "min_edge": 0.08,
+   "bets": 2071,
+   "avg_claimed_edge": 0.1805,
+   "roi": -0.0483,
+   "roi_interval": [
+    -0.0905,
+    -0.0009
+   ]
+  }
+ ],
+ "frozen_map": {
+  "Assists": {
+   "a": 0.0808,
+   "b": 0.6585
+  },
+  "Points": {
+   "a": -0.0202,
+   "b": 0.2071
+  },
+  "Rebounds": {
+   "a": -0.0132,
+   "b": 0.5419
+  },
+  "Threes": {
+   "a": 0.0013,
+   "b": 0.7543
+  }
+ }
+}
