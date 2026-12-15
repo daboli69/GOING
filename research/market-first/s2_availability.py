@@ -54,6 +54,7 @@ P = project(d, priors(d[d.season <= 2024]), h)
 d['m_proj'] = P['m_proj'].values; d['key'] = d.name.map(norm); d['day'] = pd.to_datetime(d.date).dt.date.astype(str)
 d['teamk'] = d.team.map(lambda x: NBA_TO_KALSHI.get(x, x))
 box = {k: g for k, g in d[d.season == 2027].groupby(['day', 'teamk'])}
+hist = {k: g.sort_values('day') for k, g in d[d.season == 2027].groupby('key')}
 
 def kalshi_files(day, a, h):
     return {s: p for s in SERIES for p in glob.glob(os.path.join(STORE, 'kalshi', day, f'{s}-*{a}{h}.json.gz'))}
@@ -66,14 +67,22 @@ for e in events:
     tip, day, a, hm = tp
     if tip - e['t0'] < 20 * 60: skip('within 20 minutes of tip'); continue
     # team code: the side whose box rows contain the player
-    side = None
+    # The ruled-out player: his row in this game if ESPN listed him, else his most recent earlier game (ESPN's box
+    # scores omit players who did not dress). Team and projected minutes come from that row (amendment 2).
+    side, me = None, None
     for code in (a, hm):
         g = box.get((day, code))
-        if g is not None and (g.key == e['player']).any(): side = code
-    if side is None: skip('player not in box score'); continue
-    g = box[(day, side)]
+        if g is not None and (g.key == e['player']).any(): side, me = code, g[g.key == e['player']].iloc[0]
+    if side is None:
+        prior = hist.get(e['player'])
+        prior = prior[prior.day < day] if prior is not None else None
+        if prior is None or not len(prior): skip('player has no earlier game'); continue
+        me = prior.iloc[-1]
+        if me.teamk not in (a, hm): skip('player last played for another team'); continue
+        side = me.teamk
+    g = box.get((day, side))
+    if g is None: skip('no box score for the game'); continue
     changes.setdefault((day, side), []).append(e['t0'])
-    me = g[g.key == e['player']].iloc[0]
     if not (me.m_proj >= 20): skip('projected minutes under 20'); continue
     mates = g[(g.key != e['player']) & (g.m_proj >= 15) & (~g.key.isin(e['others_out']))]
     files = kalshi_files(day, a, hm)

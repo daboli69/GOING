@@ -73,3 +73,11 @@ bootstrap.
 Kalshi returns a candle only for minutes in which the quote or a trade changed: in a sample market all 32 gaps between
 candles opened exactly at the previous close. A 3-minute staleness cap would therefore discard valid unchanged quotes.
 The as-of price is the last candle at or before the time, with no cap, and no price before a market's first candle.
+
+## Amendment 2 (2026-12-15, after the first S2 run; disclosed as a post-hoc implementation fix)
+
+The first S2 run skipped 392 of 466 report changes as "player not in box score": ESPN's box scores omit players who
+did not dress, so the code could not look up the ruled-out player's projected minutes, which the pre-registered
+rule requires. The fix takes his team and C1-D projected minutes from his most recent earlier game when he is absent
+from this game's box score. No threshold, measure or pass rule changed. Both runs are reported: the first run had 40
+events, mean CLV -1.33 cents (interval -2.14 to -0.42), placebo 95th percentile +0.23 cents, not passing.
