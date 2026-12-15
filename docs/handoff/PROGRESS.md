@@ -138,3 +138,24 @@ Newest checkpoint last. Template fields follow the owner's brief.
   script does those steps on the PC. Open item: each lab's `going-daily.sh` refresh command, to be written once
   `daboli69/going-labs` is attached to a session. PowerShell was not available here to run the script; it was
   reviewed by hand.
+
+## 2026-12-15 | Claude (cloud session)
+
+- Scope authorized by the owner ("work on it all"): fair-price chain, calibration, source tracker, NFL opportunity
+  model, news-timing study. Branch `claude/fair-price` from main `cbbd5d5e`; not merged.
+- NBA props: distribution, probability at the exact line, walk-forward recalibration, fair odds, paired no-vig,
+  edge at the listed price (net of Kalshi's fee). Columns on the props pages; page `up/fair-prices.html`. Raw model
+  slope 0.49 at DraftKings lines; recalibrated 0.84 and still behind no-vig; no profitable edge size, so the
+  minimum edge is unset. Forward tests F1-F4 registered (`research/fair-price/PREREG.md`), scored weekly by
+  `.github/workflows/fair-price-forward.yml`.
+- Source Tracker: `sources.html`, `docs/source-tracker.md`. Needs the owner to publish a Google Sheet and set the
+  repository variable `SOURCE_SHEET_CSV`.
+- NFL C1-NFL: pre-registered, Test A passes receptions, receiving yards, passing yards (2025, opened once); Test B
+  behind Kalshi. Reference fair price in Suggested Parlays' Why panel. VALIDATION-RESULTS rows J, K, L.
+- News timing: `research/news-timing/PREREG.md` (amendment 1 before any reaction). Job runs on the lab server weekly
+  (going-labs `server/studies/news_timing.py`); 6 qualifying events so far; counts only until 20.
+- Tests: `npm test` 414 pass, 0 fail.
+- Release notes to add on merge (`site/releases.mjs`): "GOING UP props now show the model's fair price at tonight's
+  line, the no-vig market and the edge at the listed price, with a calibration page explaining why these are fair
+  prices rather than picks." "New: Source Tracker grades any account's picks on closing line value." "GOING LONG
+  Suggested Parlays: each leg's Why panel shows the C1-NFL fair price."
