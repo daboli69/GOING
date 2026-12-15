@@ -24,7 +24,28 @@ function reliabilityChart(series){
     `<text x="${(W+pad)/2}" y="${H-4}" text-anchor="middle" font-size="11" fill="currentColor">Predicted chance of Over</text></svg>`;
 }
 
+// Forward tests (research/fair-price/PREREG.md), committed weekly by .github/workflows/fair-price-forward.yml.
+const FORWARD='https://raw.githubusercontent.com/daboli69/GOING/main/research/fair-price/forward_results.json';
+let forward=null,asked=false;
+function forwardHtml(){
+  if(!forward)return '<p class="tiny">Loading the forward test…</p>';
+  const f=forward,mark=x=>x?'Pass':f.ready?'Fail':'Not ready';
+  if(!f.lines)return `<p>No games from ${esc(f.start)} on have been scored yet. The first read comes after 30 slates.</p>`;
+  const f3=Object.entries(f.F3||{});
+  return `<p>${f.lines.toLocaleString()} lines over ${f.slates} slates since ${esc(f.start)}${f.ready?'':' (results count once 30 slates are in)'}.</p>`+table(['Test','Result','95% interval','Status'],[
+    ['F1 · model minus market, log loss',f.F1?.model_minus_market,range(f.F1?.interval),mark(f.F1?.pass)],
+    ['F2 · recalibrated slope',f.F2?.slope,range(f.F2?.interval),mark(f.F2?.pass)],
+    ...f3.map(([th,v])=>[`F3 · return betting model edges ≥ ${pp(+th,0)} (${v.bets} bets)`,v.roi==null?'—':pct(v.roi,1),range(v.interval),mark(v.pass)]),
+    ['F4 · DraftKings no-vig slope',f.F4?.slope,range(f.F4?.interval),mark(f.F4?.pass)]]);
+}
+function loadForward(){
+  if(asked)return;asked=true;
+  fetch(FORWARD,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{forward=x||{start:'2026-12-15',lines:0};
+    const el=document.getElementById('fair-forward');if(el)el.innerHTML=forwardHtml();}).catch(()=>{});
+}
+
 export function fairPricePage(){
+  loadForward();
   const w=E.walkForward;
   const verdict=E.minimumEdge==null?'No edge size was profitable out of sample, so the model sets fair prices but does not produce bets.':
     `Edges of at least ${pct(E.minimumEdge,1)} were profitable out of sample.`;
@@ -48,5 +69,7 @@ export function fairPricePage(){
     grid(2,[card('Model, raw: by predicted chance',rel(E.rawReliability)),card('DraftKings no-vig: by predicted chance',rel(E.marketReliability))])+
     card('By stat',stats)+
     card('Betting the recalibrated model at DraftKings prices (walk-forward, '+esc(w.dates[0])+' to '+esc(w.dates[1])+')',bt+
-      '<p class="tiny">Each line takes the side with the larger expected profit at the listed price. Flat one-unit stakes. A minimum edge is only set when its whole interval is above zero.</p>');
+      '<p class="tiny">Each line takes the side with the larger expected profit at the listed price. Flat one-unit stakes. A minimum edge is only set when its whole interval is above zero.</p>')+
+    card('Forward test: games from 2026-12-15 on (pre-registered)',`<div id="fair-forward">${forwardHtml()}</div>`+
+      '<p class="tiny">Registered before any of these games were scored: research/fair-price/PREREG.md. If betting model edges of at least 2% or 5% returns more than zero across its whole interval, that size becomes the published minimum edge.</p>');
 }

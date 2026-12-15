@@ -1,0 +1,46 @@
+# Weekly forward tests for NBA prop fair prices (research/fair-price/PREREG.md). Rebuilds the player-game table from
+# public box scores, scores DraftKings two-sided lines from 2026-12-15 on with the frozen model and recalibration map,
+# and commits research/fair-price/forward_results.json when it changes.
+name: NBA fair price forward test
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 15 * * 2'
+permissions:
+  contents: write
+concurrency:
+  group: fair-price-forward
+  cancel-in-progress: false
+jobs:
+  score:
+    if: github.repository == 'daboli69/GOING'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Data
+        run: |
+          pip install -q pandas numpy scipy scikit-learn
+          mkdir -p "$RUNNER_TEMP/raw"
+          for y in 2023 2024 2025 2026 2027; do
+            curl -sfL -o "$RUNNER_TEMP/raw/box-$y.csv" "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_$y.csv"
+          done
+          node scripts/fetch-nba-legs.mjs "$RUNNER_TEMP/legs"
+          python3 -I research/nba-opportunity/build_dataset.py "$RUNNER_TEMP/raw" "$RUNNER_TEMP/pg.pkl"
+      - name: Score
+        run: python3 -I research/fair-price/forward.py "$RUNNER_TEMP/pg.pkl" "$RUNNER_TEMP/legs" research/fair-price/forward_results.json
+      - name: Commit results
+        run: |
+          git config user.name "GOING forward test"; git config user.email "actions@users.noreply.github.com"
+          git add research/fair-price/forward_results.json
+          git diff --cached --quiet && { echo "No change"; exit 0; }
+          git commit -qm "NBA fair price forward test: weekly results"
+          git pull -q --rebase origin main && git push -q origin HEAD:main
