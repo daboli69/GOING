@@ -49,6 +49,8 @@ already public.
 | result | non-NBA | W | W, L or P. NBA props fill this themselves |
 | close_price, close_opp_price | non-NBA | -125, +105 | Closing price on this side and the other side; both are needed |
 | notes | no | | |
+| post_url | no | https://x.com/TheProjectDesk/status/1866... | The post itself. GOING then takes the publish time from the link (exact to the millisecond), saves the original text, measures how Kalshi's price moved around it, and records the post even if it is later deleted. Fill the pick columns too when the pick is only in an image. |
+| projection | no | 8.2 | A source's projected stat, if it gives one; GOING turns it into the fair price it implies at the line. |
 
 ## Patterns: register first, judge later
 
@@ -63,3 +65,12 @@ only counts once it is written down before the picks that judge it:
    of zero (above for follow, below for fade). The commit history dates each registration.
 
 Picks are entered by hand or from a source's own published lists. GOING does not scrape X, which its terms forbid.
+
+## Sources as market signals
+
+Rows with a `post_url` also feed the study in `research/source-signals` (pre-registered in its PREREG.md): every post
+is measured against Kalshi's minute-by-minute prices from 5 minutes before it through the close, at the delays a
+follower would face (1, 5 and 15 minutes), and each source is labeled worth following, worth fading, useful only as a
+filter, noise, or not decidable yet. The report is in `research/source-signals/REPORT.md`, updated weekly. Paste the
+link as soon as you see the post: the publish time comes from the link, but a post deleted before its link is saved
+cannot be recovered, and only posts captured within 10 minutes get a paper follower order.

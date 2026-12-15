@@ -45,9 +45,34 @@ def store_post(pid, url, handle, payload, via, typed=None):
            'text': text_of(payload.get('html')) if via == 'oembed' else payload.get('text', ''), 'typed': typed or {},
            'checks': [{'at': iso(now), 'status': 'present'}]}
     json.dump(rec, open(path, 'w'))
+    if now - rec['published_ts'] <= 600: follow(rec)
     with open(LEDGER, 'a') as f:
         f.write(json.dumps({k: rec[k] for k in ('id', 'handle', 'published_at', 'captured_at', 'via', 'sha256')}) + '\n')
     return True
+
+def follow(rec):
+    """Paper follower order (PREREG.md): a post captured within 10 minutes of publication -> buy its side at the live
+    Kalshi ask, logged with the decision time. Nothing is sent to Kalshi."""
+    try:
+        sys.path.insert(0, os.path.join(HERE, '..', 'market-first'))
+        from parse_post import parse
+        from s4_sources import Resolver
+        from capture_kalshi import get
+        picks, _ = parse(rec.get('text', ''), rec.get('typed'))
+        R = Resolver(STORE)
+        for pk in picks:
+            r, _ = R.resolve(pk, rec['published_ts'])
+            if not r: continue
+            m = get('/markets/' + r['ticker']).get('market', {})
+            b, a = float(m.get('yes_bid_dollars') or 0), float(m.get('yes_ask_dollars') or 1)
+            if not (b > 0 and a < 1): continue
+            yes = pk['side'] == 'Over'
+            order = {'signal': 'S4', 'source': (rec.get('typed') or {}).get('source') or rec['handle'], 'post': rec['id'],
+                     'published_at': rec['published_at'], 'ticker': r['ticker'], 'tip': r['start'], 'side': 'yes' if yes else 'no',
+                     'type': 'taker', 'price': a if yes else round(1 - b, 4), 'bid': b, 'ask': a, 'decided_at': iso(time.time())}
+            os.makedirs(os.path.join(STORE, 'paper'), exist_ok=True)
+            with open(os.path.join(STORE, 'paper', 'orders.jsonl'), 'a') as f: f.write(json.dumps(order) + '\n')
+    except Exception as e: print('paper follow failed', rec['id'], repr(e)[:160])
 
 new = 0
 # 1) Sheet intake
