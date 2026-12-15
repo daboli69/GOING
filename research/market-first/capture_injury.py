@@ -51,15 +51,18 @@ def slots(day, until=None):
 if __name__ == '__main__':
     store = sys.argv[1]
     if sys.argv[2] == '--now':
-        now = datetime.now(ET); days = [(now.date(), now)]
+        now = datetime.now(ET); days = [(now.date() - timedelta(days=1), None), (now.date(), now)]   # yesterday's late slots too
     else:
         a, b = date.fromisoformat(sys.argv[2]), date.fromisoformat(sys.argv[3])
         days = [(a + timedelta(n), None) for n in range((b - a).days + 1)]
+    from concurrent.futures import ThreadPoolExecutor
+    def one(s):
+        for attempt in range(3):
+            try: return fetch(store, s)
+            except Exception: time.sleep(2 * (attempt + 1))
+        return 'error'
     counts = {}
-    for day, until in days:
-        for s in slots(day, until):
-            for attempt in range(3):
-                try: r = fetch(store, s); break
-                except Exception as e: r = 'error'; time.sleep(2 * (attempt + 1))
-            counts[r] = counts.get(r, 0) + 1
-        print(day, counts, flush=True)
+    with ThreadPoolExecutor(int(os.environ.get('WORKERS', '4'))) as pool:
+        for day, until in days:
+            for r in pool.map(one, list(slots(day, until))): counts[r] = counts.get(r, 0) + 1
+            print(day, counts, flush=True)

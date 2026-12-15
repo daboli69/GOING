@@ -1,7 +1,9 @@
 """Kalshi NBA player prop ladders: every strike's 1-minute bid/ask candles from tip - 6 hours to tip + 5 minutes, raw
 API responses kept unchanged (gzip) with the fetch time. Append-only: an event already stored is skipped.
 Usage: python3 capture_kalshi.py STORE TIPS.json START_DATE END_DATE
-TIPS.json: {"YYYY-MM-DD|TEAM|TEAM": "tip ISO UTC"} with Kalshi team codes (built by tips.py)."""
+TIPS.json: {"YYYY-MM-DD|TEAM|TEAM": "tip ISO UTC"} with Kalshi team codes (built by tips.py), or --from-reports to read
+tip times from the stored official injury reports (forward capture). Only games whose tip + 10 minutes has passed are
+stored, so a stored window is always complete."""
 import sys, os, gzip, json, time, urllib.request, urllib.error, re
 from datetime import datetime, timedelta, timezone, date
 API = 'https://api.elections.kalshi.com/trade-api/v2'
@@ -45,8 +47,26 @@ def tip_for(tips, day, teams):
         if d == day.isoformat() and teams in (a + h, h + a): return datetime.fromisoformat(v)
     return None
 
+NBA_TO_KALSHI = {'GS': 'GSW', 'NY': 'NYK', 'SA': 'SAS', 'NO': 'NOP', 'UTAH': 'UTA', 'WSH': 'WAS', 'PHO': 'PHX'}
+
+def tips_from_reports(store):
+    """Tip times from the official injury reports' Game Date, Game Time and Matchup columns (knowable before tip)."""
+    import glob
+    from zoneinfo import ZoneInfo
+    out = {}
+    for f in sorted(glob.glob(os.path.join(store, 'injury', 'meta', '*', '*.json'))):
+        for r in json.load(open(f)).get('rows') or []:
+            try:
+                m, d = r['matchup'].split('@'), datetime.strptime(r['game_date'] + ' ' + r['game_time'].split(' ')[0], '%m/%d/%Y %I:%M')
+            except Exception: continue
+            t = d.replace(hour=d.hour % 12 + 12, tzinfo=ZoneInfo('America/New_York'))   # NBA tips are afternoon or evening ET
+            a, h = (NBA_TO_KALSHI.get(x, x) for x in m)
+            out[f"{t.date().isoformat()}|{a}|{h}"] = t.isoformat()
+    return out
+
 if __name__ == '__main__':
-    store, tips = sys.argv[1], json.load(open(sys.argv[2]))
+    store = sys.argv[1]
+    tips = tips_from_reports(store) if sys.argv[2] == '--from-reports' else json.load(open(sys.argv[2]))
     start, end = date.fromisoformat(sys.argv[3]), date.fromisoformat(sys.argv[4])
     n = {'new': 0, 'stored': 0, 'no_tip': 0}
     for series in SERIES:
@@ -55,6 +75,7 @@ if __name__ == '__main__':
             if os.path.exists(path): n['stored'] += 1; continue
             tip = tip_for(tips, day, teams)
             if not tip: n['no_tip'] += 1; print('no tip for', ev, flush=True); continue
+            if tip + timedelta(minutes=10) > datetime.now(timezone.utc): n.setdefault('not_finished', 0); n['not_finished'] += 1; continue
             markets, cursor = [], None
             while True:
                 d = get('/markets', event_ticker=ev, limit=200, cursor=cursor); markets += d.get('markets', []); cursor = d.get('cursor')
