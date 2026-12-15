@@ -159,3 +159,17 @@ Newest checkpoint last. Template fields follow the owner's brief.
   line, the no-vig market and the edge at the listed price, with a calibration page explaining why these are fair
   prices rather than picks." "New: Source Tracker grades any account's picks on closing line value." "GOING LONG
   Suggested Parlays: each leg's Why panel shows the C1-NFL fair price."
+
+## 2026-12-15 | Claude (cloud session) | outside sources as market signals
+
+- Branch `claude/source-signals`. Pre-registration `research/source-signals/PREREG.md` committed before any post was
+  captured; amendment 1 (asymptotic confidence sequences with a 50-post burn-in, chosen by simulation) also before.
+- Capture (lab server, every 5 minutes): post links from the Source Tracker sheet's `post_url` column; publish time
+  from the post ID; text from X's official embed endpoint; raw record with SHA-256; deletion checks for 7 days;
+  optional X API intake if `X_BEARER_TOKEN` is set. Ledger committed daily to branch `source-ledger`.
+- Grading (weekly): exact Kalshi strike per pick (NBA, NFL, MLB props), event study, follower and fade CLV at 1, 5
+  and 15 minutes, placebo, calibration, empirical-Bayes shrinkage, BH, stacking; labels per PREREG. Report
+  `REPORT.md` on `source-ledger`.
+- Plumbing tested on real past markets (NBA graded; NFL and MLB matched, excluded by the no-quote rule). No real post
+  captured yet: the sheet link must be in the server's `.env` as SOURCE_SHEET_CSV (the token cannot read repository
+  variables).
