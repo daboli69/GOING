@@ -71,6 +71,6 @@ Picks are entered by hand or from a source's own published lists. GOING does not
 Rows with a `post_url` also feed the study in `research/source-signals` (pre-registered in its PREREG.md): every post
 is measured against Kalshi's minute-by-minute prices from 5 minutes before it through the close, at the delays a
 follower would face (1, 5 and 15 minutes), and each source is labeled worth following, worth fading, useful only as a
-filter, noise, or not decidable yet. The report is in `research/source-signals/REPORT.md`, updated weekly. Paste the
+filter, noise, or not decidable yet. The report is `REPORT.md` on the `source-ledger` branch, updated weekly, next to the dated ledger of every captured post. Paste the
 link as soon as you see the post: the publish time comes from the link, but a post deleted before its link is saved
 cannot be recovered, and only posts captured within 10 minutes get a paper follower order.

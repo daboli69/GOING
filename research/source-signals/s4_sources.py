@@ -229,7 +229,32 @@ def main(store, out_dir):
     big = [s for s, S in report['sources'].items() if S['picks'] >= 100]
     report['stacking'] = 'not run: needs two sources with 100 graded picks each' if len(big) < 2 else stack(picks, big)
     json.dump({'report': report, 'picks': picks}, open(os.path.join(out_dir, 's4.json'), 'w'), default=float)
+    open(os.path.join(out_dir, 'REPORT.md'), 'w').write(markdown(report))
     return report
+
+def markdown(rep):
+    c = lambda x: '—' if x is None else f'{100 * x:+.2f} c'
+    iv = lambda x: '' if not x else f' ({100 * x[0]:+.2f} to {100 * x[1]:+.2f})'
+    L = [f"# Outside sources as market signals: report ({rep['generated'][:10]})", '',
+         'Method and rules: research/source-signals/PREREG.md on GOING main. CLV is cents per contract at Kalshi, net of the',
+         'taker fee, for a follower entering 1, 5 or 15 minutes after the post. Intervals are always-valid 95% confidence',
+         'sequences (shown from 50 posts). Labels are set by the pre-registered rules only.', '',
+         f"Graded picks: {rep['graded_picks']}. Not graded: " + (', '.join(f'{k} {v}' for k, v in rep['skipped'].items()) or 'none') + '.', '',
+         '| Source | Label | Posts | Follow 1 min | Follow 5 min | Follow 15 min | Fade 5 min | Placebo 5 min (95th pct) | Move to close |',
+         '|---|---|---|---|---|---|---|---|---|']
+    for name, S in rep['sources'].items():
+        f = lambda k: c(S[k]['mean']) + iv(S[k]['cs'])
+        pl = S.get('placebo_follow_5') or {}
+        L.append(f"| {name} | {S['label']} | {S['posts']} | {f('follow_1')} | {f('follow_5')} | {f('follow_15')} | {f('fade_5')} | "
+                 f"{c(pl.get('mean'))} ({c(pl.get('p95'))}) | {c(S['move_close']['mean'])}{iv(S['move_close']['cs'])} |")
+    L += ['', f"Stacking: {rep['stacking'] if isinstance(rep['stacking'], str) else json.dumps(rep['stacking'])}"]
+    for name, S in rep['sources'].items():
+        extra = []
+        if S.get('calibration'): extra.append(f"stated or implied chances: log loss {S['calibration']['source_log_loss']} vs market {S['calibration']['market_log_loss']} on {S['calibration']['n']} settled picks")
+        if S.get('candidate_filters'): extra.append('candidate filters (register in research/sources/patterns.json to test on later posts): ' + '; '.join(S['candidate_filters']))
+        if S.get('deleted_posts'): extra.append(f"{S['deleted_posts']} posts later deleted (kept and graded)")
+        if extra: L += ['', f'**{name}**: ' + '. '.join(extra) + '.']
+    return '\n'.join(L) + '\n'
 
 def stack(picks, sources):
     from sklearn.linear_model import LogisticRegression
