@@ -63,3 +63,14 @@ push). Starts: NBA from the official injury reports, NFL from nflverse's schedul
 
 Real money is not considered for any source before 30 forward slates of paper orders (follower orders logged when a
 post is captured within 10 minutes of publication) agree with the classification.
+
+## Amendment 1 (2026-12-15, before any post was captured or graded)
+
+A simulation check of the statistics code showed the predictable plug-in empirical-Bernstein sequence is valid but
+far too wide here: its width is driven by CLV's possible range (-1 to 1), not its real spread (about 5 cents), giving
+roughly +/- 5 cents at 300 posts where a fixed-sample interval gives about +/- 0.6. The confidence sequences are now
+the asymptotic confidence sequences of Waudby-Smith, Arnold, Wu, Howard and Ramdas (2021, Robbins-normal mixture with
+the running variance, tuned for 500 posts), with no bounds reported before 50 posts. Simulated with a look every 10
+posts up to 1,000, the chance of ever wrongly excluding zero was 2.2% (normal), 1.8% (heavy-tailed) and 4.2%
+(strongly skewed), all within 5%; with a 30-post start the skewed case reached 7.4%, so 50 was chosen. Nothing else
+changed.
