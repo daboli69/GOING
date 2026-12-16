@@ -4,6 +4,7 @@ import {impliedChance,offenseTd} from './nfl-td.mjs';
 import {final} from './ui.mjs';
 import {thursdayOdds} from './nfl-td-jackpot-estimates.mjs';
 import {marketChance,marketMargin} from './market-chance.mjs';
+import {estimatedFanaticsDecimal} from './nba-jackpot-players.mjs';
 
 const jackpotQuoteAge=120*60_000;
 export const jackpotSlates={Sunday:{weekday:0,minimumOdds:1000},Thursday:{weekday:4,minimumOdds:1000}};
@@ -114,7 +115,7 @@ export function tdChance(row){
   const market=price==null?null:marketChance(price,marketMargin.nfl);
   return market==null?{chance:noMarketChance(row.anytime),basis:'model'}:{chance:market,basis:'market'};
 }
-export function jackpotLegs(rows,source,{blocked=new Set(),minimum=0,questionable=false,exactAsk=false}={}){
+export function jackpotLegs(rows,source,{blocked=new Set(),minimum=0,questionable=false,exactAsk=false,asFanatics=false}={}){
   return rows.flatMap(row=>{
     const price=jackpotPrice(row[source]?.over);
     const available=!row.status||questionable&&/^questionable$/i.test(row.status);
@@ -122,6 +123,13 @@ export function jackpotLegs(rows,source,{blocked=new Set(),minimum=0,questionabl
     if(price==null||!available||blocked.has(String(row.id))||chance<minimum)return [];
     const ask=row[source]?.yes;
     const implied=exactAsk&&typeof ask==='number'&&ask>0&&ask<1?ask:impliedChance(price);
+    // Kalshi legs on a Sunday count at their expected Fanatics price, which usually pays less, so a suggested ticket
+    // still reaches +1000 on Fanatics' betslip. Fanatics' NFL TD prices have never been captured (the odds feed refuses
+    // NFL props), so the markup is the one Fanatics charged on NBA props against Kalshi (12-16 board): an estimate.
+    if(asFanatics&&source==='reference'&&!exactAsk){
+      const fanaticsDecimal=Math.min(1/implied,estimatedFanaticsDecimal(chance));
+      return [{row,price,decimal:fanaticsDecimal,kalshiDecimal:1/implied,chance,basis}];
+    }
     return [{row,price,decimal:1/implied,chance,basis}];
   }).sort((a,b)=>b.chance-a.chance);
 }

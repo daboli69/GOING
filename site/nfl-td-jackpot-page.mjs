@@ -60,7 +60,7 @@ function ticketOptions(source,rows){
   return {minimumOdds,maxPerPlayer,coScoring:scoringMemo.fit};
 }
 function ticketPool(rows,source,prefs){
-  return source==='thursday'?jackpotLegs(rows,'reference',{...prefs,exactAsk:true}):jackpotLegs(rows,source,prefs);
+  return source==='thursday'?jackpotLegs(rows,'reference',{...prefs,exactAsk:true}):jackpotLegs(rows,source,{...prefs,asFanatics:source==='reference'});
 }
 const timeLabel=value=>Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat('en-US',{
   timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'
@@ -199,13 +199,14 @@ function tickets(rows,source,profile,prefs){
     (Object.keys(fit.factors).length?'Same-game history covers '+fit.games+' graded games. ':'Only cross-game tickets have enough data right now. ')+
     'Fanatics sets the actual betslip price.':
     (fanatics?'Confirm the combined odds in the Fanatics betslip.':
-      'Market comparison using Kalshi asks. Enter Fanatics prices to compare ticket odds.')+
+      'Fanatics prices are not available right now, so these tickets use Kalshi prices, with each leg counted at its expected Fanatics price (about 5% to 20% less, estimated from Fanatics’ NBA props against Kalshi) so the ticket still reaches +1000 at Fanatics. Enter Fanatics prices to use the real ones.')+
     ' The estimate multiplies the three TD chances. Each comes from the Kalshi price less a small margin, which predicted graded TDs better than the TD model; players without a Kalshi price use the model.';
   const exposure=jackpotExposure(picks),setChance=jackpotSetChance(picks);
   const summary='<p class="jackpot-set"><strong>'+pct(setChance,1)+'</strong> estimated chance at least one of these '+picks.length+
     ' tickets hits · '+exposure.size+' different players · no player on more than '+options.maxPerPlayer+' '+(options.maxPerPlayer===1?'ticket':'tickets')+'</p>';
   return box(label,controls+summary+'<p class="subtle">'+esc(note)+'</p>'+grid(2,picks.map(ticket=>'<div class="card"><h3>'+
-    american(1/ticket.decimal)+(thursday?' projected odds · '+esc(ticket.format):' estimated combined odds')+'</h3>'+
+    american(1/ticket.decimal)+(thursday?' projected odds · '+esc(ticket.format):source==='reference'?' expected at Fanatics':' estimated combined odds')+'</h3>'+
+    (source==='reference'&&!thursday?'<p class="subtle">'+esc('Kalshi prices combine to '+american(1/ticket.legs.reduce((v,l)=>v*(l.kalshiDecimal||l.decimal),1))+'; Fanatics usually pays less, so the ticket is built to reach +1000 at the expected Fanatics price.')+'</p>':'')+
     '<p class="subtle">'+pct(ticket.chance,1)+' estimated chance all three score'+
       (Number.isFinite(ticket.added)&&ticket.added<ticket.chance-1e-6?' ('+pct(ticket.added,1)+' not already covered by the tickets above)':'')+' · fair odds '+american(ticket.chance)+
       ' · pays '+(ticket.chance*ticket.decimal>=1?pct(ticket.chance*ticket.decimal-1,1)+' more':pct(1-ticket.chance*ticket.decimal,1)+' less')+' than fair</p>'+

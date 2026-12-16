@@ -313,3 +313,16 @@ test('players with no Kalshi price use the TD model with about half the odds',as
   assert.deepEqual(tdChance({anytime:.2}),{chance:noMarketChance(.2),basis:'model'});
   assert.equal(tdChance({anytime:.2,reference:{over:'+300'}}).basis,'market');
 });
+
+import {estimatedFanaticsDecimal} from '../site/nba-jackpot-players.mjs';
+test('Sunday Kalshi suggestions count each leg at its expected Fanatics price so tickets still reach +1000 there',()=>{
+  const mk=(id,g,over)=>({id,p:{name:'P'+id},team:'A',opp:'B',game:{id:g},reference:{over},anytime:.3});
+  const rows=[mk(1,'g1','+150'),mk(2,'g2','+150'),mk(3,'g3','+150')];
+  const plain=jackpotLegs(rows,'reference'), fan=jackpotLegs(rows,'reference',{asFanatics:true});
+  assert.equal(plain[0].decimal,2.5);
+  assert.ok(fan[0].decimal<plain[0].decimal&&Math.abs(fan[0].decimal-estimatedFanaticsDecimal(fan[0].chance))<1e-12);
+  assert.equal(fan[0].kalshiDecimal,2.5);
+  // 2.5^3 = 15.6 at Kalshi clears +1000; at the expected Fanatics price it must still clear it to be suggested.
+  const [t]=findJackpotTickets(fan,{minimumOdds:1000});
+  assert.ok(!t||t.decimal>=11);
+});
