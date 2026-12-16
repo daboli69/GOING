@@ -38,7 +38,7 @@ jobs:
             for(let i=0;i<10;i++){
               const r=await fetch(`${K}/markets?series_ticker=${s}&status=open&limit=1000${cursor?'&cursor='+cursor:''}`);
               const j=await r.json();await wait(300);
-              kalshi.push(...(j.markets||[]).map(m=>({ticker:m.ticker,event:m.event_ticker,title:m.title,strike:m.floor_strike,yes_bid:m.yes_bid,yes_ask:m.yes_ask,no_bid:m.no_bid,no_ask:m.no_ask,volume:m.volume,oi:m.open_interest,series:s})));
+              kalshi.push(...(j.markets||[]).map(m=>({ticker:m.ticker,event:m.event_ticker,title:m.title,strike:m.floor_strike,yes_bid:m.yes_bid_dollars,yes_ask:m.yes_ask_dollars,no_bid:m.no_bid_dollars,no_ask:m.no_ask_dollars,yes_ask_size:m.yes_ask_size_fp,yes_bid_size:m.yes_bid_size_fp,series:s})));
               cursor=j.cursor;if(!cursor)break;
             }
           }
