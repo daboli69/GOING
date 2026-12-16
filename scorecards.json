@@ -1,24 +1,25 @@
 {
- "generated": "2026-12-16T04:12:09+00:00",
- "graded_through": "2026-12-16T04:12:09+00:00",
+ "generated": "2026-12-16T16:15:52+00:00",
+ "graded_through": "2026-12-16T16:15:51+00:00",
  "method": "https://github.com/daboli69/GOING/blob/main/research/source-signals/PREREG.md",
  "totals": {
   "sources": 4,
-  "posts": 76,
-  "picks": 76,
-  "on_kalshi": 53,
+  "posts": 83,
+  "picks": 83,
+  "on_kalshi": 56,
   "graded": 5,
-  "settled": 4,
+  "settled": 5,
   "hits": 3,
-  "hit_rate": 0.75,
-  "market_chance": 0.5513,
+  "hit_rate": 0.6,
+  "market_chance": 0.548,
   "follow_5": -0.0353,
   "follow_5_n": 5
  },
  "not_graded": {
-  "no exact Kalshi market": 32,
-  "no matching Kalshi strike": 17,
-  "no exact Kalshi market (regulation-only moneyline)": 1,
+  "no exact Kalshi market": 35,
+  "no parsable pick": 1,
+  "no matching Kalshi strike": 19,
+  "no exact Kalshi market (regulation-only moneyline)": 2,
   "waiting for the game": 8,
   "no matching Kalshi market": 1,
   "captured after the start": 10,
@@ -29,13 +30,13 @@
  "markets": [
   {
    "market": "NBA points",
-   "captured": 16,
+   "captured": 17,
    "on_kalshi": true,
    "graded": 1,
-   "settled": 0,
+   "settled": 1,
    "hits": 0,
-   "hit_rate": null,
-   "market_chance": null,
+   "hit_rate": 0.0,
+   "market_chance": 0.535,
    "follow_5": -0.0324,
    "follow_5_n": 1
   },
@@ -64,6 +65,18 @@
    "follow_5_n": 0
   },
   {
+   "market": "NBA rebounds",
+   "captured": 5,
+   "on_kalshi": true,
+   "graded": 1,
+   "settled": 1,
+   "hits": 1,
+   "hit_rate": 1.0,
+   "market_chance": 0.545,
+   "follow_5": -0.0324,
+   "follow_5_n": 1
+  },
+  {
    "market": "NBA assists",
    "captured": 4,
    "on_kalshi": true,
@@ -74,18 +87,6 @@
    "market_chance": null,
    "follow_5": null,
    "follow_5_n": 0
-  },
-  {
-   "market": "NBA rebounds",
-   "captured": 4,
-   "on_kalshi": true,
-   "graded": 1,
-   "settled": 1,
-   "hits": 1,
-   "hit_rate": 1.0,
-   "market_chance": 0.545,
-   "follow_5": -0.0324,
-   "follow_5_n": 1
   },
   {
    "market": "NHL shots on goal",
@@ -103,6 +104,18 @@
    "market": "WTA tennis total games",
    "captured": 4,
    "on_kalshi": false,
+   "graded": 0,
+   "settled": 0,
+   "hits": 0,
+   "hit_rate": null,
+   "market_chance": null,
+   "follow_5": null,
+   "follow_5_n": 0
+  },
+  {
+   "market": "NFL receptions",
+   "captured": 3,
+   "on_kalshi": true,
    "graded": 0,
    "settled": 0,
    "hits": 0,
@@ -184,9 +197,9 @@
    "follow_5_n": 1
   },
   {
-   "market": "NFL receptions",
+   "market": "NHL regulation moneyline",
    "captured": 2,
-   "on_kalshi": true,
+   "on_kalshi": false,
    "graded": 0,
    "settled": 0,
    "hits": 0,
@@ -244,6 +257,30 @@
    "follow_5_n": 0
   },
   {
+   "market": "NFL pass attempts",
+   "captured": 1,
+   "on_kalshi": false,
+   "graded": 0,
+   "settled": 0,
+   "hits": 0,
+   "hit_rate": null,
+   "market_chance": null,
+   "follow_5": null,
+   "follow_5_n": 0
+  },
+  {
+   "market": "NFL pass completions",
+   "captured": 1,
+   "on_kalshi": false,
+   "graded": 0,
+   "settled": 0,
+   "hits": 0,
+   "hit_rate": null,
+   "market_chance": null,
+   "follow_5": null,
+   "follow_5_n": 0
+  },
+  {
    "market": "NFL pass interceptions",
    "captured": 1,
    "on_kalshi": false,
@@ -268,7 +305,7 @@
    "follow_5_n": 0
   },
   {
-   "market": "NHL regulation moneyline",
+   "market": "Unreadable post",
    "captured": 1,
    "on_kalshi": false,
    "graded": 0,
@@ -285,16 +322,16 @@
    "name": "Source A",
    "kind": "model site: prop picks and price alerts",
    "label": "not decidable yet (5 graded posts; about 50 needed)",
-   "posts": 40,
+   "posts": 44,
    "graded_posts": 5,
    "filters": 0,
-   "captured": 40,
+   "captured": 44,
    "on_kalshi": true,
    "graded": 5,
-   "settled": 4,
+   "settled": 5,
    "hits": 3,
-   "hit_rate": 0.75,
-   "market_chance": 0.5513,
+   "hit_rate": 0.6,
+   "market_chance": 0.548,
    "follow_5": {
     "mean": -0.0353,
     "cs": null,
@@ -335,11 +372,11 @@
     "cs": null
    },
    "calibration": {
-    "n": 4,
-    "source_log_loss": 0.6498,
-    "market_log_loss": 0.6715,
-    "mean_stated": 0.5535,
-    "hit_rate": 0.75
+    "n": 5,
+    "source_log_loss": 0.6835,
+    "market_log_loss": 0.6903,
+    "mean_stated": 0.5546,
+    "hit_rate": 0.6
    },
    "posts_needed": 50,
    "informed": false,
@@ -350,10 +387,22 @@
      "captured": 6,
      "on_kalshi": true,
      "graded": 1,
-     "settled": 0,
+     "settled": 1,
      "hits": 0,
-     "hit_rate": null,
-     "market_chance": null,
+     "hit_rate": 0.0,
+     "market_chance": 0.535,
+     "follow_5": -0.0324,
+     "follow_5_n": 1
+    },
+    {
+     "market": "NBA rebounds",
+     "captured": 5,
+     "on_kalshi": true,
+     "graded": 1,
+     "settled": 1,
+     "hits": 1,
+     "hit_rate": 1.0,
+     "market_chance": 0.545,
      "follow_5": -0.0324,
      "follow_5_n": 1
     },
@@ -368,18 +417,6 @@
      "market_chance": null,
      "follow_5": null,
      "follow_5_n": 0
-    },
-    {
-     "market": "NBA rebounds",
-     "captured": 4,
-     "on_kalshi": true,
-     "graded": 1,
-     "settled": 1,
-     "hits": 1,
-     "hit_rate": 1.0,
-     "market_chance": 0.545,
-     "follow_5": -0.0324,
-     "follow_5_n": 1
     },
     {
      "market": "NHL shots on goal",
@@ -397,6 +434,18 @@
      "market": "WTA tennis total games",
      "captured": 4,
      "on_kalshi": false,
+     "graded": 0,
+     "settled": 0,
+     "hits": 0,
+     "hit_rate": null,
+     "market_chance": null,
+     "follow_5": null,
+     "follow_5_n": 0
+    },
+    {
+     "market": "NFL receptions",
+     "captured": 3,
+     "on_kalshi": true,
      "graded": 0,
      "settled": 0,
      "hits": 0,
@@ -433,18 +482,6 @@
      "market": "CFB receptions",
      "captured": 2,
      "on_kalshi": false,
-     "graded": 0,
-     "settled": 0,
-     "hits": 0,
-     "hit_rate": null,
-     "market_chance": null,
-     "follow_5": null,
-     "follow_5_n": 0
-    },
-    {
-     "market": "NFL receptions",
-     "captured": 2,
-     "on_kalshi": true,
      "graded": 0,
      "settled": 0,
      "hits": 0,
@@ -514,6 +551,30 @@
      "follow_5_n": 1
     },
     {
+     "market": "NFL pass attempts",
+     "captured": 1,
+     "on_kalshi": false,
+     "graded": 0,
+     "settled": 0,
+     "hits": 0,
+     "hit_rate": null,
+     "market_chance": null,
+     "follow_5": null,
+     "follow_5_n": 0
+    },
+    {
+     "market": "NFL pass completions",
+     "captured": 1,
+     "on_kalshi": false,
+     "graded": 0,
+     "settled": 0,
+     "hits": 0,
+     "hit_rate": null,
+     "market_chance": null,
+     "follow_5": null,
+     "follow_5_n": 0
+    },
+    {
      "market": "NFL pass interceptions",
      "captured": 1,
      "on_kalshi": false,
@@ -543,10 +604,10 @@
    "name": "Source B",
    "kind": "model site: stated chances and projections",
    "label": "not decidable yet (no graded posts)",
-   "posts": 30,
+   "posts": 31,
    "graded_posts": 0,
    "filters": 0,
-   "captured": 30,
+   "captured": 31,
    "on_kalshi": true,
    "graded": 0,
    "settled": 0,
@@ -569,7 +630,7 @@
    "markets": [
     {
      "market": "NBA points",
-     "captured": 10,
+     "captured": 11,
      "on_kalshi": true,
      "graded": 0,
      "settled": 0,
@@ -687,10 +748,10 @@
    "name": "Source D",
    "kind": "handicapper: free plays",
    "label": "not decidable yet (no graded posts)",
-   "posts": 2,
+   "posts": 4,
    "graded_posts": 0,
    "filters": 0,
-   "captured": 2,
+   "captured": 4,
    "on_kalshi": true,
    "graded": 0,
    "settled": 0,
@@ -712,6 +773,18 @@
    "influential": null,
    "markets": [
     {
+     "market": "NHL regulation moneyline",
+     "captured": 2,
+     "on_kalshi": false,
+     "graded": 0,
+     "settled": 0,
+     "hits": 0,
+     "hit_rate": null,
+     "market_chance": null,
+     "follow_5": null,
+     "follow_5_n": 0
+    },
+    {
      "market": "CBB spread",
      "captured": 1,
      "on_kalshi": true,
@@ -724,7 +797,7 @@
      "follow_5_n": 0
     },
     {
-     "market": "NHL regulation moneyline",
+     "market": "Unreadable post",
      "captured": 1,
      "on_kalshi": false,
      "graded": 0,

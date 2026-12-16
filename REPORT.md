@@ -4,7 +4,7 @@ Method and rules: research/source-signals/PREREG.md on GOING main. CLV is cents 
 taker fee, for a follower entering 1, 5 or 15 minutes after the post. Intervals are always-valid 95% confidence
 sequences (shown from 50 posts). Labels are set by the pre-registered rules only.
 
-Graded picks: 5. Not graded: no exact Kalshi market 32, no matching Kalshi strike 17, no exact Kalshi market (regulation-only moneyline) 1, waiting for the game 8, no matching Kalshi market 1, captured after the start 10, no usable quote at the post 1, within 10 minutes of the start 1.
+Graded picks: 5. Not graded: no exact Kalshi market 35, no parsable pick 1, no matching Kalshi strike 19, no exact Kalshi market (regulation-only moneyline) 2, waiting for the game 8, no matching Kalshi market 1, captured after the start 10, no usable quote at the post 1, within 10 minutes of the start 1.
 
 | Source | Label | Posts | Follow 1 min | Follow 5 min | Follow 15 min | Fade 5 min | Placebo 5 min (95th pct) | Move to close |
 |---|---|---|---|---|---|---|---|---|
@@ -12,4 +12,4 @@ Graded picks: 5. Not graded: no exact Kalshi market 32, no matching Kalshi strik
 
 Stacking: not run: needs two sources with 100 graded picks each
 
-**Source A**: stated or implied chances: log loss 0.6498 vs market 0.6715 on 4 settled picks.
+**Source A**: stated or implied chances: log loss 0.6835 vs market 0.6903 on 5 settled picks.
