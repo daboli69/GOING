@@ -3,7 +3,7 @@ import {american,pct} from './math.mjs';
 import {timeLabel} from './parlay-ui.mjs';
 import {legEvidenceButton} from './nba-evidence-view.mjs';
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
-import {fanaticsQuoteRecent,findNbaJackpot,jackpotEntryPlan,jackpotEntryValue,jackpotLegRange,jackpotLongshot,jackpotMinLegs,jackpotProps,jackpotRules,nbaJackpotTicketKey,ticketLegRatio} from './nba-jackpot-engine.mjs';
+import {fanaticsQuoteRecent,findNbaJackpot,jackpotEntryPlan,jackpotEntryValue,jackpotLegRange,jackpotLongshot,jackpotMinLegs,jackpotProps,jackpotRules,matchupPool,matchupReads,nbaJackpotTicketKey,preferMatchups,ticketLegRatio,ticketMatchup} from './nba-jackpot-engine.mjs';
 
 const oddsText=price=>Number(price)>0?'+'+Number(price):String(price);
 const label=leg=>leg.name+' '+leg.side+' '+leg.line+' '+leg.stat;
@@ -94,7 +94,9 @@ function ticketCard(ticket){
   const builders=builderCount(ticket.legs);
   const references=ticket.legs.filter(leg=>leg.provider!=='Fanatics').length;
   const value=ticket.chance*ticket.decimal-1;
-  return grid(3,[metric('Estimated combined odds',american(1/ticket.decimal),
+  const swap=ticket.matchupOver?'<p class="subtle">'+esc('Chosen for stronger matchups ('+ticketMatchup(ticket).toFixed(1)+' of 4 favorable reads a leg, against '+
+    ticket.matchupOver.reads.toFixed(1)+') over a ticket at '+pct(ticket.matchupOver.chance,1)+', within 2% of its chance.')+'</p>':'';
+  return swap+grid(3,[metric('Estimated combined odds',american(1/ticket.decimal),
     references?references+' reference '+(references===1?'leg needs':'legs need')+' Fanatics verification':'Fanatics leg prices'),
     metric('Estimated hit chance',pct(ticket.chance,1),'Fair odds '+american(ticket.chance)+' · pays '+
       (value>=0?pct(value,1)+' more':pct(-value,1)+' less')+' than fair'),
@@ -107,6 +109,7 @@ function ticketCard(ticket){
       '<p class="subtle">'+esc('Estimate from the '+leg.basis+' price · hit-rate model '+pct(leg.modelChance,1)+
         ' · Season '+leg.form.season.hits+'/'+leg.form.season.n+' · L10 '+
         leg.form.last10.hits+'/'+leg.form.last10.n+' · Quoted '+timeLabel(leg.capturedAt))+'</p>'+
+      '<p><strong>Matchup</strong> '+esc((r=>r.length?r.length+' of 4 favorable: '+r.join(', '):'no favorable reads')(matchupReads(leg)))+'</p>'+
       '<p><strong>Why this leg</strong> '+esc(leg.reasons.join(' · '))+'</p>'+
       (leg.flags.length?'<p class="subtle">'+esc(leg.flags.join(' · '))+'</p>':'')+
       tools(legEvidenceButton(leg)+btn('Block leg','nbaJackpotBlockLeg',JSON.stringify([leg.key,label(leg)]),'outline')+
@@ -149,7 +152,9 @@ function searchFrom(pool,logs,skip,requiredBook,legRange,long,bothTeams){
 }
 function searchTop(pool,logs,skip,requiredBook,legRange,long,count,bothTeams){
   const options={logs,count,requiredBook,legRange,long,bothTeams};
-  const result=findNbaJackpot(pool,{...options,skip});
+  // Near-ties go to the stronger matchups: search a few top tickets, then let preferMatchups pick within 2%.
+  const top=findNbaJackpot(pool,{...options,skip,count:Math.max(count,matchupPool)});
+  const result={...top,tickets:preferMatchups(top.tickets).slice(0,count)};
   if(!skip.size||result.tickets.length||result.limited)return result;
   const first=findNbaJackpot(pool,options);
   if(first.tickets.length){skip.clear();return {...first,cycled:true};}
@@ -218,6 +223,7 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
   const explanation='<p class="subtle">Player legs must pass Suggested Parlays’ matchup, type, form and lineup checks. '+
     'Each leg’s hit chance comes from the Kalshi or DraftKings price for the same line, less a small margin, because on graded legs that predicted results better than season hit rates. '+
     'The leg uses its own price when no other book has the line. The hit-rate model is shown for reference. '+
+    'Matchups break near-ties: among tickets within 2% of the best chance, the one with the most favorable matchup reads goes first. They do not outrank a clearly likelier ticket, because on 42,000 graded legs no matchup or form read beat the sharper prices, which already include them. '+
     'Same-game player combinations use prior shared games to estimate how often the lines hit together. '+
     'A +2000 ticket hits about 1 time in 21 before the book’s margin, so the best edge is a Fanatics price longer than the fair price.</p>';
   const unavailable=candidates.some(leg=>leg.provider==='Fanatics')?'Your blocks excluded every eligible Fanatics leg.':

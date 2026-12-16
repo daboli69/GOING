@@ -110,6 +110,34 @@ then only their in-game prices. GOING now archives Fanatics' NBA board on every 
 (`scripts/archive-fanatics-nba.mjs`, tracker `fanatics-nba-props-YYYY-MM-DD.json`). Forward test B below decides
 whether those edges are real.
 
+## 5. Matchups and form
+
+Question: do players with good matchups hit more often than their price says? Ten signals, defined before looking,
+each favorable against unfavorable, on 42,237 graded Kalshi Overs (`matchup.py`). Measure: hits ÷ fair chance.
+Discovery Nov 13-30, confirmation Dec 1-16, Benjamini-Hochberg at 10%.
+
+| Signal (favorable vs unfavorable) | Nov difference | Dec difference [95%] |
+|---|---|---|
+| Opponent's defense vs his position | +0.013 | −0.013 [−0.077, +0.058] |
+| Opponent's defense vs his player type | +0.002 | +0.019 [−0.049, +0.094] |
+| Reads favor the Over | +0.004 | +0.002 [−0.043, +0.049] |
+| Two or more teammates out | −0.004 | −0.031 [−0.106, +0.047] |
+| Recent minutes rising | −0.067 | −0.002 [−0.087, +0.095] |
+| Season average above the line | −0.019 | +0.010 [−0.123, +0.148] |
+| Last-10 hit rate above the price | −0.016 | +0.058 [+0.014, +0.101] |
+| Fastest pace | −0.001 | −0.048 [−0.101, +0.002] |
+| Highest game total | +0.004 | −0.041 [−0.087, −0.003] |
+| Close game | −0.014 | −0.041 [−0.096, +0.046] |
+
+None confirmed: no signal was positive in both halves with an interval above zero. Last-10 form reversed sign
+between halves. The sharper prices already include matchups. That is also how the page uses them: a good matchup
+Fanatics hasn't priced in shows up as Kalshi or DraftKings pricing the leg shorter than Fanatics, which raises the
+leg's chance on the page.
+
+So matchups break near-ties instead of overriding price. Among tickets within 2% of the best chance, the page picks
+the one whose legs have the most favorable reads (defense vs position, defense vs type, reads, season average vs
+line), shows each leg's reads, and says when it chose a ticket for its matchups and what that cost.
+
 ## What changed on the page
 
 1. Jackpot leg chances now use each book's measured price curve (`bookChance` in `site/market-chance.mjs`),

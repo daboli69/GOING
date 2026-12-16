@@ -1,6 +1,6 @@
 import {builderLegs,defaults,evaluate,nbaLegChance} from './nba-parlay-engine.mjs';
 import {currentStint,propValue,roleTrend} from './nba-role-data.mjs';
-import {clamp,legKey,record} from './parlay-core.mjs';
+import {clamp,favorable,legKey,record} from './parlay-core.mjs';
 import {implied} from './math.mjs';
 import {bookChance,marketChance,marketMargin} from './market-chance.mjs';
 
@@ -258,16 +258,18 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000
 
 // Up to five entries a night: tickets with no player in common, so one late scratch or one bad night for a player
 // cannot sink several entries. Each is the best remaining ticket by estimated hit chance.
+export const matchupPool=12;
 export function jackpotEntryPlan(pool,{logs={},requiredBook=null,legRange=null,long=null,entries=jackpotRules.entries}={}){
   const used=new Set(), tickets=[];
   let limited=false;
   while(tickets.length<entries){
     const open=pool.filter(leg=>!used.has(String(leg.player)));
-    const found=findNbaJackpot(open,{logs,count:1,requiredBook,legRange,long});
+    const found=findNbaJackpot(open,{logs,count:matchupPool,requiredBook,legRange,long});
     limited||=found.limited;
     if(!found.ticket)break;
-    tickets.push(found.ticket);
-    for(const leg of found.ticket.legs)used.add(String(leg.player));
+    const ticket=preferMatchups(found.tickets)[0];
+    tickets.push(ticket);
+    for(const leg of ticket.legs)used.add(String(leg.player));
   }
   // Disjoint players, so entries are close to independent (same-game legs on different tickets share a game script,
   // which this ignores).
@@ -292,4 +294,26 @@ export function ticketLegRatio(record){
   const n=groups.reduce((a,g)=>a+g.n,0);
   if(n<30)return {ratio:1,n};
   return {ratio:Math.min(1,groups.reduce((a,g)=>a+g.n*g.hit,0)/groups.reduce((a,g)=>a+g.n*g.estimate,0)),n};
+}
+
+// Matchup reads, used to break near-ties. On 42,237 graded Kalshi Overs (Nov 13 - Dec 16 2026), none of ten matchup
+// and form signals made legs beat their price in both halves of the sample (research/jackpot-construction): the
+// sharper prices behind each leg's chance already carry them. So matchups never outrank a clearly likelier ticket.
+// Among tickets within `matchupTolerance` of the best chance, the one with the most favorable reads goes first.
+export const matchupTolerance=.02;
+export function matchupReads(leg){
+  const c=leg.context||{}, over=leg.side!=='Under', reads=[];
+  if(favorable(c.posRank,over))reads.push('defense vs position');
+  if(favorable(c.typeRank,over))reads.push('defense vs player type');
+  if((c.readsFor??0)>(c.readsAgainst??0))reads.push('most reads '+(over?'above':'below')+' the line');
+  if(Number.isFinite(leg.avg)&&Number.isFinite(leg.line)&&(over?leg.avg>leg.line:leg.avg<leg.line))reads.push('season average '+(over?'above':'below')+' the line');
+  return reads;
+}
+export const ticketMatchup=ticket=>ticket.legs.reduce((a,leg)=>a+matchupReads(leg).length,0)/ticket.legs.length;
+export function preferMatchups(tickets,tolerance=matchupTolerance){
+  if(tickets.length<2)return tickets;
+  const best=tickets[0], close=tickets.filter(t=>t.chance>=best.chance*(1-tolerance));
+  const pick=close.reduce((a,t)=>ticketMatchup(t)>ticketMatchup(a)+1e-9?t:a,best);
+  if(pick===best)return tickets;
+  return [{...pick,matchupOver:{chance:best.chance,decimal:best.decimal,reads:ticketMatchup(best)}},...tickets.filter(t=>t!==pick)];
 }

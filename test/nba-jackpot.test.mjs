@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {bookChance,nbaPriceRatio} from '../site/market-chance.mjs';
 import assert from 'node:assert/strict';
-import {fanaticsQuoteMaxAge,findNbaJackpot,jackpotEntryPlan,jackpotEntryValue,jackpotRules,jackpotLegRange,jackpotLongshot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
+import {fanaticsQuoteMaxAge,findNbaJackpot,matchupReads,preferMatchups,jackpotEntryPlan,jackpotEntryValue,jackpotRules,jackpotLegRange,jackpotLongshot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from '../site/nba-jackpot-page.mjs';
 import {current as S} from '../site/ui.mjs';
 
@@ -357,4 +357,18 @@ test('jackpot legs read each book through its measured price curve: heavy favori
   assert.ok(bookChance(-1100,'Fanatics')<flat(1100/1200)-.04,'a -1100 Fanatics leg loses about 5% of its chance, not 0.5%');
   assert.ok(Math.abs(bookChance(1000,'Fanatics')-100/1100*nbaPriceRatio.Fanatics[8])<1e-12);
   assert.equal(bookChance(-110,'Some Book'),null);
+});
+
+test('matchups break near-ties only: within 2% of the best chance the strongest reads go first',()=>{
+  const good={posRank:{rank:28,end:28,total:30},typeRank:{rank:27,end:27,total:30},readsFor:5,readsAgainst:1};
+  const mk=(id,ctx)=>({key:id,side:'Over',line:10.5,avg:ctx?12:8,context:ctx||{posRank:{rank:2,end:2,total:30}}});
+  assert.equal(matchupReads(mk('a',good)).length,4);
+  assert.equal(matchupReads(mk('b')).length,0);
+  const best={legs:[mk('b'),mk('c'),mk('d')],chance:.050,decimal:21};
+  const close={legs:[mk('e',good),mk('f',good),mk('g')],chance:.0495,decimal:21};
+  const far={legs:[mk('h',good),mk('i',good),mk('j',good)],chance:.045,decimal:21};
+  const [first]=preferMatchups([best,close,far]);
+  assert.equal(first.chance,.0495,'1% less likely but better matchups: preferred');
+  assert.equal(first.matchupOver.chance,.050);
+  assert.equal(preferMatchups([best,far])[0],best,'10% less likely: never preferred, whatever the matchups');
 });
