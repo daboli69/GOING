@@ -166,7 +166,7 @@ test('NBA lineup context nudges the ticket and full-list chance in either direct
   assert.ok(out.score>base.score&&base.score>incoming.score);
   assert.ok(Math.abs(nbaLegChance(out)-nbaLegChance(base)-.03)<1e-12);
   assert.ok(Math.abs(nbaLegChance(incoming)-nbaLegChance(base)+.03)<1e-12);
-  assert.match(out.reasons.join(' '),/listed out.*4\.5 avg \(0\/4 hits\) with vs 9\.5 avg \(4\/4 hits\) without/);
+  assert.match(out.reasons.join(' '),/listed out tonight: this leg hit in 4 of 4 games without him \(avg 9\.5\) vs 0 of 4 games with him \(avg 4\.5\) → (helps|hurts) this leg \(small sample\)/);
   assert.equal(lineupEffect([{...statSample,current:'listed out'}],6.5,'Under').adjustment,-.03);
   assert.equal(lineupEffect([{...statSample,withTeammate:[6.5,6.5,5,6],current:'listed out'}],6.5,'Over'),null);
 });

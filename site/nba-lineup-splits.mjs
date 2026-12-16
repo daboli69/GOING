@@ -54,8 +54,13 @@ export function lineupEffect(splits,line,side){
   return best;
 }
 
+// Plain-language teammate note: how he did at this line in games like tonight's (that teammate in or out) against
+// the other games, and whether that helps or hurts the leg. The underlying nudge is capped at 3 points and shrunk
+// toward zero because these splits come from few games.
 export function lineupReason({name,current,withPlayer,withoutPlayer,adjustment}){
-  const stats=group=>group.avg.toFixed(1)+' avg ('+group.hits+'/'+group.n+' hits)';
-  const points=(adjustment>0?'+':'')+(100*adjustment).toFixed(1);
-  return name+' '+current+' · '+stats(withPlayer)+' with vs '+stats(withoutPlayer)+' without · hit estimate '+points+' pp';
+  const out=current==='listed out', tonight=out?withoutPlayer:withPlayer, other=out?withPlayer:withoutPlayer;
+  const games=(g,w)=>g.hits+' of '+g.n+' games '+w+' him (avg '+g.avg.toFixed(1)+')';
+  const verdict=(Math.abs(adjustment)<.01?'slightly ':'')+(adjustment>0?'helps':'hurts')+' this leg';
+  return name+' '+current+' tonight: this leg hit in '+games(tonight,out?'without':'with')+' vs '+
+    games(other,out?'with':'without')+' → '+verdict+(tonight.n<8?' (small sample)':'');
 }
