@@ -128,16 +128,18 @@ class Resolver:
     def _resolve_prop(self, pick, t0):
         series = SERIES.get((pick['sport'], pick['stat']))
         if not series or pick.get('line') is None or float(pick['line']) % 1 != .5: return None, 'no exact Kalshi market'
-        d0 = datetime.fromtimestamp(t0, ET).date(); days = {d0, d0 + timedelta(1)}
-        for ev in self._events(series, d0 - timedelta(1)):
+        # the player's first game on or after the post's day: NFL picks come days ahead (weekly slate), others a day ahead.
+        # A pick whose first matching game had already started is excluded, never moved to a later game.
+        d0 = datetime.fromtimestamp(t0, ET).date(); days = {d0 + timedelta(i) for i in range(8 if pick['sport'] == 'NFL' else 2)}
+        for ev in sorted(self._events(series, d0 - timedelta(1)), key=lambda e: self.day(e) or d0):
             day = self.day(ev)
             if day not in days: continue
             for m in self._markets(ev):
                 if norm(m['title'].split(':')[0]) == norm(pick['player']) and m.get('floor_strike') == float(pick['line']):
                     st = self.start(pick['sport'], ev, day)
-                    if st and st > t0: return {'ticker': m['ticker'], 'series': series, 'start': st, 'market': m, 'sport': pick['sport'], 'side': pick['side']}, None
-                    if st: continue
-                    return None, 'no start time'
+                    if not st: return None, 'no start time'
+                    if st <= t0: return None, 'captured after the start'
+                    return {'ticker': m['ticker'], 'series': series, 'start': st, 'market': m, 'sport': pick['sport'], 'side': pick['side']}, None
         return None, 'no matching Kalshi strike'
 
 def candles(store, r, t0):

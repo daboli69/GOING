@@ -103,3 +103,7 @@ Grading runs daily instead of weekly. The confidence sequences of amendment 1 ar
 frequent checks do not raise the false-alarm rate. Publicly (GOING's site and the source-ledger branch) sources are
 named "Source A", "Source B", and so on; the mapping stays on the server. The site shows summary statistics by
 source and by market (scorecards.py), never a pick. Labels, measures and every other rule are unchanged.
+
+Also on 2026-12-16, before any NFL or NHL pick was graded: a player prop is matched to the player's first game on or
+after the post's day (up to 7 days ahead for the NFL's weekly slate, 1 day for other sports). If that game had already
+started at the post, the pick is excluded as "captured after the start", never moved to a later game.
