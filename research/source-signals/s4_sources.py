@@ -14,7 +14,7 @@ from capture_kalshi import get, tips_from_reports, MONTHS
 ET = ZoneInfo('America/New_York')
 SERIES = {('NBA', 'Points'): 'KXNBAPTS', ('NBA', 'Rebounds'): 'KXNBAREB', ('NBA', 'Assists'): 'KXNBAAST', ('NBA', 'Threes'): 'KXNBA3PT',
           ('NFL', 'Receptions'): 'KXNFLREC', ('NFL', 'Receiving yards'): 'KXNFLRECYDS', ('NFL', 'Rushing yards'): 'KXNFLRSHYDS',
-          ('NFL', 'Passing yards'): 'KXNFLPASSYDS', ('MLB', 'Home runs'): 'KXMLBHR', ('MLB', 'Hits'): 'KXMLBHIT',
+          ('NFL', 'Passing yards'): 'KXNFLPASSYDS', ('NFL', 'Touchdowns'): 'KXNFLTD', ('MLB', 'Home runs'): 'KXMLBHR', ('MLB', 'Hits'): 'KXMLBHIT',
           ('MLB', 'Total bases'): 'KXMLBTB', ('MLB', 'Strikeouts'): 'KXMLBKS', ('MLB', 'RBIs'): 'KXMLBRBI',
           ('NHL', 'Points'): 'KXNHLPTS', ('NHL', 'Goals'): 'KXNHLGOAL', ('NHL', 'Assists'): 'KXNHLAST'}
 GAMES = {'NBA': ('KXNBAGAME', 'KXNBASPREAD'), 'NHL': ('KXNHLGAME', 'KXNHLSPREAD'), 'NFL': ('KXNFLGAME', 'KXNFLSPREAD'),

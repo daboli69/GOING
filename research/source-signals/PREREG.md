@@ -90,3 +90,9 @@ totals, pick'em-app picks, parlays. Starts: NHL from the NHL's schedule API, men
 sportsdataverse ESPN schedule release. A source's own "good to" price, where it posts one, is recorded, and a
 follower at delay d is counted only if the price then is no worse than it (reported beside the unconditional CLV,
 which remains the classifying measure). Every other rule is unchanged.
+
+## Amendment 3 (2026-12-16, before any post was captured or graded)
+
+A second public-page audit of the sources' sites found SportsPredict's NFL anytime-touchdown probabilities, and
+Kalshi's touchdown ladder (KXNFLTD) has a 1+ strike. NFL "anytime TD" = KXNFLTD 1+ Yes, graded like the other
+1+ markets. Nothing else changed.

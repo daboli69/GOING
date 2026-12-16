@@ -1,0 +1,259 @@
+{
+ "requires_permission": [
+  "thesportsking.win",
+  "propsmint.com",
+  "sushibet.co",
+  "sportspredictapp.com"
+ ],
+ "delay_between_domains_ms": 8000,
+ "delay_between_pages_ms": 4000,
+ "page_timeout_ms": 30000,
+ "settle_ms": 2500,
+ "max_key_preview": 25,
+ "targets": [
+  {
+   "url": "https://odds.thesportsking.win/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://coaches.thesportsking.win/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://thesportsking.win/s/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://thesportsking.win/s/nfl/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://thesportsking.win/s/cbb/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://thesportsking.win/s/soccer/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://thesportsking.win/odds/calculators/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://propsmint.com/app",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://propsmint.com/players",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://propsmint.com/traders",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://propsmint.com/tools",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://propsmint.com/markets/polymarket",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://propsmint.com/picks/prizepicks/nba",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://propsmint.com/picks/underdog",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sushibet.co/cbb/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sushibet.co/nhl/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sushibet.co/cfb/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sushibet.co/cbb/record",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sushibet.co/nhl/props/streaks",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sushibet.co/cfb/bowl-pickem",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sportspredictapp.com/nba/game-tracker",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sportspredictapp.com/nba/injury-report",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sportspredictapp.com/nfl/anytime-td-predictions",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sportspredictapp.com/nhl/live-goal-tracker",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sportspredictapp.com/mlb/weather",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sportspredictapp.com/nfl/td-tracker",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sportspredictapp.com/nba/game-sim",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; public-page audit only until the details are on file."
+   }
+  }
+ ],
+ "respect_robots_with_permission": true
+}

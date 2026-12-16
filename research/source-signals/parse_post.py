@@ -2,6 +2,7 @@
 otherwise conservative text rules. Anything not read with confidence is returned as unparsed, never guessed."""
 import re
 STATS = [  # (pattern, sport, stat)
+    (r'anytime\s+(?:td|touchdown)|touchdowns?|\btds?\b', 'NFL', 'Touchdowns'),
     (r'receiving\s*(?:yds|yards)|rec\s*yds|rec\.?\s*yards', 'NFL', 'Receiving yards'), (r'rush(?:ing)?\s*(?:yds|yards)', 'NFL', 'Rushing yards'),
     (r'pass(?:ing)?\s*(?:yds|yards)', 'NFL', 'Passing yards'), (r'receptions|\brecs?\b|catches', 'NFL', 'Receptions'),
     (r'total\s*bases|\btb\b', 'MLB', 'Total bases'), (r'strikeouts|\bks?\b', 'MLB', 'Strikeouts'), (r'\brbis?\b', 'MLB', 'RBIs'),
@@ -74,6 +75,11 @@ def parse(text, typed=None):
             picks.append({'sport': None, 'player': None, 'stat': g['kind'], 'side': None, 'line': g.get('line'), 'team': g['team'],
                           'price': g['price'], 'good_to': g['good_to'], 'probability': prob, 'projection': None, 'typed': False})
             continue
+        td = re.search(NAME + r'\s+(?i:anytime\s+(?:td|touchdown)(?:\s*scorer)?)', s)
+        if td:
+            picks.append({'sport': 'NFL', 'player': td[1].strip(), 'stat': 'Touchdowns', 'side': 'Over', 'line': .5, 'price': price,
+                          'probability': prob, 'projection': None, 'typed': False})
+            continue
         goal = re.search(NAME + r'\s+(?i:(?:anytime\s+(?:goal(?:\s*scorer)?|scorer)|to\s+score(?:\s+a\s+goal)?))', s)
         if goal:
             picks.append({'sport': 'NHL', 'player': goal[1].strip(), 'stat': 'Goals', 'side': 'Over', 'line': .5, 'price': price,
@@ -89,7 +95,7 @@ def parse(text, typed=None):
     return picks, unparsed
 
 if __name__ == '__main__':
-    tests = ["CAR regulation ML -150 · good to -153", "Gardner-Webb +29.5 (-106) good to +27.5", "Nashville Predators ML -191",
+    tests = ["Derrick Henry anytime TD +105 · 51%", "CAR regulation ML -150 · good to -153", "Gardner-Webb +29.5 (-106) good to +27.5", "Nashville Predators ML -191",
              "Connor McDavid anytime goal +160", "Meleek Thomas Threes OVER 1.5 · +133 · our chance 48%","Jarrett Allen O 7.5 rebounds (-115)", "Jalen Brunson points over 25.5 -110 | 58%", "Aaron Judge to hit a HR +280",
              "Ja'Marr Chase Over 74.5 receiving yards. Projection: 86.4", "Shohei Ohtani homer proj 0.31", "Nikola Jokic U 11.5 reb",
              "Lock of the day: lakers ml"]

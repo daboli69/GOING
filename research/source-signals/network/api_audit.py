@@ -29,12 +29,13 @@ def domain_of(url: str) -> str:
 
 # ------------------------------------------------------------------ permissions and robots
 
-def permitted(target: dict, needs_permission: set[str]) -> tuple[bool, str]:
+def permitted(target: dict, needs_permission: set[str], robots_always: bool = False) -> tuple[bool, str]:
     d = domain_of(target['url'])
     if any(d == x or d.endswith('.' + x) for x in needs_permission):
         p = target.get('permission') or {}
         missing = [k for k in ('granted_by', 'granted_on', 'scope') if not str(p.get(k, '')).strip()]
-        return (False, 'permission record missing: ' + ', '.join(missing)) if missing else (True, 'permission on file')
+        if missing: return False, 'permission record missing: ' + ', '.join(missing)
+        if not robots_always: return True, 'permission on file'
     try:
         rp = urllib.robotparser.RobotFileParser(); parts = urlparse(target['url'])
         with urllib.request.urlopen(urllib.request.Request(f'{parts.scheme}://{parts.netloc}/robots.txt', headers={'User-Agent': UA}), timeout=15) as r:
@@ -139,7 +140,7 @@ async def run(targets_path: str, out_dir: str) -> dict:
         for i, (domain, targets) in enumerate(by_domain.items()):
             if i: await asyncio.sleep(cfg.get('delay_between_domains_ms', 5000) / 1000)    # polite gap between domains
             for j, t in enumerate(targets):
-                ok, why = permitted(t, needs)
+                ok, why = permitted(t, needs, cfg.get('respect_robots_with_permission', True))
                 if not ok:
                     merge(inventory, {'page': t['url'], 'audited_at': now(), 'status': 'skipped', 'error': None, 'skipped': why}); continue
                 if j: await asyncio.sleep(cfg.get('delay_between_pages_ms', 2000) / 1000)
