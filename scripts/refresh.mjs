@@ -101,6 +101,12 @@ const archives=async()=>{
     p.on('error',err=>{console.log('::warning::NBA opportunity projections skipped: '+err.message);resolve();});
     p.on('exit',code=>{if(code!==0)console.log('::warning::NBA opportunity projections failed (exit '+code+').');resolve();});
   });
+  await new Promise(resolve=>{
+    const p=spawn(process.env.PYTHON || 'python',[join(root,'scripts','nba-situations.py'),
+      join(cache,`nba-box-${hoops-1}.csv`),join(cache,`nba-box-${hoops}.csv`),join(out,'models','nba-situations.json')],{stdio:'inherit',windowsHide:true});
+    p.on('error',err=>{console.log('::warning::NBA situations skipped: '+err.message);resolve();});
+    p.on('exit',code=>{if(code!==0)console.log('::warning::NBA situations failed (exit '+code+').');resolve();});
+  });
   if(needsHistory){
     const inputs=await Promise.all(seasons.map(season=>
       readFile(join(cache,'qb-pbp-'+season+'.json'),'utf8').then(JSON.parse).catch(()=>null)));

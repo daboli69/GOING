@@ -106,6 +106,7 @@ jobs:
             site/data/*.json
             site/data/models/nba-opportunity.json
             site/data/models/nfl-opportunity.json
+            site/data/models/nba-situations.json
           key: archive-v1-${{ github.run_id }}
           restore-keys: archive-v1-
 
@@ -158,6 +159,7 @@ jobs:
             site/data/*.json
             site/data/models/nba-opportunity.json
             site/data/models/nfl-opportunity.json
+            site/data/models/nba-situations.json
           key: archive-v1-${{ github.run_id }}
 
       - name: Add Market Watch snapshots

@@ -127,3 +127,31 @@ export function estimatedFanaticsDecimal(fair){
   const k=(fanaticsMarkup.find(([hi])=>fair<hi)||fanaticsMarkup.at(-1))[1];
   return 1/Math.min(.99,fair*k);
 }
+
+// Situational history at tonight's exact line (data/models/nba-situations.json, last two seasons): when tonight is
+// the second night of a back-to-back for him (he played yesterday), how his past second nights went against his
+// other games; when he has had 2+ days off, how games after rest went. Shown in "Why this leg"; not used to rank,
+// because back-to-back effects for players who play were small across the league (research/jackpot-players).
+const col={Points:2,Rebounds:3,Assists:4,Threes:5};
+const dayDiff=(a,b)=>Math.round((Date.parse(a+'T12:00Z')-Date.parse(b+'T12:00Z'))/86400000);
+export function situation(leg,situations,currentLogs=[]){
+  const rows=(situations?.players?.[String(leg.player)]||[]).filter(r=>r[0]<leg.date);
+  const c=col[leg.stat];
+  if(!rows.length||c==null)return null;
+  const dates=[...new Set([...rows.map(r=>r[0]),...currentLogs.map(r=>String(r[1]).slice(0,10))])].filter(d=>d<leg.date).sort();
+  const last=dates.at(-1), rest=last?dayDiff(leg.date,last):null;
+  const restOf=rows.map((r,i)=>i?dayDiff(r[0],rows[i-1][0]):null);
+  const hit=r=>leg.side==='Under'?r[c]<leg.line:r[c]>leg.line;
+  const sum=list=>({n:list.length,hits:list.filter(hit).length,avg:list.reduce((a,r)=>a+r[c],0)/(list.length||1),min:list.reduce((a,r)=>a+r[1],0)/(list.length||1)});
+  let kind,a,b;
+  if(rest===1){kind='b2b';a=sum(rows.filter(r=>r[7]===1));b=sum(rows.filter(r=>r[7]!==1));}
+  else if(rest!=null&&rest>=3){kind='rest';a=sum(rows.filter((r,i)=>restOf[i]>=3));b=sum(rows.filter((r,i)=>restOf[i]!=null&&restOf[i]<3));}
+  else return null;
+  if(!a.n)return {kind,rest,a,b,text:(kind==='b2b'?'Second night of a back-to-back (played yesterday); no earlier second nights in the last two seasons':'')||null};
+  const side=leg.side==='Under'?'under':'over', rate=x=>x.n?x.hits/x.n:null, d=rate(a)-rate(b);
+  const label=kind==='b2b'?'past second nights of back-to-backs':'past games after 2+ days off';
+  const read=a.n<5?'small sample':Math.abs(d)<.12?'no clear difference':d<0?(leg.side==='Under'?'tends to go over this line in this spot':'tends to fall below this line in this spot'):'has held up in this spot';
+  const text=(kind==='b2b'?'Second night of a back-to-back (played yesterday). ':(rest-1)+' days off since his last game. ')+
+    `Last two seasons, ${label}: ${side} ${leg.line} in ${a.hits} of ${a.n} (avg ${a.avg.toFixed(1)} in ${Math.round(a.min)} min) · other games ${b.hits} of ${b.n} (avg ${b.avg.toFixed(1)} in ${Math.round(b.min)} min) · ${read}`;
+  return {kind,rest,a,b,text};
+}

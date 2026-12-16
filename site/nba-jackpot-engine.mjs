@@ -3,7 +3,7 @@ import {currentStint,propValue,roleTrend} from './nba-role-data.mjs';
 import {clamp,favorable,legKey,record} from './parlay-core.mjs';
 import {implied} from './math.mjs';
 import {bookChance,marketChance,marketMargin} from './market-chance.mjs';
-import {blend,criteria,estimatedFanaticsDecimal,modeledLeg,studIds,teamGameDates} from './nba-jackpot-players.mjs';
+import {blend,criteria,estimatedFanaticsDecimal,modeledLeg,situation,studIds,teamGameDates} from './nba-jackpot-players.mjs';
 
 export const jackpotMinimum=21;
 export const jackpotMinLegs=3;
@@ -82,7 +82,7 @@ export function legChance(leg,references){
 export const jackpotSoftChecks=['Spread','Total','Type sample','Type edge','Defense vs type','Line vs average','Hit rate',
   'Venue split','Reads','Defense vs position'];
 
-export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=false,opportunity=null}={}){
+export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=false,opportunity=null,situations=null}={}){
   const screening=relaxed?{...jackpotScreening,ignore:jackpotSoftChecks}:jackpotScreening;
   const studs=studIds(opportunity);
   // Studs skip the form and matchup checks on Overs priced +500 or shorter (their whole ladder would swamp the search).
@@ -127,7 +127,9 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
     const chance=modeled?blend(priceChance,modeled.chance):priceChance;
     // A leg priced away from Fanatics counts at its estimated Fanatics price, so the ticket still reaches +2000 there.
     const fanaticsDecimal=leg.provider===fanatics?1/impliedChance:estimatedFanaticsDecimal(priceChance);
-    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,
+    const spot=situations?situation(leg,situations,logs[leg.player]||[]):null;
+    if(spot?.text)leg={...leg,reasons:[spot.text,...leg.reasons]};
+    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,situation:spot,
       priceChance:clamp(priceChance,.001,.999),modeled,stud:studs.has(String(leg.player)),
       modelChance:clamp(nbaLegChance(leg,prior)+change,.001,.999),
       bookDecimal:1/impliedChance,decimal:Math.min(1/impliedChance,fanaticsDecimal),reasons:[...leg.reasons,minutesNote,

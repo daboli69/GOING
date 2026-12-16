@@ -232,7 +232,7 @@ const relaxedNote=show=>show?'<p role="status" class="subtle">No +2000 ticket pa
 export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now()){
   const legs=blocks(legBlocksKey()),players=blocks(playerBlocksKey),state=draft();
   const pool=relaxed=>{
-    const candidates=jackpotProps(rows,alternates,logs,now,referenceRows,{relaxed,opportunity:S.opportunity});
+    const candidates=jackpotProps(rows,alternates,logs,now,referenceRows,{relaxed,opportunity:S.opportunity,situations:S.nbaSituations});
     const props=candidates.filter(leg=>!legs.has(leg.key)&&!players.has(String(leg.player)));
     return {relaxed,candidates,props,dk:props.filter(leg=>leg.provider!=='Fanatics')};
   };

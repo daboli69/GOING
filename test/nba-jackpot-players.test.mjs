@@ -46,3 +46,17 @@ test('the running record groups graded legs into studs, criteria and others with
   assert.equal(r.studs.n,1);assert.equal(r.others.n,1);assert.equal(r.days,1);
   assert.ok(r.studs.model.logLoss>0&&r.studs.book.logLoss>0);
 });
+
+import {situation} from '../site/nba-jackpot-players.mjs';
+test('second night of a back-to-back: past second nights at this exact line against other games',()=>{
+  // columns: date, min, pts, reb, ast, tpm, home, b2b
+  const rows=[['2026-11-01',34,30,10,3,2,1,0],['2026-11-02',30,20,8,2,1,0,1],['2026-11-05',35,28,11,4,3,1,0],
+    ['2026-11-06',29,19,7,3,1,0,1],['2026-11-09',36,31,12,2,4,1,0],['2026-11-10',28,22,9,1,2,0,1],
+    ['2026-11-12',35,27,10,3,2,1,0],['2026-11-13',30,18,6,2,0,0,1],['2026-11-15',34,29,11,4,3,1,0],['2026-11-16',31,21,8,2,1,0,1],
+    ['2026-12-15',35,26,10,3,2,1,0]];
+  const s=situation({player:'9',stat:'Points',side:'Over',line:24.5,date:'2026-12-16'},{players:{9:rows}});
+  assert.equal(s.kind,'b2b');assert.equal(s.a.n,5);assert.equal(s.a.hits,0);assert.equal(s.b.hits,6);
+  assert.match(s.text,/Second night of a back-to-back.*over 24\.5 in 0 of 5.*other games 6 of 6.*tends to fall below this line/);
+  assert.equal(situation({player:'9',stat:'Points',side:'Over',line:24.5,date:'2026-12-17'},{players:{9:rows}}),null,'1 day off: no note');
+  assert.equal(situation({player:'9',stat:'Points',side:'Over',line:24.5,date:'2026-12-19'},{players:{9:rows}}).kind,'rest');
+});
