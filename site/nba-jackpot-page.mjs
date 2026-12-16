@@ -52,7 +52,7 @@ export function modelLine(leg){
   const m=leg.modeled;
   if(!m)return '<p class="subtle">'+(leg.side==='Over'?'GOING model: no projection for this player yet.':'GOING model odds are shown for Overs only.')+'</p>';
   const s=m.sched, sched=[s.home?'Home':'Away',s.b2b?'second night of a back-to-back (studs sit more often; check the injury report)':s.rest!=null?s.rest+' days of rest':null].filter(Boolean).join(' · ');
-  return '<p><strong>GOING odds</strong> '+esc(oddsOf(m.chance)+' (projects '+m.mean.toFixed(1)+') · book odds '+oddsText(leg.price)+' '+leg.provider)+'</p>'+
+  return '<p><strong>GOING odds</strong> '+esc(oddsOf(m.chance)+' ('+pct(m.chance,1)+') · projects '+m.mean.toFixed(1)+' · book odds '+oddsText(leg.price)+' '+leg.provider)+'</p>'+
     '<p class="subtle">'+esc((m.criteria?(m.criteria.met?'Meets the data criteria: ':'Below the data criteria: ')+m.criteria.text:'')+
       (sched?' · '+sched:'')+(m.outs.length?' · teammates out: '+m.outs.join(', '):''))+'</p>';
 }
@@ -143,7 +143,7 @@ export function studsBox(candidates,rows,tickets,state){
         const m=l.modeled;
         out.push([first?esc(name)+(l.b2b?' '+b2bTag:'')+'<br><small>'+esc(team+' vs '+l.opp)+'</small>':'',esc(l.milestone!=null?l.milestone+'+ '+stat.toLowerCase():l.side+' '+l.line+' '+stat.toLowerCase()),
           esc(oddsText(l.price)+' '+l.provider)+(l.provider!=='Fanatics'?'<br><small>about '+esc(oddsText(Math.round(americanFromDecimal(l.decimal))))+' at Fanatics</small>':''),
-          m?esc(oddsOf(m.chance))+'<br><small>'+pct(m.chance,1)+(m.criteria?.met?' · meets criteria':'')+'</small>':'—',
+          m?esc(oddsOf(m.chance)+' ('+pct(m.chance,1)+')')+(m.criteria?.met?'<br><small>meets criteria</small>':''):'—',
           pct(l.chance,1),esc(onTicket.has(l.key)?'On a ticket':'Not on a ticket')+spotCell(l)]);
         first=false;
       }
