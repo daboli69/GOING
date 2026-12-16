@@ -1,10 +1,159 @@
 {
- "requires_permission": ["thesportsking.win", "propsmint.com", "sushibet.co", "sportspredictapp.com"],
- "delay_between_domains_ms": 5000, "delay_between_pages_ms": 2000, "page_timeout_ms": 30000, "settle_ms": 2500, "max_key_preview": 25,
+ "requires_permission": [
+  "thesportsking.win",
+  "propsmint.com",
+  "sushibet.co",
+  "sportspredictapp.com"
+ ],
+ "delay_between_domains_ms": 8000,
+ "delay_between_pages_ms": 4000,
+ "page_timeout_ms": 30000,
+ "settle_ms": 2500,
+ "max_key_preview": 25,
  "targets": [
-  {"url": "https://thesportsking.win/s/nba/", "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""}},
-  {"url": "https://propsmint.com/picks", "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""}},
-  {"url": "https://sushibet.co/plays", "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""}},
-  {"url": "https://sportspredictapp.com/mlb/home-run-predictions", "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""}}
+  {
+   "url": "https://thesportsking.win/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://thesportsking.win/s/nba/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://thesportsking.win/s/nhl/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://thesportsking.win/record",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://propsmint.com/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://propsmint.com/picks",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://propsmint.com/record",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://propsmint.com/markets/kalshi",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sushibet.co/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sushibet.co/plays",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sushibet.co/record",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sushibet.co/nhl/props",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sportspredictapp.com/",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sportspredictapp.com/mlb/home-run-predictions",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sportspredictapp.com/nhl/anytime-goal-scorer-predictions",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  },
+  {
+   "url": "https://sportspredictapp.com/nba/points-predictions",
+   "permission": {
+    "granted_by": "reported by the owner (details pending)",
+    "granted_on": "2026-12-16",
+    "scope": "public pages",
+    "evidence": "Owner said permission was obtained; one public-page audit only until the details are on file."
+   }
+  }
  ]
 }
