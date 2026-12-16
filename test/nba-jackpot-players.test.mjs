@@ -35,7 +35,10 @@ test('the blend leans on the price and nudges toward the model; Kalshi legs coun
   const leg={player:'1',stat:'Points',side:'Over',line:24.5,team:'AAA',date:'2026-12-16',context:{absences:[]}};
   const m=modeledLeg(leg,state,{teamDates:new Map(),homeTeam:'AAA'});
   assert.ok(m.chance>0&&m.chance<1);assert.equal(m.sched.home,true);
-  assert.equal(modeledLeg({...leg,side:'Under'},state,{}),null);
+  const u=modeledLeg({...leg,side:'Under'},state,{teamDates:new Map(),homeTeam:'AAA'});
+  assert.ok(Math.abs(u.chance+m.chance-1)<1e-9,'an Under is 1 minus the Over at a half-point line');
+  assert.equal(u.criteria,null);
+  assert.equal(modeledLeg({...leg,side:'Under',line:24},state,{}),null,'whole lines can push: no Under odds');
 });
 
 test('the running record groups graded legs into studs, criteria and others with model and book log loss',()=>{

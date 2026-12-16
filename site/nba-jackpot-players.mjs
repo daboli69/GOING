@@ -112,11 +112,13 @@ export function studIds(state){
 // The modeled chance of an Over at this exact line, and the blend with the price-based chance.
 export function modeledLeg(leg,state,{teamDates,homeTeam}={}){
   const player=state?.players?.[String(leg.player)], stat=statKey[leg.stat];
-  if(!player||!stat||leg.side!=='Over')return null;
+  const under=leg.side==='Under';
+  // Unders: the chance of finishing below a half-point line, from the same projection (1 minus the Over).
+  if(!player||!stat||!['Over','Under'].includes(leg.side)||under&&leg.line%1!==.5)return null;
   const sched=schedule(leg.team,leg.date,homeTeam===leg.team,teamDates), outs=teamOuts(state,leg.team,leg.context?.absences||[]);
   const mean=adjustedMean(player,stat,sched,outs), p=lineProbabilities(stat,mean,leg.line,state.params);
   if(!p)return null;
-  return {chance:clip(p.over),mean,sched,outs:outs.players,criteria:criteria(player,stat)};
+  return {chance:clip(under?p.under:p.over),mean,sched,outs:outs.players,criteria:under?null:criteria(player,stat)};
 }
 export const blend=(priceChance,modelChance)=>sigmoid(blendWeights.intercept+blendWeights.price*logit(clip(priceChance))+blendWeights.model*logit(clip(modelChance)));
 
@@ -169,9 +171,10 @@ export const goingAccuracy={period:'Nov 13 – Dec 16, 2026',
   Rebounds:{legs:11167,bands:[[11,11],[30,28],[50,51],[70,74],[88,89]],note:'close to right; slightly cautious on likely Overs',rank:'third of four stats'},
   Assists:{legs:8651,bands:[[9,9],[29,28],[51,53],[70,72],[88,91]],note:'close to right across the range',rank:'second of four stats'},
   Threes:{legs:11781,bands:[[9,9],[29,29],[49,49],[70,72],[86,87]],note:'close to right across the range',rank:'most accurate of the four stats'}};
-export function accuracyNote(stat,chance){
+export function accuracyNote(stat,chance,side='Over'){
   const a=goingAccuracy[stat];
   if(!a)return '';
+  if(side==='Under')return `How accurate: measured on ${stat.toLowerCase()} Overs (${a.legs.toLocaleString('en-US')} graded legs, ${goingAccuracy.period}); an Under is 1 minus the Over from the same projection. ${a.note[0].toUpperCase()+a.note.slice(1)}.`;
   const band=a.bands[Math.min(4,Math.floor(chance*5))];
   return `How accurate: when GOING said about ${band[0]}% on ${stat.toLowerCase()} Overs, they hit ${band[1]}% (${a.legs.toLocaleString('en-US')} graded legs, ${goingAccuracy.period}). ${a.note[0].toUpperCase()+a.note.slice(1)}.`;
 }

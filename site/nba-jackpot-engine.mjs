@@ -54,22 +54,25 @@ const selection=({date,player,game,stat,quote})=>legKey({date,player:player.id,g
 // Kalshi and DraftKings prices for the same Over line. On graded legs these predicted results better than
 // season hit rates, and adding the hit-rate model to the price did not help on later dates.
 function referencePrices(...lists){
+  // Kalshi and DraftKings prices for the same line and side (Over, or Under where the book posts one).
   const prices=new Map();
   for(const row of lists.flat()){
-    const over=price(Number(row?.quote?.over));
-    if(over==null||row.quote.provider===fanatics||!row.player?.id||!Number.isFinite(row.quote.line))continue;
-    const key=[row.player.id,row.stat,row.quote.line].join('|');
-    if(!prices.has(key))prices.set(key,[]);
-    prices.get(key).push({price:over,provider:row.quote.provider});
+    if(row?.quote?.provider===fanatics||!row?.player?.id||!Number.isFinite(row?.quote?.line))continue;
+    for(const side of ['Over','Under']){
+      const p=price(Number(row.quote[side==='Over'?'over':'under']));
+      if(p==null)continue;
+      const key=[row.player.id,row.stat,row.quote.line,side].join('|');
+      if(!prices.has(key))prices.set(key,[]);
+      prices.get(key).push({price:p,provider:row.quote.provider});
+    }
   }
   return prices;
 }
 export function legChance(leg,references){
-  // Reference prices are recorded for Overs only; an Under leg is priced from its own price.
-  if(leg.side!=='Over'){const own=bookChance(leg.price,leg.provider)??marketChance(leg.price,marketMargin.nba);return {chance:own,basis:leg.provider};}
-  const quotes=(references.get([leg.player,leg.stat,leg.line].join('|'))||[]).filter(q=>q.provider!==leg.provider||leg.provider!==fanatics);
+  const quotes=(references.get([leg.player,leg.stat,leg.line,leg.side==='Under'?'Under':'Over'].join('|'))||[]).filter(q=>q.provider!==leg.provider||leg.provider!==fanatics);
   // Each book's price is read through its own measured curve (bookChance), so a heavy favorite no longer looks
   // almost free: at Fanatics a -1000 leg hits about 5% less often than its price says, a +1000 leg about 37% less.
+  // Unders use the same curves: DraftKings main-line Unders hit 94.4% as often as priced, Overs 93.1%.
   const chanceOf=(price,provider)=>bookChance(price,provider)??marketChance(price,marketMargin.nba);
   const chances=quotes.map(q=>chanceOf(q.price,q.provider)).filter(Number.isFinite);
   if(chances.length)return {chance:chances.reduce((a,b)=>a+b,0)/chances.length,basis:[...new Set(quotes.map(q=>q.provider))].join(' and ')};
@@ -95,7 +98,11 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
   const studScreening={...screening,ignore:jackpotSoftChecks};
   const mains=priced.filter(row=>row.quote.milestone==null&&row.quote.line%1===.5);
   // Studs are never filtered out by form or matchup checks: their legs pass on the hard checks alone.
-  const regular=[...evaluate(mains,screening,{now}).eligible,...evaluate(mains.filter(isStud),{...studScreening,side:'Over'},{now}).eligible];
+  // Unders: Fanatics posts them only on its two-sided main lines (about 50 a night; its N+ ladders are Over-only).
+  // Main lines sit near the median, so the form checks drop nearly every Under; they enter on the hard checks alone.
+  const unders=mains.filter(row=>price(Number(row.quote.under))!=null);
+  const regular=[...evaluate(mains,screening,{now}).eligible,...evaluate(mains.filter(isStud),{...studScreening,side:'Over'},{now}).eligible,
+    ...evaluate(unders,{...studScreening,side:'Under'},{now}).eligible];
   // Kalshi "N+" markets are Over (N - 0.5) lines. They fill in legs Fanatics and DraftKings do not quote, as references.
   const kalshiAlternates=alternates.filter(row=>row.quote.provider===kalshi&&row.quote.line%1===.5)
     .map(row=>({...row,quote:{...row.quote,milestone:row.quote.line+.5}}));

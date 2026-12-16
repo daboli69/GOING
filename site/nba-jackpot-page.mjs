@@ -50,12 +50,12 @@ const americanFromDecimal=d=>d>=2?100*(d-1):-100/(d-1);
 const oddsOf=p=>american(p);
 export function modelLine(leg){
   const m=leg.modeled;
-  if(!m)return '<p class="subtle">'+(leg.side==='Over'?'GOING model: no projection for this player yet.':'GOING model odds are shown for Overs only.')+'</p>';
+  if(!m)return '<p class="subtle">GOING model: no projection for this player at this line yet.</p>';
   const s=m.sched, sched=[s.home?'Home':'Away',s.b2b?'second night of a back-to-back (studs sit more often; check the injury report)':s.rest!=null?s.rest+' days of rest':null].filter(Boolean).join(' · ');
   return '<p><strong>GOING odds</strong> '+esc(oddsOf(m.chance)+' ('+pct(m.chance,1)+') · projects '+m.mean.toFixed(1)+' · book odds '+oddsText(leg.price)+' '+leg.provider)+'</p>'+
-    '<p class="tiny">'+esc(accuracyNote(leg.stat,m.chance))+'</p>'+
-    '<p class="subtle">'+esc((m.criteria?(m.criteria.met?'Meets the data criteria: ':'Below the data criteria: ')+m.criteria.text:'')+
-      (sched?' · '+sched:'')+(m.outs.length?' · teammates out: '+m.outs.join(', '):''))+'</p>';
+    '<p class="tiny">'+esc(accuracyNote(leg.stat,m.chance,leg.side))+'</p>'+
+    '<p class="subtle">'+esc([m.criteria?(m.criteria.met?'Meets the data criteria: ':'Below the data criteria: ')+m.criteria.text:null,
+      sched||null,m.outs.length?'teammates out: '+m.outs.join(', '):null].filter(Boolean).join(' · '))+'</p>';
 }
 
 // Studs are never left off the page: every stud on tonight's slate is listed with GOING's odds beside the book's.
@@ -89,8 +89,8 @@ export function matchupBoard(legs,onTicketKeys=new Set()){
     const k=l.player+'|'+l.stat+'|'+l.side, old=best.get(k);
     if(!old||Math.abs(l.chance-.5)<Math.abs(old.chance-.5))best.set(k,l);
   }
-  const groups=[4,3,2,1].map(n=>({n,rows:[...best.values()].map(l=>({l,reads:matchupReads(l)})).filter(x=>x.reads.length===n)
-    .sort((a,b)=>b.l.chance-a.l.chance)}));
+  const groupsFor=side=>[4,3,2,1].map(n=>({n,side,rows:[...best.values()].filter(l=>(l.side==='Under')===(side==='Under'))
+    .map(l=>({l,reads:matchupReads(l)})).filter(x=>x.reads.length===n).sort((a,b)=>b.l.chance-a.l.chance)}));
   const prop=l=>l.milestone!=null?l.milestone+'+ '+l.stat.toLowerCase():l.side+' '+l.line+' '+l.stat.toLowerCase();
   const spotShort=l=>{
     const x=l.situation;
@@ -104,14 +104,17 @@ export function matchupBoard(legs,onTicketKeys=new Set()){
     '<span class="mb-reads">'+esc(reads.join(', '))+'</span><span class="mb-spot">'+esc(spotShort(l))+'</span><span>'+(onTicketKeys.has(l.key)?'On a ticket':'')+'</span>'+
     '</summary><div class="mb-detail">'+legDetail(l)+'</div></details>';
   const head='<div class="mb-head"><span>Player</span><span>Prop</span><span>Book odds</span><span>Hit chance</span><span>Favorable reads</span><span>Back-to-back or rest at this line</span><span>Tickets</span></div>';
-  const section=({n,rows})=>{
-    if(!rows.length)return '<h3>'+n+' of 4 favorable</h3><p class="subtle">None tonight.</p>';
+  const section=({n,rows,side})=>{
+    if(!rows.length)return side==='Under'?'':'<h3>'+n+' of 4 favorable</h3><p class="subtle">None tonight.</p>';
     const shown=rows.slice(0,40);
     const body='<div class="mb-list">'+head+shown.map(row).join('')+'</div>'+(rows.length>shown.length?'<p class="tiny">'+esc('Showing the 40 with the highest hit chance of '+rows.length+'.')+'</p>':'');
-    return n>=3?'<h3>'+n+' of 4 favorable ('+rows.length+')</h3>'+body:'<details class="details"><summary>'+esc(n+' of 4 favorable ('+rows.length+')')+'</summary>'+body+'</details>';
+    return n>=3||side==='Under'?'<h3>'+n+' of 4 favorable ('+rows.length+')</h3>'+body:'<details class="details"><summary>'+esc(n+' of 4 favorable ('+rows.length+')')+'</summary>'+body+'</details>';
   };
-  return box('Matchup board','<p class="subtle">Tonight’s eligible legs by how many of the four matchup reads favor them: defense vs his position, defense vs his player type, most recent reads past the line, and his season average past the line. One row per player and stat, at the line closest to even money, sorted by hit chance. Tap a player for everything behind the leg.</p>'+
-    groups.map(section).join(''),'Matchup reads help choose between tickets that are close. On their own they did not beat the book prices on 42,000 graded legs, so a 4 of 4 leg can still have a low hit chance; check that column.');
+  return box('Matchup board','<p class="subtle">Tonight’s eligible legs by how many of the four matchup reads favor them, for Overs and for Unders: defense vs his position, defense vs his player type, most recent reads past the line, and his season average past the line. One row per player and stat, at the line closest to even money, sorted by hit chance. Tap a player for everything behind the leg.</p>'+
+    '<h3 class="mb-side">Backing the Over</h3>'+groupsFor('Over').map(section).join('')+
+    '<h3 class="mb-side">Backing the Under</h3>'+(()=>{const g=groupsFor('Under'), any=g.some(x=>x.rows.length);
+      return '<p class="subtle">Fanatics posts Unders only on its two-sided main lines, about 50 a night; its 5+, 10+ ladders are Over-only. For an Under each read is flipped: the defense is strong against his position or player type, most recent reads fall below the line, and his season average sits below it. Sportsbook Unders were priced about as fairly as Overs on GOING’s graded legs.</p>'+
+        (any?g.map(section).join(''):'<p class="subtle">No Fanatics Under passes the hard checks right now.</p>');})(),'Matchup reads help choose between tickets that are close. On their own they did not beat the book prices on 42,000 graded legs, so a 4 of 4 leg can still have a low hit chance; check that column.');
 }
 
 export function studsBox(candidates,rows,tickets,state){

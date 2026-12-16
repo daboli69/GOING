@@ -124,15 +124,17 @@ test('Jackpot uses Fanatics for exact over/unders and milestones, with unmatched
   const dkMain={...main,quote:{...main.quote,provider:'DraftKings'}};
   const kalshi={...milestone(3),quote:{...milestone(3).quote,provider:'Kalshi'}};
   const pool=(rows,alts)=>jackpotProps(rows,alts,{},now,[dkMain]);
-  assert.deepEqual(pool([main,fanatics,dkMain],[dk,backup,kalshi]).map(x=>[x.name,x.line,x.price,x.provider]),[
-    ['Player 1',5.5,-225,'Fanatics'],['Player 2',5.5,-170,'DraftKings'],['Player 3',5.5,-170,'Kalshi'],['Player 1',8.5,-110,'Fanatics']
+  // Fanatics' two-sided main line also offers its Under, which enters on the hard checks alone.
+  assert.deepEqual(pool([main,fanatics,dkMain],[dk,backup,kalshi]).map(x=>[x.name,x.line,x.price,x.provider,x.side]),[
+    ['Player 1',5.5,-225,'Fanatics','Over'],['Player 2',5.5,-170,'DraftKings','Over'],['Player 3',5.5,-170,'Kalshi','Over'],
+    ['Player 1',8.5,-110,'Fanatics','Over'],['Player 1',8.5,main.quote.under,'Fanatics','Under']
   ]);
   const equivalent={...fanatics,quote:{...fanatics.quote,milestone:undefined}};
   assert.deepEqual(pool([equivalent],[dk]).map(x=>x.provider),['Fanatics']);
   const stale={...fanatics,quote:{...fanatics.quote,capturedAt:date+'T08:59Z'}};
   assert.deepEqual(pool([stale],[dk]).map(x=>x.provider),['DraftKings']);
   const underOnly={...equivalent,quote:{...equivalent.quote,over:null,under:-105}};
-  assert.deepEqual(pool([underOnly],[dk]).map(x=>x.provider),['DraftKings']);
+  assert.deepEqual(pool([underOnly],[dk]).map(x=>x.provider+' '+x.side),['DraftKings Over','Fanatics Under'],'an Under-only Fanatics quote is an Under leg');
   const underRow={...main,avg:5,reads:[5],typeRank:{rank:2,end:2,total:30},typeDeltas:[-2,-2,-2,-2,-2],
     form:{...main.form,season:results.map(x=>20-x),last10:results.map(x=>20-x),venue:results.map(x=>20-x)}};
   const [under]=pool([underRow],[]);
@@ -259,7 +261,8 @@ test('a slate where no leg passes the full checks falls back to the promo rules 
   // A line above the season average fails "Line vs average", one of the soft checks.
   const above=i=>{const row=propRow(i);return {...row,quote:{...row.quote,line:12.5,over:'+180',under:-220}};};
   const rows=[1,2,3,4].map(above);
-  assert.deepEqual(jackpotProps(rows,[],{},now),[]);
+  assert.deepEqual(jackpotProps(rows,[],{},now).filter(x=>x.side==='Over'),[],'no Over passes the full checks');
+  assert.ok(jackpotProps(rows,[],{},now).every(x=>x.side==='Under'),'Fanatics main-line Unders enter on the hard checks');
   const relaxed=jackpotProps(rows,[],{},now,[],{relaxed:true});
   assert.equal(relaxed.filter(x=>x.side==='Over').length,4);
   const html=nbaJackpotPage({rows,alternates:[],logs:{}},now);
