@@ -3,7 +3,7 @@ import {currentStint,propValue,roleTrend} from './nba-role-data.mjs';
 import {clamp,favorable,legKey,record} from './parlay-core.mjs';
 import {implied} from './math.mjs';
 import {bookChance,marketChance,marketMargin} from './market-chance.mjs';
-import {blend,criteria,estimatedFanaticsDecimal,modeledLeg,situation,studIds,teamGameDates} from './nba-jackpot-players.mjs';
+import {blend,criteria,estimatedFanaticsDecimal,modeledLeg,playedYesterday,situation,studIds,teamGameDates} from './nba-jackpot-players.mjs';
 
 export const jackpotMinimum=21;
 export const jackpotMinLegs=3;
@@ -129,7 +129,7 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
     const fanaticsDecimal=leg.provider===fanatics?1/impliedChance:estimatedFanaticsDecimal(priceChance);
     const spot=situations?situation(leg,situations,logs[leg.player]||[]):null;
     if(spot?.text)leg={...leg,reasons:[spot.text,...leg.reasons]};
-    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,situation:spot,
+    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,situation:spot,b2b:spot?.kind==='b2b'||playedYesterday(leg,situations,logs[leg.player]||[]),
       priceChance:clamp(priceChance,.001,.999),modeled,stud:studs.has(String(leg.player)),
       modelChance:clamp(nbaLegChance(leg,prior)+change,.001,.999),
       bookDecimal:1/impliedChance,decimal:Math.min(1/impliedChance,fanaticsDecimal),reasons:[...leg.reasons,minutesNote,

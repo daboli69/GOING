@@ -60,3 +60,11 @@ test('second night of a back-to-back: past second nights at this exact line agai
   assert.equal(situation({player:'9',stat:'Points',side:'Over',line:24.5,date:'2026-12-17'},{players:{9:rows}}),null,'1 day off: no note');
   assert.equal(situation({player:'9',stat:'Points',side:'Over',line:24.5,date:'2026-12-19'},{players:{9:rows}}).kind,'rest');
 });
+
+import {playedYesterday} from '../site/nba-jackpot-players.mjs';
+test('B2B tag: he played yesterday, from the two-season history or this season’s logs',()=>{
+  const leg={player:'9',date:'2026-12-16'};
+  assert.equal(playedYesterday(leg,{players:{9:[['2026-12-15',30,20,5,3,1,1,0]]}}),true);
+  assert.equal(playedYesterday(leg,null,[['g','2026-12-15','SA']]),true);
+  assert.equal(playedYesterday(leg,{players:{9:[['2026-12-14',30,20,5,3,1,1,0]]}},[['g','2026-12-14','SA']]),false);
+});

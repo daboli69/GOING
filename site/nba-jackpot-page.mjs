@@ -26,6 +26,7 @@ function draft(){
 }
 
 
+const b2bTag='<span class="badge r" title="Second night of a back-to-back: he played yesterday">B2B</span>';
 const legShort=leg=>leg.name+(leg.side==='Under'?' under ':' ')+(leg.milestone!=null?leg.milestone+'+':leg.line)+' '+leg.stat.toLowerCase();
 export function rulesNote(){
   const R=jackpotRules;
@@ -37,7 +38,7 @@ export function rulesNote(){
 export function entryPlanBox(plan){
   if(!plan?.tickets.length)return '';
   const R=jackpotRules, any=1-plan.tickets.reduce((a,t)=>a*(1-t.chance),1);
-  const rows=plan.tickets.map((t,i)=>['Entry '+(i+1),esc(t.legs.map(legShort).join(' · ')),american(1/t.decimal),pct(t.chance,1)+'<br><small>about 1 in '+Math.round(1/t.chance)+'</small>']);
+  const rows=plan.tickets.map((t,i)=>['Entry '+(i+1),t.legs.map(l=>esc(legShort(l))+(l.b2b?' '+b2bTag:'')).join(' · '),american(1/t.decimal),pct(t.chance,1)+'<br><small>about 1 in '+Math.round(1/t.chance)+'</small>']);
   return box('Tonight’s '+plan.tickets.length+' '+(plan.tickets.length===1?'entry':'entries'),
     '<p class="subtle">Up to '+R.entries+' entries a night. These are the '+plan.tickets.length+' parlays most likely to hit at +2000 or longer with no player in common, so one late scratch or one cold night cannot sink more than one of them.</p>'+
     grid(2,[metric('Entries',plan.tickets.length+' of '+R.entries,plan.tickets.length<R.entries?'no more tickets without repeating a player':'no shared players'),
@@ -94,7 +95,7 @@ export function studsBox(candidates,rows,tickets,state){
       const shown=[...new Set([list.reduce((a,b)=>Math.abs(b.chance-.5)<Math.abs(a.chance-.5)?b:a),...list.filter(l=>onTicket.has(l.key))])];
       for(const l of shown){
         const m=l.modeled;
-        out.push([first?esc(name)+'<br><small>'+esc(team+' vs '+l.opp)+'</small>':'',esc(l.milestone!=null?l.milestone+'+ '+stat.toLowerCase():l.side+' '+l.line+' '+stat.toLowerCase()),
+        out.push([first?esc(name)+(l.b2b?' '+b2bTag:'')+'<br><small>'+esc(team+' vs '+l.opp)+'</small>':'',esc(l.milestone!=null?l.milestone+'+ '+stat.toLowerCase():l.side+' '+l.line+' '+stat.toLowerCase()),
           esc(oddsText(l.price)+' '+l.provider)+(l.provider!=='Fanatics'?'<br><small>about '+esc(oddsText(Math.round(americanFromDecimal(l.decimal))))+' at Fanatics</small>':''),
           m?esc(oddsOf(m.chance))+'<br><small>'+pct(m.chance,1)+(m.criteria?.met?' · meets criteria':'')+'</small>':'—',
           pct(l.chance,1),esc(onTicket.has(l.key)?'On a ticket':'Not on a ticket')+spotCell(l)]);
@@ -154,8 +155,8 @@ function ticketCard(ticket){
     references?references+' reference '+(references===1?'leg needs':'legs need')+' Fanatics verification':'Fanatics leg prices'),
     metric('Chance this parlay hits',pct(ticket.chance,1),'about 1 in '+Math.round(1/ticket.chance)),
     metric('Ticket',ticket.legs.length+' legs',format+(builders?' · '+builders+' builder':''))])+notes+
-    '<ol class="parlay-pool">'+ticket.legs.map(leg=>'<li><div class="parlay-pool-row"><div><strong>'+esc(label(leg))+'</strong>'+
-      '<div>'+(leg.stud?'<span class="badge good">Stud</span> ':'')+esc(matchup(leg)+' · '+oddsText(leg.price)+' '+leg.provider+
+    '<ol class="parlay-pool">'+ticket.legs.map(leg=>'<li><div class="parlay-pool-row"><div><strong>'+esc(label(leg))+'</strong>'+(leg.b2b?' '+b2bTag:'')+
+      '<div>'+(leg.stud?'<span class="badge g">Stud</span> ':'')+esc(matchup(leg)+' · '+oddsText(leg.price)+' '+leg.provider+
         (isBuilder(leg)?' · Builder milestone':isAlternate(leg)?' · Plus-money alternate':'')+
         (leg.provider!=='Fanatics'?' · Fanatics has not posted this price; about '+oddsText(Math.round(americanFromDecimal(leg.decimal)))+' expected there':''))+'</div></div>'+
       '<strong>'+pct(leg.chance,1)+'</strong></div>'+

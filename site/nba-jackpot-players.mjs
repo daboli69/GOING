@@ -155,3 +155,9 @@ export function situation(leg,situations,currentLogs=[]){
     `Last two seasons, ${label}: ${side} ${leg.line} in ${a.hits} of ${a.n} (avg ${a.avg.toFixed(1)} in ${Math.round(a.min)} min) · other games ${b.hits} of ${b.n} (avg ${b.avg.toFixed(1)} in ${Math.round(b.min)} min) · ${read}`;
   return {kind,rest,a,b,text};
 }
+
+// Played yesterday: the second night of a back-to-back for him tonight (two-season history or this season's logs).
+export function playedYesterday(leg,situations,currentLogs=[]){
+  const y=new Date(Date.parse(leg.date+'T12:00Z')-86400000).toISOString().slice(0,10);
+  return (situations?.players?.[String(leg.player)]||[]).some(r=>r[0]===y)||currentLogs.some(r=>String(r[1]).slice(0,10)===y);
+}
