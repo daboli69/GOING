@@ -1,0 +1,26 @@
+{
+  "global_aliases": {},
+  "sites": [
+    {"domain": "thesportsking.win",
+     "urls": ["https://thesportsking.win/s/nba/", "https://thesportsking.win/s/nhl/", "https://thesportsking.win/s/nfl/"],
+     "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""},
+     "api_keywords": ["/api/", "/data/"], "record_paths": [], "field_aliases": {},
+     "wait": {"until": "networkidle", "extra_ms": 2000, "timeout_ms": 30000}, "delay_ms": 4000},
+    {"domain": "propsmint.com",
+     "urls": ["https://propsmint.com/picks", "https://propsmint.com/record"],
+     "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""},
+     "api_keywords": ["/api/"], "record_paths": [], "field_aliases": {},
+     "wait": {"until": "networkidle", "extra_ms": 2000, "timeout_ms": 30000}, "delay_ms": 4000},
+    {"domain": "sushibet.co",
+     "urls": ["https://sushibet.co/plays", "https://sushibet.co/record", "https://sushibet.co/nhl/props"],
+     "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""},
+     "api_keywords": ["/api/"], "record_paths": [], "field_aliases": {},
+     "wait": {"until": "networkidle", "extra_ms": 2000, "timeout_ms": 30000}, "delay_ms": 4000},
+    {"domain": "sportspredictapp.com",
+     "urls": ["https://sportspredictapp.com/mlb/home-run-predictions", "https://sportspredictapp.com/nhl/anytime-goal-scorer-predictions",
+              "https://sportspredictapp.com/nba/points-predictions"],
+     "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""},
+     "api_keywords": ["/api/"], "record_paths": [], "field_aliases": {},
+     "wait": {"until": "networkidle", "extra_ms": 2000, "timeout_ms": 30000}, "delay_ms": 4000}
+  ]
+}
