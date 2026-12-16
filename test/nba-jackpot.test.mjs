@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {marketChance,marketMargin} from '../site/market-chance.mjs';
+import {bookChance,nbaPriceRatio} from '../site/market-chance.mjs';
 import assert from 'node:assert/strict';
 import {fanaticsQuoteMaxAge,findNbaJackpot,jackpotEntryPlan,jackpotEntryValue,jackpotRules,jackpotLegRange,jackpotLongshot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from '../site/nba-jackpot-page.mjs';
@@ -88,7 +88,7 @@ test('player candidates reuse Suggested Parlays and keep the minutes adjustment 
   const [base]=jackpotProps([row],[],{},now);
   assert.ok(adjusted.modelChance>base.modelChance&&adjusted.modelChance-base.modelChance<=.025);
   assert.equal(adjusted.chance,base.chance);
-  assert.ok(Math.abs(base.chance-marketChance(row.quote.over,marketMargin.nba))<1e-12);
+  assert.ok(Math.abs(base.chance-bookChance(row.quote.over,row.quote.provider))<1e-12);
   assert.match(adjusted.reasons.join(' '),/Recent minutes 30\.0 vs 20\.0/);
   assert.ok(adjusted.reasons.some(reason=>reason.includes('5/5 at similar minutes')));
   assert.deepEqual(jackpotProps([{...row,out:true}],[],{1:history},now),[]);
@@ -164,7 +164,7 @@ test('quoted plus-money alternates can form a three-leg ticket above their main 
   assert.equal(ticket.legs.length,3);
   assert.ok(ticket.decimal>=21);
   assert.ok(ticket.legs.every(leg=>leg.price==='+180'&&leg.line===12.5&&leg.milestone===13));
-  assert.ok(ticket.legs.every(leg=>Math.abs(leg.chance-marketChance('+180',marketMargin.nba))<1e-10&&leg.basis==='DraftKings'));
+  assert.ok(ticket.legs.every(leg=>Math.abs(leg.chance-bookChance('+180','DraftKings'))<1e-10&&leg.basis==='DraftKings'));
   assert.ok(ticket.legs.every(leg=>Math.abs(leg.modelChance-(4+10/2.8)/20)<1e-10));
   const stale={...alternates[0],quote:{...alternates[0].quote,capturedAt:date+'T12:59Z'}};
   assert.deepEqual(jackpotProps([],[stale],{},now),[]);
@@ -349,4 +349,12 @@ test('a ticket takes at most one leg per player, since Fanatics will not parlay 
   assert.ok(ticket);
   assert.equal(ticket.legs.filter(x=>x.player==='9').length,1);
   assert.equal(findNbaJackpot(pool.slice(0,3)).ticket,null);
+});
+
+test('jackpot legs read each book through its measured price curve: heavy favorites and longshots are not near-free',()=>{
+  const flat=p=>1/(1+Math.exp(-(Math.log(p/(1-p))-.05)));
+  assert.ok(Math.abs(bookChance(-1100,'Fanatics')-1100/1200*nbaPriceRatio.Fanatics[0])<1e-12);
+  assert.ok(bookChance(-1100,'Fanatics')<flat(1100/1200)-.04,'a -1100 Fanatics leg loses about 5% of its chance, not 0.5%');
+  assert.ok(Math.abs(bookChance(1000,'Fanatics')-100/1100*nbaPriceRatio.Fanatics[8])<1e-12);
+  assert.equal(bookChance(-110,'Some Book'),null);
 });

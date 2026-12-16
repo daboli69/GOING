@@ -2,7 +2,7 @@ import {builderLegs,defaults,evaluate,nbaLegChance} from './nba-parlay-engine.mj
 import {currentStint,propValue,roleTrend} from './nba-role-data.mjs';
 import {clamp,legKey,record} from './parlay-core.mjs';
 import {implied} from './math.mjs';
-import {marketChance,marketMargin} from './market-chance.mjs';
+import {bookChance,marketChance,marketMargin} from './market-chance.mjs';
 
 export const jackpotMinimum=21;
 export const jackpotMinLegs=3;
@@ -65,9 +65,12 @@ function referencePrices(...lists){
 }
 export function legChance(leg,references){
   const quotes=(references.get([leg.player,leg.stat,leg.line].join('|'))||[]).filter(q=>q.provider!==leg.provider||leg.provider!==fanatics);
-  const chances=quotes.map(q=>marketChance(q.price,marketMargin.nba)).filter(Number.isFinite);
+  // Each book's price is read through its own measured curve (bookChance), so a heavy favorite no longer looks
+  // almost free: at Fanatics a -1000 leg hits about 5% less often than its price says, a +1000 leg about 37% less.
+  const chanceOf=(price,provider)=>bookChance(price,provider)??marketChance(price,marketMargin.nba);
+  const chances=quotes.map(q=>chanceOf(q.price,q.provider)).filter(Number.isFinite);
   if(chances.length)return {chance:chances.reduce((a,b)=>a+b,0)/chances.length,basis:[...new Set(quotes.map(q=>q.provider))].join(' and ')};
-  const own=marketChance(leg.price,marketMargin.nba);
+  const own=chanceOf(leg.price,leg.provider);
   return {chance:own,basis:leg.provider};
 }
 

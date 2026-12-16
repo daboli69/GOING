@@ -1,0 +1,250 @@
+{
+ "opponents, different stat": {
+  "pairs": 98532,
+  "joint_vs_prices": 0.972,
+  "ci": [
+   0.935,
+   1.019
+  ]
+ },
+ "opponents, same stat": {
+  "pairs": 33102,
+  "joint_vs_prices": 0.977,
+  "ci": [
+   0.94,
+   1.021
+  ]
+ },
+ "same player, different stat": {
+  "pairs": 14534,
+  "joint_vs_prices": 1.138,
+  "ci": [
+   1.086,
+   1.185
+  ]
+ },
+ "teammates, different stat": {
+  "pairs": 85494,
+  "joint_vs_prices": 0.979,
+  "ci": [
+   0.939,
+   1.021
+  ]
+ },
+ "teammates, same stat": {
+  "pairs": 28685,
+  "joint_vs_prices": 0.947,
+  "ci": [
+   0.912,
+   0.988
+  ]
+ },
+ "opponents, different stat \u00b7 Assists/Points": {
+  "pairs": 16699,
+  "joint_vs_prices": 0.994,
+  "ci": [
+   0.936,
+   1.055
+  ]
+ },
+ "opponents, different stat \u00b7 Assists/Rebounds": {
+  "pairs": 16191,
+  "joint_vs_prices": 0.969,
+  "ci": [
+   0.922,
+   1.016
+  ]
+ },
+ "opponents, different stat \u00b7 Assists/Threes": {
+  "pairs": 14248,
+  "joint_vs_prices": 0.992,
+  "ci": [
+   0.94,
+   1.049
+  ]
+ },
+ "opponents, different stat \u00b7 Points/Rebounds": {
+  "pairs": 18803,
+  "joint_vs_prices": 0.953,
+  "ci": [
+   0.912,
+   0.998
+  ]
+ },
+ "opponents, different stat \u00b7 Points/Threes": {
+  "pairs": 16557,
+  "joint_vs_prices": 0.977,
+  "ci": [
+   0.914,
+   1.037
+  ]
+ },
+ "opponents, different stat \u00b7 Rebounds/Threes": {
+  "pairs": 16034,
+  "joint_vs_prices": 0.955,
+  "ci": [
+   0.906,
+   0.997
+  ]
+ },
+ "opponents, same stat \u00b7 Assists/Assists": {
+  "pairs": 7232,
+  "joint_vs_prices": 1.005,
+  "ci": [
+   0.928,
+   1.078
+  ]
+ },
+ "opponents, same stat \u00b7 Points/Points": {
+  "pairs": 9717,
+  "joint_vs_prices": 0.972,
+  "ci": [
+   0.903,
+   1.042
+  ]
+ },
+ "opponents, same stat \u00b7 Rebounds/Rebounds": {
+  "pairs": 9100,
+  "joint_vs_prices": 0.971,
+  "ci": [
+   0.894,
+   1.045
+  ]
+ },
+ "opponents, same stat \u00b7 Threes/Threes": {
+  "pairs": 7053,
+  "joint_vs_prices": 0.964,
+  "ci": [
+   0.886,
+   1.048
+  ]
+ },
+ "same player, different stat \u00b7 Assists/Points": {
+  "pairs": 2436,
+  "joint_vs_prices": 1.082,
+  "ci": [
+   1.012,
+   1.157
+  ]
+ },
+ "same player, different stat \u00b7 Assists/Rebounds": {
+  "pairs": 2419,
+  "joint_vs_prices": 1.09,
+  "ci": [
+   1.019,
+   1.151
+  ]
+ },
+ "same player, different stat \u00b7 Assists/Threes": {
+  "pairs": 2161,
+  "joint_vs_prices": 1.03,
+  "ci": [
+   0.956,
+   1.11
+  ]
+ },
+ "same player, different stat \u00b7 Points/Rebounds": {
+  "pairs": 2749,
+  "joint_vs_prices": 1.116,
+  "ci": [
+   1.063,
+   1.174
+  ]
+ },
+ "same player, different stat \u00b7 Points/Threes": {
+  "pairs": 2418,
+  "joint_vs_prices": 1.476,
+  "ci": [
+   1.408,
+   1.552
+  ]
+ },
+ "same player, different stat \u00b7 Rebounds/Threes": {
+  "pairs": 2351,
+  "joint_vs_prices": 1.023,
+  "ci": [
+   0.97,
+   1.081
+  ]
+ },
+ "teammates, different stat \u00b7 Assists/Points": {
+  "pairs": 14489,
+  "joint_vs_prices": 1.016,
+  "ci": [
+   0.969,
+   1.072
+  ]
+ },
+ "teammates, different stat \u00b7 Assists/Rebounds": {
+  "pairs": 14000,
+  "joint_vs_prices": 0.962,
+  "ci": [
+   0.915,
+   1.006
+  ]
+ },
+ "teammates, different stat \u00b7 Assists/Threes": {
+  "pairs": 12320,
+  "joint_vs_prices": 1.027,
+  "ci": [
+   0.965,
+   1.088
+  ]
+ },
+ "teammates, different stat \u00b7 Points/Rebounds": {
+  "pairs": 16362,
+  "joint_vs_prices": 0.967,
+  "ci": [
+   0.918,
+   1.017
+  ]
+ },
+ "teammates, different stat \u00b7 Points/Threes": {
+  "pairs": 14399,
+  "joint_vs_prices": 0.95,
+  "ci": [
+   0.897,
+   1.02
+  ]
+ },
+ "teammates, different stat \u00b7 Rebounds/Threes": {
+  "pairs": 13924,
+  "joint_vs_prices": 0.959,
+  "ci": [
+   0.912,
+   1.007
+  ]
+ },
+ "teammates, same stat \u00b7 Assists/Assists": {
+  "pairs": 6230,
+  "joint_vs_prices": 0.979,
+  "ci": [
+   0.91,
+   1.053
+  ]
+ },
+ "teammates, same stat \u00b7 Points/Points": {
+  "pairs": 8464,
+  "joint_vs_prices": 0.935,
+  "ci": [
+   0.874,
+   0.995
+  ]
+ },
+ "teammates, same stat \u00b7 Rebounds/Rebounds": {
+  "pairs": 7911,
+  "joint_vs_prices": 0.939,
+  "ci": [
+   0.865,
+   1.01
+  ]
+ },
+ "teammates, same stat \u00b7 Threes/Threes": {
+  "pairs": 6080,
+  "joint_vs_prices": 0.942,
+  "ci": [
+   0.865,
+   1.021
+  ]
+ }
+}

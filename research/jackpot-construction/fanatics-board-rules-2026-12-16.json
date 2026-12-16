@@ -1,0 +1,226 @@
+{
+ "Best by true chance (any prices)": {
+  "chance": 0.05036725,
+  "price": 21.42,
+  "legs": [
+   [
+    "Baylor Scheierman",
+    "points",
+    10.0,
+    200,
+    0.335
+   ],
+   [
+    "Jalen Green",
+    "points",
+    15.0,
+    110,
+    0.485
+   ],
+   [
+    "Shai Gilgeous-Alexander",
+    "rebounds",
+    6.0,
+    240,
+    0.31
+   ]
+  ]
+ },
+ "Exactly 3 legs": {
+  "chance": 0.05036725,
+  "price": 21.42,
+  "legs": [
+   [
+    "Baylor Scheierman",
+    "points",
+    10.0,
+    200,
+    0.335
+   ],
+   [
+    "Jalen Green",
+    "points",
+    15.0,
+    110,
+    0.485
+   ],
+   [
+    "Shai Gilgeous-Alexander",
+    "rebounds",
+    6.0,
+    240,
+    0.31
+   ]
+  ]
+ },
+ "Exactly 4 legs": {
+  "chance": 0.04964932874999999,
+  "price": 21.30666666666666,
+  "legs": [
+   [
+    "Duncan Robinson",
+    "threes",
+    3.0,
+    -140,
+    0.595
+   ],
+   [
+    "Kyrie Irving",
+    "rebounds",
+    4.0,
+    -135,
+    0.555
+   ],
+   [
+    "Jalen Green",
+    "points",
+    15.0,
+    110,
+    0.485
+   ],
+   [
+    "Shai Gilgeous-Alexander",
+    "rebounds",
+    6.0,
+    240,
+    0.31
+   ]
+  ]
+ },
+ "Every leg -400 to +400 (page today)": {
+  "chance": 0.05036725,
+  "price": 21.42,
+  "legs": [
+   [
+    "Baylor Scheierman",
+    "points",
+    10.0,
+    200,
+    0.335
+   ],
+   [
+    "Jalen Green",
+    "points",
+    15.0,
+    110,
+    0.485
+   ],
+   [
+    "Shai Gilgeous-Alexander",
+    "rebounds",
+    6.0,
+    240,
+    0.31
+   ]
+  ]
+ },
+ "Builder-heavy (all but one leg -300 or shorter)": {
+  "chance": 0.04361931,
+  "price": 21.276315789473678,
+  "legs": [
+   [
+    "Baylor Scheierman",
+    "points",
+    15.0,
+    800,
+    0.12
+   ],
+   [
+    "Rui Hachimura",
+    "points",
+    10.0,
+    -320,
+    0.735
+   ],
+   [
+    "Khaman Maluach",
+    "rebounds",
+    4.0,
+    -950,
+    0.875
+   ],
+   [
+    "Saddiq Bey",
+    "points",
+    5.0,
+    -450,
+    0.785
+   ],
+   [
+    "Domantas Sabonis",
+    "rebounds",
+    10.0,
+    -300,
+    0.72
+   ]
+  ]
+ },
+ "One longshot (+400 to +1500), rest -400 to +400": {
+  "chance": 0.050292,
+  "price": 21.266857962697273,
+  "legs": [
+   [
+    "Baylor Scheierman",
+    "points",
+    15.0,
+    800,
+    0.12
+   ],
+   [
+    "RJ Barrett",
+    "rebounds",
+    4.0,
+    -205,
+    0.66
+   ],
+   [
+    "Shai Gilgeous-Alexander",
+    "rebounds",
+    4.0,
+    -170,
+    0.635
+   ]
+  ]
+ },
+ "5 or more legs": {
+  "chance": 0.04873623208124999,
+  "price": 21.30342857142857,
+  "legs": [
+   [
+    "Duncan Robinson",
+    "threes",
+    3.0,
+    -140,
+    0.595
+   ],
+   [
+    "Zaccharie Risacher",
+    "rebounds",
+    4.0,
+    -155,
+    0.595
+   ],
+   [
+    "Cam Spencer",
+    "rebounds",
+    4.0,
+    115,
+    0.465
+   ],
+   [
+    "Shai Gilgeous-Alexander",
+    "rebounds",
+    6.0,
+    240,
+    0.31
+   ],
+   [
+    "Tyler Herro",
+    "assists",
+    2.0,
+    -3000,
+    0.955
+   ]
+  ]
+ }
+}

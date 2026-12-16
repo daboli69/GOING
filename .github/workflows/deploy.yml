@@ -238,6 +238,10 @@ jobs:
           mkdir -p site/data/tracker
           if git fetch --depth 1 origin tracker:refs/remotes/origin/tracker 2>/dev/null; then git archive refs/remotes/origin/tracker | tar -x -C site/data/tracker; fi
 
+      # Fanatics' NBA prop board, captured above, kept by day (the odds API drops pregame prices after games).
+      - name: Archive Fanatics NBA props
+        run: node scripts/archive-fanatics-nba.mjs || echo "::warning::Fanatics NBA archive failed; the board was not kept this run."
+
       - name: Restore UFC feeds
         uses: actions/cache/restore@v6
         with:

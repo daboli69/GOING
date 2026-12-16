@@ -186,3 +186,14 @@ Newest checkpoint last. Template fields follow the owner's brief.
   the 1+ strike; NFL props match the week's game; picks captured after the start are excluded under that reason;
   games are graded only after they start, and partial price histories are never cached. The server ledger lost 1,316
   lines from the discarded first capture run before its first commit (backup `ledger.before-cleanup.jsonl`).
+
+## 2026-12-16 | Claude (cloud session) | Fanatics NBA Jackpot: promo rules and entry construction
+
+- Promo rules on the page (5 entries, $100K FanCash split per winning entry, a void disqualifies); any injury tag
+  keeps a player out; a five-entry plan with no shared players; entry value at the $5 minimum.
+- Study `research/jackpot-construction`: Fanatics' board against Kalshi at the same minute shows builder legs cost
+  3 to 10 times more win chance per unit of price than legs from +150 to +250; same-game legs of different players
+  show no positive correlation. Best tickets are 3 cross-game legs from about -150 to +400.
+- Jackpot legs now use measured per-book price curves (`bookChance`), not one flat margin.
+- New archive of Fanatics' NBA prop board each deploy (tracker `fanatics-nba-props-YYYY-MM-DD.json`); forward
+  tests A to C in `research/jackpot-construction/PREREG.md`.

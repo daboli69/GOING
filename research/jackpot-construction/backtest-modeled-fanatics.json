@@ -1,0 +1,93 @@
+{
+ "Best by true chance (any prices)": {
+  "nights": 22,
+  "mean_chance": 0.03714877710313951,
+  "vs_best": 1.0,
+  "ci": [
+   1.0,
+   1.0
+  ],
+  "mean_legs": 3.0,
+  "mean_price": 21.43814474927085,
+  "wins": 1,
+  "expected_wins": 0.8172730962690693
+ },
+ "Exactly 3 legs": {
+  "nights": 22,
+  "mean_chance": 0.03714877710313951,
+  "vs_best": 1.0,
+  "ci": [
+   1.0,
+   1.0
+  ],
+  "mean_legs": 3.0,
+  "mean_price": 21.43814474927085,
+  "wins": 1,
+  "expected_wins": 0.8172730962690693
+ },
+ "Exactly 4 legs": {
+  "nights": 22,
+  "mean_chance": 0.03635000544215917,
+  "vs_best": 0.9784980361866922,
+  "ci": [
+   0.9782964962270342,
+   0.9785988061665212
+  ],
+  "mean_legs": 4.0,
+  "mean_price": 21.225452378374612,
+  "wins": 1,
+  "expected_wins": 0.7997001197275018
+ },
+ "Every leg -400 to +400 (page today)": {
+  "nights": 22,
+  "mean_chance": 0.03714877710313951,
+  "vs_best": 1.0,
+  "ci": [
+   1.0,
+   1.0
+  ],
+  "mean_legs": 3.0,
+  "mean_price": 21.43814474927085,
+  "wins": 1,
+  "expected_wins": 0.8172730962690693
+ },
+ "Builder-heavy (all but one leg -300 or shorter)": {
+  "nights": 22,
+  "mean_chance": 0.02913104207287488,
+  "vs_best": 0.7841723024151166,
+  "ci": [
+   0.7841723024151165,
+   0.7841723024151166
+  ],
+  "mean_legs": 5.0,
+  "mean_price": 21.15901621356191,
+  "wins": 1,
+  "expected_wins": 0.6408829256032473
+ },
+ "One longshot (+400 to +1500), rest -400 to +400": {
+  "nights": 22,
+  "mean_chance": 0.034171497405045666,
+  "vs_best": 0.9198552434222058,
+  "ci": [
+   0.9198552434222058,
+   0.9198552434222058
+  ],
+  "mean_legs": 3.0,
+  "mean_price": 21.06627832236385,
+  "wins": 0,
+  "expected_wins": 0.7517729429110046
+ },
+ "5 or more legs": {
+  "nights": 22,
+  "mean_chance": 0.03456992942188302,
+  "vs_best": 0.9305805498227678,
+  "ci": [
+   0.9304379336814548,
+   0.930723165964081
+  ],
+  "mean_legs": 5.0,
+  "mean_price": 21.286600186184923,
+  "wins": 0,
+  "expected_wins": 0.7605384472814264
+ }
+}
