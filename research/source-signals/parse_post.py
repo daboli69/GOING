@@ -32,7 +32,7 @@ def typed_pick(t):
     num = lambda k: float(re.sub(r'[^0-9.\-]', '', t[k])) if t.get(k) and re.search(r'\d', t[k]) else None
     prob = num('probability'); prob = prob / 100 if prob is not None and prob > 1 else prob
     line = num('line')
-    if stat == 'Home runs' and line is None: line = .5
+    if stat in ('Home runs', 'Goals', 'Touchdowns') and line is None: line = .5   # anytime: Kalshi's 1+ strike
     return {'sport': sport, 'player': t.get('player'), 'stat': stat, 'side': side or 'Over', 'line': line,
             'price': t.get('price') or None, 'probability': prob, 'projection': num('projection'), 'typed': True}
 
