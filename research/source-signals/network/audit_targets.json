@@ -1,0 +1,10 @@
+{
+ "requires_permission": ["thesportsking.win", "propsmint.com", "sushibet.co", "sportspredictapp.com"],
+ "delay_between_domains_ms": 5000, "delay_between_pages_ms": 2000, "page_timeout_ms": 30000, "settle_ms": 2500, "max_key_preview": 25,
+ "targets": [
+  {"url": "https://thesportsking.win/s/nba/", "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""}},
+  {"url": "https://propsmint.com/picks", "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""}},
+  {"url": "https://sushibet.co/plays", "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""}},
+  {"url": "https://sportspredictapp.com/mlb/home-run-predictions", "permission": {"granted_by": "", "granted_on": "", "scope": "", "evidence": ""}}
+ ]
+}

@@ -21,3 +21,18 @@ built-in ones); `wait` (`until`: networkidle, load, domcontentloaded or selector
 
 **Run:** `CHROMIUM_PATH=/path/to/chrome python3 network_capture.py sites.config.json OUT_DIR [--only DOMAIN]`
 (`CHROMIUM_PATH` is optional; by default Playwright's own browser is used.) Python 3.10+, `pip install playwright`.
+
+# API endpoint audit
+
+`api_audit.py` catalogs the API endpoints a page calls while it loads: for every Fetch/XHR response that is JSON or
+whose URL contains /api/, /v1/, /v2/ or graphql, it records the source page, endpoint, method, status, query
+parameters (up to five values seen per parameter), any GraphQL operation name, and a truncated preview of the
+response's key names (never its values). Output: `api_inventory.json`, organized by domain, with each page's status
+(ok, timeout, error or skipped with the reason).
+
+Domains listed in `requires_permission` (`audit_targets.json` lists the four source sites) run only with a
+permission record on the target; other domains run only where robots.txt allows the page. Pages run one at a time,
+with `delay_between_pages_ms` within a domain and `delay_between_domains_ms` between domains; each page has its own
+timeout and error handling.
+
+Run: `CHROMIUM_PATH=/path/to/chrome python3 api_audit.py audit_targets.json OUT_DIR`
