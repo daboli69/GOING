@@ -67,6 +67,32 @@ const spotCell=l=>{
     ' such games (avg '+s.a.avg.toFixed(1)+') vs '+s.b.hits+' of '+s.b.n+' other games (avg '+s.b.avg.toFixed(1)+')')+'</small>';
 };
 
+// Matchup board: tonight's legs grouped by how many of the four matchup reads favor them (defense vs position,
+// defense vs player type, most reads past the line, season average past the line). One row per player and stat,
+// at the line closest to even money. Matchup reads break near-ties on tickets; on graded legs they did not beat
+// the prices on their own (research/jackpot-construction), so the hit chance column is the one to trust.
+export function matchupBoard(legs,onTicketKeys=new Set()){
+  const best=new Map();
+  for(const l of legs){
+    const k=l.player+'|'+l.stat+'|'+l.side, old=best.get(k);
+    if(!old||Math.abs(l.chance-.5)<Math.abs(old.chance-.5))best.set(k,l);
+  }
+  const groups=[4,3,2,1].map(n=>({n,rows:[...best.values()].map(l=>({l,reads:matchupReads(l)})).filter(x=>x.reads.length===n)
+    .sort((a,b)=>b.l.chance-a.l.chance)}));
+  const row=({l,reads})=>[esc(l.name)+(l.stud?' <span class="badge g">Stud</span>':'')+(l.b2b?' '+b2bTag:'')+'<br><small>'+esc(l.team+' vs '+l.opp)+'</small>',
+    esc(l.milestone!=null?l.milestone+'+ '+l.stat.toLowerCase():l.side+' '+l.line+' '+l.stat.toLowerCase()),
+    esc(oddsText(l.price)+' '+l.provider),pct(l.chance,1),esc(reads.join(', ')),onTicketKeys.has(l.key)?'On a ticket':''];
+  const cols=['Player','Prop','Book odds','Hit chance','Favorable reads','Tickets'];
+  const section=({n,rows})=>{
+    if(!rows.length)return '<h3>'+n+' of 4 favorable</h3><p class="subtle">None tonight.</p>';
+    const shown=rows.slice(0,40);
+    const body=table(cols,shown.map(row))+(rows.length>shown.length?'<p class="tiny">'+esc('Showing the 40 with the highest hit chance of '+rows.length+'.')+'</p>':'');
+    return n>=3?'<h3>'+n+' of 4 favorable ('+rows.length+')</h3>'+body:'<details class="details"><summary>'+esc(n+' of 4 favorable ('+rows.length+')')+'</summary>'+body+'</details>';
+  };
+  return box('Matchup board','<p class="subtle">Tonight’s eligible legs by how many of the four matchup reads favor them: defense vs his position, defense vs his player type, most recent reads past the line, and his season average past the line. One row per player and stat, at the line closest to even money, sorted by hit chance.</p>'+
+    groups.map(section).join(''),'Matchup reads help choose between tickets that are close. On their own they did not beat the book prices on 42,000 graded legs, so a 4 of 4 leg can still have a low hit chance; check that column.');
+}
+
 export function studsBox(candidates,rows,tickets,state){
   if(!state?.players)return box('Studs tonight','<p class="subtle">GOING’s player projections are not loaded for this slate, so studs cannot be listed yet.</p>');
   const ids=studIds(state), onTicket=new Set(tickets.flatMap(t=>t.legs.map(l=>l.key)));
@@ -292,6 +318,7 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
     plan=jackpotEntryPlan(props,{logs,requiredBook:'Fanatics',legRange:jackpotLegRange});
     if(!plan.tickets.length)plan=jackpotEntryPlan(props,{logs,requiredBook:'Fanatics'});
   }
-  return header+blockControls(legs,players)+box('Best estimated +2000 parlay',summary+main+explanation)+entryPlanBox(plan)+studsBox(candidates,rows,[...fanaticsResult.tickets,...(fanaticsResult.longshot?[fanaticsResult.longshot]:[]),...(plan?.tickets||[])],S.opportunity)+reference+
+  const shownTickets=[...fanaticsResult.tickets,...(fanaticsResult.longshot?[fanaticsResult.longshot]:[]),...(plan?.tickets||[])];
+  return header+blockControls(legs,players)+box('Best estimated +2000 parlay',summary+main+explanation)+entryPlanBox(plan)+studsBox(candidates,rows,shownTickets,S.opportunity)+matchupBoard(props,new Set(shownTickets.flatMap(t=>t.legs.map(l=>l.key))))+reference+
     jackpotRecordBox(S.jackpotRecord,{sport:'nba'});
 }
