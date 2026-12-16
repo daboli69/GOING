@@ -73,6 +73,7 @@
   {
    "domain": "thesportsking.win",
    "urls": [
+    "https://thesportsking.win/",
     "https://thesportsking.win/s/nba/",
     "https://thesportsking.win/s/nhl/",
     "https://thesportsking.win/s/nfl/"
@@ -133,12 +134,13 @@
     "alerts"
    ],
    "field_aliases": {
-    "stat_label": "market",
-    "cat": "record_type",
-    "fair": "probability",
-    "fair_prob": "probability",
+    "stat": "market",
     "created": "posted_at",
-    "app": "book"
+    "p_model": "probability",
+    "commence": "start_time",
+    "prob": "probability",
+    "app": "book",
+    "cat": "category"
    },
    "endpoint_defaults": {
     "/api/model": {

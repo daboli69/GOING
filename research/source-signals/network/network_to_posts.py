@@ -15,6 +15,17 @@ def ts(v):
     except Exception: return None
 side = lambda v: None if v is None else 'Over' if str(v).strip().lower() in ('over', 'o', 'yes', 'y', 'more', 'higher') else \
                  'Under' if str(v).strip().lower() in ('under', 'u', 'no', 'n', 'less', 'lower') else str(v)
+SPORT = {'icehockey_nhl': 'NHL', 'basketball_nba': 'NBA', 'americanfootball_nfl': 'NFL', 'baseball_mlb': 'MLB',
+         'basketball_ncaab': 'CBB', 'americanfootball_ncaaf': 'CFB', 'nhl': 'NHL', 'nba': 'NBA', 'nfl': 'NFL', 'mlb': 'MLB', 'cbb': 'CBB'}
+MARKET = {'player_points': 'Points', 'player_rebounds': 'Rebounds', 'player_assists': 'Assists', 'player_threes': 'Threes',
+          'player_receptions': 'Receptions', 'player_reception_yds': 'Receiving yards', 'player_rush_yds': 'Rushing yards',
+          'player_pass_yds': 'Passing yards', 'player_anytime_td': 'Touchdowns', 'player_goal_scorer_anytime': 'Goals',
+          'player_goals': 'Goals', 'batter_home_runs': 'Home runs', 'batter_hits': 'Hits', 'batter_total_bases': 'Total bases',
+          'pitcher_strikeouts': 'Strikeouts', 'batter_rbis': 'RBIs'}
+def price_str(v):
+    try: n = float(v)
+    except (TypeError, ValueError): return None if v in (None, '') else str(v)
+    return None if abs(n) < 100 else ('+' if n > 0 else '') + str(int(round(n)))
 new = 0
 for r in json.load(open(compiled)) if os.path.exists(compiled) else []:
     key = json.dumps({k: r.get(k) for k in ('source_domain', 'player', 'team', 'market', 'side', 'line', 'event', 'start_time', 'posted_at')}, sort_keys=True, default=str)
@@ -23,9 +34,12 @@ for r in json.load(open(compiled)) if os.path.exists(compiled) else []:
     if os.path.exists(path): continue
     seen = ts(r.get('captured_at')); posted = ts(r.get('posted_at'))
     t0 = posted if posted and seen and posted <= seen else seen
-    typed = {'source': r['source_domain'], 'sport': r.get('sport'), 'market': r.get('market'), 'player': r.get('player'),
+    sport = SPORT.get(str(r.get('sport') or '').lower(), r.get('sport'))
+    if sport == 'NHL' and r.get('market') == 'player_assists': market = 'Assists'
+    else: market = MARKET.get(str(r.get('market') or ''), r.get('market'))
+    typed = {'source': r['source_domain'], 'sport': sport, 'market': market, 'player': r.get('player'),
              'side': side(r.get('side')) or ('Over' if r.get('record_type') == 'probability' else None),
-             'line': None if r.get('line') is None else str(r['line']), 'price': None if r.get('price') is None else str(r['price']),
+             'line': None if r.get('line') is None else str(r['line']), 'price': price_str(r.get('price')),
              'probability': None if r.get('probability') is None else str(r['probability']),
              'projection': None if r.get('projection') is None else str(r['projection'])}
     typed = {k: v for k, v in typed.items() if v not in (None, '')}

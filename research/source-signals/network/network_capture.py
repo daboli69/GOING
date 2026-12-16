@@ -58,7 +58,7 @@ def load_config(path: str) -> tuple[list[SiteConfig], dict]:
 
 # ---------------------------------------------------------------- normalization
 
-TARGET = ['source_domain', 'captured_at', 'request_url', 'record_type', 'event', 'start_time', 'team', 'player', 'market',
+TARGET = ['source_domain', 'captured_at', 'request_url', 'record_type', 'sport', 'event', 'start_time', 'team', 'player', 'market',
           'side', 'line', 'price', 'probability', 'projection', 'units', 'result', 'posted_at']
 DEFAULT_ALIASES = {   # source label (lowercase, separators removed) -> target key
     'player': 'player', 'playername': 'player', 'athlete': 'player', 'name': 'player',
@@ -69,7 +69,7 @@ DEFAULT_ALIASES = {   # source label (lowercase, separators removed) -> target k
     'probability': 'probability', 'prob': 'probability', 'chance': 'probability', 'ourchance': 'probability', 'winprob': 'probability', 'hitprob': 'probability',
     'projection': 'projection', 'proj': 'projection', 'projected': 'projection', 'modelprojection': 'projection',
     'units': 'units', 'stake': 'units', 'unit': 'units', 'result': 'result', 'outcome': 'result', 'grade': 'result', 'status': 'result',
-    'game': 'event', 'matchup': 'event', 'event': 'event', 'eventname': 'event',
+    'game': 'event', 'matchup': 'event', 'event': 'event', 'eventname': 'event', 'sport': 'sport', 'league': 'sport', 'sportname': 'sport',
     'starttime': 'start_time', 'gametime': 'start_time', 'commencetime': 'start_time', 'tipoff': 'start_time', 'kickoff': 'start_time',
     'postedat': 'posted_at', 'lockedat': 'posted_at', 'createdat': 'posted_at', 'publishedat': 'posted_at', 'timestamp': 'posted_at',
 }
@@ -108,7 +108,7 @@ def find_record_lists(payload, paths: list[str]) -> list[list[dict]]:
         for part in p.split('.'):
             node = node.get(part) if isinstance(node, dict) else None
         if isinstance(node, list): found.append([x for x in node if isinstance(x, dict)])
-    if found: return found
+    if paths: return found           # configured paths only: never fall back to every list in the payload
     def walk(n, depth=0):
         if depth > 6: return
         if isinstance(n, list) and n and all(isinstance(x, dict) for x in n[:20]): found.append(n)
