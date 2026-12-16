@@ -3,9 +3,11 @@
 import {current as S,box,card,table,cell,esc,tools,toggles,action} from './ui.mjs';
 import {pct,round} from './math.mjs';
 import {readSnapshot} from './pro-refresh.mjs';
+import {scorecardsSection} from './source-scorecards-view.mjs';
 
-let report=null;
-export async function sourcesLoad(){report=await readSnapshot('tracker/sources.json',20000).catch(()=>null);}
+let report=null, scorecards=null;
+export async function sourcesLoad(){[report,scorecards]=await Promise.all([readSnapshot('tracker/sources.json',20000).catch(()=>null),readSnapshot('source-scorecards.json',20000).catch(()=>null)]);}
+const outside=()=>{S.f.scSource??='All sources';return scorecardsSection(scorecards,S.f.scSource);};
 
 const sgn=(x,d=1)=>x==null?'—':(x>=0?'+':'')+pct(x,d);
 const iv=r=>r?`${(r[0]*100).toFixed(1)}% to ${(r[1]*100).toFixed(1)}%`:'more dates needed';
@@ -20,7 +22,7 @@ function setup(){
 }
 
 export function sourcesPage(){
-  if(!report?.configured)return setup();
+  if(!report?.configured)return outside()+setup();
   const view=S.f.sourceSplit||'Market', name=S.f.source||null;
   const rows=report.sources.map(x=>{const s=x.summary;return [
     `<button class="link" type="button" ${action('source',x.name)}>${esc(x.name)}</button>`,s.picks,rec(s),(s.units>=0?'+':'')+round(s.units)+'u',roiCell(s),
@@ -39,7 +41,7 @@ export function sourcesPage(){
     esc([r.sport,r.player,r.market,r.side,r.line].filter(x=>x!=null&&x!=='').join(' · ')),esc(r.price)+(r.book?' <small>'+esc(r.book)+'</small>':''),
     r.result?cell(r.result+(r.actual!=null?' <small>('+r.actual+')</small>':''),r.result==='W'?'good heat':r.result==='L'?'bad heat':''):'Open',
     r.closeFair==null?'—':pct(r.closeFair,1)+'<br><small>'+esc(r.closeSource)+'</small>',r.clv==null?'—':sgn(r.clv)]));
-  return box('Source Tracker',`<p class="lede">${report.picks} picks from ${report.sources.length} sources, graded on results and on the closing line. Updated ${esc(new Date(report.generated).toLocaleString())}.</p>`,
+  return outside()+box('Source Tracker',`<p class="lede">${report.picks} picks from ${report.sources.length} sources, graded on results and on the closing line. Updated ${esc(new Date(report.generated).toLocaleString())}.</p>`,
       'Closing line value: the closing price on both sides with the margin removed, then the expected profit per unit at the price the source posted. NBA player props close at DraftKings’ last pregame price on the same line (GOING UP leg tracker); other markets use the closing prices typed into the sheet. Intervals resample whole dates.')+
     card('Sources',table(['Source','Picks','Record','Units','Return per unit','Win rate','Closing line value','Stated chances'],rows))+detail+
     card('Registered patterns',pats)+card('Recent picks',recent);

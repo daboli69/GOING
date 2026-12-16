@@ -324,6 +324,14 @@ jobs:
       - name: Build Fanatics Jackpot record
         run: node --max-old-space-size=6144 scripts/jackpot-record.mjs || echo "::warning::Jackpot record failed; the previous record is still published."
 
+      # Outside sources as market signals: anonymized scorecards the lab server grades daily onto the source-ledger
+      # branch (research/source-signals/scorecards.py). Summary statistics only; no picks.
+      - name: Add source scorecards
+        run: |
+          if git fetch -q --depth 1 origin source-ledger 2>/dev/null && git show FETCH_HEAD:scorecards.json > site/data/source-scorecards.json.tmp 2>/dev/null; then
+            mv site/data/source-scorecards.json.tmp site/data/source-scorecards.json
+          else rm -f site/data/source-scorecards.json.tmp; echo "No source scorecards published yet."; fi
+
       # Source Tracker: outside picks from the published Google Sheet (repository variable SOURCE_SHEET_CSV), graded
       # against the NBA leg tracker just updated above. Unset variable: the page shows setup steps.
       - name: Grade Source Tracker picks

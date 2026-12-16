@@ -96,3 +96,10 @@ which remains the classifying measure). Every other rule is unchanged.
 A second public-page audit of the sources' sites found SportsPredict's NFL anytime-touchdown probabilities, and
 Kalshi's touchdown ladder (KXNFLTD) has a 1+ strike. NFL "anytime TD" = KXNFLTD 1+ Yes, graded like the other
 1+ markets. Nothing else changed.
+
+## Amendment 4 (2026-12-16, before any pick was graded)
+
+Grading runs daily instead of weekly. The confidence sequences of amendment 1 are valid at every look, so more
+frequent checks do not raise the false-alarm rate. Publicly (GOING's site and the source-ledger branch) sources are
+named "Source A", "Source B", and so on; the mapping stays on the server. The site shows summary statistics by
+source and by market (scorecards.py), never a pick. Labels, measures and every other rule are unchanged.
