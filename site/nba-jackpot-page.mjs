@@ -4,7 +4,7 @@ import {timeLabel} from './parlay-ui.mjs';
 import {legEvidenceButton} from './nba-evidence-view.mjs';
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
 import {studIds} from './nba-jackpot-players.mjs';
-import {fanaticsQuoteRecent,findNbaJackpot,jackpotEntryPlan,jackpotEntryValue,jackpotLegRange,jackpotLongshot,jackpotMinLegs,jackpotProps,jackpotRules,matchupPool,matchupReads,nbaJackpotTicketKey,preferMatchups,ticketLegRatio,ticketMatchup,ticketPreference} from './nba-jackpot-engine.mjs';
+import {fanaticsQuoteRecent,findNbaJackpot,jackpotEntryPlan,jackpotLegRange,jackpotLongshot,jackpotMinLegs,jackpotProps,jackpotRules,matchupPool,matchupReads,nbaJackpotTicketKey,preferMatchups,ticketMatchup,ticketPreference} from './nba-jackpot-engine.mjs';
 
 const oddsText=price=>Number(price)>0?'+'+Number(price):String(price);
 const label=leg=>leg.name+' '+leg.side+' '+leg.line+' '+leg.stat;
@@ -26,8 +26,6 @@ function draft(){
 }
 
 
-const money=x=>(x<0?'−$':'$')+Math.abs(x).toFixed(2);
-const count=n=>n>=1e6?'over a million':Math.round(n).toLocaleString('en-US');
 const legShort=leg=>leg.name+(leg.side==='Under'?' under ':' ')+(leg.milestone!=null?leg.milestone+'+':leg.line)+' '+leg.stat.toLowerCase();
 export function rulesNote(){
   const R=jackpotRules;
@@ -36,23 +34,15 @@ export function rulesNote(){
     ' among winning entries, on top of the parlay’s own payout. A voided leg, including a Fair Play void, disqualifies the entry. '+
     'Published for '+R.window+'; confirm the promo is running tonight and its current terms in the Fanatics app.')+'</p>';
 }
-export function entryPlanBox(plan,record){
+export function entryPlanBox(plan){
   if(!plan?.tickets.length)return '';
-  const R=jackpotRules, {ratio,n}=ticketLegRatio(record), value=t=>jackpotEntryValue(t,{legRatio:ratio}), v=value(plan.tickets[0]);
-  const rows=plan.tickets.map((t,i)=>{const e=value(t);return ['Entry '+(i+1),esc(t.legs.map(legShort).join(' · ')),
-    american(1/t.decimal),pct(t.chance,1)+(ratio<1?'<br><small>'+pct(e.chance,1)+' after the record</small>':''),
-    e.breakeven===Infinity?'any number, if the estimate holds':'under '+count(e.breakeven)];});
+  const R=jackpotRules, any=1-plan.tickets.reduce((a,t)=>a*(1-t.chance),1);
+  const rows=plan.tickets.map((t,i)=>['Entry '+(i+1),esc(t.legs.map(legShort).join(' · ')),american(1/t.decimal),pct(t.chance,1)+'<br><small>about 1 in '+Math.round(1/t.chance)+'</small>']);
   return box('Tonight’s '+plan.tickets.length+' '+(plan.tickets.length===1?'entry':'entries'),
-    '<p class="subtle">The jackpot pays per winning entry, not per dollar, so each entry is worth the most at the $'+R.minStake+
-    ' minimum. These are the best tickets with no player in common, so one scratch or one cold night cannot sink several entries.</p>'+
-    grid(3,[metric('Entries',plan.tickets.length+' of '+R.entries,plan.tickets.length<R.entries?'no more tickets without repeating a player':'no shared players'),
-      metric('Chance at least one hits',pct(1-plan.tickets.reduce((a,t)=>a*(1-value(t).chance),1),1),'after the record · entries treated as independent'),
-      metric('Entry 1 at $'+R.minStake,money(v.parlay)+' cash',
-        'expected from the parlay · plus '+money(v.shareAt(100))+' '+R.currency+' if 100 entries win, '+money(v.shareAt(1000))+' if 1,000')])+
-    table(['Entry','Legs','Odds','Hit chance','Worth it if winning entries are'],rows)+
-    (ratio<1?'<p class="tiny">Values use each ticket’s chance lowered by GOING’s record: past ticket legs hit '+pct(ratio,1)+' as often as estimated ('+n+' legs), applied once per leg, because the search favors legs whose estimates look best.</p>':'')+
-    '<p class="tiny">Expected '+R.currency+' per entry is its hit chance × $'+R.pool.toLocaleString('en-US')+' ÷ the number of winning entries, which Fanatics does not publish. '+
-    'The last column is where that '+R.currency+' outweighs the parlay’s expected cash loss. '+R.currency+' is not cash: it is spent at Fanatics and expires.</p>');
+    '<p class="subtle">Up to '+R.entries+' entries a night. These are the '+plan.tickets.length+' parlays most likely to hit at +2000 or longer with no player in common, so one late scratch or one cold night cannot sink more than one of them.</p>'+
+    grid(2,[metric('Entries',plan.tickets.length+' of '+R.entries,plan.tickets.length<R.entries?'no more tickets without repeating a player':'no shared players'),
+      metric('Chance at least one hits',pct(any,1),'about 1 night in '+Math.round(1/any))])+
+    table(['Entry','Legs','Odds','Chance it hits'],rows));
 }
 
 const americanFromDecimal=d=>d>=2?100*(d-1):-100/(d-1);
@@ -61,11 +51,7 @@ export function modelLine(leg){
   const m=leg.modeled;
   if(!m)return '<p class="subtle">'+(leg.side==='Over'?'GOING model: no projection for this player yet.':'GOING model odds are shown for Overs only.')+'</p>';
   const s=m.sched, sched=[s.home?'Home':'Away',s.b2b?'second night of a back-to-back (studs sit more often; check the injury report)':s.rest!=null?s.rest+' days of rest':null].filter(Boolean).join(' · ');
-  const gap=m.chance-leg.priceChance;
-  return '<p><strong>GOING odds</strong> '+esc(oddsOf(m.chance)+' ('+pct(m.chance,1)+', projects '+m.mean.toFixed(1)+')'+
-      ' · book '+oddsText(leg.price)+' '+leg.provider+' ('+pct(leg.priceChance,1)+' after its margin)'+
-      ' · '+(Math.abs(gap)<.01?'model agrees with the price':'model '+(gap>0?'higher':'lower')+' by '+pct(Math.abs(gap),1))+
-      ' · used '+pct(leg.chance,1))+'</p>'+
+  return '<p><strong>GOING odds</strong> '+esc(oddsOf(m.chance)+' (projects '+m.mean.toFixed(1)+') · book odds '+oddsText(leg.price)+' '+leg.provider)+'</p>'+
     '<p class="subtle">'+esc((m.criteria?(m.criteria.met?'Meets the data criteria: ':'Below the data criteria: ')+m.criteria.text:'')+
       (sched?' · '+sched:'')+(m.outs.length?' · teammates out: '+m.outs.join(', '):''))+'</p>';
 }
@@ -108,7 +94,7 @@ export function studsBox(candidates,rows,tickets,state){
     }
   }
   return box('Studs tonight','<p class="subtle">Each team’s top two players by projected usage, plus anyone projected for 24+ points. They are never filtered out: form and matchup checks do not apply to them, only the hard checks (no injury tag, a current price, the game not started). Within 2% of the best ticket’s chance, tickets with studs go first, so a stud is off a ticket only when every ticket with him is more than 2% less likely to hit.</p>'+
-    table(['Player','Prop','Book odds','GOING odds','Chance used','Status'],out),'GOING odds: the model alone (projected minutes, shots, rebounds and assists, adjusted for teammates out, home and rest). Chance used: the blend of the book price and the model that ranks tickets.');
+    table(['Player','Prop','Book odds','GOING odds','Hit chance','Status'],out),'GOING odds: the model alone (projected minutes, shots, rebounds and assists, adjusted for teammates out, home and rest). Hit chance: GOING’s best estimate that the leg hits, from the book price and the model together.');
 }
 
 export function nbaJackpotAction(act,value){
@@ -157,16 +143,14 @@ function ticketCard(ticket){
     ' and '+ticket.matchupOver.reads.toFixed(1)+') over a ticket at '+pct(ticket.matchupOver.chance,1)+', within 2% of its chance.')+'</p>':'';
   return swap+grid(3,[metric('Estimated combined odds',american(1/ticket.decimal),
     references?references+' reference '+(references===1?'leg needs':'legs need')+' Fanatics verification':'Fanatics leg prices'),
-    metric('Estimated hit chance',pct(ticket.chance,1),'Fair odds '+american(ticket.chance)+' · pays '+
-      (value>=0?pct(value,1)+' more':pct(-value,1)+' less')+' than fair'),
+    metric('Chance this parlay hits',pct(ticket.chance,1),'about 1 in '+Math.round(1/ticket.chance)),
     metric('Ticket',ticket.legs.length+' legs',format+(builders?' · '+builders+' builder':''))])+notes+
     '<ol class="parlay-pool">'+ticket.legs.map(leg=>'<li><div class="parlay-pool-row"><div><strong>'+esc(label(leg))+'</strong>'+
       '<div>'+(leg.stud?'<span class="badge good">Stud</span> ':'')+esc(matchup(leg)+' · '+oddsText(leg.price)+' '+leg.provider+
         (isBuilder(leg)?' · Builder milestone':isAlternate(leg)?' · Plus-money alternate':'')+
         (leg.provider!=='Fanatics'?' · Fanatics has not posted this price; about '+oddsText(Math.round(americanFromDecimal(leg.decimal)))+' expected there':''))+'</div></div>'+
       '<strong>'+pct(leg.chance,1)+'</strong></div>'+
-      '<p class="subtle">'+esc('Estimate from the '+leg.basis+' price · hit-rate model '+pct(leg.modelChance,1)+
-        ' · Season '+leg.form.season.hits+'/'+leg.form.season.n+' · L10 '+
+      '<p class="subtle">'+esc('This season '+leg.form.season.hits+'/'+leg.form.season.n+' · last 10 '+
         leg.form.last10.hits+'/'+leg.form.last10.n+' · Quoted '+timeLabel(leg.capturedAt))+'</p>'+
       modelLine(leg)+
       '<p><strong>Matchup</strong> '+esc((r=>r.length?r.length+' of 4 favorable: '+r.join(', '):'no favorable reads')(matchupReads(leg)))+'</p>'+
@@ -230,12 +214,12 @@ function ticketResults({tickets,limited,cycled,wide,longshot,mixedOnly},skip,{re
     'nbaJackpotNext',JSON.stringify([...tickets,...(longshot?[longshot]:[])].map(ticket=>nbaJackpotTicketKey(ticket.legs))),'outline')+
     (skip.size?btn('Back to top tickets','nbaJackpotTop','','outline'):''));
   const otherTickets=alternatives.map(ticket=>'<details class="details"><summary>'+esc(ticket.legs.length+' legs · '+
-    american(1/ticket.decimal)+' projected · '+pct(ticket.chance,1)+' estimated hit chance')+'</summary>'+ticketCard(ticket)+'</details>').join('');
+    american(1/ticket.decimal)+' · '+pct(ticket.chance,1)+' chance it hits')+'</summary>'+ticketCard(ticket)+'</details>').join('');
   const range=wide?'<p role="status" class="subtle">No ticket reached +2000 with every leg priced from -400 to +400, so these tickets allow any leg price.</p>':
     mixedOnly?'<p role="status" class="subtle">No ticket reached +2000 with every leg priced from -400 to +400, so each of these has one longer leg.</p>':'';
   const mix=longshot?'<h3>With one longshot</h3><p class="subtle">One leg from +400 to +1500, the rest from -400 to +400.</p>'+
-    '<details class="details"><summary>'+esc(longshot.legs.length+' legs · '+american(1/longshot.decimal)+' projected · '+
-      pct(longshot.chance,1)+' estimated hit chance')+'</summary>'+ticketCard(longshot)+'</details>':'';
+    '<details class="details"><summary>'+esc(longshot.legs.length+' legs · '+american(1/longshot.decimal)+' · '+
+      pct(longshot.chance,1)+' chance it hits')+'</summary>'+ticketCard(longshot)+'</details>':'';
   const notice=cycled?'<p role="status" class="subtle">No further tickets met +2000. Showing the top tickets again.</p>':
     limited?'<p role="status" class="subtle">Search limit reached. Showing the best results found.</p>':'';
   return controls+range+notice+ticketCard(best)+mix+(otherTickets?'<h3>Alternative tickets</h3>'+otherTickets:'');
@@ -279,15 +263,12 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
     (dk.length?'<p class="subtle">'+esc('Fanatics prices are posted for '+fanatics+' of '+props.length+' eligible legs. The rest use the Kalshi or DraftKings price and count at their estimated Fanatics price (usually shorter), so tickets still reach +2000 at Fanatics. Confirm the combined odds in the betslip.')+'</p>':'');
   const header='<h1>Fanatics NBA Jackpot</h1>'+slate({navOnly:true,date:true})+
     tools(btn('Check for updates','nbaParlayCheck',''))+
-    '<p class="subtle">GOING ranks parlays with '+jackpotMinLegs+' or more player props at +2000 or longer by estimated hit chance, with every leg priced from -400 to +400 when possible, plus one ticket that mixes in a single longshot. '+
+    '<p class="subtle">One goal: hit a +2000 player-prop parlay. GOING finds the parlays of '+jackpotMinLegs+' or more player props at +2000 or longer that are most likely to hit. '+
     'Fanatics is the promo sportsbook. DraftKings and Kalshi fill in lines Fanatics has not posted, as references. '+
     'Confirm each reference line, the +2000 minimum and promo eligibility in the Fanatics betslip.</p>'+rulesNote();
-  const explanation='<p class="subtle">Player legs must pass Suggested Parlays’ matchup, type, form and lineup checks. '+
-    'Each leg’s hit chance comes from the Kalshi or DraftKings price for the same line, less a small margin, because on graded legs that predicted results better than season hit rates. '+
-    'The leg uses its own price when no other book has the line. The hit-rate model is shown for reference. '+
-    'Matchups break near-ties: among tickets within 2% of the best chance, the one with the most favorable matchup reads goes first. They do not outrank a clearly likelier ticket, because on 42,000 graded legs no matchup or form read beat the sharper prices, which already include them. '+
-    'Same-game player combinations use prior shared games to estimate how often the lines hit together. '+
-    'A +2000 ticket hits about 1 time in 21 before the book’s margin, so the best edge is a Fanatics price longer than the fair price.</p>';
+  const explanation='<p class="subtle">How the parlay is chosen: every leg gets a hit chance, from the sharpest prices for that line (Kalshi or DraftKings) and GOING’s projection of the player’s minutes, shots, rebounds and assists. '+
+    'The search then picks the legs that reach +2000 with the highest chance of all hitting. Each leg is a cross-game player prop, one leg per player, and studs and players with a good matchup go first when tickets are close. '+
+    'Even the best +2000 parlay hits roughly 1 night in 20, so playing all '+jackpotRules.entries+' entries, with no player shared, is the biggest lever on hitting one.</p>';
   const unavailable=candidates.some(leg=>leg.provider==='Fanatics')?'Your blocks excluded every eligible Fanatics leg.':
     rows.some(row=>fanaticsQuoteRecent(row.quote.capturedAt,now))?'No current Fanatics props passed the Jackpot filters.':
       'No current Fanatics prop quotes match this slate. Quotes expire after 6 hours.';
@@ -301,6 +282,6 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
     plan=jackpotEntryPlan(props,{logs,requiredBook:'Fanatics',legRange:jackpotLegRange});
     if(!plan.tickets.length)plan=jackpotEntryPlan(props,{logs,requiredBook:'Fanatics'});
   }
-  return header+blockControls(legs,players)+box('Best estimated +2000 parlay',summary+main+explanation)+entryPlanBox(plan,S.jackpotRecord)+studsBox(candidates,rows,[...fanaticsResult.tickets,...(fanaticsResult.longshot?[fanaticsResult.longshot]:[]),...(plan?.tickets||[])],S.opportunity)+reference+
+  return header+blockControls(legs,players)+box('Best estimated +2000 parlay',summary+main+explanation)+entryPlanBox(plan)+studsBox(candidates,rows,[...fanaticsResult.tickets,...(fanaticsResult.longshot?[fanaticsResult.longshot]:[]),...(plan?.tickets||[])],S.opportunity)+reference+
     jackpotRecordBox(S.jackpotRecord,{sport:'nba'});
 }
