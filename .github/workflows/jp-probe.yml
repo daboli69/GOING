@@ -5,37 +5,49 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
+  snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: Probe past-game Fanatics props
+      - name: Same-moment Fanatics board and Kalshi ladders
         env:
           KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
         run: |
-          cat > p.mjs <<'JS'
+          cat > s.mjs <<'JS'
+          import {writeFileSync} from 'node:fs';
           const key=process.env.KEY, wait=ms=>new Promise(r=>setTimeout(r,ms));
-          async function read(path,params){
+          const et=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date());
+          async function bdl(path,params){
             const u=new URL(path,'https://api.balldontlie.io');
             for(const [k,v] of Object.entries(params))for(const x of [].concat(v))u.searchParams.append(k,x);
-            const r=await fetch(u,{headers:{Authorization:key}});await wait(1500);
-            if(!r.ok)return {status:r.status,data:[]};
-            const j=await r.json();return {status:r.status,data:j.data||[],meta:j.meta};
+            const r=await fetch(u,{headers:{Authorization:key}});await wait(400);
+            if(!r.ok)throw new Error('bdl '+r.status);return r.json();
           }
-          for(const d of ['2026-12-14','2026-11-20','2026-10-25']){
-            const g=await read('/nba/v1/games',{'dates[]':d,per_page:100});
-            console.log(d,'games',g.status,g.data.length);
-            for(const game of g.data.slice(0,2)){
-              const p=await read('/nba/v2/odds/player_props',{game_id:game.id,'vendors[]':['fanatics']});
-              const types={};for(const o of p.data){const k=o.prop_type+'/'+(o.market?.type||'?');types[k]=(types[k]||0)+1;}
-              const ups=p.data.map(o=>o.updated_at).sort();
-              console.log(' game',game.id,game.status,game.datetime,'props',p.status,p.data.length,'updated',ups[0],ups.at(-1));
-              console.log(' types',JSON.stringify(types));
-              console.log(' sample',JSON.stringify(p.data.slice(0,2)));
-              const all=await read('/nba/v2/odds/player_props',{game_id:game.id});
-              const v={};for(const o of all.data)v[o.vendor]=(v[o.vendor]||0)+1;
-              console.log(' all vendors',all.status,JSON.stringify(v));
+          const games=(await bdl('/nba/v1/games',{'dates[]':et,per_page:100})).data.filter(g=>Date.parse(g.datetime)>Date.now());
+          const props=[];
+          for(const g of games){
+            const p=await bdl('/nba/v2/odds/player_props',{game_id:g.id});
+            props.push(...p.data.map(o=>({...o,home:g.home_team.abbreviation,away:g.visitor_team.abbreviation,tip:g.datetime})));
+          }
+          const ids=[...new Set(props.map(o=>o.player_id))], players={};
+          for(let i=0;i<ids.length;i+=100){const p=await bdl('/nba/v1/players',{'player_ids[]':ids.slice(i,i+100),per_page:100});for(const x of p.data)players[x.id]=x.first_name+' '+x.last_name;}
+          const K='https://api.elections.kalshi.com/trade-api/v2';
+          const kalshi=[];
+          for(const s of ['KXNBAPTS','KXNBAREB','KXNBAAST','KXNBA3PT']){
+            let cursor='';
+            for(let i=0;i<10;i++){
+              const r=await fetch(`${K}/markets?series_ticker=${s}&status=open&limit=1000${cursor?'&cursor='+cursor:''}`);
+              const j=await r.json();await wait(300);
+              kalshi.push(...(j.markets||[]).map(m=>({ticker:m.ticker,event:m.event_ticker,title:m.title,strike:m.floor_strike,yes_bid:m.yes_bid,yes_ask:m.yes_ask,no_bid:m.no_bid,no_ask:m.no_ask,volume:m.volume,oi:m.open_interest,series:s})));
+              cursor=j.cursor;if(!cursor)break;
             }
           }
+          writeFileSync('snap.json',JSON.stringify({at:new Date().toISOString(),et,games:games.length,props:props.map(o=>({...o,name:players[o.player_id]})),kalshi}));
+          console.log('games',games.length,'props',props.length,'kalshi',kalshi.length);
           JS
-          node p.mjs
+          node s.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snap
+          path: snap.json
+          retention-days: 3
