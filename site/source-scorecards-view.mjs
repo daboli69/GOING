@@ -13,7 +13,7 @@ const settledText=r=>!r.settled?'—':`${share(r.hit_rate)} hit<br><small>${r.hi
 export function marketRows(markets){
   return markets.map(r=>[esc(r.market),r.captured,
     r.on_kalshi?(r.graded?r.graded:'<small>waiting</small>'):'<small>no Kalshi market</small>',
-    settledText(r),r.follow_5==null?'—':cents(r.follow_5)+`<br><small>${r.follow_5_n} picks</small>`]);
+    settledText(r),r.follow_5==null?'—':cents(r.follow_5)+`<br><small>${r.follow_5_n} pick${r.follow_5_n===1?"":"s"}</small>`]);
 }
 
 export function scorecardsSection(sc,pick='All sources'){
