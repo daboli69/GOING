@@ -71,6 +71,17 @@ const spotCell=l=>{
 // defense vs player type, most reads past the line, season average past the line). One row per player and stat,
 // at the line closest to even money. Matchup reads break near-ties on tickets; on graded legs they did not beat
 // the prices on their own (research/jackpot-construction), so the hit chance column is the one to trust.
+// Everything the page knows about one leg: record, GOING odds against the book, criteria, schedule and teammates
+// out, matchup reads, and every reason (back-to-back history, teammate splits, form). Tickets and the Matchup board.
+export function legDetail(leg){
+  return '<p class="subtle">'+esc('This season '+leg.form.season.hits+'/'+leg.form.season.n+' · last 10 '+
+      leg.form.last10.hits+'/'+leg.form.last10.n+' · Quoted '+timeLabel(leg.capturedAt))+'</p>'+
+    modelLine(leg)+
+    '<p><strong>Matchup</strong> '+esc((r=>r.length?r.length+' of 4 favorable: '+r.join(', '):'no favorable reads')(matchupReads(leg)))+'</p>'+
+    '<p><strong>Why this leg</strong> '+esc(leg.reasons.join(' · '))+'</p>'+
+    (leg.flags.length?'<p class="subtle">'+esc(leg.flags.join(' · '))+'</p>':'');
+}
+
 export function matchupBoard(legs,onTicketKeys=new Set()){
   const best=new Map();
   for(const l of legs){
@@ -79,17 +90,26 @@ export function matchupBoard(legs,onTicketKeys=new Set()){
   }
   const groups=[4,3,2,1].map(n=>({n,rows:[...best.values()].map(l=>({l,reads:matchupReads(l)})).filter(x=>x.reads.length===n)
     .sort((a,b)=>b.l.chance-a.l.chance)}));
-  const row=({l,reads})=>[esc(l.name)+(l.stud?' <span class="badge g">Stud</span>':'')+(l.b2b?' '+b2bTag:'')+'<br><small>'+esc(l.team+' vs '+l.opp)+'</small>',
-    esc(l.milestone!=null?l.milestone+'+ '+l.stat.toLowerCase():l.side+' '+l.line+' '+l.stat.toLowerCase()),
-    esc(oddsText(l.price)+' '+l.provider),pct(l.chance,1),esc(reads.join(', ')),onTicketKeys.has(l.key)?'On a ticket':''];
-  const cols=['Player','Prop','Book odds','Hit chance','Favorable reads','Tickets'];
+  const prop=l=>l.milestone!=null?l.milestone+'+ '+l.stat.toLowerCase():l.side+' '+l.line+' '+l.stat.toLowerCase();
+  const spotShort=l=>{
+    const x=l.situation;
+    if(!x)return l.b2b?'Back-to-back':'—';
+    if(!x.a?.n)return x.kind==='b2b'?'Back-to-back · no earlier ones':'—';
+    return (x.kind==='b2b'?'B2B: ':(x.rest-1)+' days off: ')+x.a.hits+' of '+x.a.n+' at this line vs '+x.b.hits+' of '+x.b.n+' other games';
+  };
+  const row=({l,reads})=>'<details class="mb-row"><summary>'+
+    '<span class="mb-player">'+esc(l.name)+(l.stud?' <span class="badge g">Stud</span>':'')+(l.b2b?' '+b2bTag:'')+'<small>'+esc(l.team+' vs '+l.opp)+'</small></span>'+
+    '<span>'+esc(prop(l))+'</span><span>'+esc(oddsText(l.price)+' '+l.provider)+'</span><span class="mb-chance">'+pct(l.chance,1)+'</span>'+
+    '<span class="mb-reads">'+esc(reads.join(', '))+'</span><span class="mb-spot">'+esc(spotShort(l))+'</span><span>'+(onTicketKeys.has(l.key)?'On a ticket':'')+'</span>'+
+    '</summary><div class="mb-detail">'+legDetail(l)+'</div></details>';
+  const head='<div class="mb-head"><span>Player</span><span>Prop</span><span>Book odds</span><span>Hit chance</span><span>Favorable reads</span><span>Back-to-back or rest at this line</span><span>Tickets</span></div>';
   const section=({n,rows})=>{
     if(!rows.length)return '<h3>'+n+' of 4 favorable</h3><p class="subtle">None tonight.</p>';
     const shown=rows.slice(0,40);
-    const body=table(cols,shown.map(row))+(rows.length>shown.length?'<p class="tiny">'+esc('Showing the 40 with the highest hit chance of '+rows.length+'.')+'</p>':'');
+    const body='<div class="mb-list">'+head+shown.map(row).join('')+'</div>'+(rows.length>shown.length?'<p class="tiny">'+esc('Showing the 40 with the highest hit chance of '+rows.length+'.')+'</p>':'');
     return n>=3?'<h3>'+n+' of 4 favorable ('+rows.length+')</h3>'+body:'<details class="details"><summary>'+esc(n+' of 4 favorable ('+rows.length+')')+'</summary>'+body+'</details>';
   };
-  return box('Matchup board','<p class="subtle">Tonight’s eligible legs by how many of the four matchup reads favor them: defense vs his position, defense vs his player type, most recent reads past the line, and his season average past the line. One row per player and stat, at the line closest to even money, sorted by hit chance.</p>'+
+  return box('Matchup board','<p class="subtle">Tonight’s eligible legs by how many of the four matchup reads favor them: defense vs his position, defense vs his player type, most recent reads past the line, and his season average past the line. One row per player and stat, at the line closest to even money, sorted by hit chance. Tap a player for everything behind the leg.</p>'+
     groups.map(section).join(''),'Matchup reads help choose between tickets that are close. On their own they did not beat the book prices on 42,000 graded legs, so a 4 of 4 leg can still have a low hit chance; check that column.');
 }
 
@@ -186,12 +206,7 @@ function ticketCard(ticket){
         (isBuilder(leg)?' · Builder milestone':isAlternate(leg)?' · Plus-money alternate':'')+
         (leg.provider!=='Fanatics'?' · Fanatics has not posted this price; about '+oddsText(Math.round(americanFromDecimal(leg.decimal)))+' expected there':''))+'</div></div>'+
       '<strong>'+pct(leg.chance,1)+'</strong></div>'+
-      '<p class="subtle">'+esc('This season '+leg.form.season.hits+'/'+leg.form.season.n+' · last 10 '+
-        leg.form.last10.hits+'/'+leg.form.last10.n+' · Quoted '+timeLabel(leg.capturedAt))+'</p>'+
-      modelLine(leg)+
-      '<p><strong>Matchup</strong> '+esc((r=>r.length?r.length+' of 4 favorable: '+r.join(', '):'no favorable reads')(matchupReads(leg)))+'</p>'+
-      '<p><strong>Why this leg</strong> '+esc(leg.reasons.join(' · '))+'</p>'+
-      (leg.flags.length?'<p class="subtle">'+esc(leg.flags.join(' · '))+'</p>':'')+
+      legDetail(leg)+
       tools(legEvidenceButton(leg)+btn('Block leg','nbaJackpotBlockLeg',JSON.stringify([leg.key,label(leg)]),'outline')+
         btn('Block player','nbaJackpotBlockPlayer',JSON.stringify([String(leg.player),leg.name]),'outline'))+'</li>').join('')+'</ol>';
 }
