@@ -6,6 +6,7 @@ STATS = [  # (pattern, sport, stat)
     (r'pass(?:ing)?\s*(?:yds|yards)', 'NFL', 'Passing yards'), (r'receptions|\brecs?\b|catches', 'NFL', 'Receptions'),
     (r'total\s*bases|\btb\b', 'MLB', 'Total bases'), (r'strikeouts|\bks?\b', 'MLB', 'Strikeouts'), (r'\brbis?\b', 'MLB', 'RBIs'),
     (r'\bhits?\b', 'MLB', 'Hits'), (r'home\s*runs?|\bhrs?\b|homers?|dingers?', 'MLB', 'Home runs'),
+    (r'\bgoals?\b|anytime\s+(?:goal|scorer)|to\s+score', 'NHL', 'Goals'),
     (r'rebounds|\brebs?\b|boards', 'NBA', 'Rebounds'), (r'assists|\basts?\b|dimes', 'NBA', 'Assists'),
     (r'threes|3-?pointers|\b3pm\b|\b3s\b|triples', 'NBA', 'Threes'), (r'points|\bpts\b', 'NBA', 'Points')]
 NAME = r"([A-Z][a-zA-Z'\.\-]+(?:\s+(?:[A-Z][a-zA-Z'\.\-]+|Jr\.?|Sr\.?|II|III|IV))+)"
@@ -31,6 +32,21 @@ def typed_pick(t):
     return {'sport': sport, 'player': t.get('player'), 'stat': stat, 'side': side or 'Over', 'line': line,
             'price': t.get('price') or None, 'probability': prob, 'projection': num('projection'), 'typed': True}
 
+TEAM = r"([A-Z][A-Za-z\.'&\-]+(?:\s+[A-Z][A-Za-z\.'&\-]+){0,3}|[A-Z]{2,4})"
+
+def game_pick(s):
+    """Moneylines and spreads: 'CAR ML -150', 'Gardner-Webb +29.5 (-106)', 'Nashville Predators moneyline'."""
+    good = re.search(r'good\s+to\s+' + r'([+-]?\d+(?:\.\d+)?)', s, re.I)
+    m = re.search(TEAM + r'\s+(?i:(regulation\s+)?(?:ml|moneyline|to\s+win))\b', s)
+    if m:
+        price = (re.search(PRICE + r'(?!\d)', s[m.end():]) or [None, None])[1]
+        return {'kind': 'regulation_ml' if m[2] else 'ml', 'team': m[1].strip(), 'price': price, 'good_to': good[1] if good else None}
+    m = re.search(TEAM + r'\s+([+-]\d+\.5)\b(?!\s*(?i:pts|points|reb|ast))', s)
+    if m:
+        price = (re.search(r'\(?' + PRICE + r'\)?', s[m.end():]) or [None, None])[1]
+        return {'kind': 'spread', 'team': m[1].strip(), 'line': float(m[2]), 'price': price, 'good_to': good[1] if good else None}
+    return None
+
 def parse(text, typed=None):
     """Returns (picks, unparsed_lines)."""
     if typed and typed.get('player') and typed.get('market'):
@@ -53,6 +69,16 @@ def parse(text, typed=None):
                 picks.append({'sport': sport, 'player': name.strip(), 'stat': stat, 'side': 'Over' if side.lower().startswith('o') else 'Under',
                               'line': float(ln), 'price': price, 'probability': prob, 'projection': float(proj[1]) if proj else None, 'typed': False})
                 continue
+        g = None if re.search(r'\b(?i:over|under|o|u)\s*\d', s) else game_pick(s)
+        if g:
+            picks.append({'sport': None, 'player': None, 'stat': g['kind'], 'side': None, 'line': g.get('line'), 'team': g['team'],
+                          'price': g['price'], 'good_to': g['good_to'], 'probability': prob, 'projection': None, 'typed': False})
+            continue
+        goal = re.search(NAME + r'\s+(?i:(?:anytime\s+(?:goal(?:\s*scorer)?|scorer)|to\s+score(?:\s+a\s+goal)?))', s)
+        if goal:
+            picks.append({'sport': 'NHL', 'player': goal[1].strip(), 'stat': 'Goals', 'side': 'Over', 'line': .5, 'price': price,
+                          'probability': prob, 'projection': None, 'typed': False})
+            continue
         hr = re.search(NAME + r'\s+(?i:.{0,25}?(?:home\s*run|\bhr\b|homer|dinger))', s)
         if hr and not re.search(r'\bunder\b|\bno\b', s, re.I):
             exp = re.search(r'proj(?:ection|ected)?\s*[:=]?\s*' + NUM, s, re.I)
@@ -63,7 +89,8 @@ def parse(text, typed=None):
     return picks, unparsed
 
 if __name__ == '__main__':
-    tests = ["Jarrett Allen O 7.5 rebounds (-115)", "Jalen Brunson points over 25.5 -110 | 58%", "Aaron Judge to hit a HR +280",
+    tests = ["CAR regulation ML -150 · good to -153", "Gardner-Webb +29.5 (-106) good to +27.5", "Nashville Predators ML -191",
+             "Connor McDavid anytime goal +160", "Meleek Thomas Threes OVER 1.5 · +133 · our chance 48%","Jarrett Allen O 7.5 rebounds (-115)", "Jalen Brunson points over 25.5 -110 | 58%", "Aaron Judge to hit a HR +280",
              "Ja'Marr Chase Over 74.5 receiving yards. Projection: 86.4", "Shohei Ohtani homer proj 0.31", "Nikola Jokic U 11.5 reb",
              "Lock of the day: lakers ml"]
     for t in tests: print(t, '->', parse(t))

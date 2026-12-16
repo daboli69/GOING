@@ -15,7 +15,13 @@ ET = ZoneInfo('America/New_York')
 SERIES = {('NBA', 'Points'): 'KXNBAPTS', ('NBA', 'Rebounds'): 'KXNBAREB', ('NBA', 'Assists'): 'KXNBAAST', ('NBA', 'Threes'): 'KXNBA3PT',
           ('NFL', 'Receptions'): 'KXNFLREC', ('NFL', 'Receiving yards'): 'KXNFLRECYDS', ('NFL', 'Rushing yards'): 'KXNFLRSHYDS',
           ('NFL', 'Passing yards'): 'KXNFLPASSYDS', ('MLB', 'Home runs'): 'KXMLBHR', ('MLB', 'Hits'): 'KXMLBHIT',
-          ('MLB', 'Total bases'): 'KXMLBTB', ('MLB', 'Strikeouts'): 'KXMLBKS', ('MLB', 'RBIs'): 'KXMLBRBI'}
+          ('MLB', 'Total bases'): 'KXMLBTB', ('MLB', 'Strikeouts'): 'KXMLBKS', ('MLB', 'RBIs'): 'KXMLBRBI',
+          ('NHL', 'Points'): 'KXNHLPTS', ('NHL', 'Goals'): 'KXNHLGOAL', ('NHL', 'Assists'): 'KXNHLAST'}
+GAMES = {'NBA': ('KXNBAGAME', 'KXNBASPREAD'), 'NHL': ('KXNHLGAME', 'KXNHLSPREAD'), 'NFL': ('KXNFLGAME', 'KXNFLSPREAD'),
+         'CBB': ('KXNCAAMBGAME', 'KXNCAAMBSPREAD')}
+def same_team(a, b):
+    a, b = norm(a), norm(b)
+    return bool(a and b) and (a == b or a.startswith(b + ' ') or b.startswith(a + ' '))
 DELAYS = (1, 5, 15)
 def norm(s):
     s = unicodedata.normalize('NFKD', s or '').encode('ascii', 'ignore').decode().lower()
@@ -24,7 +30,7 @@ def norm(s):
 class Resolver:
     """Pick -> (ticker, series, start time, market dict). Caches event lists and markets per run."""
     def __init__(self, store):
-        self.store, self.events, self.markets, self.nfl = store, {}, {}, None
+        self.store, self.events, self.markets, self.nfl, self.nhl, self.cbb = store, {}, {}, None, {}, None
     def _events(self, series, oldest):
         if series not in self.events:
             out, cursor = [], None
@@ -51,6 +57,28 @@ class Resolver:
             for k, v in tips_from_reports(self.store, {day.isoformat()}).items():
                 d, a, h = k.split('|')
                 if a + h == code: return datetime.fromisoformat(v).timestamp()
+        def pairs(a, h):
+            va = {a, a[:2]} if len(a) == 3 else {a}; vh = {h, h[:2]} if len(h) == 3 else {h}
+            return any(x + y == code for x in va for y in vh)
+        if sport == 'NHL':
+            k = day.isoformat()
+            if k not in self.nhl:
+                try: self.nhl[k] = json.load(urllib.request.urlopen(f'https://api-web.nhle.com/v1/schedule/{k}', timeout=30))
+                except Exception: self.nhl[k] = {}
+            for wk in self.nhl[k].get('gameWeek', []):
+                if wk.get('date') != k: continue
+                for g in wk.get('games', []):
+                    if pairs(g['awayTeam']['abbrev'], g['homeTeam']['abbrev']):
+                        return datetime.fromisoformat(g['startTimeUTC'].replace('Z', '+00:00')).timestamp()
+        if sport == 'CBB':
+            if self.cbb is None:
+                url = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_mens_college_basketball_schedules/mbb_schedule_2027.csv'
+                self.cbb = list(csv.DictReader(io.StringIO(urllib.request.urlopen(url, timeout=120).read().decode())))
+            for g in self.cbb:
+                st = g.get('start_date') or ''
+                if not st: continue
+                t = datetime.fromisoformat(st.replace('Z', '+00:00'))
+                if t.astimezone(ET).date() == day and pairs(g['away_abbreviation'], g['home_abbreviation']): return t.timestamp()
         if sport == 'NFL':
             if self.nfl is None:
                 txt = urllib.request.urlopen('https://github.com/nflverse/nfldata/raw/master/data/games.csv', timeout=60).read().decode()
@@ -64,6 +92,40 @@ class Resolver:
                         return datetime(day.year, day.month, day.day, int(hh), int(mm), tzinfo=ET).timestamp()
         return None
     def resolve(self, pick, t0):
+        if pick['stat'] in ('ml', 'spread', 'regulation_ml'): return self.resolve_game(pick, t0)
+        if pick['sport'] == 'NBA' and pick['stat'] in ('Points', 'Assists'):      # the same words are NHL stats
+            r, why = self._resolve_prop(pick, t0)
+            return (r, why) if r else self._resolve_prop({**pick, 'sport': 'NHL'}, t0)
+        return self._resolve_prop(pick, t0)
+    def resolve_game(self, pick, t0):
+        if pick['stat'] == 'regulation_ml': return None, 'no exact Kalshi market (regulation-only moneyline)'
+        if pick['stat'] == 'spread' and (pick.get('line') is None or abs(pick['line']) % 1 != .5): return None, 'no exact Kalshi market'
+        d0 = datetime.fromtimestamp(t0, ET).date(); days = {d0, d0 + timedelta(1)}
+        sports = [pick['sport']] if pick.get('sport') in GAMES else list(GAMES)
+        code = pick['team'] if re.fullmatch(r'[A-Z]{2,4}', pick['team']) else None
+        for sport in sports:
+            series = GAMES[sport][0 if pick['stat'] == 'ml' else 1]
+            for ev in self._events(series, d0 - timedelta(1)):
+                day = self.day(ev)
+                if day not in days: continue
+                ms = self._markets(ev)
+                team_of = lambda m: m['title'].split(' wins')[0]
+                mine = lambda m: (code and m['ticker'].rsplit('-', 1)[1].rstrip('0123456789') == code) or (not code and same_team(team_of(m), pick['team']))
+                if pick['stat'] == 'ml':
+                    hit = [m for m in ms if mine(m)]; side = 'Over'
+                else:
+                    L = abs(pick['line'])
+                    if pick['line'] < 0: hit = [m for m in ms if mine(m) and m.get('floor_strike') == L]; side = 'Over'
+                    else:
+                        if not any(mine(m) for m in ms): continue
+                        hit = [m for m in ms if not mine(m) and m.get('floor_strike') == L]; side = 'Under'
+                if not hit: continue
+                st = self.start(sport, ev, day)
+                if not st: return None, 'no start time'
+                if st <= t0: continue
+                return {'ticker': hit[0]['ticker'], 'series': series, 'start': st, 'market': hit[0], 'sport': sport, 'side': side}, None
+        return None, 'no matching Kalshi market'
+    def _resolve_prop(self, pick, t0):
         series = SERIES.get((pick['sport'], pick['stat']))
         if not series or pick.get('line') is None or float(pick['line']) % 1 != .5: return None, 'no exact Kalshi market'
         d0 = datetime.fromtimestamp(t0, ET).date(); days = {d0, d0 + timedelta(1)}
@@ -73,7 +135,7 @@ class Resolver:
             for m in self._markets(ev):
                 if norm(m['title'].split(':')[0]) == norm(pick['player']) and m.get('floor_strike') == float(pick['line']):
                     st = self.start(pick['sport'], ev, day)
-                    if st and st > t0: return {'ticker': m['ticker'], 'series': series, 'start': st, 'market': m}, None
+                    if st and st > t0: return {'ticker': m['ticker'], 'series': series, 'start': st, 'market': m, 'sport': pick['sport'], 'side': pick['side']}, None
                     if st: continue
                     return None, 'no start time'
         return None, 'no matching Kalshi strike'
@@ -135,13 +197,20 @@ def main(store, out_dir):
         ps, unparsed = parse(post.get('text', ''), post.get('typed'))
         if not ps: skipped['no parsable pick'] = skipped.get('no parsable pick', 0) + 1
         for i, pk in enumerate(ps):
-            r, why = R.resolve(pk, t0)
+            try: r, why = R.resolve(pk, t0)
+            except Exception as e: r, why = None, 'lookup failed'
             if not r: skipped[why] = skipped.get(why, 0) + 1; continue
             if r['start'] - t0 < 600: skipped['within 10 minutes of the start'] = skipped.get('within 10 minutes of the start', 0) + 1; continue
+            pk = {**pk, 'sport': r['sport'], 'side': r['side'], 'stat': pk['stat'] if pk.get('player') else ('moneyline' if pk['stat'] == 'ml' else 'spread')}
             m = Market(r['market'], candles(store, r, t0)); meas, why = measure(m, pk, t0, r['start'])
+            if meas and pk.get('good_to') and re.fullmatch(r'[+-]?\d{3,}', str(pk['good_to'])):
+                g = int(str(pk['good_to'])); lim = -g / (-g + 100) if g < 0 else 100 / (g + 100)
+                q = m.quote(min(t0 + 300, r['start'] - 120))
+                if q: meas['follow_5_within_good_to'] = meas.get('follow_5') if ((q[1] if r['side'] == 'Over' else 1 - q[0]) <= lim + 1e-9) else None
             if not meas: skipped[why] = skipped.get(why, 0) + 1; continue
             picks.append({'source': (post.get('typed') or {}).get('source') or post['handle'], 'post': post['id'], 't0': t0, 'ticker': r['ticker'],
-                          'start': r['start'], 'sport': pk['sport'], 'stat': pk['stat'], 'side': pk['side'], 'line': pk['line'], 'typed': pk.get('typed'),
+                          'start': r['start'], 'sport': pk['sport'], 'stat': pk['stat'], 'side': pk['side'], 'line': pk.get('line'), 'typed': pk.get('typed'),
+                          'team': pk.get('team'), 'player': pk.get('player'),
                           'stated': pk.get('probability'), 'implied': implied_prob(pk, params), 'deleted': bool(post.get('deleted_at')), **meas})
     report = {'generated': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'graded_picks': len(picks), 'skipped': skipped, 'sources': {}}
     # per source

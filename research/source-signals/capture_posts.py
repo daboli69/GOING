@@ -66,7 +66,7 @@ def follow(rec):
             m = get('/markets/' + r['ticker']).get('market', {})
             b, a = float(m.get('yes_bid_dollars') or 0), float(m.get('yes_ask_dollars') or 1)
             if not (b > 0 and a < 1): continue
-            yes = pk['side'] == 'Over'
+            yes = r['side'] == 'Over'
             order = {'signal': 'S4', 'source': (rec.get('typed') or {}).get('source') or rec['handle'], 'post': rec['id'],
                      'published_at': rec['published_at'], 'ticker': r['ticker'], 'tip': r['start'], 'side': 'yes' if yes else 'no',
                      'type': 'taker', 'price': a if yes else round(1 - b, 4), 'bid': b, 'ask': a, 'decided_at': iso(time.time())}

@@ -74,3 +74,19 @@ the running variance, tuned for 500 posts), with no bounds reported before 50 po
 posts up to 1,000, the chance of ever wrongly excluding zero was 2.2% (normal), 1.8% (heavy-tailed) and 4.2%
 (strongly skewed), all within 5%; with a 30-post start the skewed case reached 7.4%, so 50 was chosen. Nothing else
 changed.
+
+## Amendment 2 (2026-12-16, before any post was captured or graded)
+
+Reading the five accounts' own sites showed most of their plays are not in the original player-prop scope (see
+SOURCES.md): NHL player props, NHL moneylines and college basketball spreads (sushibet), NHL anytime goals and NBA
+threes (SportsPredict and The Sports King). Scope is widened to every Kalshi market that matches a pick exactly:
+- NHL player points, goals and assists ladders (KXNHLPTS, KXNHLGOAL, KXNHLAST), half-point lines as before;
+  "anytime goal" = KXNHLGOAL 1+ Yes.
+- Full-game moneylines (KXNBAGAME, KXNHLGAME, KXNFLGAME, KXNCAAMBGAME): the team's "wins" contract, Yes.
+- Half-point spreads (KXNBASPREAD, KXNHLSPREAD, KXNFLSPREAD, KXNCAAMBSPREAD), whose contracts read "Team wins by over
+  S": a favorite at -S is Yes on its own contract; an underdog at +S is No on the opponent's contract at S.
+Not graded, because Kalshi has no exact match: regulation-only moneylines, period or half lines, whole-number lines,
+totals, pick'em-app picks, parlays. Starts: NHL from the NHL's schedule API, men's college basketball from the
+sportsdataverse ESPN schedule release. A source's own "good to" price, where it posts one, is recorded, and a
+follower at delay d is counted only if the price then is no worse than it (reported beside the unconditional CLV,
+which remains the classifying measure). Every other rule is unchanged.
