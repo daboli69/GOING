@@ -38,9 +38,16 @@ export function nbaJackpotQuotes(board,games,day,now=Date.now()){
   });
 }
 
-// Questionable and Doubtful players are left out. Day-To-Day is ESPN's vague tag and often ends with the player
-// active, so those legs stay in with the status shown on the leg.
-const available=row=>!row.uncertain||/day.to.day|^dtd$/i.test(row.uncertain);
+// Promo terms as published for the 2026 NBA Jackpots (Fanatics blog, Oct 21 2026; SportsbooksOnline terms, updated
+// Nov 9 2026): a pregame parlay of 3+ NBA player props at +2000 or longer, $5+ cash, opted in on the betslip; up to five
+// entries per customer per Jackpot Night; $100,000 FanCash per night split among winning entries, on top of the
+// parlay's own payout; a voided leg (including a Fair Play void) disqualifies the entry. Confirm in the app.
+export const jackpotRules={pool:100000,currency:'FanCash',entries:5,minStake:5,minOdds:'+2000',minLegs:3,
+  voidDisqualifies:true,checked:'2026-12-16',window:'October 16 to November 30, 2026'};
+
+// Any injury tag, Day-To-Day included, keeps a player out: if he sits, his leg is voided and a voided leg
+// disqualifies the jackpot entry even though the parlay itself still pays at the remaining odds.
+const available=row=>!row.uncertain;
 const selection=({date,player,game,stat,quote})=>legKey({date,player:player.id,game:game.id,stat,side:'Over',line:quote.line});
 
 // Kalshi and DraftKings prices for the same Over line. On graded legs these predicted results better than
@@ -244,4 +251,42 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000
     }
   }else walk(0,0,0,1,1);
   return {ticket:tickets[0]??null,tickets,examined,limited};
+}
+
+// Up to five entries a night: tickets with no player in common, so one late scratch or one bad night for a player
+// cannot sink several entries. Each is the best remaining ticket by estimated hit chance.
+export function jackpotEntryPlan(pool,{logs={},requiredBook=null,legRange=null,long=null,entries=jackpotRules.entries}={}){
+  const used=new Set(), tickets=[];
+  let limited=false;
+  while(tickets.length<entries){
+    const open=pool.filter(leg=>!used.has(String(leg.player)));
+    const found=findNbaJackpot(open,{logs,count:1,requiredBook,legRange,long});
+    limited||=found.limited;
+    if(!found.ticket)break;
+    tickets.push(found.ticket);
+    for(const leg of found.ticket.legs)used.add(String(leg.player));
+  }
+  // Disjoint players, so entries are close to independent (same-game legs on different tickets share a game script,
+  // which this ignores).
+  const anyHit=1-product(tickets.map(t=>1-t.chance));
+  return {tickets,limited,anyHit,expectedWins:tickets.reduce((a,t)=>a+t.chance,0)};
+}
+
+// What one minimum-stake entry is worth. The parlay pays stake × odds in cash; the jackpot pays pool ÷ winning
+// entries in FanCash, the same for a $5 entry as a $500 one. Breakeven: the number of winning entries tonight below
+// which the expected FanCash outweighs the parlay's expected loss.
+// legRatio: how GOING's past ticket legs hit against their estimates (hits ÷ estimated hits, capped at 1), applied
+// once per leg, because the search picks legs where the estimate looks best and so tends to overstate them.
+export function jackpotEntryValue(ticket,{stake=jackpotRules.minStake,pool=jackpotRules.pool,legRatio=1}={}){
+  const chance=ticket.chance*Math.min(1,legRatio)**(ticket.legs?.length??0);
+  const parlay=stake*(chance*ticket.decimal-1);
+  const shareAt=winners=>chance*pool/winners;
+  return {stake,chance,parlay,shareAt,breakeven:parlay>=0?Infinity:chance*pool/-parlay};
+}
+// Past ticket legs from the Track Record (tracker/jackpot-record.json, nbaPool): hits ÷ estimated hits.
+export function ticketLegRatio(record){
+  const groups=(record?.nbaPool?.groups||[]).filter(g=>/^Ticket legs/.test(g.label)&&g.n>0&&g.estimate>0);
+  const n=groups.reduce((a,g)=>a+g.n,0);
+  if(n<30)return {ratio:1,n};
+  return {ratio:Math.min(1,groups.reduce((a,g)=>a+g.n*g.hit,0)/groups.reduce((a,g)=>a+g.n*g.estimate,0)),n};
 }

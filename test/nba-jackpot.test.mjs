@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {marketChance,marketMargin} from '../site/market-chance.mjs';
 import assert from 'node:assert/strict';
-import {fanaticsQuoteMaxAge,findNbaJackpot,jackpotLegRange,jackpotLongshot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
+import {fanaticsQuoteMaxAge,findNbaJackpot,jackpotEntryPlan,jackpotEntryValue,jackpotRules,jackpotLegRange,jackpotLongshot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from '../site/nba-jackpot-page.mjs';
 import {current as S} from '../site/ui.mjs';
 
@@ -309,13 +309,27 @@ test('same-game tickets can mix both teams: each team is measured on its own sha
   assert.equal(group.parts[0].n,10);
 });
 
-test('Day-To-Day players stay in the Jackpot pool with their status shown; Questionable and Doubtful players do not',()=>{
+test('any injury tag keeps a player out of the Jackpot pool, because a voided leg disqualifies the entry',()=>{
   const row=propRow(1);
-  const [dtd]=jackpotProps([{...row,uncertain:'Day-To-Day'}],[],{},now);
-  assert.ok(dtd);
-  assert.ok(dtd.flags.includes('Day-To-Day'));
-  assert.deepEqual(jackpotProps([{...row,uncertain:'Doubtful'}],[],{},now),[]);
-  assert.deepEqual(jackpotProps([{...row,uncertain:'Questionable'}],[],{},now),[]);
+  assert.ok(jackpotProps([row],[],{},now).length);
+  for(const tag of ['Day-To-Day','DTD','Doubtful','Questionable'])assert.deepEqual(jackpotProps([{...row,uncertain:tag}],[],{},now),[]);
+});
+
+test('the five-entry plan uses disjoint players and the entry value follows the pool rules',()=>{
+  const mk=(key,game,chance,decimal)=>leg(key,game,chance,decimal,{player:key,team:'T'+key,date,stat:'Points',line:8.5,side:'Over'});
+  const pool=Array.from({length:12},(_,i)=>mk('p'+i,'g'+i,.34,2.8));
+  const plan=jackpotEntryPlan(pool,{entries:5});
+  assert.equal(plan.tickets.length,4,'12 players make four 3-leg tickets at 2.8^3 = 21.95');
+  const players=plan.tickets.flatMap(t=>t.legs.map(x=>x.player));
+  assert.equal(new Set(players).size,players.length);
+  const c=.34**3;
+  assert.ok(Math.abs(plan.anyHit-(1-(1-c)**4))<1e-12);
+  const v=jackpotEntryValue(plan.tickets[0]);
+  assert.equal(v.stake,jackpotRules.minStake);
+  assert.ok(Math.abs(v.parlay-5*(c*2.8**3-1))<1e-9);
+  assert.ok(Math.abs(v.shareAt(100)-c*1000)<1e-9);
+  assert.ok(Math.abs(v.breakeven*-v.parlay-c*jackpotRules.pool)<1e-6);
+  assert.equal(jackpotEntryValue({chance:.06,decimal:21}).breakeven,Infinity);
 });
 
 test('bothTeams keeps only tickets with legs from both sides of the game',()=>{
