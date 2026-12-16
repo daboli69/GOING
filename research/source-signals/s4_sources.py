@@ -149,7 +149,9 @@ def candles(store, r, t0):
     a = max(a, b - 9900 * 60)
     c = get('/markets/candlesticks', market_tickers=r['ticker'], start_ts=a, end_ts=b, period_interval=1).get('markets', [])
     data = c[0].get('candlesticks', []) if c else []
-    os.makedirs(os.path.dirname(path), exist_ok=True); json.dump(data, gzip.open(path, 'wt')); return data
+    if b < datetime.now(timezone.utc).timestamp() - 300:                  # cache only complete pregame histories
+        os.makedirs(os.path.dirname(path), exist_ok=True); json.dump(data, gzip.open(path, 'wt'))
+    return data
 
 def implied_prob(pick, params):
     """Projection -> P(side) via the stat's fitted dispersion (PREREG.md)."""
@@ -203,6 +205,8 @@ def main(store, out_dir):
             try: r, why = R.resolve(pk, t0)
             except Exception as e: r, why = None, 'lookup failed'
             if not r: skipped[why] = skipped.get(why, 0) + 1; continue
+            if r['start'] > datetime.now(timezone.utc).timestamp() - 300:       # graded once the game has started
+                skipped['waiting for the game'] = skipped.get('waiting for the game', 0) + 1; continue
             if r['start'] - t0 < 600: skipped['within 10 minutes of the start'] = skipped.get('within 10 minutes of the start', 0) + 1; continue
             pk = {**pk, 'sport': r['sport'], 'side': r['side'], 'stat': pk['stat'] if pk.get('player') else ('moneyline' if pk['stat'] == 'ml' else 'spread')}
             m = Market(r['market'], candles(store, r, t0)); meas, why = measure(m, pk, t0, r['start'])
