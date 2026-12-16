@@ -1,6 +1,7 @@
 import {box,empty,esc,table,cell} from './ui.mjs';
 import {american,pct,round} from './math.mjs';
 import {playersBaseline} from './jackpot-players-record.mjs';
+import {goingAccuracy} from './nba-jackpot-players.mjs';
 
 const odds=price=>Number(price)>0?'+'+Number(price):String(price);
 
@@ -80,5 +81,9 @@ export function playersSection(p){
   const live=groups.length?table(['Legs','Graded','Actually hit','GOING odds (average)','Book (average)','Closer (log loss)'],groups.map(([label,g])=>[esc(label),g.n.toLocaleString('en-US'),pct(g.hit,1),
       pct(g.model.mean,1),pct(g.book.mean,1),cell(g.model.logLoss<g.book.logLoss?'GOING':'Book','')]),{cls:'compact'}):
     '<p class="subtle">'+esc(`The live record starts with GOING's saved pregame projections from December 17, 2026, and fills in as games are graded`+(p?.days?` (${p.days} days saved so far).`:'.'))+'</p>';
-  return '<h3>GOING odds against book odds</h3>'+base+live;
+  const A=goingAccuracy, stats=['Threes','Assists','Rebounds','Points'];
+  const acc='<p class="subtle">'+esc(`How often legs hit at each GOING percentage, ${A.period} (graded Overs, games the model was not fit to). Closer columns mean more accurate.`)+'</p>'+
+    table(['Stat','Legs','GOING said ~10%','~30%','~50%','~70%','~85%','Verdict'],stats.map(st=>[esc(st),A[st].legs.toLocaleString('en-US'),
+      ...A[st].bands.map(([said,hit])=>cell(said+'% → hit '+hit+'%',Math.abs(said-hit)>=5?'bad':'')),esc(A[st].rank+': '+A[st].note)]),{cls:'compact'});
+  return '<h3>GOING odds against book odds</h3>'+acc+base+live;
 }

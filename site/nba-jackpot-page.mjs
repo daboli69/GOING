@@ -3,7 +3,7 @@ import {american,pct} from './math.mjs';
 import {timeLabel} from './parlay-ui.mjs';
 import {legEvidenceButton} from './nba-evidence-view.mjs';
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
-import {studIds} from './nba-jackpot-players.mjs';
+import {accuracyNote,goingAccuracy,studIds} from './nba-jackpot-players.mjs';
 import {fanaticsQuoteRecent,findNbaJackpot,jackpotEntryPlan,jackpotLegRange,jackpotLongshot,jackpotMinLegs,jackpotProps,jackpotRules,matchupPool,matchupReads,nbaJackpotTicketKey,preferMatchups,ticketMatchup,ticketPreference} from './nba-jackpot-engine.mjs';
 
 const oddsText=price=>Number(price)>0?'+'+Number(price):String(price);
@@ -53,6 +53,7 @@ export function modelLine(leg){
   if(!m)return '<p class="subtle">'+(leg.side==='Over'?'GOING model: no projection for this player yet.':'GOING model odds are shown for Overs only.')+'</p>';
   const s=m.sched, sched=[s.home?'Home':'Away',s.b2b?'second night of a back-to-back (studs sit more often; check the injury report)':s.rest!=null?s.rest+' days of rest':null].filter(Boolean).join(' · ');
   return '<p><strong>GOING odds</strong> '+esc(oddsOf(m.chance)+' ('+pct(m.chance,1)+') · projects '+m.mean.toFixed(1)+' · book odds '+oddsText(leg.price)+' '+leg.provider)+'</p>'+
+    '<p class="tiny">'+esc(accuracyNote(leg.stat,m.chance))+'</p>'+
     '<p class="subtle">'+esc((m.criteria?(m.criteria.met?'Meets the data criteria: ':'Below the data criteria: ')+m.criteria.text:'')+
       (sched?' · '+sched:'')+(m.outs.length?' · teammates out: '+m.outs.join(', '):''))+'</p>';
 }

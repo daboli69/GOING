@@ -161,3 +161,17 @@ export function playedYesterday(leg,situations,currentLogs=[]){
   const y=new Date(Date.parse(leg.date+'T12:00Z')-86400000).toISOString().slice(0,10);
   return (situations?.players?.[String(leg.player)]||[]).some(r=>r[0]===y)||currentLogs.some(r=>String(r[1]).slice(0,10)===y);
 }
+
+// How GOING's own odds have held up, by stat: graded Kalshi Overs, Nov 13 - Dec 16 2026 (games the model was not fit
+// to). said = GOING's average chance in the band, hit = how often those legs hit.
+export const goingAccuracy={period:'Nov 13 – Dec 16, 2026',
+  Points:{legs:10241,bands:[[13,11],[29,27],[50,56],[70,78],[83,87]],note:'it runs too cautious on likely points Overs, so a high GOING percentage on points is, if anything, low',rank:'least accurate of the four stats'},
+  Rebounds:{legs:11167,bands:[[11,11],[30,28],[50,51],[70,74],[88,89]],note:'close to right; slightly cautious on likely Overs',rank:'third of four stats'},
+  Assists:{legs:8651,bands:[[9,9],[29,28],[51,53],[70,72],[88,91]],note:'close to right across the range',rank:'second of four stats'},
+  Threes:{legs:11781,bands:[[9,9],[29,29],[49,49],[70,72],[86,87]],note:'close to right across the range',rank:'most accurate of the four stats'}};
+export function accuracyNote(stat,chance){
+  const a=goingAccuracy[stat];
+  if(!a)return '';
+  const band=a.bands[Math.min(4,Math.floor(chance*5))];
+  return `How accurate: when GOING said about ${band[0]}% on ${stat.toLowerCase()} Overs, they hit ${band[1]}% (${a.legs.toLocaleString('en-US')} graded legs, ${goingAccuracy.period}). ${a.note[0].toUpperCase()+a.note.slice(1)}.`;
+}
