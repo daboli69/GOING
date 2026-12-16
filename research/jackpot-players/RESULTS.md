@@ -86,3 +86,16 @@ ticket's chance.
 3. **Kalshi fallback.** For legs first priced from Kalshi that Fanatics later posts, compare the estimated Fanatics
    price with the real one. Pass: the median error is under 10 cents of American odds per leg on 200 legs.
    Otherwise the markup table is refit from the archive.
+
+## Follow-up (2026-12-16): absences already in recent games
+
+Question raised by Victor Wembanyama on 12-16: Fox and Harper had already missed two games, so was the teammate-out
+effect double counting? Variant: weight each absent teammate by his share of the team's previous 5 games
+(`WEIGHTED=1 python3 effects.py ...`). On the 2026 holdout it was worse than counting every absence fully for every
+stat (points −0.0032 vs −0.0054, rebounds −0.0024 vs −0.0028, assists −0.0021 vs −0.0031, threes −0.0007 vs −0.0012).
+Kept: every listed-out regular counts fully. The model alone can still run well above the market on a single prop
+(his 35+ points: GOING 63%, the book about 44%); the hit chance that ranks tickets is the blend, which stays near
+the price.
+
+Back-to-back and rest history at each prop's exact line (two seasons, `scripts/nba-situations.py`) is shown on every
+leg and in Studs tonight. It is not used to rank.

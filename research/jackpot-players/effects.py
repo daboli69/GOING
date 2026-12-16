@@ -15,11 +15,22 @@ d=d.merge(tg[['team','gid','rest']],on=['team','gid'],how='left')
 d['b2b']=(d.rest==1).astype(float); d['rest3']=(d.rest>=3).astype(float); d['home']=(d.home_away.astype(str).str.lower()=='home').astype(float)
 # teammate out: regulars (projected 24+ minutes, 5+ games this season) on the same team who did not play
 reg=(d.m_proj>=24)&(d.n_season>=5)
-out_rows=d[reg&~d.played]
+# share of the team's previous 5 games the player played: an absence already in recent games counts less (WEIGHTED=1)
+d=d.sort_values(['team','date'])
+tgames=d.groupby('team').apply(lambda x: sorted(x.gid.unique(), key=lambda g: x[x.gid==g].date.iloc[0])).to_dict() if False else None
+order=d.groupby(['team','gid']).date.first().reset_index().sort_values(['team','date'])
+order['k']=order.groupby('team').cumcount()
+d=d.merge(order[['team','gid','k']],on=['team','gid'],how='left')
+playedk=d[d.played].groupby(['team','pid']).k.apply(set).to_dict()
+d['share5']=[sum(1 for j in range(k-5,k) if j in playedk.get((t,p),())) /5 for t,p,k in zip(d.team,d.pid,d.k)]
+W=float(os.environ.get('WEIGHTED','0'))
+d['w']=np.where(W>0,d.share5,1.0)
+out_rows=d[reg&~d.played].assign(m_proj=lambda x:x.m_proj*x.w,c1_pts=lambda x:x.c1_pts*x.w,c1_reb=lambda x:x.c1_reb*x.w,c1_ast=lambda x:x.c1_ast*x.w)
 miss=out_rows.groupby(['team','gid']).agg(miss_min=('m_proj','sum'),miss_pts=('c1_pts','sum'),miss_reb=('c1_reb','sum'),miss_ast=('c1_ast','sum')).reset_index()
 d=d.merge(miss,on=['team','gid'],how='left')
 for c in ['miss_min','miss_pts','miss_reb','miss_ast']: d[c]=d[c].fillna(0)
 ev=d[d.played&(d.n_season>=5)&d.c1_pts.notna()].copy()
+if W>0: print('weighted absences: each out teammate counts by his share of the team\'s previous 5 games')
 ev['min_ratio']=ev['min']/ev.m_proj
 import statsmodels.api as sm
 feats={'schedule':['b2b','rest3','home'],'teammates':['miss_min_s','miss_stat_s'],'both':['b2b','rest3','home','miss_min_s','miss_stat_s']}
