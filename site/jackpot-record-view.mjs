@@ -1,5 +1,6 @@
 import {box,empty,esc,table,cell} from './ui.mjs';
 import {american,pct,round} from './math.mjs';
+import {playersBaseline} from './jackpot-players-record.mjs';
 
 const odds=price=>Number(price)>0?'+'+Number(price):String(price);
 
@@ -32,7 +33,7 @@ export function jackpotRecordBox(record,{sport}){
   ]),{cls:'compact'}):empty('No past slate had enough graded legs to replay.');
   const note=nfl?'Until GOING’s Fanatics price archive has graded games, the replay uses Kalshi prices for both the odds and the estimate.':
     'Fanatics prices are not archived, so the replay uses tracked Kalshi and DraftKings prices for both the odds and the estimate.';
-  return box('Track Record',intro+bands+summary+slates+(nfl&&r.forward?forwardTests(r.forward):''),
+  return box('Track Record',intro+bands+summary+slates+(nfl&&r.forward?forwardTests(r.forward):'')+(nfl?'':playersSection(record.nbaPlayers)),
     note+(nfl?' At +1000 any ticket hits about 1 time in 11':' At +2000 any ticket hits about 1 time in 21')+' before the book’s margin, so expect long losing runs.');
 }
 
@@ -67,4 +68,17 @@ export function poolRecordBox(record){
     `Estimated hit chance now comes from the price; the season hit-rate estimate it replaced is shown for comparison.`)+'</p>'+
     table(['Legs','Count','Actually hit','Price implied','Estimated chance','Old hit-rate estimate','Return per bet'],rows,{cls:'compact'}),
     'Every leg gets a decision when GOING checks prices. Ticket legs since '+r.change+' use the −190 to −700 price window. Small samples swing a lot, so give the new rows a few weeks.');
+}
+
+// GOING's modeled odds against the book's on graded legs: studs, legs meeting the data criteria, everyone else.
+export function playersSection(p){
+  const b=playersBaseline;
+  const base='<p class="subtle">'+esc(`Research baseline, ${b.period} (${b.legs.toLocaleString('en-US')} graded Kalshi Overs): GOING's model alone was less accurate than the price `+
+    `(log loss ${b.modelAloneVsPrice.toFixed(4)} higher), and blending it in at a ${Math.round(b.modelWeight*100)}% weight improved on the price by ${Math.abs(b.blendVsPrice).toFixed(4)}. `+
+    `Studs and legs meeting the data criteria hit as often as their prices said (${b.studsHitVsPrice.toFixed(3)} and ${b.criteriaHitVsPrice.toFixed(3)} of the price's chance).`)+'</p>';
+  const groups=[['Studs',p?.studs],['Meets data criteria',p?.criteria],['Everyone else',p?.others]].filter(([,g])=>g?.n);
+  const live=groups.length?table(['Legs','Graded','Actually hit','GOING odds (average)','Book (average)','Closer (log loss)'],groups.map(([label,g])=>[esc(label),g.n.toLocaleString('en-US'),pct(g.hit,1),
+      pct(g.model.mean,1),pct(g.book.mean,1),cell(g.model.logLoss<g.book.logLoss?'GOING':'Book','')]),{cls:'compact'}):
+    '<p class="subtle">'+esc(`The live record starts with GOING's saved pregame projections from December 17, 2026, and fills in as games are graded`+(p?.days?` (${p.days} days saved so far).`:'.'))+'</p>';
+  return '<h3>GOING odds against book odds</h3>'+base+live;
 }

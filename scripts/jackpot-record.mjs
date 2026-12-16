@@ -8,6 +8,8 @@ import {nbaJackpotRecord,nbaPoolRecord,nflJackpotRecord} from '../site/jackpot-r
 import {researchLab} from '../site/lab-core.mjs';
 import {nbaLegChance} from '../site/nba-parlay-engine.mjs';
 import {implied} from '../site/math.mjs';
+import {playersRecord} from '../site/jackpot-players-record.mjs';
+import {readdir} from 'node:fs/promises';
 
 const dir=process.env.TRACKER_DIR||fileURLToPath(new URL('../site/data/tracker/',import.meta.url));
 const read=name=>readFile(join(dir,name),'utf8').then(JSON.parse).catch(()=>null);
@@ -23,6 +25,14 @@ try{
   const legs=[...store.values()];
   output.nba=nbaJackpotRecord(legs,{modelChance:previousNba});
   output.nbaPool=nbaPoolRecord(legs,{modelChance:leg=>Math.min(.999,Math.max(.001,nbaLegChance(leg)))});
+  // GOING's modeled odds against the book's, from the daily archive of pregame projections.
+  try{
+    const files=(await readdir(dir)).filter(f=>/^nba-opportunity-\d{4}-\d{2}-\d{2}\.json$/.test(f));
+    const states=new Map();
+    for(const f of files){const st=await read(f);if(st?.players)states.set(f.slice(16,26),st);}
+    output.nbaPlayers=playersRecord(legs,states);
+    console.log(`Jackpot players record: ${states.size} archived projection days.`);
+  }catch(error){console.warn('Jackpot players record skipped:',error.message);}
   // GOING UP Research Log: calibration, correlations and forward tests, from the same graded legs.
   try{
     const lab=researchLab(legs);

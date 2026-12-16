@@ -197,3 +197,8 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Jackpot legs now use measured per-book price curves (`bookChance`), not one flat margin.
 - New archive of Fanatics' NBA prop board each deploy (tracker `fanatics-nba-props-YYYY-MM-DD.json`); forward
   tests A to C in `research/jackpot-construction/PREREG.md`.
+- Players (research/jackpot-players): teammates-out and home/rest effects improve the C1-D projection out of
+  sample; studs and data-criteria legs hit as priced; blended with the price the model earns a 16% weight. The
+  Jackpot shows GOING odds vs book odds on every leg, a Studs tonight section, studs that never get filtered out,
+  estimated Fanatics prices for Kalshi or DraftKings legs, and a running record. Fixed: the opportunity model file
+  was lost between deploys (cache paths); Under legs got the Over's reference chance.

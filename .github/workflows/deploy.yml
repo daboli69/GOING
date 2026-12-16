@@ -104,6 +104,8 @@ jobs:
           path: |
             .cache
             site/data/*.json
+            site/data/models/nba-opportunity.json
+            site/data/models/nfl-opportunity.json
           key: archive-v1-${{ github.run_id }}
           restore-keys: archive-v1-
 
@@ -154,6 +156,8 @@ jobs:
           path: |
             .cache
             site/data/*.json
+            site/data/models/nba-opportunity.json
+            site/data/models/nfl-opportunity.json
           key: archive-v1-${{ github.run_id }}
 
       - name: Add Market Watch snapshots
@@ -237,6 +241,14 @@ jobs:
         run: |
           mkdir -p site/data/tracker
           if git fetch --depth 1 origin tracker:refs/remotes/origin/tracker 2>/dev/null; then git archive refs/remotes/origin/tracker | tar -x -C site/data/tracker; fi
+
+      # GOING's pregame NBA projections, kept by day (first copy of the day, before games) for the Jackpot's
+      # running record of modeled odds against book odds.
+      - name: Archive NBA projections
+        run: |
+          day=$(TZ=America/New_York date +%F)
+          f=site/data/models/nba-opportunity.json; t=site/data/tracker/nba-opportunity-$day.json
+          if [ -s "$f" ] && [ ! -s "$t" ]; then cp "$f" "$t"; echo "Saved NBA projections for $day"; fi
 
       # Fanatics' NBA prop board, captured above, kept by day (the odds API drops pregame prices after games).
       - name: Archive Fanatics NBA props

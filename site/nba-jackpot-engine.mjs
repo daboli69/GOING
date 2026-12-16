@@ -3,6 +3,7 @@ import {currentStint,propValue,roleTrend} from './nba-role-data.mjs';
 import {clamp,favorable,legKey,record} from './parlay-core.mjs';
 import {implied} from './math.mjs';
 import {bookChance,marketChance,marketMargin} from './market-chance.mjs';
+import {blend,criteria,estimatedFanaticsDecimal,modeledLeg,studIds,teamGameDates} from './nba-jackpot-players.mjs';
 
 export const jackpotMinimum=21;
 export const jackpotMinLegs=3;
@@ -64,6 +65,8 @@ function referencePrices(...lists){
   return prices;
 }
 export function legChance(leg,references){
+  // Reference prices are recorded for Overs only; an Under leg is priced from its own price.
+  if(leg.side!=='Over'){const own=bookChance(leg.price,leg.provider)??marketChance(leg.price,marketMargin.nba);return {chance:own,basis:leg.provider};}
   const quotes=(references.get([leg.player,leg.stat,leg.line].join('|'))||[]).filter(q=>q.provider!==leg.provider||leg.provider!==fanatics);
   // Each book's price is read through its own measured curve (bookChance), so a heavy favorite no longer looks
   // almost free: at Fanatics a -1000 leg hits about 5% less often than its price says, a +1000 leg about 37% less.
@@ -79,12 +82,20 @@ export function legChance(leg,references){
 export const jackpotSoftChecks=['Spread','Total','Type sample','Type edge','Defense vs type','Line vs average','Hit rate',
   'Venue split','Reads','Defense vs position'];
 
-export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=false}={}){
+export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=false,opportunity=null}={}){
   const screening=relaxed?{...jackpotScreening,ignore:jackpotSoftChecks}:jackpotScreening;
+  const studs=studIds(opportunity);
+  // Studs skip the form and matchup checks on Overs priced +500 or shorter (their whole ladder would swamp the search).
+  const isStud=row=>studs.has(String(row.player?.id))&&Number(row.quote?.over)<=500;
+  const homeTeam=new Map([...rows,...alternates,...referenceRows].map(r=>[String(r.game?.id??r.quote?.game),r.game?.h??r.quote?.h]).filter(([,h])=>h));
+  const teamDates=opportunity?teamGameDates(logs):null;
   const references=referencePrices(referenceRows,alternates);
   const priced=rows.filter(row=>row.quote.provider===fanatics&&available(row)&&fanaticsQuoteRecent(row.quote.capturedAt,now));
   const fanaticsOvers=new Set(priced.filter(row=>price(row.quote.over)!=null).map(selection));
-  const regular=evaluate(priced.filter(row=>row.quote.milestone==null&&row.quote.line%1===.5),screening,{now}).eligible;
+  const studScreening={...screening,ignore:jackpotSoftChecks};
+  const mains=priced.filter(row=>row.quote.milestone==null&&row.quote.line%1===.5);
+  // Studs are never filtered out by form or matchup checks: their legs pass on the hard checks alone.
+  const regular=[...evaluate(mains,screening,{now}).eligible,...evaluate(mains.filter(isStud),{...studScreening,side:'Over'},{now}).eligible];
   // Kalshi "N+" markets are Over (N - 0.5) lines. They fill in legs Fanatics and DraftKings do not quote, as references.
   const kalshiAlternates=alternates.filter(row=>row.quote.provider===kalshi&&row.quote.line%1===.5)
     .map(row=>({...row,quote:{...row.quote,milestone:row.quote.line+.5}}));
@@ -97,7 +108,8 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
   }).eligible;
   // Higher milestones trade hit chance for price. Keep matchup and sample checks, and rank the exact-line records.
   const plus=milestones.filter(({quote})=>Number.isSafeInteger(Number(quote.over))&&Number(quote.over)>=100);
-  const longer=evaluate(plus,{...screening,side:'Over'},{now,longerThresholds:true}).eligible;
+  const longer=[...evaluate(plus,{...screening,side:'Over'},{now,longerThresholds:true}).eligible,
+    ...evaluate(plus.filter(isStud),{...studScreening,side:'Over'},{now,longerThresholds:true}).eligible];
   const eligible=new Map([...builders,...longer,...regular].map(leg=>[legKey(leg),leg]));
   return [...eligible].map(([key,leg])=>{
     const history=currentStint(logs[leg.player]||[],leg.team,leg.date), trend=roleTrend(history);
@@ -109,10 +121,16 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
     const minutesNote=Number.isFinite(minutes)?'Recent minutes '+minutes.toFixed(1)+
       (trend.comparable?' vs '+trend.prior.minutes.toFixed(1)+' earlier in this team stint':''):'Minutes sample unavailable';
     const impliedChance=implied(leg.price), prior=leg.milestone!=null&&Number(leg.price)>0?impliedChance:.5;
-    const {chance,basis}=legChance(leg,references);
+    const {chance:priceChance,basis}=legChance(leg,references);
+    // GOING's model (C1-D with teammates out, home and rest) beside the price; the blend ranks the leg.
+    const modeled=opportunity?modeledLeg(leg,opportunity,{teamDates,homeTeam:homeTeam.get(String(leg.game))}):null;
+    const chance=modeled?blend(priceChance,modeled.chance):priceChance;
+    // A leg priced away from Fanatics counts at its estimated Fanatics price, so the ticket still reaches +2000 there.
+    const fanaticsDecimal=leg.provider===fanatics?1/impliedChance:estimatedFanaticsDecimal(priceChance);
     return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,
+      priceChance:clamp(priceChance,.001,.999),modeled,stud:studs.has(String(leg.player)),
       modelChance:clamp(nbaLegChance(leg,prior)+change,.001,.999),
-      decimal:1/impliedChance,reasons:[...leg.reasons,minutesNote,
+      bookDecimal:1/impliedChance,decimal:Math.min(1/impliedChance,fanaticsDecimal),reasons:[...leg.reasons,minutesNote,
         ...(comparable?.n>=5?[comparable.hits+'/'+comparable.n+' at similar minutes']:[])]};
   });
 }
@@ -188,7 +206,13 @@ const compareTickets=(a,b)=>Math.abs(a.chance-b.chance)>1e-12?b.chance-a.chance:
 export const jackpotLegRange={min:1.25,max:5};
 // A second ticket mixes in exactly one longer leg, +400 to +1500, with the rest inside the default range.
 export const jackpotLongshot={range:{min:1.25,max:16},long:{above:5,min:1,max:1}};
-export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000,count=1,skip=new Set(),requiredBook=null,legRange=null,long=null,bothTeams=false}={}){
+// The search considers the most efficient legs first (price added per unit of chance given up); 400 of them keep
+// every slate's top tickets unchanged in testing while bounding the work on large slates.
+export const maxCandidates=400;
+export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=null,count=1,skip=new Set(),requiredBook=null,legRange=null,long=null,bothTeams=false}={}){
+  // Work allowance: 20,000 combinations. Legs are tried most efficient first, so the best tickets come early; a
+  // one-longshot search that stops early returns a weak ticket, which the page hides (see ticketSearch).
+  limit??=20000;
   const mixedTeams=legs=>!bothTeams||new Set(legs.map(leg=>leg.team)).size>=2;
   // long: {above,min,max} bounds how many legs may price longer than `above` (decimal odds).
   const longCount=legs=>long?legs.filter(leg=>leg.decimal>long.above).length:0;
@@ -196,7 +220,7 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=100000
   const candidates=[...new Map(pool.filter(leg=>leg.kind==='prop'&&leg.chance>0&&leg.chance<1&&Number.isFinite(leg.decimal)&&leg.decimal>1&&inRange(leg))
     .map(leg=>[leg.key,leg])).values()]
     .map(leg=>({leg,weight:Math.log(leg.decimal),loss:-Math.log(leg.chance)}))
-    .sort((a,b)=>b.weight/b.loss-a.weight/a.loss||b.leg.chance-a.leg.chance);
+    .sort((a,b)=>b.weight/b.loss-a.weight/a.loss||b.leg.chance-a.leg.chance).slice(0,maxCandidates);
   const n=candidates.length, suffix=Array(n+1).fill(0), target=Math.log(minimum), evidence=groupEvidence(logs);
   for(let i=n-1;i>=0;i--)suffix[i]=suffix[i+1]+candidates[i].weight;
   const selected=[], used=new Set(), groups=new Map();
@@ -310,10 +334,16 @@ export function matchupReads(leg){
   return reads;
 }
 export const ticketMatchup=ticket=>ticket.legs.reduce((a,leg)=>a+matchupReads(leg).length,0)/ticket.legs.length;
+// Near-tie preference per leg: a stud counts 1, meeting the prop's data criteria 1, each favorable matchup read 1/4.
+// Studs and qualifying legs hit as often as their prices said (research/jackpot-players), so preferring them within
+// 2% of the best chance costs at most that.
+export const legPreference=leg=>(leg.stud?1:0)+(leg.modeled?.criteria?.met?1:0)+matchupReads(leg).length/4;
+export const ticketPreference=ticket=>ticket.legs.reduce((a,leg)=>a+legPreference(leg),0)/ticket.legs.length;
 export function preferMatchups(tickets,tolerance=matchupTolerance){
   if(tickets.length<2)return tickets;
   const best=tickets[0], close=tickets.filter(t=>t.chance>=best.chance*(1-tolerance));
-  const pick=close.reduce((a,t)=>ticketMatchup(t)>ticketMatchup(a)+1e-9?t:a,best);
+  const pick=close.reduce((a,t)=>ticketPreference(t)>ticketPreference(a)+1e-9?t:a,best);
   if(pick===best)return tickets;
-  return [{...pick,matchupOver:{chance:best.chance,decimal:best.decimal,reads:ticketMatchup(best)}},...tickets.filter(t=>t!==pick)];
+  return [{...pick,matchupOver:{chance:best.chance,decimal:best.decimal,reads:ticketMatchup(best),
+    studs:best.legs.filter(l=>l.stud).length,qualified:best.legs.filter(l=>l.modeled?.criteria?.met).length}},...tickets.filter(t=>t!==pick)];
 }
