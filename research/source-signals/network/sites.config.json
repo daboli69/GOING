@@ -97,7 +97,11 @@
     "ourChance": "probability",
     "chance": "probability",
     "ourProjection": "projection",
-    "sportName": "sport"
+    "sportName": "sport",
+    "cat": "market",
+    "lean": "side",
+    "kickoff": "start_time",
+    "proj": "projection"
    },
    "endpoint_defaults": {
     "today_free": {
