@@ -44,8 +44,8 @@ class SiteConfig:
         p = self.permission or {}
         missing = [k for k in ('granted_by', 'granted_on', 'scope') if not str(p.get(k, '')).strip()]
         if missing: return False, 'no permission record (missing ' + ', '.join(missing) + ')'
-        if self.storage_state and 'member' not in p['scope'].lower():
-            return False, 'a saved login is configured but the permission scope does not cover members pages'
+        if self.storage_state and not p.get('members_access_enabled'):
+            return False, "a saved login is configured but members' access is not enabled (needs the original emails on file)"
         return True, ''
 
 def load_config(path: str) -> tuple[list[SiteConfig], dict]:

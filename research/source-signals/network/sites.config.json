@@ -10,10 +10,12 @@
     "https://sportspredictapp.com/nfl/anytime-td-predictions"
    ],
    "permission": {
-    "granted_by": "",
-    "granted_on": "",
-    "scope": "",
-    "evidence": ""
+    "granted_by": "support@sportspredictapp.com",
+    "granted_on": "2026-12-15",
+    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "evidence": "Yes, we grant you permission to access and collect data from both our public and members-only pages for your analytics project.",
+    "recorded_on": "2026-12-16",
+    "recorded_from": "owner's report in chat"
    },
    "api_keywords": [
     "/predictions/"
@@ -76,10 +78,12 @@
     "https://thesportsking.win/s/nfl/"
    ],
    "permission": {
-    "granted_by": "",
-    "granted_on": "",
-    "scope": "",
-    "evidence": ""
+    "granted_by": "support@thesportsking.win",
+    "granted_on": "2026-12-15",
+    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "evidence": "We approve your request to access and extract data from our public and members-only pages for analytical purposes.",
+    "recorded_on": "2026-12-16",
+    "recorded_from": "owner's report in chat"
    },
    "api_keywords": [
     "/data/today_free"
@@ -113,10 +117,12 @@
     "https://propsmint.com/app"
    ],
    "permission": {
-    "granted_by": "",
-    "granted_on": "",
-    "scope": "",
-    "evidence": ""
+    "granted_by": "support@propsmint.com",
+    "granted_on": "2026-12-15",
+    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "evidence": "You have our permission to collect and analyze data available through both the public and authenticated sections of our website.",
+    "recorded_on": "2026-12-16",
+    "recorded_from": "owner's report in chat"
    },
    "api_keywords": [
     "/api/model",
