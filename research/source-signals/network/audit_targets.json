@@ -16,10 +16,11 @@
    "permission": {
     "granted_by": "support@thesportsking.win",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "We approve your request to access and extract data from our public and members-only pages for analytical purposes.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -27,10 +28,11 @@
    "permission": {
     "granted_by": "support@thesportsking.win",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "We approve your request to access and extract data from our public and members-only pages for analytical purposes.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -38,10 +40,11 @@
    "permission": {
     "granted_by": "support@thesportsking.win",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "We approve your request to access and extract data from our public and members-only pages for analytical purposes.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -49,10 +52,11 @@
    "permission": {
     "granted_by": "support@thesportsking.win",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "We approve your request to access and extract data from our public and members-only pages for analytical purposes.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -60,10 +64,11 @@
    "permission": {
     "granted_by": "support@propsmint.com",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "You have our permission to collect and analyze data available through both the public and authenticated sections of our website.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -71,10 +76,11 @@
    "permission": {
     "granted_by": "support@propsmint.com",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "You have our permission to collect and analyze data available through both the public and authenticated sections of our website.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -82,10 +88,11 @@
    "permission": {
     "granted_by": "support@propsmint.com",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "You have our permission to collect and analyze data available through both the public and authenticated sections of our website.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -93,10 +100,11 @@
    "permission": {
     "granted_by": "support@propsmint.com",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "You have our permission to collect and analyze data available through both the public and authenticated sections of our website.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -104,10 +112,11 @@
    "permission": {
     "granted_by": "support@sushibet.co",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "We authorize your proposed data collection from both public-facing and members-only pages for your sports analytics project.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -115,10 +124,11 @@
    "permission": {
     "granted_by": "support@sushibet.co",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "We authorize your proposed data collection from both public-facing and members-only pages for your sports analytics project.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -126,10 +136,11 @@
    "permission": {
     "granted_by": "support@sushibet.co",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "We authorize your proposed data collection from both public-facing and members-only pages for your sports analytics project.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -137,10 +148,11 @@
    "permission": {
     "granted_by": "support@sushibet.co",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "We authorize your proposed data collection from both public-facing and members-only pages for your sports analytics project.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -148,10 +160,11 @@
    "permission": {
     "granted_by": "support@sportspredictapp.com",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "Yes, we grant you permission to access and collect data from both our public and members-only pages for your analytics project.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -159,10 +172,11 @@
    "permission": {
     "granted_by": "support@sportspredictapp.com",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "Yes, we grant you permission to access and collect data from both our public and members-only pages for your analytics project.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -170,10 +184,11 @@
    "permission": {
     "granted_by": "support@sportspredictapp.com",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "Yes, we grant you permission to access and collect data from both our public and members-only pages for your analytics project.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   },
   {
@@ -181,10 +196,11 @@
    "permission": {
     "granted_by": "support@sportspredictapp.com",
     "granted_on": "2026-12-15",
-    "scope": "public and members' pages (in use: public pages only; members' pages held until the original emails are on file)",
+    "scope": "public and members' pages granted; public pages only in use (owner chose not to use a login)",
     "evidence": "Yes, we grant you permission to access and collect data from both our public and members-only pages for your analytics project.",
     "recorded_on": "2026-12-16",
-    "recorded_from": "owner's report in chat"
+    "recorded_from": "owner's report in chat",
+    "members_access_enabled": false
    }
   }
  ]
