@@ -7,9 +7,12 @@ STATS = [  # (pattern, sport, stat)
     (r'pass(?:ing)?\s*(?:yds|yards)', 'NFL', 'Passing yards'), (r'receptions|\brecs?\b|catches', 'NFL', 'Receptions'),
     (r'total\s*bases|\btb\b', 'MLB', 'Total bases'), (r'strikeouts|\bks?\b', 'MLB', 'Strikeouts'), (r'\brbis?\b', 'MLB', 'RBIs'),
     (r'\bhits?\b', 'MLB', 'Hits'), (r'home\s*runs?|\bhrs?\b|homers?|dingers?', 'MLB', 'Home runs'),
+    (r'shots?\s+on\s+goal|\bsog\b|blocked\s+shots|saves', 'NHL', 'Shots or saves'),   # no exact Kalshi market: not graded
     (r'\bgoals?\b|anytime\s+(?:goal|scorer)|to\s+score', 'NHL', 'Goals'),
     (r'rebounds|\brebs?\b|boards', 'NBA', 'Rebounds'), (r'assists|\basts?\b|dimes', 'NBA', 'Assists'),
     (r'threes|3-?pointers|\b3pm\b|\b3s\b|triples', 'NBA', 'Threes'), (r'points|\bpts\b', 'NBA', 'Points')]
+STAT_WORDS = {'shots', 'points', 'rebounds', 'assists', 'threes', 'goals', 'saves', 'receiving', 'rushing', 'passing', 'total',
+              'home', 'pass', 'rush', 'rec', 'blocked', 'hits', 'strikeouts', 'anytime'}
 NAME = r"([A-Z][a-zA-Z'\.\-]+(?:\s+(?:[A-Z][a-zA-Z'\.\-]+|Jr\.?|Sr\.?|II|III|IV))+)"
 SIDE = r'((?i:over|under|o|u))'
 NUM = r'(\d+(?:\.\d+)?)'
@@ -65,6 +68,10 @@ def parse(text, typed=None):
             g = m.groups()
             if re.fullmatch(SIDE, g[1], re.I): name, side, ln, st_text = g
             else: name, st_text, side, ln = g
+            words = name.split()                     # stat words caught at the end of a name belong to the stat
+            while len(words) > 2 and words[-1].lower() in STAT_WORDS:
+                st_text = words.pop() + ' ' + st_text
+            name = ' '.join(words)
             sport, stat = stat_of(st_text)
             if stat:
                 picks.append({'sport': sport, 'player': name.strip(), 'stat': stat, 'side': 'Over' if side.lower().startswith('o') else 'Under',
@@ -95,7 +102,7 @@ def parse(text, typed=None):
     return picks, unparsed
 
 if __name__ == '__main__':
-    tests = ["Derrick Henry anytime TD +105 · 51%", "CAR regulation ML -150 · good to -153", "Gardner-Webb +29.5 (-106) good to +27.5", "Nashville Predators ML -191",
+    tests = ["Adam Fox Shots on Goal UNDER 1.5 +100", "Derrick Henry anytime TD +105 · 51%", "CAR regulation ML -150 · good to -153", "Gardner-Webb +29.5 (-106) good to +27.5", "Nashville Predators ML -191",
              "Connor McDavid anytime goal +160", "Meleek Thomas Threes OVER 1.5 · +133 · our chance 48%","Jarrett Allen O 7.5 rebounds (-115)", "Jalen Brunson points over 25.5 -110 | 58%", "Aaron Judge to hit a HR +280",
              "Ja'Marr Chase Over 74.5 receiving yards. Projection: 86.4", "Shohei Ohtani homer proj 0.31", "Nikola Jokic U 11.5 reb",
              "Lock of the day: lakers ml"]
