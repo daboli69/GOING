@@ -173,3 +173,16 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Plumbing tested on real past markets (NBA graded; NFL and MLB matched, excluded by the no-quote rule). No real post
   captured yet: the sheet link must be in the server's `.env` as SOURCE_SHEET_CSV (the token cannot read repository
   variables).
+
+## 2026-12-16 | Claude (cloud session) | outside sources on the site, anonymized
+
+- Source Tracker page: "Outside sources as market signals". Sources are named only Source A to D (mapping in the
+  server's `store/posts/aliases.json`, never in the repository). Counts by market (NFL anytime TD, NHL goals, NBA
+  props, spreads...), graded and settled counts, hit rate beside Kalshi's chance at the post, follower CLV at 1/5/15
+  minutes with always-valid intervals, placebo, calibration, verdict. No pick is shown.
+- Server grades daily at 11:15 UTC (`scorecards.py`), publishes `scorecards.json`, an anonymized `REPORT.md` and the
+  anonymized ledger to `source-ledger`; the deploy copies `scorecards.json` to `data/source-scorecards.json`.
+- Fixes before any NFL or NHL pick was graded (PREREG amendment 4): probability-only anytime goal and TD picks use
+  the 1+ strike; NFL props match the week's game; picks captured after the start are excluded under that reason;
+  games are graded only after they start, and partial price histories are never cached. The server ledger lost 1,316
+  lines from the discarded first capture run before its first commit (backup `ledger.before-cleanup.jsonl`).
