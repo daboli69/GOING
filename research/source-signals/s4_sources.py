@@ -63,7 +63,7 @@ class Resolver:
         if sport == 'NHL':
             k = day.isoformat()
             if k not in self.nhl:
-                try: self.nhl[k] = json.load(urllib.request.urlopen(f'https://api-web.nhle.com/v1/schedule/{k}', timeout=30))
+                try: self.nhl[k] = json.load(urllib.request.urlopen(urllib.request.Request(f'https://api-web.nhle.com/v1/schedule/{k}', headers={'User-Agent': 'Mozilla/5.0 (GOING research)'}), timeout=30))
                 except Exception: self.nhl[k] = {}
             for wk in self.nhl[k].get('gameWeek', []):
                 if wk.get('date') != k: continue
