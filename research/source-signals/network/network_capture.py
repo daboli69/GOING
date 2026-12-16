@@ -37,6 +37,7 @@ class SiteConfig:
     field_aliases: dict = field(default_factory=dict)       # per-site label -> target key overrides
     wait: WaitRule = field(default_factory=WaitRule)
     storage_state: str | None = None    # saved login (Playwright storage state), only for 'members pages' scope
+    endpoint_defaults: dict = field(default_factory=dict)   # URL substring -> fields implied by that feed
     delay_ms: int = 3000                # pause between this site's pages
 
     def permitted(self) -> tuple[bool, str]:
@@ -152,6 +153,10 @@ async def capture_site(browser, site: SiteConfig, out_dir: str, aliases: dict) -
             for lst in find_record_lists(payload, site.record_paths):
                 for item in lst:
                     rec = normalize(item, merged)
+                    for frag, defaults in site.endpoint_defaults.items():
+                        if frag in resp.url:
+                            for k, v in defaults.items():
+                                if rec.get(k) is None: rec[k] = v
                     if looks_like_record(rec):
                         rec.update({'source_domain': site.domain, 'captured_at': now, 'request_url': resp.url,
                                     'record_type': rec.get('record_type') or 'pick'})
