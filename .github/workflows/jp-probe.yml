@@ -1,0 +1,41 @@
+name: jp-probe
+on:
+  push:
+    branches: [claude/jp-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe past-game Fanatics props
+        env:
+          KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+        run: |
+          cat > p.mjs <<'JS'
+          const key=process.env.KEY, wait=ms=>new Promise(r=>setTimeout(r,ms));
+          async function read(path,params){
+            const u=new URL(path,'https://api.balldontlie.io');
+            for(const [k,v] of Object.entries(params))for(const x of [].concat(v))u.searchParams.append(k,x);
+            const r=await fetch(u,{headers:{Authorization:key}});await wait(1500);
+            if(!r.ok)return {status:r.status,data:[]};
+            const j=await r.json();return {status:r.status,data:j.data||[],meta:j.meta};
+          }
+          for(const d of ['2026-12-14','2026-11-20','2026-10-25']){
+            const g=await read('/nba/v1/games',{'dates[]':d,per_page:100});
+            console.log(d,'games',g.status,g.data.length);
+            for(const game of g.data.slice(0,2)){
+              const p=await read('/nba/v2/odds/player_props',{game_id:game.id,'vendors[]':['fanatics']});
+              const types={};for(const o of p.data){const k=o.prop_type+'/'+(o.market?.type||'?');types[k]=(types[k]||0)+1;}
+              const ups=p.data.map(o=>o.updated_at).sort();
+              console.log(' game',game.id,game.status,game.datetime,'props',p.status,p.data.length,'updated',ups[0],ups.at(-1));
+              console.log(' types',JSON.stringify(types));
+              console.log(' sample',JSON.stringify(p.data.slice(0,2)));
+              const all=await read('/nba/v2/odds/player_props',{game_id:game.id});
+              const v={};for(const o of all.data)v[o.vendor]=(v[o.vendor]||0)+1;
+              console.log(' all vendors',all.status,JSON.stringify(v));
+            }
+          }
+          JS
+          node p.mjs
