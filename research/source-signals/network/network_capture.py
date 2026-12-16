@@ -52,6 +52,8 @@ def load_config(path: str) -> tuple[list[SiteConfig], dict]:
     cfg = json.load(open(path))
     sites = []
     for d in cfg['sites']:
+        if d.get('mode') == 'page': continue          # read by its own page reader, not by network capture
+        d = {k: v for k, v in d.items() if k not in ('mode', 'reader')}
         w = WaitRule(**d.pop('wait', {}))
         sites.append(SiteConfig(wait=w, **d))
     return sites, cfg.get('global_aliases', {})

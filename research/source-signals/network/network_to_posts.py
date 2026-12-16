@@ -43,11 +43,13 @@ for r in json.load(open(compiled)) if os.path.exists(compiled) else []:
              'probability': None if r.get('probability') is None else str(r['probability']),
              'projection': None if r.get('projection') is None else str(r['projection'])}
     typed = {k: v for k, v in typed.items() if v not in (None, '')}
+    if r.get('pick_text'):          # page-read plays: the parser reads the pick text (moneylines, spreads, props)
+        typed = {k: v for k, v in typed.items() if k in ('source', 'sport')}
     body = json.dumps(r, sort_keys=True, default=str)
     rec = {'id': pid, 'url': r.get('request_url'), 'handle': r['source_domain'], 'published_ts': t0,
            'published_at': datetime.fromtimestamp(t0, timezone.utc).isoformat(timespec='seconds'), 'time_basis': 'site posted time' if t0 == posted else 'first capture',
            'captured_at': r.get('captured_at'), 'via': 'network', 'sha256': hashlib.sha256(body.encode()).hexdigest(),
-           'payload': r, 'text': '', 'typed': typed, 'checks': []}
+           'payload': r, 'text': r.get('pick_text') or '', 'typed': typed, 'checks': []}
     json.dump(rec, open(path, 'w'))
     with open(ledger, 'a') as f: f.write(json.dumps({k: rec[k] for k in ('id', 'handle', 'published_at', 'captured_at', 'via', 'sha256')}) + '\n')
     new += 1

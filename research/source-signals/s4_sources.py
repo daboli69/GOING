@@ -197,6 +197,7 @@ def main(store, out_dir):
         ps, unparsed = parse(post.get('text', ''), post.get('typed'))
         if not ps: skipped['no parsable pick'] = skipped.get('no parsable pick', 0) + 1
         for i, pk in enumerate(ps):
+            if not pk.get('sport') and (post.get('typed') or {}).get('sport'): pk = {**pk, 'sport': post['typed']['sport']}
             try: r, why = R.resolve(pk, t0)
             except Exception as e: r, why = None, 'lookup failed'
             if not r: skipped[why] = skipped.get(why, 0) + 1; continue
