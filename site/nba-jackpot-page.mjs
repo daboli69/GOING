@@ -57,6 +57,15 @@ export function modelLine(leg){
 }
 
 // Studs are never left off the page: every stud on tonight's slate is listed with GOING's odds beside the book's.
+// Short form of the back-to-back or rest history at this line, for the studs table.
+const spotCell=l=>{
+  const s=l.situation;
+  if(!s?.a?.n)return s?.kind==='b2b'?'<br><small>2nd night of a back-to-back (no earlier ones)</small>':'';
+  const side=l.side==='Under'?'under':'over';
+  return '<br><small>'+esc((s.kind==='b2b'?'2nd night of a back-to-back: ':(s.rest-1)+' days off: ')+side+' this line in '+s.a.hits+' of '+s.a.n+
+    ' such games (avg '+s.a.avg.toFixed(1)+') vs '+s.b.hits+' of '+s.b.n+' other games (avg '+s.b.avg.toFixed(1)+')')+'</small>';
+};
+
 export function studsBox(candidates,rows,tickets,state){
   if(!state?.players)return box('Studs tonight','<p class="subtle">GOING’s player projections are not loaded for this slate, so studs cannot be listed yet.</p>');
   const ids=studIds(state), onTicket=new Set(tickets.flatMap(t=>t.legs.map(l=>l.key)));
@@ -88,13 +97,13 @@ export function studsBox(candidates,rows,tickets,state){
         out.push([first?esc(name)+'<br><small>'+esc(team+' vs '+l.opp)+'</small>':'',esc(l.milestone!=null?l.milestone+'+ '+stat.toLowerCase():l.side+' '+l.line+' '+stat.toLowerCase()),
           esc(oddsText(l.price)+' '+l.provider)+(l.provider!=='Fanatics'?'<br><small>about '+esc(oddsText(Math.round(americanFromDecimal(l.decimal))))+' at Fanatics</small>':''),
           m?esc(oddsOf(m.chance))+'<br><small>'+pct(m.chance,1)+(m.criteria?.met?' · meets criteria':'')+'</small>':'—',
-          pct(l.chance,1),esc(onTicket.has(l.key)?'On a ticket':'Not on a ticket')]);
+          pct(l.chance,1),esc(onTicket.has(l.key)?'On a ticket':'Not on a ticket')+spotCell(l)]);
         first=false;
       }
     }
   }
   return box('Studs tonight','<p class="subtle">Each team’s top two players by projected usage, plus anyone projected for 24+ points. They are never filtered out: form and matchup checks do not apply to them, only the hard checks (no injury tag, a current price, the game not started). Within 2% of the best ticket’s chance, tickets with studs go first, so a stud is off a ticket only when every ticket with him is more than 2% less likely to hit.</p>'+
-    table(['Player','Prop','Book odds','GOING odds','Hit chance','Status'],out),'GOING odds: the model alone (projected minutes, shots, rebounds and assists, adjusted for teammates out, home and rest). Hit chance: GOING’s best estimate that the leg hits, from the book price and the model together.');
+    table(['Player','Prop','Book odds','GOING odds','Hit chance','Status and tonight’s spot'],out),'GOING odds: the model alone (projected minutes, shots, rebounds and assists, adjusted for teammates out, home and rest). Hit chance: GOING’s best estimate that the leg hits, from the book price and the model together.');
 }
 
 export function nbaJackpotAction(act,value){
