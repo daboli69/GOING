@@ -202,3 +202,14 @@ Newest checkpoint last. Template fields follow the owner's brief.
   Jackpot shows GOING odds vs book odds on every leg, a Studs tonight section, studs that never get filtered out,
   estimated Fanatics prices for Kalshi or DraftKings legs, and a running record. Fixed: the opportunity model file
   was lost between deploys (cache paths); Under legs got the Over's reference chance.
+
+## 2026-12-17 | Claude (cloud session) | GOING UP: schedule spots, travel effects, Trends
+
+- Travel, time zones, altitude and back-to-back order tested on player props (research/jackpot-players/TRAVEL_*):
+  points and assists passed and are in the Jackpot projection; rebounds and threes failed.
+- New pages: up/schedule-spots.html (tonight's teams by spot, with measured effects) and up/trends.html (situational
+  trends from every game since 2022-23 with ESPN closing lines, graded nightly, Trend Builder).
+- scripts/nba-trends.mjs runs each deploy after the tracker restore: adds newly final games with closing lines
+  (tracker nba-trends-games-update.json), publishes tonight's trends, grades past ones (tracker nba-trends-published.json).
+  Seed history: scripts/data/nba-trends-seed.json (5,315 games, backfilled from ESPN's odds API).
+- Fix: schedule spots and B2B tags also read the ESPN game list, because the box-score logs can be a day behind.

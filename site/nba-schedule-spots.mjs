@@ -29,14 +29,19 @@ export function km(a,b){
 const day=d=>String(d).slice(0,10);
 const days=(a,b)=>Math.round((Date.parse(day(a)+'T12:00Z')-Date.parse(day(b)+'T12:00Z'))/86400000);
 
-// Each team's games from player logs: rows [gameId, date, team, opp, 'home'|'away', ...].
-export function teamSchedules(logs){
+// Each team's games from player logs (rows [gameId, date, team, opp, 'home'|'away', ...]) and, because the box-score
+// release behind the logs can run a day late, from GOING UP's game list (data/nba-trends-games.json, refreshed from
+// ESPN on every deploy: [id, season, date, home, away, ...]), so last night's game is never missed.
+export function teamSchedules(logs,games=[]){
   const by=new Map();
+  const add=(team,id,g)=>{const m=by.get(team)||new Map();m.set(String(id),g);by.set(team,m);};
   for(const rows of Object.values(logs||{}))for(const r of rows||[]){
     if(!r?.[2]||!r[1])continue;
-    const games=by.get(r[2])||new Map();
-    games.set(String(r[0]),{date:day(r[1]),opp:r[3],home:String(r[4]).toLowerCase()==='home'});
-    by.set(r[2],games);
+    add(r[2],r[0],{date:day(r[1]),opp:r[3],home:String(r[4]).toLowerCase()==='home'});
+  }
+  for(const g of games||[]){
+    if(!g?.[2]||!g[3]||!g[4])continue;
+    add(g[3],g[0],{date:day(g[2]),opp:g[4],home:true});add(g[4],g[0],{date:day(g[2]),opp:g[3],home:false});
   }
   return new Map([...by].map(([t,g])=>[t,[...g.values()].sort((a,b)=>a.date.localeCompare(b.date))]));
 }

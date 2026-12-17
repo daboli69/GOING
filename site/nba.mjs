@@ -1147,7 +1147,7 @@ export function nbaPage(){
     'nba-sgp':()=>sgpPage({desk:sgpDesk(),games:S.games,table:pricingTable(S.lab?.correlations)}),
     'nba-lab':()=>labPage(S.lab),
     'nba-fair':()=>fairPricePage(),
-    'nba-spots':()=>spotsPage({games:S.games,logs:source().pg||{}}),
+    'nba-spots':()=>spotsPage({games:S.games,logs:source().pg||{},history:S.nbaGames||[]}),
     league,keys,standouts,zones:zoneTargets,types:typePage,shotcharts:shotCharts,basket,court:kotc})[S.route.id]();
 }
 export function nbaResult(p){

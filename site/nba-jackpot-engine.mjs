@@ -86,13 +86,13 @@ export function legChance(leg,references){
 export const jackpotSoftChecks=['Spread','Total','Type sample','Type edge','Defense vs type','Line vs average','Hit rate',
   'Venue split','Reads','Defense vs position'];
 
-export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=false,opportunity=null,situations=null}={}){
+export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=false,opportunity=null,situations=null,games=[]}={}){
   const screening=relaxed?{...jackpotScreening,ignore:jackpotSoftChecks}:jackpotScreening;
   const studs=studIds(opportunity);
   // Studs skip the form and matchup checks on Overs priced +500 or shorter (their whole ladder would swamp the search).
   const isStud=row=>studs.has(String(row.player?.id))&&Number(row.quote?.over)<=500;
   const homeTeam=new Map([...rows,...alternates,...referenceRows].map(r=>[String(r.game?.id??r.quote?.game),r.game?.h??r.quote?.h]).filter(([,h])=>h));
-  const teamDates=opportunity?teamGameDates(logs):null, schedules=opportunity?teamSchedules(logs):null;
+  const teamDates=opportunity?teamGameDates(logs):null, schedules=opportunity?teamSchedules(logs,games):null;
   const references=referencePrices(referenceRows,alternates);
   const priced=rows.filter(row=>row.quote.provider===fanatics&&available(row)&&fanaticsQuoteRecent(row.quote.capturedAt,now));
   const fanaticsOvers=new Set(priced.filter(row=>price(row.quote.over)!=null).map(selection));
@@ -135,9 +135,11 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
     const chance=modeled?blend(priceChance,modeled.chance):priceChance;
     // A leg priced away from Fanatics counts at its estimated Fanatics price, so the ticket still reaches +2000 there.
     const fanaticsDecimal=leg.provider===fanatics?1/impliedChance:estimatedFanaticsDecimal(priceChance);
-    const spot=situations?situation(leg,situations,logs[leg.player]||[]):null;
+    // The team's schedule (ESPN, refreshed every deploy) fills in last night if the player's logs are a day behind.
+    const teamDays=(schedules?.get(leg.team)||[]).map(g=>[null,g.date]);
+    const spot=situations?situation(leg,situations,[...(logs[leg.player]||[]),...teamDays]):null;
     if(spot?.text)leg={...leg,reasons:[spot.text,...leg.reasons]};
-    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,situation:spot,b2b:spot?.kind==='b2b'||playedYesterday(leg,situations,logs[leg.player]||[]),
+    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,situation:spot,b2b:spot?.kind==='b2b'||playedYesterday(leg,situations,logs[leg.player]||[])||!!modeled?.spot&&modeled.spot.rest===1,
       priceChance:clamp(priceChance,.001,.999),modeled,stud:studs.has(String(leg.player)),
       modelChance:clamp(nbaLegChance(leg,prior)+change,.001,.999),
       bookDecimal:1/impliedChance,decimal:Math.min(1/impliedChance,fanaticsDecimal),reasons:[...leg.reasons,minutesNote,

@@ -23,6 +23,7 @@ const loaders={
   christmasLadder:()=>import('./christmas-ladder.mjs'),
   goingLadders:()=>import('./going-ladders.mjs'),
   nflTrends:()=>import('./nfl-trends.mjs'),
+  nbaTrends:()=>import('./nba-trends.mjs'),
   models:()=>import('./models.mjs'),
   marketWatch:()=>import('./market-watch.mjs'),
   college:()=>import('./college.mjs'),
@@ -120,7 +121,7 @@ function render(options={}){
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
-    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
+    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
@@ -306,6 +307,15 @@ async function load(){
     catch(e){if(token!==req)return;S.error='The frozen research snapshot could not load.';console.error(e);render();}
     return;
   }
+  if(id==='nba-trends'){
+    try{
+      await need('nbaTrends');
+      const data=await M.nbaTrends.loadNbaTrends();
+      if(token!==req)return;
+      S.nbaTrends=data;S.loaded=true;render();
+    }catch(e){if(token===req)proLoadFailed('GOING UP Trends could not load.');console.error(e);}
+    return;
+  }
   if(id==='nfl-trends'){
     try{
       await need('nflTrends');
@@ -454,6 +464,7 @@ async function load(){
     const propBoard=id==='nba-props'?await nbaPropPrices(d,dayGames||[],publishedOdds,S.f.nbaPropBoard):null;
     // Fair price columns: the GOING UP opportunity projections built at the last archive refresh.
     if(id==='nba-props'||id==='nba-jackpot')S.opportunity=await readSnapshot('models/nba-opportunity.json',20000).catch(()=>null)||S.opportunity||null;
+    if(id==='nba-jackpot'||id==='nba-spots')S.nbaGames=await readSnapshot('nba-trends-games.json',20000).catch(()=>null)||S.nbaGames||[];
     if(id==='nba-jackpot')S.nbaSituations=await readSnapshot('models/nba-situations.json',20000).catch(()=>null)||S.nbaSituations||null;
     if(id==='nfl-parlays')S.nflOpportunity=await readSnapshot('models/nfl-opportunity.json',20000).catch(()=>null)||S.nflOpportunity||null;
     if(token!==req)return;
@@ -767,6 +778,7 @@ document.addEventListener('click',e=>{
   if(act==='retry'){S.error=null;load();return;}
   if(act==='gtaMore'&&S.route.id==='gta-special'){S.f.gtaLimit=(S.f.gtaLimit||30)+30;render();return;}
   if(S.route.id==='nfl-trends'&&act.startsWith('trends')){if(M.nflTrends.trendsAction(act,v))render();return;}
+  if(S.route.id==='nba-trends'&&act.startsWith('nbaTrend')){if(M.nbaTrends.nbaTrendsAction(act,v))render();return;}
   if(S.route.id==='going-ladders'&&act.startsWith('ladders')){
     if(act==='laddersRefresh'){S.f.laddersNext=0;void tickScores();return;}
     if(M.goingLadders.goingLaddersAction(act,v,S.goingLadders))render({keepPosition:true});

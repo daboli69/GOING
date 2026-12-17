@@ -252,6 +252,10 @@ jobs:
           f=site/data/models/nba-opportunity.json; t=site/data/tracker/nba-opportunity-$day.json
           if [ -s "$f" ] && [ ! -s "$t" ]; then cp "$f" "$t"; echo "Saved NBA projections for $day"; fi
 
+      # GOING UP Trends: closing lines for newly final games, tonight's trends, grading (history on the tracker branch).
+      - name: Refresh NBA trends
+        run: node scripts/nba-trends.mjs || echo "::warning::NBA trends could not refresh; keeping the last published trends."
+
       # Fanatics' NBA prop board, captured above, kept by day (the odds API drops pregame prices after games).
       - name: Archive Fanatics NBA props
         run: node scripts/archive-fanatics-nba.mjs || echo "::warning::Fanatics NBA archive failed; the board was not kept this run."

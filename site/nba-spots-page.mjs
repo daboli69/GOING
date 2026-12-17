@@ -26,8 +26,8 @@ function bar(x,scale=.08){
   return '<div class="spot-bar"><i class="'+(x>=1?'up':'down')+'" style="width:'+w.toFixed(1)+'%"></i></div>';
 }
 
-export function spotsPage({games=[],logs={}}){
-  const schedules=teamSchedules(logs);
+export function spotsPage({games=[],logs={},history=[]}){
+  const schedules=teamSchedules(logs,history);
   const teams=games.filter(g=>g.a&&g.h).flatMap(g=>{
     const date=g.date||String(g.iso||'').slice(0,10);
     return [[g.a,false,g.h,g],[g.h,true,g.a,g]].map(([team,home,opp])=>{
