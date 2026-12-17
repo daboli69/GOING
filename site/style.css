@@ -451,3 +451,9 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .mb-row[open]{border-color:var(--accent-bd)}.mb-row>summary:hover{background:var(--high);border-radius:8px}.mb-player{font-weight:700}.mb-player small{display:block;color:var(--sub);font-weight:500;font-size:11px}
 .mb-chance{font-weight:700;text-align:center}.mb-reads,.mb-spot{font-size:12px;color:var(--sub)}.mb-detail{padding:2px 12px 10px;border-top:1px solid var(--edge);font-size:13.5px}
 @media (max-width:760px){.mb-head{display:none}.mb-row>summary{grid-template-columns:1fr auto;row-gap:3px}.mb-row>summary>span:nth-child(n+2){grid-column:1/-1}.mb-row>summary>span.mb-chance{grid-column:2;grid-row:1;text-align:right}}
+
+/* GOING UP Schedule Spots */
+.spot-card .spot-team{padding:8px 0;border-top:1px solid var(--edge)}.spot-card .spot-team:first-of-type{border-top:0}.spot-card .team-mark{width:20px;height:20px;vertical-align:-4px}
+.spot-chips{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}.spot-chips .badge{font-size:11px}
+.spot-bar{position:relative;width:120px;height:9px;background:var(--high);border-radius:5px;margin:auto}.spot-bar:before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--sub)}
+.spot-bar i{position:absolute;top:0;bottom:0;border-radius:5px}.spot-bar i.up{left:50%;background:#46c37b}.spot-bar i.down{right:50%;background:var(--red)}

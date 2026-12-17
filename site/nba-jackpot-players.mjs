@@ -11,6 +11,7 @@
 // - Studs and legs meeting the data criteria hit exactly as often as their prices said (no edge, no cost), so they
 //   are always shown and preferred in near-ties, never ranked above a clearly likelier ticket.
 import {opportunityMeans,lineProbabilities} from './nba-opportunity.mjs';
+import {scheduleSpot,spotMultiplier} from './nba-schedule-spots.mjs';
 
 export const statKey={Points:'pts',Rebounds:'reb',Assists:'ast',Threes:'tpm'};
 // Multipliers per stat (research/jackpot-players/effects.json, "both"): per 48 missing teammate minutes, per 10 of
@@ -69,12 +70,13 @@ export function schedule(team,date,home,teamDates){
   return {home:!!home,rest,b2b:rest===1,rest3:rest!=null&&rest>=3};
 }
 
-export function adjustedMean(player,stat,sched,outs){
+export function adjustedMean(player,stat,sched,outs,spot=null){
   const base=opportunityMeans(player);
   if(!base)return null;
   const e=effects[stat], missStat=stat==='tpm'?outs.pts:outs[stat];
+  // Travel, time zones, altitude and back-to-back order: points and assists only (TRAVEL_RESULTS.md).
   return base[stat]*e.c*(sched.b2b?e.b2b:1)*(sched.rest3?e.rest3:1)*(sched.home?e.home:1)*
-    e.missMin**(outs.minutes/48)*e.missStat**(missStat/10);
+    e.missMin**(outs.minutes/48)*e.missStat**(missStat/10)*spotMultiplier(stat,spot);
 }
 
 // Data criteria (research/jackpot-players/PREREG.md), from the projection: role and opportunity, not recent results.
@@ -110,15 +112,16 @@ export function studIds(state){
 }
 
 // The modeled chance of an Over at this exact line, and the blend with the price-based chance.
-export function modeledLeg(leg,state,{teamDates,homeTeam}={}){
+export function modeledLeg(leg,state,{teamDates,homeTeam,schedules}={}){
   const player=state?.players?.[String(leg.player)], stat=statKey[leg.stat];
   const under=leg.side==='Under';
   // Unders: the chance of finishing below a half-point line, from the same projection (1 minus the Over).
   if(!player||!stat||!['Over','Under'].includes(leg.side)||under&&leg.line%1!==.5)return null;
   const sched=schedule(leg.team,leg.date,homeTeam===leg.team,teamDates), outs=teamOuts(state,leg.team,leg.context?.absences||[]);
-  const mean=adjustedMean(player,stat,sched,outs), p=lineProbabilities(stat,mean,leg.line,state.params);
+  const spot=schedules?scheduleSpot(leg.team,leg.date,homeTeam===leg.team,leg.opp,schedules):null;
+  const mean=adjustedMean(player,stat,sched,outs,spot), p=lineProbabilities(stat,mean,leg.line,state.params);
   if(!p)return null;
-  return {chance:clip(under?p.under:p.over),mean,sched,outs:outs.players,criteria:under?null:criteria(player,stat)};
+  return {chance:clip(under?p.under:p.over),mean,sched,spot,outs:outs.players,criteria:under?null:criteria(player,stat)};
 }
 export const blend=(priceChance,modelChance)=>sigmoid(blendWeights.intercept+blendWeights.price*logit(clip(priceChance))+blendWeights.model*logit(clip(modelChance)));
 

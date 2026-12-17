@@ -5,6 +5,7 @@ import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanne
 import {courtDefense,courtField,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
 import {parlayPage,parlayAction} from './nba-parlays.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from './nba-jackpot-page.mjs';
+import {spotsPage} from './nba-spots-page.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
 import {propQuotes} from './ui.mjs';
 import {nbaFairChain,verdictText} from './fair-price.mjs';
@@ -1146,6 +1147,7 @@ export function nbaPage(){
     'nba-sgp':()=>sgpPage({desk:sgpDesk(),games:S.games,table:pricingTable(S.lab?.correlations)}),
     'nba-lab':()=>labPage(S.lab),
     'nba-fair':()=>fairPricePage(),
+    'nba-spots':()=>spotsPage({games:S.games,logs:source().pg||{}}),
     league,keys,standouts,zones:zoneTargets,types:typePage,shotcharts:shotCharts,basket,court:kotc})[S.route.id]();
 }
 export function nbaResult(p){

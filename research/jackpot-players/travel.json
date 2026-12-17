@@ -1,0 +1,150 @@
+{
+ "pts": {
+  "n_test": 23782,
+  "nll_change": -0.0002824516319761854,
+  "ci": [
+   -0.0005461964180702002,
+   -4.5662947787300036e-05
+  ],
+  "pass": true,
+  "multipliers": {
+   "const": 0.9988,
+   "travel_1000km": 0.9971,
+   "tz_east": 0.9999,
+   "tz_west": 1.003,
+   "b2b_HA": 1.0105,
+   "b2b_AH": 1.01,
+   "b2b_AA": 0.9836,
+   "altitude_away": 1.0463,
+   "three_in_four": 1.0071
+  },
+  "p_fit": {
+   "const": 0.5719,
+   "travel_1000km": 0.2903,
+   "tz_east": 0.9785,
+   "tz_west": 0.4399,
+   "b2b_HA": 0.2086,
+   "b2b_AH": 0.2369,
+   "b2b_AA": 0.0082,
+   "altitude_away": 0.0,
+   "three_in_four": 0.039
+  }
+ },
+ "reb": {
+  "n_test": 23782,
+  "nll_change": 0.00017371260816390391,
+  "ci": [
+   -8.026638334525538e-06,
+   0.00037461905474543656
+  ],
+  "pass": false,
+  "multipliers": {
+   "const": 0.9976,
+   "travel_1000km": 1.0027,
+   "tz_east": 0.9965,
+   "tz_west": 0.9927,
+   "b2b_HA": 0.9935,
+   "b2b_AH": 0.9952,
+   "b2b_AA": 0.9903,
+   "altitude_away": 0.9858,
+   "three_in_four": 1.0153
+  },
+  "p_fit": {
+   "const": 0.4915,
+   "travel_1000km": 0.5465,
+   "tz_east": 0.5711,
+   "tz_west": 0.2454,
+   "b2b_HA": 0.6276,
+   "b2b_AH": 0.7275,
+   "b2b_AA": 0.3297,
+   "altitude_away": 0.2715,
+   "three_in_four": 0.0065
+  }
+ },
+ "ast": {
+  "n_test": 23782,
+  "nll_change": -0.0005843432529686413,
+  "ci": [
+   -0.0009645691173745894,
+   -0.00019876124804409217
+  ],
+  "pass": true,
+  "multipliers": {
+   "const": 1.0015,
+   "travel_1000km": 0.9954,
+   "tz_east": 0.9911,
+   "tz_west": 1.0104,
+   "b2b_HA": 1.0301,
+   "b2b_AH": 1.0181,
+   "b2b_AA": 0.9706,
+   "altitude_away": 1.0937,
+   "three_in_four": 0.9976
+  },
+  "p_fit": {
+   "const": 0.7358,
+   "travel_1000km": 0.4161,
+   "tz_east": 0.259,
+   "tz_west": 0.1958,
+   "b2b_HA": 0.0843,
+   "b2b_AH": 0.3013,
+   "b2b_AA": 0.0225,
+   "altitude_away": 0.0,
+   "three_in_four": 0.732
+  }
+ },
+ "tpm": {
+  "n_test": 23782,
+  "nll_change": -0.00012917327951925058,
+  "ci": [
+   -0.0004153788090612013,
+   0.00014090387976252916
+  ],
+  "pass": false,
+  "multipliers": {
+   "const": 0.9993,
+   "travel_1000km": 0.9919,
+   "tz_east": 1.0014,
+   "tz_west": 1.0175,
+   "b2b_HA": 1.0027,
+   "b2b_AH": 1.0265,
+   "b2b_AA": 0.9723,
+   "altitude_away": 1.0974,
+   "three_in_four": 1.0041
+  },
+  "p_fit": {
+   "const": 0.9119,
+   "travel_1000km": 0.3092,
+   "tz_east": 0.8988,
+   "tz_west": 0.1263,
+   "b2b_HA": 0.9112,
+   "b2b_AH": 0.2866,
+   "b2b_AA": 0.1325,
+   "altitude_away": 0.0,
+   "three_in_four": 0.6853
+  }
+ },
+ "min": {
+  "multipliers": {
+   "const": 1.0007,
+   "travel_1000km": 1.0028,
+   "tz_east": 0.9952,
+   "tz_west": 0.9968,
+   "b2b_HA": 1.0301,
+   "b2b_AH": 1.0169,
+   "b2b_AA": 1.0262,
+   "altitude_away": 1.0245,
+   "three_in_four": 1.0137
+  },
+  "p_fit": {
+   "const": 0.6318,
+   "travel_1000km": 0.1385,
+   "tz_east": 0.0684,
+   "tz_west": 0.2325,
+   "b2b_HA": 0.0,
+   "b2b_AH": 0.0041,
+   "b2b_AA": 0.0,
+   "altitude_away": 0.0,
+   "three_in_four": 0.0
+  }
+ }
+}

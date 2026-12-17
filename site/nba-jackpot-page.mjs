@@ -68,7 +68,9 @@ export function modelLine(leg){
   return '<p><strong>GOING odds</strong> '+esc(oddsOf(m.chance)+' ('+pct(m.chance,1)+') · projects '+m.mean.toFixed(1)+' · book odds '+oddsText(leg.price)+' '+leg.provider)+'</p>'+
     '<p class="tiny">'+esc(accuracyNote(leg.stat,m.chance,leg.side))+'</p>'+
     '<p class="subtle">'+esc([m.criteria?(m.criteria.met?'Meets the data criteria: ':'Below the data criteria: ')+m.criteria.text:null,
-      sched||null,m.outs.length?'teammates out: '+m.outs.join(', '):null].filter(Boolean).join(' · '))+'</p>';
+      sched||null,m.outs.length?'teammates out: '+m.outs.join(', '):null].filter(Boolean).join(' · '))+'</p>'+
+    (m.spot&&spotText(m.spot)?'<p class="subtle"><strong>Schedule spot</strong> '+esc(spotText(m.spot))+
+      (['Points','Assists'].includes(leg.stat)?' (in GOING’s '+leg.stat.toLowerCase()+' projection)':' (shown only: no measured effect on '+leg.stat.toLowerCase()+')')+'</p>':'');
 }
 
 // Studs are never left off the page: every stud on tonight's slate is listed with GOING's odds beside the book's.

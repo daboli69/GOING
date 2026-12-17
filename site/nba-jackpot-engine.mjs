@@ -3,6 +3,7 @@ import {currentStint,propValue,roleTrend} from './nba-role-data.mjs';
 import {clamp,favorable,legKey,record} from './parlay-core.mjs';
 import {implied} from './math.mjs';
 import {bookChance,marketChance,marketMargin} from './market-chance.mjs';
+import {teamSchedules} from './nba-schedule-spots.mjs';
 import {blend,criteria,estimatedFanaticsDecimal,modeledLeg,playedYesterday,situation,studIds,teamGameDates} from './nba-jackpot-players.mjs';
 
 export const jackpotMinimum=21;
@@ -91,7 +92,7 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
   // Studs skip the form and matchup checks on Overs priced +500 or shorter (their whole ladder would swamp the search).
   const isStud=row=>studs.has(String(row.player?.id))&&Number(row.quote?.over)<=500;
   const homeTeam=new Map([...rows,...alternates,...referenceRows].map(r=>[String(r.game?.id??r.quote?.game),r.game?.h??r.quote?.h]).filter(([,h])=>h));
-  const teamDates=opportunity?teamGameDates(logs):null;
+  const teamDates=opportunity?teamGameDates(logs):null, schedules=opportunity?teamSchedules(logs):null;
   const references=referencePrices(referenceRows,alternates);
   const priced=rows.filter(row=>row.quote.provider===fanatics&&available(row)&&fanaticsQuoteRecent(row.quote.capturedAt,now));
   const fanaticsOvers=new Set(priced.filter(row=>price(row.quote.over)!=null).map(selection));
@@ -130,7 +131,7 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
     const impliedChance=implied(leg.price), prior=leg.milestone!=null&&Number(leg.price)>0?impliedChance:.5;
     const {chance:priceChance,basis}=legChance(leg,references);
     // GOING's model (C1-D with teammates out, home and rest) beside the price; the blend ranks the leg.
-    const modeled=opportunity?modeledLeg(leg,opportunity,{teamDates,homeTeam:homeTeam.get(String(leg.game))}):null;
+    const modeled=opportunity?modeledLeg(leg,opportunity,{teamDates,homeTeam:homeTeam.get(String(leg.game)),schedules}):null;
     const chance=modeled?blend(priceChance,modeled.chance):priceChance;
     // A leg priced away from Fanatics counts at its estimated Fanatics price, so the ticket still reaches +2000 there.
     const fanaticsDecimal=leg.provider===fanatics?1/impliedChance:estimatedFanaticsDecimal(priceChance);
