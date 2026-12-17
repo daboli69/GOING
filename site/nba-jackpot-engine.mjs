@@ -292,22 +292,70 @@ export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=null,c
 // Up to five entries a night: tickets with no player in common, so one late scratch or one bad night for a player
 // cannot sink several entries. Each is the best remaining ticket by estimated hit chance.
 export const matchupPool=12;
+// League-wide night effects: how far a stat's Overs swing together from night to night beyond chance, in hit-rate
+// points per leg, from GOING's graded Overs (Nov 13 - Dec 16, 2026; Dec 16 rebound Overs hit 80% of their prices).
+// Rebounds swing most (pace, shooting, blowouts), so five rebound-heavy entries tend to win or lose together.
+export const nightEffect={Points:.026,Rebounds:.051,Assists:.012,Threes:.024};
+function nightDraws(n=4000){
+  let a=20261217;
+  const rand=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
+  const normal=()=>Math.sqrt(-2*Math.log(1-rand()))*Math.cos(2*Math.PI*rand());
+  return Array.from({length:n},()=>Object.fromEntries(Object.entries(nightEffect).map(([k,sd])=>[k,normal()*sd])));
+}
+const draws=nightDraws();
+// A ticket's chance on one simulated night: each leg shifts by its stat's swing (an Under the opposite way).
+function ticketOnNight(ticket,night){
+  let ratio=1;
+  for(const leg of ticket.legs){
+    const shift=(night[leg.stat]||0)*(leg.side==='Under'?-1:1), p=leg.chance, q=Math.min(.999,Math.max(.001,p+shift));
+    ratio*=q/p;
+  }
+  return Math.min(1,ticket.chance*ratio);
+}
+export function setChance(tickets){
+  if(!tickets.length)return 0;
+  let sum=0;
+  for(const night of draws){let miss=1;for(const t of tickets)miss*=1-ticketOnNight(t,night);sum+=1-miss;}
+  return sum/draws.length;
+}
+export const statMix=tickets=>{
+  const mix={};
+  for(const t of tickets)for(const leg of t.legs){const k=(leg.side==='Under'?'Under ':'')+leg.stat;mix[k]=(mix[k]||0)+1;}
+  return mix;
+};
+
+// Up to five entries a night, no player in common. Each next entry is the candidate that most raises the chance at
+// least one entry hits, with league-wide night effects included, so the set spreads across stats (and Unders) instead
+// of stacking five tickets that all need a big rebounding night. Candidates: the likeliest tickets from the players
+// left, plus the likeliest without the stat the set already leans on most.
 export function jackpotEntryPlan(pool,{logs={},requiredBook=null,legRange=null,long=null,entries=jackpotRules.entries}={}){
   const used=new Set(), tickets=[];
   let limited=false;
+  const miss=draws.map(()=>1);
   while(tickets.length<entries){
     const open=pool.filter(leg=>!used.has(String(leg.player)));
     const found=findNbaJackpot(open,{logs,count:matchupPool,requiredBook,legRange,long});
     limited||=found.limited;
     if(!found.ticket)break;
-    const ticket=preferMatchups(found.tickets)[0];
-    tickets.push(ticket);
-    for(const leg of ticket.legs)used.add(String(leg.player));
+    const candidates=[...preferMatchups(found.tickets)];
+    const mix=statMix(tickets), heavy=Object.entries(mix).sort((a,b)=>b[1]-a[1])[0]?.[0];
+    if(heavy){
+      const other=findNbaJackpot(open.filter(leg=>(leg.side==='Under'?'Under ':'')+leg.stat!==heavy),{logs,count:3,requiredBook,legRange,long});
+      limited||=other.limited;candidates.push(...other.tickets);
+    }
+    let best=null,bestValue=-1;
+    for(const t of candidates){
+      let v=0;
+      draws.forEach((night,i)=>{v+=1-miss[i]*(1-ticketOnNight(t,night));});
+      v/=draws.length;
+      if(v>bestValue+1e-6){best=t;bestValue=v;}
+    }
+    tickets.push(best);
+    draws.forEach((night,i)=>{miss[i]*=1-ticketOnNight(best,night);});
+    for(const leg of best.legs)used.add(String(leg.player));
   }
-  // Disjoint players, so entries are close to independent (same-game legs on different tickets share a game script,
-  // which this ignores).
-  const anyHit=1-product(tickets.map(t=>1-t.chance));
-  return {tickets,limited,anyHit,expectedWins:tickets.reduce((a,t)=>a+t.chance,0)};
+  const independent=1-product(tickets.map(t=>1-t.chance));
+  return {tickets,limited,anyHit:setChance(tickets),independent,mix:statMix(tickets),expectedWins:tickets.reduce((a,t)=>a+t.chance,0)};
 }
 
 // What one minimum-stake entry is worth. The parlay pays stake × odds in cash; the jackpot pays pool ÷ winning

@@ -35,14 +35,27 @@ export function rulesNote(){
     ' among winning entries, on top of the parlay’s own payout. A voided leg, including a Fair Play void, disqualifies the entry. '+
     'Published for '+R.window+'; confirm the promo is running tonight and its current terms in the Fanatics app.')+'</p>';
 }
+// Which stats tonight's entries lean on. Rebounds swing together across the league from night to night (about ±5
+// points per leg, twice points or threes), so a rebound-heavy set rises and falls as one: on Dec 16, rebound Overs
+// league-wide hit 80% of what their prices implied and nearly every rebound leg missed.
+const mixNote=plan=>{
+  const mix=Object.entries(plan.mix||{}).sort((a,b)=>b[1]-a[1]), total=mix.reduce((a,[,n])=>a+n,0);
+  if(!total)return '';
+  const [top,n]=mix[0], heavy=n/total>=.5;
+  return '<p class="subtle">'+esc('Legs by stat: '+mix.map(([k,v])=>v+' '+k.toLowerCase()).join(', ')+'.'+
+    (heavy?' '+Math.round(100*n/total)+'% of the legs are '+top.toLowerCase()+', so these entries tend to win or lose together: one league-wide '+
+      (top.includes('Rebounds')?'cold rebounding':'off')+' night can sink most of them, and a good one can hit several. The chance at least one hits already accounts for this.':''))+'</p>';
+};
+
 export function entryPlanBox(plan){
   if(!plan?.tickets.length)return '';
-  const R=jackpotRules, any=1-plan.tickets.reduce((a,t)=>a*(1-t.chance),1);
+  const R=jackpotRules, any=plan.anyHit;
   const rows=plan.tickets.map((t,i)=>['Entry '+(i+1),t.legs.map(l=>esc(legShort(l))+(l.b2b?' '+b2bTag:'')).join(' · '),american(1/t.decimal),pct(t.chance,1)+'<br><small>about 1 in '+Math.round(1/t.chance)+'</small>']);
   return box('Tonight’s '+plan.tickets.length+' '+(plan.tickets.length===1?'entry':'entries'),
-    '<p class="subtle">Up to '+R.entries+' entries a night. These are the '+plan.tickets.length+' parlays most likely to hit at +2000 or longer with no player in common, so one late scratch or one cold night cannot sink more than one of them.</p>'+
+    '<p class="subtle">Up to '+R.entries+' entries a night. These '+plan.tickets.length+' parlays at +2000 or longer have no player in common, so one late scratch sinks at most one, and they are chosen together for the best chance that at least one hits.</p>'+
     grid(2,[metric('Entries',plan.tickets.length+' of '+R.entries,plan.tickets.length<R.entries?'no more tickets without repeating a player':'no shared players'),
-      metric('Chance at least one hits',pct(any,1),'about 1 night in '+Math.round(1/any))])+
+      metric('Chance at least one hits',pct(any,1),'about 1 night in '+Math.round(1/any)+' · includes league-wide swings')])+
+    mixNote(plan)+
     table(['Entry','Legs','Odds','Chance it hits'],rows));
 }
 

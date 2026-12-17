@@ -159,3 +159,19 @@ line), shows each leg's reads, and says when it chose a ticket for its matchups 
 ## Forward tests (fixed 2026-12-16, before any archived data)
 
 See `PREREG.md`.
+
+## 6. December 16 review: league-wide night effects
+
+On the first live promo night the page's entries leaned on rebound Overs (15 of 25 legs) and 7 of 25 legs hit. League-wide,
+rebound Overs hit 80% of what their prices implied that night (787 graded legs), against 97% on a typical night. Points
+(95%), assists (93%) and threes (103%) were normal. Several misses also came from blowouts cutting minutes (131-96,
+109-86).
+
+Night-to-night swings in how often Overs hit versus their prices, beyond chance (Nov 13 - Dec 16): rebounds about ±5.1
+points per leg, points ±2.6, threes ±2.4, assists ±1.2. Rebound legs in different games therefore move together.
+
+Within a ticket this helps slightly (three rebound Overs hit together a little more often than the product of their
+chances); across entries it hurts (rebound-heavy entries miss together). The two nearly cancel: a rebound-stacked set's
+chance that at least one entry hits is within a few percent of the independent figure, but its results are streakier.
+The entry plan now simulates these night effects, picks each next entry to raise the chance at least one hits the
+most, considers candidates without the stat the set already leans on, and shows the stat mix.

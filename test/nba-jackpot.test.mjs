@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {bookChance,nbaPriceRatio} from '../site/market-chance.mjs';
 import assert from 'node:assert/strict';
-import {fanaticsQuoteMaxAge,findNbaJackpot,matchupReads,preferMatchups,jackpotEntryPlan,jackpotEntryValue,jackpotRules,jackpotLegRange,jackpotLongshot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
+import {setChance,fanaticsQuoteMaxAge,findNbaJackpot,matchupReads,preferMatchups,jackpotEntryPlan,jackpotEntryValue,jackpotRules,jackpotLegRange,jackpotLongshot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from '../site/nba-jackpot-page.mjs';
 import {current as S} from '../site/ui.mjs';
 
@@ -326,7 +326,11 @@ test('the five-entry plan uses disjoint players and the entry value follows the 
   const players=plan.tickets.flatMap(t=>t.legs.map(x=>x.player));
   assert.equal(new Set(players).size,players.length);
   const c=.34**3;
-  assert.ok(Math.abs(plan.anyHit-(1-(1-c)**4))<1e-12);
+  assert.ok(Math.abs(plan.independent-(1-(1-c)**4))<1e-12);
+  // All-points entries share the league-wide points swing: tickets rise and fall together, but each ticket's legs move
+  // together too, so the chance at least one hits stays close to the independent figure.
+  assert.ok(Math.abs(plan.anyHit/plan.independent-1)<.06);
+  assert.deepEqual(plan.mix,{Points:12});
   const v=jackpotEntryValue(plan.tickets[0]);
   assert.equal(v.stake,jackpotRules.minStake);
   assert.ok(Math.abs(v.parlay-5*(c*2.8**3-1))<1e-9);
@@ -374,4 +378,15 @@ test('matchups break near-ties only: within 2% of the best chance the strongest 
   assert.equal(first.chance,.0495,'1% less likely but better matchups: preferred');
   assert.equal(first.matchupOver.chance,.050);
   assert.equal(preferMatchups([best,far])[0],best,'10% less likely: never preferred, whatever the matchups');
+});
+
+test('night effects: a one-stat set swings together night to night, while its chance at least one hits stays close to independence',()=>{
+  const lg=(k,stat,side='Over')=>({key:k,stat,side,chance:.4,player:k});
+  const t=(legs)=>({legs,chance:legs.reduce((a,l)=>a*l.chance,1)});
+  const reb=[0,1,2,3,4].map(i=>t([lg('r'+i+'a','Rebounds'),lg('r'+i+'b','Rebounds'),lg('r'+i+'c','Rebounds')]));
+  const independent=1-(1-.064)**5;
+  assert.ok(Math.abs(setChance(reb)/independent-1)<.06);
+  // A rebounding night 1.5 standard deviations below average sinks every rebound ticket at once.
+  const bad={Rebounds:-1.5*.051}, ticketBad=(.4-1.5*.051)**3;
+  assert.ok(ticketBad<.6*.064);
 });
