@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {weatherConditions,weatherEffect,rainUnder,teamTotalShift} from '../site/nfl-weather.mjs';
-import {WEATHER_EFFECTS,RAIN_TOTAL_RESIDUAL} from '../site/nfl-weather-effects.mjs';
+import {weatherConditions,weatherEffect,rainUnder,teamTotalShift,totalResidual} from '../site/nfl-weather.mjs';
+import {WEATHER_EFFECTS,RAIN_TOTAL_RESIDUAL,TOTAL_RESIDUALS,EFFECT_SOURCE} from '../site/nfl-weather-effects.mjs';
 import {gradeUnder,record,snapshot} from '../scripts/nfl-weather.mjs';
 import {badWeather} from '../site/nfl-parlay-engine.mjs';
 import {gameEffects} from '../site/nfl-weather-page.mjs';
@@ -28,7 +28,7 @@ test('only tested effects apply, largest one when conditions overlap', ()=>{
   const wr=weatherEffect(both,'WR','Receiving');
   assert.equal(Math.abs(wr.effect),Math.max(Math.abs(WEATHER_EFFECTS['rain|WR|receiving_yards']),Math.abs(WEATHER_EFFECTS['wind20|WR|receiving_yards'])));
   assert.ok(weatherEffect({roof:'dome'},'WR','Receiving').effect>0);
-  assert.equal(weatherEffect({roof:'dome'},'TE','Receiving'),null);
+  assert.ok(Math.abs(weatherEffect({roof:'dome'},'TE','Receiving')?.effect??0)<.02,'indoors barely moves TEs');
   for(const v of Object.values(WEATHER_EFFECTS))assert.ok(Math.abs(v)<.5);
 });
 
@@ -59,4 +59,16 @@ test('weather page lists the applied effects per position', ()=>{
   assert.ok(list.some(x=>x.pos==='QB'&&x.list.some(e=>e.stat==='passing_yards')));
   assert.ok(list.every(x=>x.list.every(e=>e.stat!=='fantasy_points_ppr')));
   assert.deepEqual(gameEffects([]),[]);
+});
+
+test('blended effects: study and GOING combined, totals by condition', ()=>{
+  assert.ok(Object.values(EFFECT_SOURCE).includes('blend'));
+  const snow={roof:'outdoors',temp:28,low:27,windAvg:8,maxRainChance:80,snow:.6};
+  assert.ok(weatherEffect(snow,'RB','Rushing').effect>.05,'snow helps RB rushing in both studies');
+  assert.ok(weatherEffect({roof:'outdoors',temp:15,low:14,windAvg:5,maxRainChance:0,snow:0},'QB','Passing').effect<-.05,'cold QB passing uses the stand-in');
+  assert.equal(totalResidual(snow).cond,'snow');
+  assert.ok(teamTotalShift(snow)>0,'snow totals have run over');
+  const windy={roof:'outdoors',temp:15,low:14,windAvg:24,maxRainChance:0,snow:0};
+  assert.equal(totalResidual(windy).points,Math.abs(TOTAL_RESIDUALS.cold20)>Math.abs(TOTAL_RESIDUALS.wind20)?TOTAL_RESIDUALS.cold20:TOTAL_RESIDUALS.wind20);
+  assert.equal(teamTotalShift({roof:'dome'}),0);
 });

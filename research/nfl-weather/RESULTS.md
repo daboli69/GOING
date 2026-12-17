@@ -149,19 +149,40 @@ halves (2018-22, 2023-26) agree in sign. 34 of 106 cells pass.
 | dome | TE | rec yds | -1.9% | -6.4 to +2.4 | 705 | not used |
 | dome | TE | receptions | -3.2% | -6.8 to +0.7 | 705 | not used |
 | dome | TE | TDs | -0.3% | -11.8 to +13.0 | 705 | not used |
-Where we agree with the article: rain hurts QBs, WRs and TEs most and RB rushing hardly moves; 20+ mph wind hurts QBs
-and WRs; snow helps RB rushing yards (+13%) while hurting passing; indoor games help WRs (+4%) but not TEs.
-Where we differ: we find no significant RB rushing gain in 20+ mph wind (+7.6%, interval −2% to +17%). And QBs in snow and
-cold show large drops (−19% and −11%) that are left unused, because the 2023-26 half has too few games to check the sign.
+Read the pass/fail column with care: it treated "GOING alone cannot confirm" as "do not use", which was the wrong rule.
+See the next section.
+
+## Combined with the published study (BLEND.md, blend.json)
+
+Measured like with like (observed weather, the article's definitions and baseline), GOING's data and the article agree:
+
+| Result | Findings |
+|---|---|
+| Confirmed: GOING finds it too, same direction | 22 |
+| Consistent: within the combined margin, GOING's sample alone too small | 22 |
+| Conflict | 0 |
+| Not checkable: too few games in GOING's data (heavy snow, QB/RB/TE) | 3 |
+
+Two earlier readings came from GOING's method, not from the article:
+- RB rushing in 20+ mph wind: on observed wind GOING finds +13.7% (article +10.5%). The forecast-based test found +7.6%,
+  not significant, because a forecast of 20+ mph often does not happen (observed effects shrink to 58% on forecast).
+- QBs in snow and cold: large drops in both studies. They failed only the split-halves rule for lack of recent games.
+
+One forecast-basis difference: QBs in forecast snow lose 18% in GOING's data against the article's 6% for all snow games.
+GOING's forecast-snow games need precipitation to be likely, so they lean toward heavier snow, where the article finds
+−25%. The blend uses −12%.
+
+Totals: the combined residuals are −2.4 points (rain likely), −1.5 (wind 20+), −2.3 (20°F or colder) and +1.6 (snow).
 
 ## What changed in GOING
 
-- Player projections (GOING LONG props and Suggested Parlays) are multiplied by the used cell for the player's position
-  and stat. Conditions never stack: the largest applicable effect is used. A retractable roof gets no outdoor effect.
-- The TD model takes half of the −1.95 residual off each team's implied total in rain-forecast games. Used TD cells move
-  TD share between positions (TEs in rain, 20+ wind and snow; WRs indoors); the team total still comes from the market.
-  This replaces the old untested rule that added 5 points of rushing-TD share in wind or rain.
-- The parlay engine's old untested lifts (wind 10-14 mph, 25°F, 60% rain) are removed, because the tested effect is now in
+- Player projections (GOING LONG props and Suggested Parlays) use the combined effect for the player's position and stat
+  (66 cells: 32 combined, 20 GOING-only, 14 where a position's combined fantasy effect stands in for passing yards or
+  catches). Conditions never stack: the largest applicable effect is used. A retractable roof gets no outdoor effect.
+- The TD model moves each team's implied total by half the combined residual for the largest applicable condition
+  (rain −1.22, 20°F or colder −1.17, wind 20+ −0.77, snow +0.81 per team). TD-specific cells move TD share between
+  positions. This replaces the old untested rule that added 5 points of rushing-TD share in wind or rain.
+- The parlay engine's old untested lifts (wind 10-14 mph, 25°F, 60% rain) are removed, because the effect is now in
   the projection. Its bad-weather screen now also covers a 50%+ rain chance and snow.
 - The rain-forecast Under is tracked forward on the GOING LONG Weather page. It is not a GOING pick until 40 games are graded.
 

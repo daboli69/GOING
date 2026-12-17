@@ -227,3 +227,7 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - scripts/nfl-weather.mjs runs each deploy after the tracker restore: freezes forecasts at 6 hours and at kickoff
   (tracker nfl-weather-log.json), grades the rain-forecast Under from Week 15, writes site/data/nfl-weather.json.
 - New page: GOING LONG > Previews > Weather (long/weather.html).
+- Follow-up (same day): effects now combine GOING's estimates with the published study instead of a GOING-only pass/fail
+  (research/nfl-weather/BLEND.md, blend.py, blend.json). Like-with-like check: 22 confirmed, 22 consistent, 0 conflicts,
+  3 not checkable. site/nfl-weather-effects.mjs adds EFFECT_SOURCE and TOTAL_RESIDUALS (rain −2.44, wind 20+ −1.54,
+  20°F −2.34, snow +1.63); the TD model uses the largest applicable one. Weather page shows study / GOING / combined.

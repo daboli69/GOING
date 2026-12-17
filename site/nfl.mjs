@@ -748,7 +748,7 @@ export function tdBoardData(){
       const script=teamSpread==null&&modelMargin==null?0:mean([teamSpread==null?null:-teamSpread,modelMargin].filter(x=>x!=null));
       let implied=impliedPoints(g.total,teamSpread);
       const fromLines=implied!=null;
-      // Rain-forecast games finished under the line on average (research/nfl-weather W2): take half the residual per team.
+      // Weather the betting total has under- or over-priced (research/nfl-weather, blended with the published study): half per team.
       const weatherPoints=fromLines?teamTotalShift(weather):0;
       if(fromLines)implied+=weatherPoints;
       if(implied==null)implied=mean(info.games.map(id=>{const x=allGames().find(y=>y.id===id);return x?(x.a===t?x.sa:x.sh):null;}).filter(x=>x!=null))??21;

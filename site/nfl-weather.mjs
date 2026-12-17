@@ -1,7 +1,7 @@
-// NFL weather conditions and the tested effects (research/nfl-weather). Forecast fields come from scripts/weather.mjs.
-// Only effects that passed the pre-registered test are applied; conditions never stack (the largest one is used),
-// and a retractable roof gets no outdoor effect because the roof call is made on game day.
-import {WEATHER_EFFECTS,RAIN_TOTAL_RESIDUAL} from './nfl-weather-effects.mjs';
+// NFL weather conditions and their effects (research/nfl-weather). Forecast fields come from scripts/weather.mjs.
+// Effects combine GOING's own estimates with a published study (BLEND.md); conditions never stack (the largest one is
+// used), and a retractable roof gets no outdoor effect because the roof call is made on game day.
+import {WEATHER_EFFECTS,EFFECT_SOURCE,TOTAL_RESIDUALS} from './nfl-weather-effects.mjs';
 
 export const CONDITION_LABEL={rain:'Rain likely',wind15:'Wind 15–19 mph',wind20:'Wind 20+ mph',cold20:'20°F or colder',snow:'Snow',dome:'Indoors'};
 export const CONDITIONS=['rain','wind15','wind20','cold20','snow','dome'];
@@ -31,13 +31,22 @@ export function weatherEffect(w,pos,market){
     const e=WEATHER_EFFECTS[c+'|'+p+'|'+stat];
     if(e!=null&&(!best||Math.abs(e)>Math.abs(best.effect)))best={cond:c,effect:e};
   }
-  return best?{...best,mult:1+best.effect,label:CONDITION_LABEL[best.cond]}:null;
+  return best?{...best,mult:1+best.effect,label:CONDITION_LABEL[best.cond],source:EFFECT_SOURCE[best.cond+'|'+p+'|'+stat]}:null;
 }
 
 // The rain-forecast Under angle (W1): outdoors, a 50%+ chance of rain in the game window, no snow, above 34°F.
 export const rainUnder=w=>weatherConditions(w).includes('rain');
-// Points to take off each team's implied total: half the residual the line left in rain-forecast games (W2).
-export const teamTotalShift=w=>rainUnder(w)?RAIN_TOTAL_RESIDUAL/2:0;
+// What the betting total has left out in games with this forecast (blended), for the largest applicable condition.
+export function totalResidual(w){
+  let best=null;
+  for(const c of weatherConditions(w)){
+    const x=TOTAL_RESIDUALS[c];
+    if(x!=null&&(!best||Math.abs(x)>Math.abs(best.points)))best={cond:c,points:x,label:CONDITION_LABEL[c]};
+  }
+  return best;
+}
+// Points to move each team's implied total: half the game residual.
+export const teamTotalShift=w=>(totalResidual(w)?.points??0)/2;
 
 export function weatherText(w){
   if(!w)return 'No forecast';

@@ -84,7 +84,7 @@ const preload=r=>tree(...core,...sectionCode(r)).filter(f=>f!=='app.mjs').map(f=
 const describe=r=>{
   if(r.id==='christmas-ladder')return 'Roll $40 toward your Christmas payout target with ranked singles, NBA alternate parlays, and a rollover log.';
   if(r.id==='nba-trends')return 'GOING UP: NBA situational trends from every game since 2022-23 with closing lines, graded every night, plus a Trend Builder.';
-  if(r.id==='nfl-weather')return 'GOING LONG: NFL kickoff weather, the tested effects on player projections and TDs, and the rain-forecast Under tracked forward.';
+  if(r.id==='nfl-weather')return 'GOING LONG: NFL kickoff weather, its effects on player projections and TDs (GOING’s data combined with published research), and the rain-forecast Under tracked forward.';
   if(r.id==='nfl-trends')return 'GOING LONG: NFL situational trends mined from every game since 1999, graded every week, plus a Trend Builder.';
   if(r.id==='going-ladders')return 'Create a custom ladder, protect cash and track settled wagers against your cash target.';
   const sec=sections[r.sport];
