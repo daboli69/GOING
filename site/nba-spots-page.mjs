@@ -1,7 +1,7 @@
 // GOING UP Schedule Spots: tonight's teams by back-to-back order, travel, time zones, altitude and 3-in-4 load, with
 // the effect each spot had on players' points and assists in GOING's out-of-sample test
 // (research/jackpot-players/TRAVEL_RESULTS.md). Built in the browser from the slate and game logs, so it follows the day.
-import {box,esc,grid,metric,table,badge,logo,slate} from './ui.mjs';
+import {box,esc,grid,metric,table,badge,logo,slate,gameDay} from './ui.mjs';
 import {scheduleSpot,spotMultiplier,spotText,teamSchedules,travelEffects} from './nba-schedule-spots.mjs';
 
 const orderLabel={HH:'B2B · home → home',HA:'B2B · home → away',AH:'B2B · away → home',AA:'B2B · away → away'};
@@ -29,7 +29,8 @@ function bar(x,scale=.08){
 export function spotsPage({games=[],logs={},history=[]}){
   const schedules=teamSchedules(logs,history);
   const teams=games.filter(g=>g.a&&g.h).flatMap(g=>{
-    const date=g.date||String(g.iso||'').slice(0,10);
+    // The Eastern game day: a 7 pm ET tip is already tomorrow in UTC.
+    const date=gameDay(g);
     return [[g.a,false,g.h,g],[g.h,true,g.a,g]].map(([team,home,opp])=>{
       const s=scheduleSpot(team,date,home,opp,schedules);
       return {team,home,opp,game:g,spot:s,pts:spotMultiplier('pts',s),ast:spotMultiplier('ast',s)};
