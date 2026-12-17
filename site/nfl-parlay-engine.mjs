@@ -39,7 +39,10 @@ const rankText=r=>r.rank+'/'+r.total;
 // Wins and losses added before dividing: small NFL samples move toward 50% faster than GOING UP's.
 // Touchdown props are yes/no bets whose fair chance is often far from 50%, so they shrink toward the price instead.
 export const shrunk=(s,prior=PRIOR,toward=.5)=>s?.n==null?null:(s.hits+2*prior*toward)/(s.n+2*prior);
-export const badWeather=w=>!!w&&w.roof!=='dome'&&((w.wind??0)>=15||(w.rain??0)>=.1);
+// Bad passing weather: the conditions that cut passing production in the weather study (research/nfl-weather):
+// sustained wind 15+ mph, a 50%+ rain chance in the game window, measurable rain or snow.
+export const badWeather=w=>!!w&&w.roof!=='dome'&&w.roof!=='retractable'&&((w.windAvg??w.wind??0)>=15||(w.rain??0)>=.1||
+  (w.maxRainChance??w.rainChance??0)>=50&&(w.low??w.temp??99)>34||(w.snow??0)>0);
 
 function splitForm(games,value,home){
   return {season:games.map(value),last8:games.slice(-8).map(value),last5:games.slice(-5).map(value),
@@ -204,13 +207,12 @@ export function assess(row,side,cfg,context){
   }
   if(row.pace!=null&&(volume||yards))lift((row.pace-row.leaguePace)/12,.3,'Pace '+format(row.pace)+' plays per game');
   if(w){
-    if(w.roof==='dome')say('context','Dome',0);
-    else if(passingGame.has(stat)){
-      if((w.wind??0)>=10&&(w.wind??0)<15)lift(-.15,.15);
-      if(w.temp!=null&&w.temp<=25){lift(-.15,.15);warn('context',w.temp+'°F');}
-      if((w.rainChance??0)>=60&&!badWeather(w))lift(-.1,.1);
-      if(w.roof==='retractable'){leg.flags.push('Retractable roof');ev.context.push({text:'Retractable roof',tone:0});}
-    }
+    // The tested weather effect is already in the projection (nfl.mjs); here it is only explained.
+    const ws=row.weatherShift;
+    if(ws)say('context',ws.label+': '+(ws.effect>0?'+':'')+Math.round(ws.effect*100)+'% on this stat for '+(player.pos||'this position')+
+      ' in past games like this · projection '+format(row.unadjusted)+' → '+format(row.projection),ws.effect>0?1:-1);
+    else if(w.roof==='dome')say('context','Indoors',0);
+    if(w.roof==='retractable'){leg.flags.push('Retractable roof');ev.context.push({text:'Retractable roof: open or closed is decided on game day',tone:0});}
   }
   if(row.rain?.extraCarries>0){
     say('context','Rain scenario +'+row.rain.extraCarries.toFixed(2)+' projected carries · '+
@@ -310,7 +312,7 @@ function evidenceSummary({ev,leg,row,side,d,season,last8,venue,qbSplit,qb,priorS
     passingGame.has(leg.stat)?(row.script>0?' (leads mean fewer throws)':' (trailing means more throws)'):'';
   const ctx=[row.script==null?null:(row.script>0?leg.team+' favored by '+format(row.script):row.script<0?leg.team+' underdog by '+format(-row.script):'Even game')+scriptEffect,
     row.teamTotal==null?null:'team total '+format(row.teamTotal),
-    row.weather?.roof==='dome'?'dome':row.weather?.wind!=null?row.weather.wind+' mph wind':null].filter(Boolean).join(' · ');
+    row.weatherShift?row.weatherShift.label.toLowerCase():row.weather?.roof==='dome'?'indoors':row.weather?.wind!=null?row.weather.wind+' mph wind':null].filter(Boolean).join(' · ');
   return [
     {key:'form',label:'Hit rate at this line',head:formHead,tone:last8.rate==null?0:last8.rate>=.6?1:last8.rate<.5?-1:0,items:ev.form},
     {key:'matchup',label:'Matchup vs '+row.opp,head:matchupHead+(similar?' · '+similar.text:''),tone:fav?1:unfav?-1:0,items:ev.matchup},

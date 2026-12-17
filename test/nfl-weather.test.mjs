@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {weatherConditions,weatherEffect,rainUnder,teamTotalShift} from '../site/nfl-weather.mjs';
+import {WEATHER_EFFECTS,RAIN_TOTAL_RESIDUAL} from '../site/nfl-weather-effects.mjs';
+import {gradeUnder,record,snapshot} from '../scripts/nfl-weather.mjs';
+import {badWeather} from '../site/nfl-parlay-engine.mjs';
+import {gameEffects} from '../site/nfl-weather-page.mjs';
+
+const rain={roof:'outdoors',temp:48,low:47,wind:8,windAvg:8,maxRainChance:70,rainChance:60,snow:0,rain:.05};
+
+test('weather conditions follow the study definitions', ()=>{
+  assert.deepEqual(weatherConditions(rain),['rain']);
+  assert.deepEqual(weatherConditions({...rain,low:33}),[],'rain at or below 34°F is not the rain rule');
+  assert.deepEqual(weatherConditions({...rain,snow:.3,low:30}),['snow']);
+  assert.deepEqual(weatherConditions({roof:'outdoors',temp:15,low:14,windAvg:22,maxRainChance:0,snow:0}),['wind20','cold20']);
+  assert.deepEqual(weatherConditions({roof:'outdoors',temp:60,low:60,windAvg:16,maxRainChance:10}),['wind15']);
+  assert.deepEqual(weatherConditions({roof:'dome'}),['dome']);
+  assert.deepEqual(weatherConditions({...rain,roof:'retractable'}),[],'roof call is made on game day');
+  assert.deepEqual(weatherConditions(null),[]);
+});
+
+test('only tested effects apply, largest one when conditions overlap', ()=>{
+  const e=weatherEffect(rain,'QB','Passing');
+  assert.equal(e.effect,WEATHER_EFFECTS['rain|QB|passing_yards']);
+  assert.ok(e.mult<1);
+  assert.equal(weatherEffect(rain,'RB','Rushing'),null,'RB rushing in rain did not pass');
+  const both={...rain,windAvg:22,wind:22};
+  const wr=weatherEffect(both,'WR','Receiving');
+  assert.equal(Math.abs(wr.effect),Math.max(Math.abs(WEATHER_EFFECTS['rain|WR|receiving_yards']),Math.abs(WEATHER_EFFECTS['wind20|WR|receiving_yards'])));
+  assert.ok(weatherEffect({roof:'dome'},'WR','Receiving').effect>0);
+  assert.equal(weatherEffect({roof:'dome'},'TE','Receiving'),null);
+  for(const v of Object.values(WEATHER_EFFECTS))assert.ok(Math.abs(v)<.5);
+});
+
+test('rain-forecast Under and the team-total trim', ()=>{
+  assert.ok(rainUnder(rain));
+  assert.equal(teamTotalShift(rain),RAIN_TOTAL_RESIDUAL/2);
+  assert.ok(RAIN_TOTAL_RESIDUAL<0);
+  assert.equal(teamTotalShift({...rain,maxRainChance:20,rainChance:20}),0);
+  assert.ok(badWeather(rain),'parlay screen covers a likely-rain forecast');
+  assert.ok(!badWeather({roof:'outdoors',temp:60,wind:5,rain:0,rainChance:10}));
+});
+
+test('forward tracker grades at the 6-hour total and price', ()=>{
+  const g={total:44.5,under:-105};
+  const e={early:snapshot(rain,g,Date.parse('2026-12-20T12:00:00Z'))};
+  assert.equal(e.early.rule,true);
+  const win=gradeUnder(e,{hs:20,as:17});
+  assert.equal(win.result,'win');assert.ok(Math.abs(win.units-100/105)<1e-9);
+  assert.equal(gradeUnder(e,{hs:30,as:17}).result,'loss');
+  assert.equal(gradeUnder(e,{hs:null,as:null}),null);
+  assert.equal(gradeUnder({early:snapshot({...rain,maxRainChance:10,rainChance:10},g,0)},{hs:1,as:1}),null);
+  const r=record([{early:e.early,graded:win},{early:e.early,graded:gradeUnder(e,{hs:30,as:17})},{early:e.early}]);
+  assert.equal(r.wins,1);assert.equal(r.losses,1);assert.equal(r.pending,1);assert.equal(r.graded,2);
+});
+
+test('weather page lists the applied effects per position', ()=>{
+  const list=gameEffects(['wind20']);
+  assert.ok(list.some(x=>x.pos==='QB'&&x.list.some(e=>e.stat==='passing_yards')));
+  assert.ok(list.every(x=>x.list.every(e=>e.stat!=='fantasy_points_ppr')));
+  assert.deepEqual(gameEffects([]),[]);
+});

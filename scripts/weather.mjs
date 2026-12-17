@@ -60,7 +60,7 @@ export async function nflWeather(games,{previous,read=getJson,now=Date.now()}={}
   const hours=outdoor.map(x=>x.hour).sort();
   const u=new URL('https://api.open-meteo.com/v1/forecast');
   for(const [k,v] of Object.entries({latitude:outdoor.map(x=>x.site.lat).join(','),longitude:outdoor.map(x=>x.site.lon).join(','),
-    hourly:'temperature_2m,precipitation,precipitation_probability,wind_speed_10m,wind_gusts_10m',temperature_unit:'fahrenheit',
+    hourly:'temperature_2m,precipitation,precipitation_probability,snowfall,wind_speed_10m,wind_gusts_10m',temperature_unit:'fahrenheit',
     wind_speed_unit:'mph',precipitation_unit:'inch',timezone:'UTC',start_date:hours[0].slice(0,10),
     end_date:nextHour(hours.at(-1),2).slice(0,10)}))u.searchParams.set(k,v);
   const j=await read(u);
@@ -74,8 +74,14 @@ export async function nflWeather(games,{previous,read=getJson,now=Date.now()}={}
     // A missing hour is unknown. It cannot be counted as dry.
     if(windows.some(offset=>h.time[i+offset]!==nextHour(hour,offset))||!rain.every(Number.isFinite)||
       ![temp,wind,gust].every(Number.isFinite))return;
+    // Over the game window (kickoff hour and the next two): the highest rain chance, mean wind, coldest hour and snowfall,
+    // which are the inputs the weather study used (research/nfl-weather).
+    const at=k=>windows.map(offset=>h[k]?.[i+offset]).filter(Number.isFinite);
+    const chances=at('precipitation_probability'), winds=at('wind_speed_10m'), temps=at('temperature_2m'), snow=at('snowfall');
     out[g.id]={roof:site.roof,temp:Math.round(temp),wind:Math.round(wind),gust:Math.round(gust),
-      rain:Math.round(rain.reduce((a,b)=>a+b,0)*100)/100,rainChance:h.precipitation_probability?.[i]??null,checked,hour,location};
+      rain:Math.round(rain.reduce((a,b)=>a+b,0)*100)/100,rainChance:h.precipitation_probability?.[i]??null,
+      maxRainChance:chances.length?Math.max(...chances):null,windAvg:winds.length?Math.round(winds.reduce((a,b)=>a+b,0)/winds.length):null,
+      low:temps.length?Math.round(Math.min(...temps)):null,snow:snow.length?Math.round(snow.reduce((a,b)=>a+b,0)*100)/100:null,checked,hour,location};
   });
   return out;
 }

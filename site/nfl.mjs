@@ -20,6 +20,7 @@ import {kickoff,nflInjuryContext,nflName} from './nfl-availability.mjs';
 import {nflOut as outNow,nflReplacementGames,nflTeammateGames,nflTeammateSplit,nflWorkload} from './nfl-workload.mjs';
 import {expectedQuarterback,qbReceiving,quarterbackHistory,quarterbackProjection,receiverWithQuarterback,starterRushing} from './nfl-quarterbacks.mjs';
 import {neutralEarlyDowns,rainCarryBudget,rainRushingProjection,rushingProp} from './nfl-rushing.mjs';
+import {weatherEffect,teamTotalShift} from './nfl-weather.mjs';
 import {whoGetsWork,targetMix} from './nfl-usage.mjs';
 export {kickoff} from './nfl-availability.mjs';
 export {playerRole} from './nfl-defense-targets.mjs';
@@ -603,7 +604,10 @@ export function nflParlayData(quotes=S.odds){
           const efficiency=rushAttempts>=8?total(rushLogs,g=>g.rushY)/rushAttempts:null;
           const rain=rushingProp(m)&&totalWeight>0?rainRushingProjection(m,roleProjection,carryBudget,
             (carryWeights.get(p.id)||0)/totalWeight,efficiency,estimate.localWeight):null;
-          const projection=rain?rain.value:quarterbackProjection(pair,m,roleProjection);
+          const unadjusted=rain?rain.value:quarterbackProjection(pair,m,roleProjection);
+          // Tested weather effect on this stat and position (research/nfl-weather), for games not yet started.
+          const weatherShift=Date.parse(iso)>now&&unadjusted!=null?weatherEffect(weather,p.pos,m):null;
+          const projection=weatherShift?unadjusted*weatherShift.mult:unadjusted;
           if(estimate.absences?.length&&(projection!=null&&estimate.baseline!=null&&Math.abs(projection-estimate.baseline)>=0.5||
             estimate.materialShift&&matches.length)){
             changes.push({player:p,game,stat:m,...estimate,value:projection,comparable});
@@ -634,7 +638,7 @@ export function nflParlayData(quotes=S.odds){
             role:role||p.pos,defense,
             spread:g.spread==null?null:Math.abs(g.spread),script,total:g.total??null,
             teamTotal:g.total==null||teamSpread==null?null:g.total/2-teamSpread/2,
-            model:modelP==null?null:{p:modelP,margin:modelMargin},weather,
+            model:modelP==null?null:{p:modelP,margin:modelMargin},weather,weatherShift,unadjusted,
             proe:info.proe,pace:info.pace,leaguePace:L.leaguePace,
             share:share(logs),recentShare:logs.length>=5?share(logs.slice(-3)):null,shareLabel:shareKey==='targets'?'Target share':'Carry share',
             snaps:snapList.length?mean(snapList):null,
@@ -744,10 +748,13 @@ export function tdBoardData(){
       const script=teamSpread==null&&modelMargin==null?0:mean([teamSpread==null?null:-teamSpread,modelMargin].filter(x=>x!=null));
       let implied=impliedPoints(g.total,teamSpread);
       const fromLines=implied!=null;
+      // Rain-forecast games finished under the line on average (research/nfl-weather W2): take half the residual per team.
+      const weatherPoints=fromLines?teamTotalShift(weather):0;
+      if(fromLines)implied+=weatherPoints;
       if(implied==null)implied=mean(info.games.map(id=>{const x=allGames().find(y=>y.id===id);return x?(x.a===t?x.sa:x.sh):null;}).filter(x=>x!=null))??21;
       // Red-zone TD rate allowed against league, square-rooted and capped: the total already prices most of the matchup.
       const rzAllowed=shrink(oi.aRz[0],oi.aRz[1],8,lgRz), rzFactor=Math.max(.9,Math.min(1.1,(rzAllowed/lgRz)**.5));
-      const teamTd=impliedTds(implied)*rzFactor, rs=rushShare(info.rushTd,info.passTd,lgRushShare,script,bad);
+      const teamTd=impliedTds(implied)*rzFactor, rs=rushShare(info.rushTd,info.passTd,lgRushShare,script,false);
       const {report,oppReport,inactivesPosted,hasReport}=nflInjuryContext(S.nflAvailability,S.injuries,g,t,opp,teamName);
       const statuses=new Map(report.map(row=>[nflName(row.name),row.status]));
       const statusOf=name=>statuses.get(nflName(name));
@@ -771,7 +778,9 @@ export function tdBoardData(){
       const openTotal=cands.reduce((a,pl)=>a+(openAll[pl.id]||0),0);
       // Each player's share of the team's TDs; flatten (a power under 1, renormalized) pulls the extremes in, as the
       // backtest showed raw shares were too spread out.
-      const rawShare=new Map(cands.map(pl=>[pl.id,(W*(rs*xr.get(pl.id)/sR+(1-rs)*xc.get(pl.id)/sC)+(1-W)*vol.get(pl.id)/sV)**tdSettings.flatten]));
+      // Tested weather effects on each position's TDs move share between players; the team total carries the game-level effect.
+      const tdWeather=new Map(cands.map(pl=>[pl.id,weatherEffect(weather,pos(pl.id),'Anytime TD')]));
+      const rawShare=new Map(cands.map(pl=>[pl.id,(W*(rs*xr.get(pl.id)/sR+(1-rs)*xc.get(pl.id)/sC)+(1-W)*vol.get(pl.id)/sV)**tdSettings.flatten*(tdWeather.get(pl.id)?.mult??1)]));
       const sShare=[...rawShare.values()].reduce((a,b)=>a+b,0)||1;
       const rows=cands.map(pl=>{
         const pp=getPlayer(pl.id,t), role=pp.pos, m=roleMult[opp]?.[role]?.m??1;
@@ -787,11 +796,11 @@ export function tdBoardData(){
             t20:count('target 1-10')+count('target 11-20')+count('target end zone'),ez:count('target end zone')},
           recentTD:{hits:last4.filter(id=>pl.tdGames[id]).length,games:last4.filter(id=>pl.games[id]).length},
           availability:{hasReport,inactivesPosted,missing:missing.filter(x=>xr.get(pl.id)>0&&x.rush>0||xc.get(pl.id)>0&&x.receiving>0),defenseOut},
-          scoring:{implied,fromLines,badWeather:bad},games:played.length,td:pl.td,xtd:xSeason,regression:tdRegression(pl.td,xSeason),goalLine:gl&&gl[0]===pl&&gl[1]>=2,
+          scoring:{implied,fromLines,badWeather:bad,weatherPoints,weatherShift:tdWeather.get(pl.id)||null},games:played.length,td:pl.td,xtd:xSeason,regression:tdRegression(pl.td,xSeason),goalLine:gl&&gl[0]===pl&&gl[1]>=2,
           openShare:openTotal?(openAll[pl.id]||0)/openTotal:0,status:/questionable|doubtful/i.test(statusOf(pp.name)||'')?statusOf(pp.name):null,
           quotes:{any:propQuotes(pp,'Anytime TD',S.odds)[0]||null,first:propQuotes(pp,'First TD',S.odds)[0]||null}};
       });
-      side[t]={opp,home,teamTd,rs,implied,fromLines,script,rzFactor,rows,receive:shrink(info.recv[0],info.recv[1],6,.5),
+      side[t]={opp,home,teamTd,rs,implied,fromLines,weatherPoints,script,rzFactor,rows,receive:shrink(info.recv[0],info.recv[1],6,.5),
         drive:{off:shrink(info.tdDrives,info.drives,10,lgDrive),allow:shrink(oi.aTdDrives,oi.aDrives,10,lgDrive),open:info.open}};
     }
     // First TD: who receives, then drive-by-drive TD chances.

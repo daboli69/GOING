@@ -8,13 +8,14 @@ import {routes} from '../site/config.mjs';
 import {together,lineStats} from '../scripts/lines-data.mjs';
 
 test('every tool has one unique path inside its sport section',()=>{
-  assert.equal(routes.length,109);
+  assert.equal(routes.length,110);
   assert.ok(routes.some(r=>r.id==='nba-trends'&&r.path==='up/trends.html'));
   assert.ok(routes.some(r=>r.id==='nba-spots'&&r.group==='Matchups'&&r.path==='up/schedule-spots.html'));
   assert.ok(routes.some(r=>r.id==='nba-fair'&&r.group==='Research'&&r.path==='up/fair-prices.html'));
   assert.ok(routes.some(r=>r.id==='nhl-ensemble'&&r.group==='Models'&&r.path==='goal/models.html'));
   assert.ok(routes.some(r=>r.id==='cbb-ensemble'&&r.group==='Models'&&r.path==='cbb/models.html'&&r.sport==='cbb'));
   assert.ok(routes.some(r=>r.id==='nfl-trends'&&r.group==='Previews'&&r.path==='long/trends.html'));
+  assert.ok(routes.some(r=>r.id==='nfl-weather'&&r.group==='Previews'&&r.path==='long/weather.html'));
   assert.ok(routes.some(r=>r.sport==='going'&&r.id==='christmas-ladder'&&r.path==='christmas-ladder/'));
   assert.ok(routes.some(r=>r.sport==='going'&&r.id==='going-ladders'&&r.path==='ladders/'));
   assert.ok(routes.some(r=>r.id==='nba-roles'&&r.path==='up/role-changes.html'));

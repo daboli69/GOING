@@ -4,6 +4,7 @@ import {current as S,esc,box,grid,card,table,cell,tools,btn,select,empty,badge,p
 import {heat,mean,signed} from './math.mjs';
 import {fairAnytime,fairField,impliedChance,americanFrom} from './nfl-td.mjs';
 import {badWeather} from './nfl-parlay-engine.mjs';
+import {weatherText} from './nfl-weather.mjs';
 
 const num=(v,d)=>{const x=Number(v);return v===''||v==null||!Number.isFinite(x)?d:x;};
 const yes=k=>S.f[k]==='Yes';
@@ -48,7 +49,9 @@ function tags(r,x,market){
   const side=x.side[r.team];
   if(side.implied>=26)t.push('Team total '+round(side.implied,1));
   if(r.status)t.push(r.status);
-  if(x.weather?.roof==='dome')t.push('Dome');else if(x.bad)t.push('Wind/rain');
+  const ws=r.scoring?.weatherShift;
+  if(ws)t.push(ws.label+' '+(ws.effect>0?'+':'−')+Math.abs(Math.round(ws.effect*100))+'% TDs');else if(x.weather?.roof==='dome')t.push('Indoors');
+  if(r.scoring?.weatherPoints)t.push('Rain likely: total trimmed');
   if(market==='First TD'&&(r.team===x.g.a?x.receiveA:1-x.receiveA)>=.55)t.push('Likely receives first');
   return t;
 }
@@ -66,8 +69,10 @@ function reasons(r,x,market,model,fair,price,source){
   else if(g.kind==='hot')add(-1,`Scoring above his opportunity: ${g.actual} TDs on ${round(g.expected,1)} expected. The model already shrinks him to his chances; a price built on his TD count may be too short.`);
   else add(0,`TDs track opportunity: ${g.actual} TDs on ${round(g.expected,1)} expected.`);
   if(r.status)add(-1,`${r.status} on the injury report: re-check after inactives post, about 90 minutes before kickoff.`);
-  if(x.weather?.roof==='dome')add(0,'Dome.');
-  else if(x.bad)add(r.rushShare>r.recShare?0:-1,`Weather: ${[x.weather?.wind!=null?x.weather.wind+' mph wind':'',x.weather?.rain?x.weather.rain+' in rain':''].filter(Boolean).join(', ')} moves scoring toward the run.`);
+  const ws=r.scoring?.weatherShift, wp=r.scoring?.weatherPoints;
+  if(ws)add(ws.effect>0?1:-1,`Weather: ${ws.label.toLowerCase()} (${weatherText(x.weather)}). In past games like this, ${r.role}s scored ${Math.abs(Math.round(ws.effect*100))}% ${ws.effect>0?'more':'fewer'} TDs than their own average, so his share is adjusted.`);
+  else if(x.weather?.roof==='dome')add(0,'Indoors: no tested weather effect for his position.');
+  if(wp)add(-1,`Rain likely: games with this forecast finished ${Math.abs(wp*2).toFixed(1)} points under the betting total on average, so ${r.team}'s expected points are trimmed ${Math.abs(wp).toFixed(1)}.`);
   if(market==='First TD'){
     const recv=r.team===x.g.a?x.receiveA:1-x.receiveA;
     add(r.teamFirst>=.5?1:0,`${r.team} scores the first TD ${pct(r.teamFirst/(1-x.dst),0)} of the time: receives the opening kickoff ${pct(recv,0)} (${x.receiveSource}), and its drives end in a TD ${pct(r.team===x.g.a?x.pA:x.pH,0)} against this defense (opening drive ${pct(r.team===x.g.a?x.a1:x.h1,0)}). He would be the scorer ${pct(r.given,0)} of the time, including ${pct(r.openShare,0)} of the team's opening-drive touches.`);

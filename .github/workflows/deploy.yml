@@ -253,6 +253,9 @@ jobs:
           if [ -s "$f" ] && [ ! -s "$t" ]; then cp "$f" "$t"; echo "Saved NBA projections for $day"; fi
 
       # GOING UP Trends: closing lines for newly final games, tonight's trends, grading (history on the tracker branch).
+      - name: Refresh NFL weather
+        run: node scripts/nfl-weather.mjs || echo "::warning::NFL weather could not refresh; keeping the last published forecasts."
+
       - name: Refresh NBA trends
         run: node scripts/nba-trends.mjs || echo "::warning::NBA trends could not refresh; keeping the last published trends."
 
