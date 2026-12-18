@@ -85,8 +85,9 @@ test('weather total plays: rain Under is the play, wind and cold Unders and the 
 test('player leans: only where the weather effect pushes the projection off the line on the same side', ()=>{
   const row=(over)=>({game:{id:'g1'},player:{id:'1',name:'QB One',pos:'QB',team:'BUF'},stat:'Passing',quote:{line:250,over:'-110',under:'-110',provider:'Kalshi'},
     weatherShift:{effect:-.09,label:'Rain likely'},...over});
-  const leans=playerLeans([row({projection:225,unadjusted:247}),row({player:{id:'2',name:'QB Two',pos:'QB'},projection:262,unadjusted:288})],'g1');
-  assert.equal(leans.length,1);
+  const leans=playerLeans([row({projection:225,unadjusted:247}),row({player:{id:'2',name:'QB Two',pos:'QB'},projection:262,unadjusted:288}),
+    row({player:{id:'3',name:'QB Three',pos:'QB'},projection:200,unadjusted:205})],'g1');
+  assert.equal(leans.length,1,'the third is far under the line without weather: not a weather play');
   assert.equal(leans[0].side,'Under');assert.equal(leans[0].flips,false);
   assert.equal(playerLeans([row({projection:235,unadjusted:260})],'g1')[0].flips,true,'weather moved it from Over to Under');
   assert.equal(playerLeans([row({projection:245,unadjusted:262})],'g1').length,0,'under 5% from the line');

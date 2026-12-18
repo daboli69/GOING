@@ -31,7 +31,7 @@ export function gameEffects(conditions){
   return POSITIONS.map(pos=>({pos,list:Object.values(best).filter(x=>x.pos===pos)})).filter(x=>x.list.length);
 }
 
-const fmtLine=x=>x==null?'—':(x>0?'+':'')+x;
+const fmtLine=x=>{const n=Number(x);return x==null||!Number.isFinite(n)?'—':(n>0?'+':'')+n;};
 const MARKET_LABEL={Passing:'passing yards',Receiving:'receiving yards',Receptions:'receptions',Rushing:'rushing yards'};
 // Player leans: props where the tested weather effect moves GOING's projection away from the line, on the side the
 // weather pushes. Prop lines already move with forecasts, so these are leans, not tested edges.
@@ -43,19 +43,29 @@ export function playerLeans(rows,gameId,limit=6){
     const k=r.player?.id+'|'+r.stat;if(seen.has(k))continue;seen.add(k);
     const gap=r.projection-line, side=gap<0?'Under':'Over';
     if(Math.sign(gap)!==Math.sign(r.weatherShift.effect)||Math.abs(gap)/line<.05)continue;
+    // A weather play: the weather flips the side, or supplies at least a quarter of the gap to the line.
+    const flips=Math.sign(r.unadjusted-line)!==Math.sign(gap), share=Math.abs(r.projection-r.unadjusted)/Math.abs(gap);
+    if(!flips&&share<.25)continue;
     out.push({name:r.player.name,pos:r.player.pos,team:r.player.team,stat:r.stat,line,side,projection:r.projection,before:r.unadjusted,
-      effect:r.weatherShift.effect,label:r.weatherShift.label,flips:Math.sign(r.unadjusted-line)!==Math.sign(gap),price:side==='Under'?r.quote.under:r.quote.over,
+      effect:r.weatherShift.effect,label:r.weatherShift.label,flips,share,price:side==='Under'?r.quote.under:r.quote.over,
       provider:r.quote.provider,edge:Math.abs(gap)/line});
   }
   return out.sort((a,b)=>b.edge-a.edge).slice(0,limit);
 }
 // Fantasy: named players by the combined fantasy-points effect for their position.
+// Each team's starters by their main prop line: QB1 (passing), RB1 (rushing), WR1-2 and TE1 (receiving).
+const STARTERS={QB:['Passing',1],RB:['Rushing',1],WR:['Receiving',2],TE:['Receiving',1]};
 function fantasyCalls(rows,g){
-  const seen=new Map();
-  for(const r of rows||[])if(String(r.game?.id)===String(g.id)&&r.player&&['QB','RB','WR','TE'].includes(r.player.pos))seen.set(r.player.id,r.player);
-  const calls=[...seen.values()].map(p=>({p,e:weatherEffect(g.weather,p.pos,'Fantasy')})).filter(x=>x.e&&Math.abs(x.e.effect)>=.03)
-    .sort((a,b)=>a.e.effect-b.e.effect);
-  return calls.slice(0,8);
+  const best=new Map();
+  for(const r of rows||[]){
+    const p=r.player, s=STARTERS[p?.pos];
+    if(String(r.game?.id)!==String(g.id)||!s||r.stat!==s[0]||!Number.isFinite(Number(r.quote?.line)))continue;
+    const k=p.id;if(!best.has(k)||best.get(k).line<Number(r.quote.line))best.set(k,{p,line:Number(r.quote.line)});
+  }
+  const picks=[];
+  for(const team of new Set([...best.values()].map(x=>x.p.team)))for(const [pos,[,n]] of Object.entries(STARTERS))
+    picks.push(...[...best.values()].filter(x=>x.p.team===team&&x.p.pos===pos).sort((a,b)=>b.line-a.line).slice(0,n));
+  return picks.map(({p})=>({p,e:weatherEffect(g.weather,p.pos,'Fantasy')})).filter(x=>x.e&&Math.abs(x.e.effect)>=.03).sort((a,b)=>a.e.effect-b.e.effect);
 }
 
 function gameCard(g,rows){
