@@ -15,7 +15,7 @@ export async function loadWeather(){
 const STAT_LABEL={fantasy_points_ppr:'fantasy points',passing_yards:'passing yards',passing_tds:'passing TDs',rushing_yards:'rushing yards',
   receiving_yards:'receiving yards',receptions:'receptions',tds:'TDs'};
 const POSITIONS=['QB','RB','WR','TE'];
-const signedPct=x=>(x>0?'+':'−')+Math.abs(x*100).toFixed(Math.abs(x)<.1?1:0)+'%';
+const signedPct=x=>Math.abs(x)<.0005?'0%':(x>0?'+':'−')+Math.abs(x*100).toFixed(Math.abs(x)<.1?1:0)+'%';
 const tone=x=>x<0?'r':'g';
 const condBadge=c=>badge(CONDITION_LABEL[c]||c,c==='dome'?'':'r');
 
@@ -183,6 +183,7 @@ export function weatherResearchPage(data){
 
 const pctCell=x=>x==null?'—':badge(signedPct(x),Math.abs(x)<.02?'':tone(x));
 const rate=x=>(100*x).toFixed(1)+'%';
+const roi=x=>x==null?'—':(x>0?'+':x<0?'−':'')+(100*Math.abs(x)).toFixed(1)+'%';
 // GOING's like-for-like check of one study row (observed weather, the study's definitions), from blend.json compare rows.
 function goingCheck(study,cond){
   const rows=(study?.blend?.compare||[]).filter(r=>r.cond===cond&&r.cell.endsWith('fantasy_points_ppr'));
@@ -195,10 +196,10 @@ function articleBoxes(study){
   const fpg=table(['Condition','QB','RB','WR','TE'],A.glance.filter(r=>r[3]!=null).map(r=>[esc(r[0]),...r.slice(3,7).map(x=>x==null?'—':(20*(1+x)).toFixed(1))]),{cls:'compact'});
   const notes=(k,title,cond)=>'<h3>'+esc(title)+'</h3><ul class="trend-list">'+A.notes[k].map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>'+
     (cond&&goingCheck(study,cond)?'<p class="tiny">GOING’s check on its own games (fantasy points vs own average): '+esc(goingCheck(study,cond))+'</p>':'');
-  const bet=table(['Bet the Under when…','Games','Under rate','ROI'],A.betting.map(r=>[esc(r[0]),r[1],rate(r[2]),(r[3]>0?'+':'')+rate(r[3])]),{cls:'compact'});
-  const split=table(['Pregame forecast and what happened','Games','Under rate','ROI'],A.forecastSplit.map(r=>[esc(r[0]),r[1].toLocaleString('en-US'),rate(r[2]),(r[3]>0?'+':'')+rate(r[3])]),{cls:'compact'});
+  const bet=table(['Bet the Under when…','Games','Under rate','ROI'],A.betting.map(r=>[esc(r[0]),r[1],rate(r[2]),roi(r[3])]),{cls:'compact'});
+  const split=table(['Pregame forecast and what happened','Games','Under rate','ROI'],A.forecastSplit.map(r=>[esc(r[0]),r[1].toLocaleString('en-US'),rate(r[2]),roi(r[3])]),{cls:'compact'});
   const th=study?.W1?.thresholds?table(['GOING: rain chance at least','Games','Record','Under rate','ROI'],Object.entries(study.W1.thresholds).map(([t,x])=>[t+'%',x.games,x.record,
-    x.win==null?'—':rate(x.win),x.roi==null?'—':(x.roi>0?'+':'')+rate(x.roi)]),{cls:'compact'}):'';
+    x.win==null?'—':rate(x.win),roi(x.roi)]),{cls:'compact'}):'';
   return box('At a glance',glance+'<p class="tiny">Change against each team’s or player’s own average that season. Fantasy is full PPR. Rain, snow, wind and temperature are measured in-game except the forecast row.</p>')+
     box('If a player averages 20 fantasy points',fpg+'<p class="tiny">20 × (1 + the position’s change). Example: a 20-point QB with a 50%+ rain forecast projects about 17.9.</p>')+
     box('Scoring',table(['What','Change'],A.scoring.map(r=>r.map(esc)),{cls:'compact'})+'<p class="tiny">Rain has hurt more since 2018: dry-weather offenses got much more efficient, rain offenses did not.</p>')+
