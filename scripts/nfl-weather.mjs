@@ -47,6 +47,15 @@ export function record(entries){
     roi:graded.length?+(units/graded.length).toFixed(3):null,pending:entries.filter(e=>e.early?.rule&&!e.graded).length};
 }
 
+// The nflverse weather bucket (outdoor games since 2015) matching this forecast: 15+ mph wind, 10-14 mph, or freezing.
+export function fieldBucket(field,w){
+  if(!field||!w||w.roof==='dome'||w.roof==='retractable')return null;
+  const wind=w.windAvg??w.wind, temp=w.low??w.temp;
+  const key=wind>=15?'wind15':wind>=10?'wind10':temp!=null&&temp<=32?'freezing':null;
+  const b=key&&field[key];
+  return b?{key,label:b.label,n:b.n,overs:b.ou[0],unders:b.ou[1],pts:b.pts}:null;
+}
+
 export function snapshot(w,g,now){
   const conds=weatherConditions(w);
   const play=totalPlay(w);
@@ -87,11 +96,23 @@ async function main(){
   const entries=Object.values(log.games);
   const nextWeek=upcoming.length?upcoming.reduce((a,g)=>g.iso<a.iso?g:a):null;
   const week=nextWeek?games.filter(g=>g.season===nextWeek.season&&g.week===nextWeek.week&&g.type===nextWeek.type):[];
+  // GOING LONG Trends for these games (scripts/nfl-trends.mjs runs earlier in the deploy) and the weather buckets'
+  // over/under records since 2015 (nflverse temperature and wind).
+  const trendFeed=await readJson(join(data,'nfl-trends.json'));
+  const trendGames=new Map((trendFeed?.slate?.games||[]).map(t=>[t.id,t]));
+  // Records from the side being bet: Unders count the unders; a team's spread or moneyline trend counts its wins, and
+  // a bet against the trend team counts its losses.
+  const sideOf=t=>t.market==='ou'?(t.bet==='Under'?'l':'w'):String(t.bet||'').startsWith(t.team+' ')?'w':'l';
+  const oriented=(t,r)=>{const k=sideOf(t);return {won:r[k],lost:r[k==='w'?'l':'w']};};
+  const slimTrend=t=>({team:t.team,market:t.market,pick:t.pick,bet:t.bet,text:t.text,...oriented(t,t),
+    recent:t.recent?{...oriented(t,t.recent),from:t.recentFrom}:null});
+  const field=trendFeed?.field?.weather||null;
   const slate=week.map(g=>{
     const e=log.games[g.id];
     return {id:g.id,a:g.a,h:g.h,date:g.date,time:g.time,kick:g.iso,venue:g.venue,roof:g.roof,total:g.total,spread:g.spread,play:e?.last?.play||null,
       weather:e?.last?.weather||forecasts[g.id]||null,conditions:e?.last?.conditions||[],rule:!!e?.last?.rule,
-      ruleAtSix:e?.early?e.early.rule:null,shift:e?.last?.shift||0,final:e?.final||null,graded:e?.graded||null};
+      ruleAtSix:e?.early?e.early.rule:null,shift:e?.last?.shift||0,final:e?.final||null,graded:e?.graded||null,
+      trends:(trendGames.get(g.id)?.trends||[]).map(slimTrend),field:fieldBucket(field,e?.last?.weather||forecasts[g.id])};
   });
   const out={updated:log.updated,week:nextWeek?{season:nextWeek.season,week:nextWeek.week,type:nextWeek.type}:null,slate,
     forward:{since:'Week 15, 2026',...record(entries.filter(e=>e.early?.rule)),

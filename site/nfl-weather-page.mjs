@@ -84,6 +84,8 @@ function gameCard(g,rows){
   if(heavyRain(w))lines.push('<p class="tiny">'+badge('Heavy rain forecast','r')+' A quarter inch or more in the game window: in the published study heavy-rain games went Under 63.6%, QBs lost 27% of their fantasy points, WRs 21%, and defenses gained 15%.</p>');
   if(heavySnow(w))lines.push('<p class="tiny">'+badge('Heavy snow forecast','r')+' Half an inch or more: QBs lost 25%, WRs 15%, TEs 32% and kickers 33% in the published study; RBs still gained.</p>');
   const leans=playerLeans(rows,g.id);
+  const notes=trendNotes(g,leans);
+  if(notes)lines.push(notes);
   if(leans.length)lines.push('<div class="tiny"><b>Player prop leans</b>'+table(['Player','Prop','Projects','Why'],leans.map(l=>[
     esc(l.name+' '+l.pos),esc(l.side+' '+l.line+' '+MARKET_LABEL[l.stat])+(l.price!=null?' <span class="subtle">'+esc(fmtLine(l.price)+' '+(l.provider||''))+'</span>':''),
     esc(l.projection.toFixed(1)+' (was '+l.before.toFixed(1)+')'),esc(l.label+' '+signedPct(l.effect))+(l.flips?' · '+badge('weather flips it'):'')]),{cls:'compact'})+'</div>');
@@ -97,6 +99,45 @@ function gameCard(g,rows){
   return '<div class="card spot-card"><h3>'+logo(g.a,'nfl')+' '+esc(g.a+' @ '+g.h)+' '+logo(g.h,'nfl')+'</h3>'+
     '<div class="tiny subtle">'+esc(new Date(g.kick).toLocaleDateString('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric'})+' · '+et({iso:g.kick})+' ET · '+(g.venue||''))+'</div>'+
     '<div class="spot-chips"><strong>'+esc(w?weatherText(w):'Forecast not available yet')+'</strong> '+(g.conditions||[]).filter(c=>c!=='dome').map(condBadge).join(' ')+'</div>'+lines.join('')+'</div>';
+}
+
+// How this game's GOING LONG Trends and the matching weather bucket line up with the weather play, on the game lines
+// first and then the player prop leans.
+const recText=t=>t.won+'-'+t.lost+(t.recent?' · '+t.recent.won+'-'+t.recent.lost+' since '+t.recent.from:'');
+export function trendNotes(g,leans=[]){
+  const trends=g.trends||[], ou=trends.filter(t=>t.market==='ou'), lines=trends.filter(t=>t.market!=='ou');
+  const side=g.play?.side||null, b=g.field;
+  if(!trends.length&&!b)return '';
+  const out=[];
+  const bucketSide=b&&b.unders!==b.overs?(b.unders>b.overs?'Under':'Over'):null;
+  if(side||ou.length){
+    const sides=[...ou.map(t=>t.bet),...(bucketSide?[bucketSide]:[])];
+    const withW=side?sides.filter(s=>s===side).length:0, against=side?sides.length-withW:0;
+    let head;
+    if(side&&sides.length&&!against)head=badge('Weather and trends agree: '+side,side==='Under'?'r':'g');
+    else if(side&&against&&!withW)head=badge('Trends point the other way','')+' '+esc('weather says '+side+', '+against+' of '+sides.length+' total signals say '+(side==='Under'?'Over':'Under'));
+    else if(side&&sides.length)head=badge('Mixed','')+' '+esc(withW+' of '+sides.length+' total signals side with the weather '+side);
+    else if(!side&&ou.length)head=esc('No weather play; the total trends lean '+[...new Set(ou.map(t=>t.bet))].join(' and '));
+    if(head)out.push('<p class="tiny">'+head+'</p>');
+  }
+  if(b){
+    const lean=bucketSide, n=b.overs+b.unders;
+    out.push('<p class="tiny">'+esc('Since 2015, outdoor games with '+b.label+' went '+(lean||'even')+' '+Math.max(b.overs,b.unders)+'-'+Math.min(b.overs,b.unders)+
+      ' ('+Math.round(100*Math.max(b.overs,b.unders)/n)+'%), finishing '+Math.abs(b.pts).toFixed(1)+' points '+(b.pts<0?'under':'over')+' the total on average.')+
+      (side&&lean?' '+badge(lean===side?'agrees':'disagrees',lean===side?'g':''):'')+'</p>');
+  }
+  if(ou.length)out.push('<ul class="trend-list tiny">'+ou.map(t=>'<li><b>'+esc(t.pick)+'</b> '+esc(recText(t))+(side?' '+badge(t.bet===side?'with the weather':'against the weather',t.bet===side?'g':''):'')+
+    '<br><span class="subtle">'+esc(t.text)+'</span></li>').join('')+'</ul>');
+  if(lines.length)out.push('<p class="tiny"><b>Spread and moneyline trends</b></p><ul class="trend-list tiny">'+lines.map(t=>'<li><b>'+esc(t.pick)+'</b> '+esc(recText(t))+
+    '<br><span class="subtle">'+esc(t.text)+'</span></li>').join('')+'</ul>');
+  const totalSide=side||(ou.length&&new Set(ou.map(t=>t.bet)).size===1?ou[0].bet:null);
+  if(leans.length&&totalSide){
+    const yardage=leans.filter(l=>['Passing','Receiving','Rushing','Receptions'].includes(l.stat));
+    const sameWay=yardage.filter(l=>l.side===totalSide).length;
+    out.push('<p class="tiny">'+esc('Prop leans: '+sameWay+' of '+yardage.length+' point the same way as the '+totalSide+
+      (sameWay===yardage.length?', so they stack with the total.':sameWay?'; the rest run against it, mostly runners gaining in the weather.':'; they run against it.'))+'</p>');
+  }
+  return '<div class="wx-trends"><b>Trends on this game</b>'+out.join('')+'</div>';
 }
 
 function playsRecord(plays){

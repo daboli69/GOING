@@ -92,3 +92,19 @@ test('player leans: only where the weather effect pushes the projection off the 
   assert.equal(playerLeans([row({projection:235,unadjusted:260})],'g1')[0].flips,true,'weather moved it from Over to Under');
   assert.equal(playerLeans([row({projection:245,unadjusted:262})],'g1').length,0,'under 5% from the line');
 });
+
+test('trend notes say where the total trends and the weather bucket agree with the weather play', async ()=>{
+  const {trendNotes}=await import('../site/nfl-weather-page.mjs');
+  const {fieldBucket}=await import('../scripts/nfl-weather.mjs');
+  const field={wind15:{label:'15+ mph wind',n:228,ou:[98,127],pts:-1.94},wind10:{label:'10–14 mph wind',n:466,ou:[189,274],pts:-1.46},freezing:{label:'32°F or colder',n:142,ou:[66,74],pts:-.84}};
+  assert.equal(fieldBucket(field,{roof:'outdoors',windAvg:21,low:56}).key,'wind15');
+  assert.equal(fieldBucket(field,{roof:'outdoors',windAvg:5,low:27}).key,'freezing');
+  assert.equal(fieldBucket(field,{roof:'dome'}),null);
+  const t=(bet,market='ou')=>({market,bet,pick:bet+' 40.5',team:'NE',text:'x',won:30,lost:20,recent:null});
+  const g={play:{side:'Under'},field:fieldBucket(field,{roof:'outdoors',windAvg:21,low:56}),trends:[t('Under'),t('KC -3','ats')]};
+  assert.match(trendNotes(g),/agree: Under/);
+  assert.match(trendNotes({...g,trends:[t('Over'),t('Over')]}),/Mixed/);
+  assert.match(trendNotes({...g,field:null,trends:[t('Over')]}),/other way/);
+  assert.match(trendNotes({...g,trends:[t('Under')]},[{stat:'Receiving',side:'Under'},{stat:'Rushing',side:'Over'}]),/1 of 2/);
+  assert.equal(trendNotes({trends:[],field:null}),'');
+});
