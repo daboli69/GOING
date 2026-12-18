@@ -10,7 +10,7 @@ import {join} from 'node:path';
 import {nflWeather} from './weather.mjs';
 import {kickoff} from '../site/nfl-availability.mjs';
 import {parseCsv} from '../site/nfl-trends-core.mjs';
-import {weatherConditions,rainUnder,teamTotalShift} from '../site/nfl-weather.mjs';
+import {weatherConditions,rainUnder,teamTotalShift,totalPlay} from '../site/nfl-weather.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url)), data=join(root,'site','data'), tracker=join(data,'tracker');
 const SOURCE='https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv';
@@ -30,10 +30,12 @@ async function csv(){
   return r.text();
 }
 
-export function gradeUnder(entry,game){
-  if(!entry?.early?.rule||game.hs==null||game.as==null||entry.early.total==null)return null;
-  const diff=game.hs+game.as-entry.early.total, odds=entry.early.under??-110;
-  const result=diff<0?'win':diff>0?'loss':'push';
+// Grades the rain-forecast Under (the tested rule) or, with play, the snapshot's total play on its side.
+export function gradeUnder(entry,game,play=false){
+  const side=play?entry?.early?.play?.side:entry?.early?.rule?'Under':null;
+  if(!side||game.hs==null||game.as==null||entry.early.total==null)return null;
+  const diff=game.hs+game.as-entry.early.total, odds=(side==='Under'?entry.early.under:entry.early.over)??-110;
+  const result=(side==='Under'?diff<0:diff>0)?'win':diff===0?'push':'loss';
   return {result,diff,units:result==='win'?(odds<0?100/-odds:odds/100):result==='loss'?-1:0};
 }
 
@@ -47,15 +49,17 @@ export function record(entries){
 
 export function snapshot(w,g,now){
   const conds=weatherConditions(w);
-  return {checked:new Date(now).toISOString(),weather:w,conditions:conds,rule:rainUnder(w),total:g.total,under:g.under,
-    shift:teamTotalShift(w)};
+  const play=totalPlay(w);
+  return {checked:new Date(now).toISOString(),weather:w,conditions:conds,rule:rainUnder(w),total:g.total,under:g.under,over:g.over,
+    spread:g.spread,shift:teamTotalShift(w),play:play?{side:play.side,cond:play.cond,strength:play.strength,points:play.points}:null};
 }
 
 async function main(){
   const now=arg('--now')?Date.parse(arg('--now')):Date.now();
   const rows=parseCsv(await csv());
   const games=rows.filter(r=>+r.season>=2026).map(r=>({id:r.game_id,season:+r.season,week:+r.week,type:r.game_type,date:r.gameday,
-    time:r.gametime,a:r.away_team,h:r.home_team,venue:r.stadium,roof:r.roof,total:num(r.total_line),under:num(r.under_odds),
+    time:r.gametime,a:r.away_team,h:r.home_team,venue:r.stadium,roof:r.roof,total:num(r.total_line),under:num(r.under_odds),over:num(r.over_odds),
+    spread:num(r.spread_line),
     as:num(r.away_score),hs:num(r.home_score)})).map(g=>({...g,iso:kickoff(g.date,g.time)}));
   await mkdir(tracker,{recursive:true});
   const logPath=join(tracker,'nfl-weather-log.json');
@@ -75,6 +79,7 @@ async function main(){
   for(const e of Object.values(log.games)){
     const g=byId.get(e.id);
     if(g&&!e.graded)e.graded=gradeUnder(e,g);
+    if(g&&!e.playGraded)e.playGraded=gradeUnder(e,g,true);
     if(g&&g.hs!=null)e.final={a:g.as,h:g.hs};
   }
   log.updated=new Date(now).toISOString();
@@ -84,7 +89,7 @@ async function main(){
   const week=nextWeek?games.filter(g=>g.season===nextWeek.season&&g.week===nextWeek.week&&g.type===nextWeek.type):[];
   const slate=week.map(g=>{
     const e=log.games[g.id];
-    return {id:g.id,a:g.a,h:g.h,date:g.date,time:g.time,kick:g.iso,venue:g.venue,roof:g.roof,total:g.total,
+    return {id:g.id,a:g.a,h:g.h,date:g.date,time:g.time,kick:g.iso,venue:g.venue,roof:g.roof,total:g.total,spread:g.spread,play:e?.last?.play||null,
       weather:e?.last?.weather||forecasts[g.id]||null,conditions:e?.last?.conditions||[],rule:!!e?.last?.rule,
       ruleAtSix:e?.early?e.early.rule:null,shift:e?.last?.shift||0,final:e?.final||null,graded:e?.graded||null};
   });
@@ -92,7 +97,13 @@ async function main(){
     forward:{since:'Week 15, 2026',...record(entries.filter(e=>e.early?.rule)),
       games:entries.filter(e=>e.early?.rule).sort((a,b)=>b.kick.localeCompare(a.kick)).map(e=>({id:e.id,a:e.a,h:e.h,kick:e.kick,
         week:e.week,total:e.early.total,under:e.early.under,chance:e.early.weather?.maxRainChance??e.early.weather?.rainChance,
-        final:e.final||null,graded:e.graded||null}))}};
+        final:e.final||null,graded:e.graded||null}))},
+    // Every weather total play (rain Under, wind and cold Unders, snow Over), graded at the 6-hour total.
+    plays:Object.fromEntries(['rain','wind20','cold20','snow'].map(c=>{
+      const list=entries.filter(e=>e.early?.play?.cond===c);
+      return [c,{...record(list.map(e=>({...e,graded:e.playGraded}))),games:list.sort((a,b)=>b.kick.localeCompare(a.kick)).map(e=>({id:e.id,a:e.a,h:e.h,
+        week:e.week,side:e.early.play.side,total:e.early.total,final:e.final||null,graded:e.playGraded||null}))}];
+    }))};
   await save(join(data,'nfl-weather.json'),out);
   // The study summary the page shows, written by research/nfl-weather/params.py.
   await writeFile(join(data,'nfl-weather-study.json'),await readFile(join(root,'scripts','data','nfl-weather-study.json'),'utf8'));

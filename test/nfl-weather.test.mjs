@@ -4,7 +4,7 @@ import {weatherConditions,weatherEffect,rainUnder,teamTotalShift,totalResidual} 
 import {WEATHER_EFFECTS,RAIN_TOTAL_RESIDUAL,TOTAL_RESIDUALS,EFFECT_SOURCE} from '../site/nfl-weather-effects.mjs';
 import {gradeUnder,record,snapshot} from '../scripts/nfl-weather.mjs';
 import {badWeather} from '../site/nfl-parlay-engine.mjs';
-import {gameEffects} from '../site/nfl-weather-page.mjs';
+import {gameEffects,playerLeans} from '../site/nfl-weather-page.mjs';
 
 const rain={roof:'outdoors',temp:48,low:47,wind:8,windAvg:8,maxRainChance:70,rainChance:60,snow:0,rain:.05};
 
@@ -71,4 +71,23 @@ test('blended effects: study and GOING combined, totals by condition', ()=>{
   const windy={roof:'outdoors',temp:15,low:14,windAvg:24,maxRainChance:0,snow:0};
   assert.equal(totalResidual(windy).points,Math.abs(TOTAL_RESIDUALS.cold20)>Math.abs(TOTAL_RESIDUALS.wind20)?TOTAL_RESIDUALS.cold20:TOTAL_RESIDUALS.wind20);
   assert.equal(teamTotalShift({roof:'dome'}),0);
+});
+
+test('weather total plays: rain Under is the play, wind and cold Unders and the snow Over are leans', async ()=>{
+  const {totalPlay}=await import('../site/nfl-weather.mjs');
+  assert.deepEqual([totalPlay(rain).side,totalPlay(rain).strength],['Under','Play']);
+  assert.equal(totalPlay({roof:'outdoors',temp:50,low:50,windAvg:22,maxRainChance:0,snow:0}).strength,'Lean');
+  assert.equal(totalPlay({roof:'outdoors',temp:28,low:27,windAvg:5,maxRainChance:80,snow:.4}).side,'Over');
+  assert.equal(totalPlay({roof:'outdoors',temp:60,low:60,windAvg:16,maxRainChance:0}),null,'15-19 mph has no total play');
+  assert.equal(totalPlay({roof:'dome'}),null);
+});
+
+test('player leans: only where the weather effect pushes the projection off the line on the same side', ()=>{
+  const row=(over)=>({game:{id:'g1'},player:{id:'1',name:'QB One',pos:'QB',team:'BUF'},stat:'Passing',quote:{line:250,over:'-110',under:'-110',provider:'Kalshi'},
+    weatherShift:{effect:-.09,label:'Rain likely'},...over});
+  const leans=playerLeans([row({projection:225,unadjusted:247}),row({player:{id:'2',name:'QB Two',pos:'QB'},projection:262,unadjusted:288})],'g1');
+  assert.equal(leans.length,1);
+  assert.equal(leans[0].side,'Under');assert.equal(leans[0].flips,false);
+  assert.equal(playerLeans([row({projection:235,unadjusted:260})],'g1')[0].flips,true,'weather moved it from Over to Under');
+  assert.equal(playerLeans([row({projection:245,unadjusted:262})],'g1').length,0,'under 5% from the line');
 });

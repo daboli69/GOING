@@ -55,3 +55,25 @@ export function weatherText(w){
   return [w.temp!=null?w.temp+'°F':'',wind!=null?wind+' mph wind':'',pop!=null?pop+'% rain':'',(w.snow??0)>0?w.snow+' in snow':'',
     w.roof==='retractable'?'retractable roof':''].filter(Boolean).join(' · ');
 }
+
+// The game-total play for a forecast, from the published study and GOING's own check (research/nfl-weather).
+// Only the rain-forecast Under has passed GOING's test; the others are leans from the published study.
+export const TOTAL_PLAYS={
+  rain:{side:'Under',strength:'Play',label:'Rain likely (50%+)',
+    evidence:'Rain-forecast games went Under 58.2% in GOING’s backtest (209-150-4, 2010 to 2026) and 59.7% in the published study (281-190-7 since 2001, +15.7% ROI, profitable in 20 of 26 seasons). Totals have moved about 2.4 points too little for rain.'},
+  wind20:{side:'Under',strength:'Lean',label:'Wind 20+ mph',
+    evidence:'The published study’s 20+ mph games went Under 59.1% (119 games, +13.7% ROI). GOING’s forecast-wind games finished 1.2 points under the total, too few to be sure.'},
+  cold20:{side:'Under',strength:'Lean',label:'20°F or colder',
+    evidence:'In the published study, dry games at 20°F or colder went Under 60.4% (54 games): scoring fell 5.9 points while totals came down 2.4. GOING’s 62 forecast-cold games finished 1.6 under, too few to be sure.'},
+  snow:{side:'Over',strength:'Lean',label:'Snow',
+    evidence:'Snow does not cut scoring overall (runs get easier), but totals drop about 2 points for it. Snow-game Unders went 44.0% in the published study (130 games, −14.5% ROI); GOING’s snow games finished 0.2 over.'}
+};
+export function totalPlay(w){
+  const r=totalResidual(w);
+  if(!r)return null;
+  const p=TOTAL_PLAYS[r.cond];
+  return p?{...p,cond:r.cond,points:r.points}:null;
+}
+// Heavier precipitation than the study's thresholds (6 mm of rain, half an inch of snow) in the forecast window.
+export const heavyRain=w=>rainUnder(w)&&(w.rain??0)>=.24;
+export const heavySnow=w=>weatherConditions(w).includes('snow')&&(w.snow??0)>=.5;

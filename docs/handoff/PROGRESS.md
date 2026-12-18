@@ -242,3 +242,12 @@ Newest checkpoint last. Template fields follow the owner's brief.
   headless Chrome before the first tip, plus book-only entries from the same legs, grades them, tracks closing value.
   tracker jackpot-entries-DATE.json and jackpot-forward.json; shown in the page's Forward test box. Verdict after 30 nights.
 - Fix: the Jackpot page crashed on slates with a schedule spot (missing import); test/undefined-calls.test.mjs guards it.
+
+## 2026-12-18 | Claude (cloud session) | GOING LONG Weather section
+- New GOING LONG nav group Weather: Weather Plays (long/weather.html, nfl-weather) and Weather Research
+  (long/weather-research.html, nfl-weather-research). Weather Plays loads the NFL parlay data path for prop rows.
+- site/nfl-weather.mjs: TOTAL_PLAYS / totalPlay (rain Under = Play; wind 20+ and 20°F Unders, snow Over = Leans),
+  heavyRain/heavySnow notes. site/nfl-weather-article.mjs: the published study's findings as data.
+- Weather Plays per game: spread and total, weather-adjusted total, the total play with its evidence, player prop leans
+  (tested effect moves the projection 5%+ off the line on the weather's side), fantasy calls, and a forward record of
+  every weather total play (scripts/nfl-weather.mjs: snapshot.play, playGraded, out.plays).

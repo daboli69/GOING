@@ -122,7 +122,7 @@ function render(options={}){
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
-    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='nfl-weather'?M.nflWeather.weatherPage(S.nflWeatherPage):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
+    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='nfl-weather'?M.nflWeather.weatherPage(S.nflWeatherPage,weatherRows()):S.route.id==='nfl-weather-research'?M.nflWeather.weatherResearchPage(S.nflWeatherPage):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
@@ -205,8 +205,10 @@ const basketInputs=()=>Promise.all([nbaInjuryReport(),
   get(dataURL('tracker/first-basket-index.json'),{}).then(i=>Promise.all((i.months||[]).map(m=>get(dataURL('tracker/first-basket-'+m+'.json'),[])))).then(x=>x.flat()).catch(()=>[]),
   get(dataURL('tracker/first-basket-backtest.json'),null)])
   .then(([injuries,live,backtest])=>({injuries,fbLog:{live,backtest:backtest?.games||[]}}));
+// Weather Plays: the NFL prop rows (lines, weather-adjusted projections) once the NFL data has loaded.
+const weatherRows=()=>{try{return S.data&&M.nfl?.nflSuggestedData?M.nfl.nflSuggestedData().rows:[];}catch(e){console.warn(e);return [];}};
 const nflDraftViews=new Set(['nfl-parlays','nfl-sgp']);
-const nflParlayViews=new Set([...nflDraftViews,'nfl-target-odds']);
+const nflParlayViews=new Set([...nflDraftViews,'nfl-target-odds','nfl-weather']);
 const nflTdViews=new Set(['nfl-tdboard','nfl-td-jackpot','nfl-td-sweepstakes']);
 const nflLiveViews=new Set([...nflParlayViews,...nflTdViews,'nfl-props','nfl-best','nfl-preview']);
 const nflProjectionViews=new Set([...nflParlayViews,'nfl-props','nfl-preview']);
@@ -317,14 +319,15 @@ async function load(){
     }catch(e){if(token===req)proLoadFailed('GOING UP Trends could not load.');console.error(e);}
     return;
   }
-  if(id==='nfl-weather'){
+  if(id==='nfl-weather'||id==='nfl-weather-research'){
     try{
       await need('nflWeather');
       const data=await M.nflWeather.loadWeather();
       if(token!==req)return;
       S.nflWeatherPage=data;S.loaded=true;S.f.weatherNext=Date.now()+300000;render();
     }catch(e){if(token===req)proLoadFailed('GOING LONG Weather could not load.');console.error(e);}
-    return;
+    // Weather Plays goes on to load the NFL lines, projections and kickoff forecasts for its player prop leans.
+    if(id==='nfl-weather-research'||token!==req)return;
   }
   if(id==='nfl-trends'){
     try{
@@ -1249,7 +1252,7 @@ async function tickOpenView(s,token){
     }
     return;
   }
-  if(S.route.id==='nfl-weather'){
+  if(S.route.id==='nfl-weather'||S.route.id==='nfl-weather-research'){
     if(!navigator.onLine||Date.now()<(S.f.weatherNext??0))return;
     S.f.weatherNext=Date.now()+300000;
     const next=await M.nflWeather.loadWeather().catch(()=>null);

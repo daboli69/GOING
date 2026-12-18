@@ -1,8 +1,10 @@
-// GOING LONG Weather: this week's kickoff forecasts, which tested weather effects each game carries into GOING's
-// projections and TD model, the forward test of the rain-forecast Under, and the study behind it (research/nfl-weather).
+// GOING LONG Weather section. Weather Plays: this week's games with lines, the forecast, the total play and player leans
+// the research supports, and the forward record. Weather Research: the published study's findings beside GOING's own
+// check (research/nfl-weather).
 import {get,dataURL,box,grid,metric,table,badge,logo,esc,et} from './ui.mjs';
 import {WEATHER_EFFECTS} from './nfl-weather-effects.mjs';
-import {CONDITION_LABEL,weatherText} from './nfl-weather.mjs';
+import {CONDITION_LABEL,weatherText,weatherEffect,totalPlay,TOTAL_PLAYS,heavyRain,heavySnow} from './nfl-weather.mjs';
+import {ARTICLE} from './nfl-weather-article.mjs';
 
 export async function loadWeather(){
   const [week,study]=await Promise.all([get(dataURL('nfl-weather.json')),get(dataURL('nfl-weather-study.json'),null)]);
@@ -29,20 +31,72 @@ export function gameEffects(conditions){
   return POSITIONS.map(pos=>({pos,list:Object.values(best).filter(x=>x.pos===pos)})).filter(x=>x.list.length);
 }
 
-function gameCard(g){
+const fmtLine=x=>x==null?'—':(x>0?'+':'')+x;
+const MARKET_LABEL={Passing:'passing yards',Receiving:'receiving yards',Receptions:'receptions',Rushing:'rushing yards'};
+// Player leans: props where the tested weather effect moves GOING's projection away from the line, on the side the
+// weather pushes. Prop lines already move with forecasts, so these are leans, not tested edges.
+export function playerLeans(rows,gameId,limit=6){
+  const seen=new Set(), out=[];
+  for(const r of rows||[]){
+    if(String(r.game?.id)!==String(gameId)||!r.weatherShift||r.projection==null||r.unadjusted==null)continue;
+    const line=Number(r.quote?.line);if(!Number.isFinite(line)||line<=0||!MARKET_LABEL[r.stat])continue;
+    const k=r.player?.id+'|'+r.stat;if(seen.has(k))continue;seen.add(k);
+    const gap=r.projection-line, side=gap<0?'Under':'Over';
+    if(Math.sign(gap)!==Math.sign(r.weatherShift.effect)||Math.abs(gap)/line<.05)continue;
+    out.push({name:r.player.name,pos:r.player.pos,team:r.player.team,stat:r.stat,line,side,projection:r.projection,before:r.unadjusted,
+      effect:r.weatherShift.effect,label:r.weatherShift.label,flips:Math.sign(r.unadjusted-line)!==Math.sign(gap),price:side==='Under'?r.quote.under:r.quote.over,
+      provider:r.quote.provider,edge:Math.abs(gap)/line});
+  }
+  return out.sort((a,b)=>b.edge-a.edge).slice(0,limit);
+}
+// Fantasy: named players by the combined fantasy-points effect for their position.
+function fantasyCalls(rows,g){
+  const seen=new Map();
+  for(const r of rows||[])if(String(r.game?.id)===String(g.id)&&r.player&&['QB','RB','WR','TE'].includes(r.player.pos))seen.set(r.player.id,r.player);
+  const calls=[...seen.values()].map(p=>({p,e:weatherEffect(g.weather,p.pos,'Fantasy')})).filter(x=>x.e&&Math.abs(x.e.effect)>=.03)
+    .sort((a,b)=>a.e.effect-b.e.effect);
+  return calls.slice(0,8);
+}
+
+function gameCard(g,rows){
   const w=g.weather, roof=w?.roof||g.roof;
   const effects=gameEffects(g.conditions||[]);
+  const play=g.play?{...TOTAL_PLAYS[g.play.cond],...g.play}:null;
   const lines=[];
-  if(roof==='retractable')lines.push('<p class="tiny">Retractable roof: open or closed is decided on game day, so no outdoor effect is applied.</p>');
-  if(effects.length)lines.push('<div class="tiny"><b>In GOING’s projections</b><ul class="trend-list">'+effects.map(x=>'<li>'+esc(x.pos)+': '+
+  const total=g.total??null, spread=g.spread;
+  const fav=spread==null?'':spread>0?g.h+' −'+Math.abs(spread):spread<0?g.a+' −'+Math.abs(spread):'Pick’em';
+  lines.push('<div class="wx-lines"><span>Spread <b>'+esc(fav||'—')+'</b></span><span>Total <b>'+esc(total??'—')+'</b></span>'+
+    (play&&total!=null?'<span>Weather-adjusted total <b>'+(total+play.points).toFixed(1)+'</b></span>':'')+'</div>');
+  if(roof==='retractable')lines.push('<p class="tiny">Retractable roof: open or closed is decided on game day, so no outdoor effect is applied. If it is open, check the forecast above.</p>');
+  if(play)lines.push('<div class="wx-play '+(play.strength==='Play'?'strong':'')+'"><b>'+esc(play.strength+': '+play.side+' '+(total??''))+'</b> '+
+    badge(play.label,play.side==='Under'?'r':'g')+'<p class="tiny">'+esc(play.evidence)+'</p></div>');
+  else if(roof!=='dome'&&roof!=='retractable')lines.push('<p class="tiny subtle">No weather play on the total: the forecast is inside normal conditions.</p>');
+  if(heavyRain(w))lines.push('<p class="tiny">'+badge('Heavy rain forecast','r')+' A quarter inch or more in the game window: in the published study heavy-rain games went Under 63.6%, QBs lost 27% of their fantasy points, WRs 21%, and defenses gained 15%.</p>');
+  if(heavySnow(w))lines.push('<p class="tiny">'+badge('Heavy snow forecast','r')+' Half an inch or more: QBs lost 25%, WRs 15%, TEs 32% and kickers 33% in the published study; RBs still gained.</p>');
+  const leans=playerLeans(rows,g.id);
+  if(leans.length)lines.push('<div class="tiny"><b>Player prop leans</b>'+table(['Player','Prop','Projects','Why'],leans.map(l=>[
+    esc(l.name+' '+l.pos),esc(l.side+' '+l.line+' '+MARKET_LABEL[l.stat])+(l.price!=null?' <span class="subtle">'+esc(fmtLine(l.price)+' '+(l.provider||''))+'</span>':''),
+    esc(l.projection.toFixed(1)+' (was '+l.before.toFixed(1)+')'),esc(l.label+' '+signedPct(l.effect))+(l.flips?' · '+badge('weather flips it'):'')]),{cls:'compact'})+'</div>');
+  const calls=fantasyCalls(rows,g);
+  if(calls.length)lines.push('<p class="tiny"><b>Fantasy</b> '+calls.map(c=>esc(c.p.name+' ('+c.p.pos+')')+' '+badge(signedPct(c.e.effect),tone(c.e.effect))).join(' · ')+
+    '. Use weather as the tiebreaker only when two players project within about 10% of each other (25% in extreme weather).</p>');
+  else if(effects.length)lines.push('<div class="tiny"><b>In GOING’s projections</b><ul class="trend-list">'+effects.map(x=>'<li>'+esc(x.pos)+': '+
     x.list.map(e=>esc(STAT_LABEL[e.stat])+' '+badge(signedPct(e.effect),tone(e.effect))).join(' · ')+'</li>').join('')+'</ul></div>');
-  else if(roof!=='retractable')lines.push('<p class="tiny subtle">No weather effect applies to this game.</p>');
-  if(g.rule)lines.push('<p class="tiny">'+badge('Rain-forecast Under','r')+' Total '+(g.total??'—')+'. Tracked angle, not a GOING pick yet: 58% Unders in GOING’s backtest, 59.7% in the published study.</p>');
-  if(g.shift)lines.push('<p class="tiny">TD model: each team’s expected points '+(g.shift>0?'+':'−')+Math.abs(g.shift).toFixed(1)+', for what totals have missed in games like this.</p>');
+  if(g.shift)lines.push('<p class="tiny subtle">TD model: each team’s expected points '+(g.shift>0?'+':'−')+Math.abs(g.shift).toFixed(1)+'.</p>');
   if(g.final)lines.push('<p class="tiny subtle">Final '+esc(g.a)+' '+g.final.a+', '+esc(g.h)+' '+g.final.h+'</p>');
   return '<div class="card spot-card"><h3>'+logo(g.a,'nfl')+' '+esc(g.a+' @ '+g.h)+' '+logo(g.h,'nfl')+'</h3>'+
     '<div class="tiny subtle">'+esc(new Date(g.kick).toLocaleDateString('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric'})+' · '+et({iso:g.kick})+' ET · '+(g.venue||''))+'</div>'+
     '<div class="spot-chips"><strong>'+esc(w?weatherText(w):'Forecast not available yet')+'</strong> '+(g.conditions||[]).filter(c=>c!=='dome').map(condBadge).join(' ')+'</div>'+lines.join('')+'</div>';
+}
+
+function playsRecord(plays){
+  if(!plays)return '';
+  const rows=Object.entries(plays).map(([c,r])=>{
+    const p=TOTAL_PLAYS[c];
+    return [esc(p.label),esc(p.strength+': '+p.side),r.graded?r.wins+'-'+r.losses+'-'+r.pushes:'—',r.graded?(r.units>0?'+':'')+r.units:'—',r.pending];
+  });
+  return box('Weather total plays: forward record','<p class="subtle">Every weather total play since Week 15, graded at the total and price 6+ hours before kickoff.</p>'+
+    table(['Forecast','Play','Record','Units','Waiting'],rows,{cls:'compact'}));
 }
 
 function forwardBox(f){
@@ -90,20 +144,56 @@ function totalsTable(B){
     '<p class="tiny">Points the final total landed against the betting total. The study’s Under rates are converted to points; snow games have gone over because totals drop for snow that does not cut scoring.</p>';
 }
 
-export function weatherPage(data){
-  const {week,study}=data||{};
-  const head='<h1>Weather</h1><p class="subtle">This week’s kickoff forecasts, what each one changes in GOING’s player projections and TD model, and how the weather angles have actually done. Effects combine GOING’s own data with a published weather study, each weighted by how precise it is.</p>';
+export function weatherPage(data,rows=[]){
+  const {week}=data||{};
+  const head='<h1>Weather Plays</h1><p class="subtle">This week’s games with their lines and kickoff forecasts, and what the weather research says to do: the total play, player prop leans where the weather moves GOING’s projection off the line, and fantasy calls. Effects combine GOING’s own data with a published weather study. The research behind each play is on Weather Research.</p>';
   if(!week)return head+box('This week','<p class="subtle">Weather is not available right now.</p>');
   const slate=week.slate||[];
   const outdoor=slate.filter(g=>(g.weather?.roof||g.roof)!=='dome');
+  const plays=slate.filter(g=>g.play);
   const summary=grid(4,[metric('Outdoor games',outdoor.length,slate.length-outdoor.length+' indoors'),
-    metric('Rain likely',slate.filter(g=>g.rule).length,'rain-forecast Unders tracked'),
+    metric('Total plays',plays.length,plays.filter(g=>g.play.strength==='Play').length+' rain Unders · '+plays.filter(g=>g.play.strength==='Lean').length+' leans'),
     metric('Wind 15+ mph',slate.filter(g=>(g.conditions||[]).some(c=>c.startsWith('wind'))).length,slate.filter(g=>(g.conditions||[]).includes('wind20')).length+' at 20+'),
     metric('Snow or 20°F and below',slate.filter(g=>(g.conditions||[]).some(c=>c==='snow'||c==='cold20')).length)]);
-  const order=g=>(g.conditions||[]).filter(c=>c!=='dome').length?0:(g.weather?.roof||g.roof)==='dome'?2:1;
-  const cards=[...slate].sort((a,b)=>order(a)-order(b)||a.kick.localeCompare(b.kick)).map(gameCard).join('');
+  const order=g=>g.play?0:(g.conditions||[]).filter(c=>c!=='dome').length?1:(g.weather?.roof||g.roof)==='dome'?3:2;
+  const cards=[...slate].sort((a,b)=>order(a)-order(b)||a.kick.localeCompare(b.kick)).map(g=>gameCard(g,rows)).join('');
   const label=week.week?(week.week.type==='REG'?'Week '+week.week.week:week.week.type):'This week';
-  return head+summary+box(label+' forecasts','<div class="grid two">'+cards+'</div><p class="tiny">Forecasts from Open-Meteo at each stadium, for the kickoff hour and the two after. Updated every 15 minutes; last '+
-    esc(new Date(week.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+' ET.</p>')+
-    forwardBox(week.forward||{})+studyBox(study);
+  const props=rows?.length?'':'<p class="tiny subtle">Player prop leans appear once this week’s prop lines and projections have loaded.</p>';
+  return head+summary+box(label+': games and plays','<div class="grid two">'+cards+'</div>'+props+'<p class="tiny">Forecasts from Open-Meteo at each stadium, for the kickoff hour and the two after. Lines from nflverse; updated every 15 minutes; last '+
+    esc(new Date(week.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+' ET. '+
+    '“Play” means GOING’s own backtest confirmed it; “Lean” means the published study supports it and GOING’s smaller sample could not confirm it. Neither is a guarantee.</p>')+
+    playsRecord(week.plays)+forwardBox(week.forward||{});
+}
+
+export function weatherResearchPage(data){
+  const study=data?.study;
+  const head='<h1>Weather Research</h1><p class="subtle">What a published fantasy football weather study found (26 seasons, measured in-game weather, archived forecasts), and what GOING found checking it on its own data. The plays on Weather Plays come from here.</p>';
+  return head+articleBoxes(study)+studyBox(study);
+}
+
+const pctCell=x=>x==null?'—':badge(signedPct(x),Math.abs(x)<.02?'':tone(x));
+const rate=x=>(100*x).toFixed(1)+'%';
+// GOING's like-for-like check of one study row (observed weather, the study's definitions), from blend.json compare rows.
+function goingCheck(study,cond){
+  const rows=(study?.blend?.compare||[]).filter(r=>r.cond===cond&&r.cell.endsWith('fantasy_points_ppr'));
+  if(!rows.length)return '';
+  return rows.map(r=>r.cell.split('|')[0]+' '+(r.going==null?'too few games':signedPct(r.going))).join(' · ');
+}
+function articleBoxes(study){
+  const A=ARTICLE;
+  const glance=table(['Condition','Games','Team scoring','QB','RB','WR','TE','K'],A.glance.map(r=>[esc(r[0]),r[1].toLocaleString('en-US'),...r.slice(2).map(pctCell)]),{cls:'compact'});
+  const fpg=table(['Condition','QB','RB','WR','TE'],A.glance.filter(r=>r[3]!=null).map(r=>[esc(r[0]),...r.slice(3,7).map(x=>x==null?'—':(20*(1+x)).toFixed(1))]),{cls:'compact'});
+  const notes=(k,title,cond)=>'<h3>'+esc(title)+'</h3><ul class="trend-list">'+A.notes[k].map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>'+
+    (cond&&goingCheck(study,cond)?'<p class="tiny">GOING’s check on its own games (fantasy points vs own average): '+esc(goingCheck(study,cond))+'</p>':'');
+  const bet=table(['Bet the Under when…','Games','Under rate','ROI'],A.betting.map(r=>[esc(r[0]),r[1],rate(r[2]),(r[3]>0?'+':'')+rate(r[3])]),{cls:'compact'});
+  const split=table(['Pregame forecast and what happened','Games','Under rate','ROI'],A.forecastSplit.map(r=>[esc(r[0]),r[1].toLocaleString('en-US'),rate(r[2]),(r[3]>0?'+':'')+rate(r[3])]),{cls:'compact'});
+  const th=study?.W1?.thresholds?table(['GOING: rain chance at least','Games','Record','Under rate','ROI'],Object.entries(study.W1.thresholds).map(([t,x])=>[t+'%',x.games,x.record,
+    x.win==null?'—':rate(x.win),x.roi==null?'—':(x.roi>0?'+':'')+rate(x.roi)]),{cls:'compact'}):'';
+  return box('At a glance',glance+'<p class="tiny">Change against each team’s or player’s own average that season. Fantasy is full PPR. Rain, snow, wind and temperature are measured in-game except the forecast row.</p>')+
+    box('If a player averages 20 fantasy points',fpg+'<p class="tiny">20 × (1 + the position’s change). Example: a 20-point QB with a 50%+ rain forecast projects about 17.9.</p>')+
+    box('Scoring',table(['What','Change'],A.scoring.map(r=>r.map(esc)),{cls:'compact'})+'<p class="tiny">Rain has hurt more since 2018: dry-weather offenses got much more efficient, rain offenses did not.</p>')+
+    box('By condition',notes('rain','Rain','light_rain')+notes('wind','Wind','wind20')+notes('snow','Snow','snow')+notes('cold','Cold','cold20')+notes('dome','Domes','dome')+notes('defense','Fantasy defenses'))+
+    box('Betting totals',bet+'<h3>Forecast against what happened</h3>'+split+'<ul class="trend-list">'+A.bettingNotes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>'+
+      (th?'<h3>GOING’s own backtest by rain-forecast threshold (2010 to 2026)</h3>'+th:''))+
+    box('Fantasy rule of thumb','<p>'+esc(A.rule)+'</p>');
 }
