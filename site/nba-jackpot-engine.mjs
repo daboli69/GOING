@@ -46,9 +46,11 @@ export function nbaJackpotQuotes(board,games,day,now=Date.now()){
 // parlay's own payout; a voided leg (including a Fair Play void) disqualifies the entry. Confirm in the app.
 export const jackpotRules={pool:100000,currency:'FanCash',entries:5,minStake:5,minOdds:'+2000',minLegs:3,
   voidDisqualifies:true,checked:'2026-12-16',window:'October 16 to November 30, 2026',
-  // The terms do not say a same-game parlay qualifies (checked 2026-12-18), and same-game pairs never beat their prices
-  // (research/jackpot-v2 RESULTS.md section 5): one leg per game until the user confirms same-game parlays count.
-  sameGame:false};
+  // Same-game parlays count for the promo (confirmed by the user in the Fanatics app, 2026-12-18). Different players in the
+  // same game hit together no more often than their prices imply (0.94 to 0.99, research/jackpot-v2 RESULTS.md section 5),
+  // so a cross-game ticket is at least as likely to hit at the same odds: one leg per game first, and same-game legs only
+  // when no cross-game ticket reaches +2000 (small slates).
+  sameGameEligible:true,sameGame:false};
 
 // Any injury tag, Day-To-Day included, keeps a player out: if he sits, his leg is voided and a voided leg
 // disqualifies the jackpot entry even though the parlay itself still pays at the remaining odds.
@@ -233,7 +235,14 @@ export const jackpotLongshot={range:{min:1.25,max:16},long:{above:5,min:1,max:1}
 // The search considers the most efficient legs first (price added per unit of chance given up); 400 of them keep
 // every slate's top tickets unchanged in testing while bounding the work on large slates.
 export const maxCandidates=400;
-export function findNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=null,count=1,skip=new Set(),requiredBook=null,legRange=null,long=null,bothTeams=false,sameGame=jackpotRules.sameGame}={}){
+export function findNbaJackpot(pool,options={}){
+  const sameGame=options.sameGame??jackpotRules.sameGame;
+  const found=searchNbaJackpot(pool,{...options,sameGame});
+  if(found.tickets.length||sameGame||!jackpotRules.sameGameEligible)return found;
+  // No cross-game ticket: same-game legs are allowed in the promo, so try them before giving up.
+  return {...searchNbaJackpot(pool,{...options,sameGame:true}),sameGameFallback:true};
+}
+function searchNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=null,count=1,skip=new Set(),requiredBook=null,legRange=null,long=null,bothTeams=false,sameGame=false}={}){
   // Work allowance: 20,000 combinations. Legs are tried most efficient first, so the best tickets come early; a
   // one-longshot search that stops early returns a weak ticket, which the page hides (see ticketSearch).
   limit??=20000;

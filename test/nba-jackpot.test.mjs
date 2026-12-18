@@ -391,10 +391,18 @@ test('night effects: a one-stat set swings together night to night, while its ch
   assert.ok(ticketBad<.6*.064);
 });
 
-test('the Jackpot is cross-game until same-game parlays are confirmed for the promo',()=>{
-  assert.equal(jackpotRules.sameGame,false);
-  const one=leg('p1','one',.65,5,{player:'1',team:'ATL',stat:'Points',line:8.5,side:'Over'});
-  const two=leg('p2','one',.65,5.5,{player:'2',team:'ATL',stat:'Rebounds',line:4.5,side:'Over'});
-  const three=leg('p3','other',.7,2);
-  assert.equal(findNbaJackpot([one,two,three]).ticket,null,'two legs from game one are not allowed');
+test('same-game parlays count, but the Jackpot builds cross-game first and uses same-game legs only as a fallback',()=>{
+  assert.equal(jackpotRules.sameGameEligible,true);
+  const log=(i,day,played)=>['past'+i,day,'ATL','BOS','home',30,played?14:6,0,0,played?7:3];
+  const prior=Array.from({length:10},(_,i)=>log(i,'2026-11-'+String(1+i).padStart(2,'0'),i<5));
+  const today=log(10,date,true), logs={1:[...prior,today],2:[...prior,today]};
+  const one=leg('p1','one',.65,5,{player:'1',team:'ATL',date,stat:'Points',line:8.5,side:'Over'});
+  const two=leg('p2','one',.65,5.5,{player:'2',team:'ATL',date,stat:'Rebounds',line:4.5,side:'Over'});
+  const three=leg('p3','other',.7,2), four=leg('p4','third',.6,3);
+  const cross=findNbaJackpot([one,two,three,four],{logs});
+  assert.equal(new Set(cross.ticket.legs.map(l=>l.game)).size,cross.ticket.legs.length,'one leg per game when that reaches +2000');
+  assert.ok(!cross.sameGameFallback);
+  const small=findNbaJackpot([one,two,three],{logs});
+  assert.equal(small.sameGameFallback,true);
+  assert.ok(small.ticket.legs.filter(l=>l.game==='one').length===2,'small slate: same-game legs fill the ticket');
 });

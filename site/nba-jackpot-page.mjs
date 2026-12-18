@@ -375,7 +375,7 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
     'and the game total. Recent hit rates, matchup reads and stud status were tested and did not add to the price, so they break near-ties only. '+
     'The search picks the legs that reach +2000 with the highest chance of all hitting: cross-game, one leg per player. '+
     'The chance shown is the book’s: on past slates, tickets picked by GOING’s numbers hit less often than GOING said, while the book’s chance held up. '+
-    'Same-game legs are left out: different players in the same game hit together no more often than their prices imply, and the promo terms do not say a same-game parlay counts. '+
+    'Same-game parlays count for the promo, but different players in the same game hit together no more often than their prices imply (0.94 to 0.99 of it), so tickets take one leg per game and use same-game legs only when a small slate leaves no other way to +2000. '+
     'Even the best five entries hit about 1 night in 5 or 6, so playing all '+jackpotRules.entries+', with no player shared, is the biggest lever.</p>';
   const unavailable=candidates.some(leg=>leg.provider==='Fanatics')?'Your blocks excluded every eligible Fanatics leg.':
     rows.some(row=>fanaticsQuoteRecent(row.quote.capturedAt,now))?'No current Fanatics props passed the Jackpot filters.':

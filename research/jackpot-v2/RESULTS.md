@@ -7,7 +7,9 @@ Dec 17; 77,264 with frozen pregame projections (to Dec 15).
 ## 1. Rules
 
 Neither Fanatics' promo article nor the third-party terms say whether a same-game parlay qualifies, and both give Oct 16
-to Nov 30 as the window. Same-game legs stay off the published entries.
+to Nov 30 as the window. The user then confirmed in the Fanatics app (Dec 18) that same-game parlays count. By the rule in
+PREREG.md D, same-game combinations are used only where they beat their prices; none does (section 5), so tickets take one
+leg per game and fall back to same-game legs only when no cross-game ticket reaches +2000.
 
 ## 2. Post-mortem
 
@@ -75,6 +77,7 @@ legs would not help even if the promo allows them.
 
 ## 6. What changed (live 2026-12-18)
 
+- One leg per game, same-game legs only as a fallback (`jackpotRules.sameGame`, `sameGameEligible`).
 - Leg ranking: price plus the four signals above (site/nba-jackpot-players.mjs `legChance`), replacing the blend.
 - Stated chances: the book's chance, with GOING's estimate beside it. The entry plan's "chance at least one hits" uses
   the book's chances with league-wide night effects.
