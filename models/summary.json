@@ -1,1 +1,1 @@
-{"nfl":{"generated_at":"2026-12-18T02:00:02+00:00","top":{"team":"GB","p":0.8317,"opp":"MIA"},"record":{"games":122,"accuracy":0.6721311475}},"nba":{"generated_at":"2026-12-18T02:02:06+00:00","date":"2026-12-17","top":{"team":"POR","p":0.5953,"opp":"IND"},"record":{"games":263,"accuracy":0.6083650190114068}}}
+{"nfl":{"generated_at":"2026-12-18T05:00:01+00:00","top":{"team":"GB","p":0.8317,"opp":"MIA"},"record":{"games":122,"accuracy":0.6721311475}},"nba":{"generated_at":"2026-12-18T05:02:05+00:00","date":null,"top":null,"record":{"games":263,"accuracy":0.6083650190114068}}}
