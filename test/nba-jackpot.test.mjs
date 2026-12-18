@@ -62,14 +62,14 @@ test('a same-game grouping needs enough earlier shared games and prices positive
   const log=(i,day,played)=>['past'+i,day,'ATL','BOS','home',30,played?14:6,0,0,played?7:3];
   const prior=Array.from({length:10},(_,i)=>log(i,'2026-11-'+String(1+i).padStart(2,'0'),i<5));
   const today=log(10,date,true);
-  const ticket=findNbaJackpot([one,two,three],{logs:{1:[...prior,today],2:[...prior,today]}}).ticket;
+  const ticket=findNbaJackpot([one,two,three],{logs:{1:[...prior,today],2:[...prior,today]},sameGame:true}).ticket;
   const shared=ticket.groups.find(group=>group.game==='one');
   assert.equal(shared.n,10);
   assert.equal(shared.hits,5);
   assert.ok(ticket.decimal>=21&&ticket.decimal<55);
   assert.ok(Math.abs(ticket.chance-.65**2*.7)<1e-12);
-  assert.equal(findNbaJackpot([one,{...two,decimal:2},three],{logs:{1:prior,2:prior}}).ticket,null);
-  assert.equal(findNbaJackpot([one,two,three],{logs:{1:prior.slice(0,7),2:prior}}).ticket,null);
+  assert.equal(findNbaJackpot([one,{...two,decimal:2},three],{logs:{1:prior,2:prior},sameGame:true}).ticket,null);
+  assert.equal(findNbaJackpot([one,two,three],{logs:{1:prior.slice(0,7),2:prior},sameGame:true}).ticket,null);
 });
 
 const results=[6,6,6,14,14,14,14,14,14,14];
@@ -303,7 +303,7 @@ test('same-game tickets can mix both teams: each team is measured on its own sha
   const log=(i,team,day,v)=>['g'+team+i,day,team,'X','home',30,v,0,0,v];
   const days=Array.from({length:10},(_,i)=>'2026-11-'+String(1+i).padStart(2,'0'));
   const atl=days.map((d,i)=>log(i,'ATL',d,i<6?12:4)), bos=days.map((d,i)=>log(i,'BOS',d,i<6?12:4));
-  const ticket=findNbaJackpot([a1,a2,b1],{logs:{1:atl,2:atl,3:bos}}).ticket;
+  const ticket=findNbaJackpot([a1,a2,b1],{logs:{1:atl,2:atl,3:bos},sameGame:true}).ticket;
   assert.ok(ticket,'a ticket with legs from both teams is found');
   assert.deepEqual(new Set(ticket.legs.map(x=>x.team)),new Set(['ATL','BOS']));
   const group=ticket.groups[0];
@@ -389,4 +389,12 @@ test('night effects: a one-stat set swings together night to night, while its ch
   // A rebounding night 1.5 standard deviations below average sinks every rebound ticket at once.
   const bad={Rebounds:-1.5*.051}, ticketBad=(.4-1.5*.051)**3;
   assert.ok(ticketBad<.6*.064);
+});
+
+test('the Jackpot is cross-game until same-game parlays are confirmed for the promo',()=>{
+  assert.equal(jackpotRules.sameGame,false);
+  const one=leg('p1','one',.65,5,{player:'1',team:'ATL',stat:'Points',line:8.5,side:'Over'});
+  const two=leg('p2','one',.65,5.5,{player:'2',team:'ATL',stat:'Rebounds',line:4.5,side:'Over'});
+  const three=leg('p3','other',.7,2);
+  assert.equal(findNbaJackpot([one,two,three]).ticket,null,'two legs from game one are not allowed');
 });
