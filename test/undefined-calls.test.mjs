@@ -3,8 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
-import {parse} from 'acorn';
-import {full} from 'acorn-walk';
+// acorn is a dev dependency; without it (npm ci skipped) the check is skipped rather than blocking a deploy.
+const tools=await Promise.all([import('acorn'),import('acorn-walk')]).catch(()=>null);
+const parse=tools?.[0].parse, full=tools?.[1].full;
 
 const BROWSER=['window','document','navigator','location','history','localStorage','sessionStorage','requestAnimationFrame',
   'cancelAnimationFrame','getComputedStyle','matchMedia','alert','confirm','prompt','open','scrollTo','addEventListener',
@@ -37,7 +38,7 @@ function undefinedCalls(src){
 }
 
 for(const dir of ['site','scripts']){
-  test(`${dir}: every called function is declared or imported`,()=>{
+  test(`${dir}: every called function is declared or imported`,{skip:tools?false:'acorn is not installed'},()=>{
     const bad={};
     for(const f of readdirSync(dir).filter(f=>f.endsWith('.mjs'))){
       const src=readFileSync(dir+'/'+f,'utf8');

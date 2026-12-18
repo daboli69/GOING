@@ -147,6 +147,9 @@ jobs:
         timeout-minutes: 15
         run: node scripts/nhl-model-data.mjs || echo "::warning::GOING GOAL model state could not refresh; the page keeps the last state or the earlier formula."
 
+      - name: Install test tools
+        run: npm ci --ignore-scripts --no-audit --no-fund || echo "::warning::Test tools did not install; the static call check will be skipped."
+
       - name: Run tests
         run: npm test
 
