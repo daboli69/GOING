@@ -4,6 +4,7 @@ import {$,current as S,today,dateKey,dateAdd,get,dataURL,esc,box,empty,tools,btn
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {switchGame} from './arena.mjs';
 import {homeLoad,homePage,tickHomeClocks} from './home.mjs';
+import {updatesPage,showUpdatesOnce} from './updates.mjs';
 import {isCollege} from './college-core.mjs';
 import {refreshScores} from './live-scores.mjs';
 import {kickoff,refreshNflAvailability,upcomingNflGames} from './nfl-availability.mjs';
@@ -122,10 +123,12 @@ function render(options={}){
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
-    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='nfl-weather'?M.nflWeather.weatherPage(S.nflWeatherPage,weatherRows()):S.route.id==='nfl-weather-research'?M.nflWeather.weatherResearchPage(S.nflWeatherPage):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
+    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='updates'?updatesPage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='nfl-weather'?M.nflWeather.weatherPage(S.nflWeatherPage,weatherRows()):S.route.id==='nfl-weather-research'?M.nflWeather.weatherResearchPage(S.nflWeatherPage):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
+  // Site updates: the newest version's notes pop up once per visitor (site/updates.mjs).
+  if(S.loaded&&!S.error)showUpdatesOnce(S.route.id);
   if(S.route.id==='going-ladders'&&S.loaded)M.goingLadders?.setupLadderForm(main.querySelector('[data-going-ladder=settings]'));
   if(traces.size)for(const trace of main.querySelectorAll('details[data-trace]'))trace.open=traces.has(trace.dataset.trace);
   if(monitorOpen&&main.querySelector('.film-monitor'))main.querySelector('.film-monitor').open=true;
@@ -398,6 +401,7 @@ async function load(){
     catch(e){if(token!==req)return;S.error=failed('The parlay leg record could not load. Try again in a moment.');console.error(e);render();}
     return;
   }
+  if(id==='updates'){S.loaded=true;render();return;}
   if(id==='myplays'){
     S.loaded=true;
     render();

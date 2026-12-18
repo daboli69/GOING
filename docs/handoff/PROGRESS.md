@@ -251,3 +251,7 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Weather Plays per game: spread and total, weather-adjusted total, the total play with its evidence, player prop leans
   (tested effect moves the projection 5%+ off the line on the weather's side), fantasy calls, and a forward record of
   every weather total play (scripts/nfl-weather.mjs: snapshot.play, playGraded, out.plays).
+
+## 2026-12-18 | Claude (cloud session) | Public Site Updates
+- site/updates.mjs: version history shown on updates.html, as "What's new" on the homepage, and as a once-per-version
+  pop-up (localStorage suite:going-updates-seen). Footer link "Site updates". Rule for every agent in AGENTS.md.

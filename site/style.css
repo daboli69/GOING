@@ -460,3 +460,9 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 
 /* GOING UP Trends */
 .trend-list{margin:4px 0 10px;padding-left:18px}.trend-list li{margin:5px 0}.trend-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}.trend-chips .pill{font-size:12.5px;padding:5px 11px}
+/* Site updates: page, homepage panel and pop-up */
+.updates-list{margin:.4rem 0 .8rem;padding-left:1.1rem;display:grid;gap:.45rem}
+.updates-list li{line-height:1.45}
+.updates-list .badge{margin-right:.25rem}
+.whats-new{margin-top:1rem}
+.updates-version .heading{margin-bottom:.1rem}

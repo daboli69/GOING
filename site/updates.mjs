@@ -1,0 +1,75 @@
+// GOING site updates: what changed or was added, newest first. Shown on the Site Updates page, as a "What's new" panel
+// on the homepage, and once per new version as a pop-up. Add an entry with every user-facing change (newest at the top).
+// Each item: [section, what changed, page path or null].
+import {BASE} from './config.mjs';
+import {esc,dialog,local,keep} from './ui.mjs';
+
+export const UPDATES=[
+  {version:'2026.12.18',date:'2026-12-18',title:'Weather section, Fanatics NBA Jackpot v2',items:[
+    ['GOING LONG','New Weather section. Weather Plays shows every game’s spread, total and kickoff forecast with the play the weather research supports: the rain-forecast Under, wind and cold Under leans, and the snow Over lean. It also lists player prop leans where weather moves a projection off the line, fantasy start/sit calls, and a forward record.','long/weather.html'],
+    ['GOING LONG','Each Weather Plays game card notes where GOING LONG Trends and weather-bucket records agree or disagree with the weather play, on the total and on the game lines.','long/weather.html'],
+    ['GOING LONG','Weather Research: what rain, wind, snow, cold and domes do to scoring, fantasy points and totals, with GOING’s own check beside every finding.','long/weather-research.html'],
+    ['GOING UP','Fanatics NBA Jackpot v2. Legs are ranked by the price plus the signals that tested well (GOING’s projection, the spread, back-to-backs, the game total). The chance shown is now the book’s, which has held up on past picks. Tickets take one leg per game, using same-game legs only when a small slate needs them.','up/fanatics-nba-jackpot.html'],
+    ['GOING UP','The Jackpot’s five entries are now saved before the first tip each night and graded against entries built from book prices alone. See the Forward test box on the Jackpot page.','up/fanatics-nba-jackpot.html'],
+    ['Fix','The Fanatics NBA Jackpot page no longer fails to load on slates with a back-to-back or travel spot.',null]]},
+  {version:'2026.12.17',date:'2026-12-17',title:'Weather in GOING LONG models, GOING UP Trends, Schedule Spots',items:[
+    ['GOING LONG','Weather now feeds player projections and the TD model: rain, wind, snow, cold and domes, using effects that combine GOING’s data with a published study.','long/weather.html'],
+    ['GOING UP','New Trends page: situational trends from every NBA game since 2022-23 with closing lines, graded nightly, plus a Trend Builder.','up/trends.html'],
+    ['GOING UP','New Schedule Spots page: back-to-back order, travel, time zones, altitude and 3-in-4 nights for tonight’s teams, and what each spot did to points and assists.','up/schedule-spots.html'],
+    ['GOING UP','The Fanatics NBA Jackpot spreads its five entries across stats so one cold night for a stat can’t sink them all.','up/fanatics-nba-jackpot.html']]},
+  {version:'2026.12.16',date:'2026-12-16',title:'Fanatics NBA Jackpot rebuild',items:[
+    ['GOING UP','The Jackpot now aims at one goal: the best chance at a +2000 player-prop parlay. It shows GOING odds beside book odds (with percentages), never leaves out studs, adds red B2B tags, rest history at each line and plain-language teammate notes.','up/fanatics-nba-jackpot.html'],
+    ['GOING UP','Matchup board: legs with 4, 3, 2 and 1 of 4 favorable matchup reads, Overs and Unders, with tap-open detail.','up/fanatics-nba-jackpot.html'],
+    ['GOING UP','How accurate GOING’s percentages have been for each stat, under every leg and in the Track Record.','up/fanatics-nba-jackpot.html'],
+    ['GOING LONG','Fanatics TD Jackpot: Sunday suggestions reach the new +1000 minimum at the expected Fanatics price.','long/fanatics-td-jackpot.html'],
+    ['Source Tracker','Outside sources graded daily by market, shown anonymously.','sources.html']]},
+  {version:'2026.12.15',date:'2026-12-15',title:'Fair prices and the NFL opportunity model',items:[
+    ['GOING UP','NBA props show a fair price chain (probability, fair odds, the edge against the book) with out-of-sample calibration.','up/all-props.html'],
+    ['GOING LONG','Suggested Parlays use a new NFL opportunity model for targets and carries, tested before release.','long/suggested-parlays.html'],
+    ['Source Tracker','Grades outside picks from a published sheet against closing prices and results.','sources.html']]},
+  {version:'2026.12.14',date:'2026-12-14',title:'Freshness and reliability',items:[
+    ['Site','Every feed shows when it was last retrieved, and the site refreshes on its own schedule.',null],
+    ['GOING UP','Suggested Parlays say when stale prices, not filters, are emptying the list.','up/suggested-parlays.html']]},
+  {version:'2026.12.13',date:'2026-12-13',title:'Game-day homepage and NFL matchup tools',items:[
+    ['Home','Animated game-day homepage with countdowns and direct matchup links.',''],
+    ['GOING LONG','Interactive matchup field and pregame research; exact-line results and comparable defenses in player previews.','long/game-previews.html'],
+    ['Site','Interactive prop history, team forecasts, personal shortcuts and mobile controls.',null]]},
+  {version:'2026.12.11',date:'2026-12-11',title:'New look and model audit fixes',items:[
+    ['Site','Refreshed design across sports, searchable navigation and responsive tickets; simpler phone navigation.',null],
+    ['Models','Audit fixes: Kalshi fees in every record, market comparison beside model records, recalibrated NBA and college models.',null],
+    ['GOING LONG','Model Accuracy panel for each ensemble member.','long/']]},
+  {version:'2026.12.09',date:'2026-12-09',title:'GOING GOAL and GOING CBB ensembles',items:[
+    ['GOING GOAL','NHL Ensemble Forecasts for game winners, and a rebuilt shots and goals model.','goal/'],
+    ['GOING CBB','College basketball Ensemble Forecasts.','cbb/models.html'],
+    ['GOING UP','Same-Game Pricer and Research Log.','up/same-game-pricer.html'],
+    ['GOING LONG','Fanatics TD Jackpot builds diversified ticket sets.','long/fanatics-td-jackpot.html']]},
+  {version:'2026.12.07',date:'2026-12-07',title:'GOING LONG Trends and the CFP bracket',items:[
+    ['GOING LONG','Trends: situational NFL trends mined from every game since 1999, graded weekly, with a Trend Builder.','long/trends.html'],
+    ['GOING LONG','Parlay legs as a five-part evidence scorecard.','long/suggested-parlays.html'],
+    ['GOING FBS','Model-driven College Football Playoff bracket with upset paths.','fbs/playoff.html']]}
+];
+export const latest=UPDATES[0];
+
+const href=p=>p==null?null:BASE+p;
+const itemHtml=([area,text,path])=>'<li><span class="badge">'+esc(area)+'</span> '+esc(text)+(path!=null?' <a href="'+href(path)+'">Open ↗</a>':'')+'</li>';
+const dateText=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'});
+const versionHtml=u=>'<section class="panel updates-version"><h2 class="heading">'+esc(u.title)+'</h2><p class="tiny subtle">Version '+esc(u.version)+' · '+esc(dateText(u.date))+'</p>'+
+  '<ul class="updates-list">'+u.items.map(itemHtml).join('')+'</ul></section>';
+
+export function updatesPage(){
+  return '<h1>Site Updates</h1><p class="subtle">What changed or was added on GOING, newest first.</p>'+UPDATES.map(versionHtml).join('');
+}
+// The homepage panel: the newest version and a link to the rest.
+export function whatsNew(){
+  return '<section class="panel whats-new"><h2 class="heading">What’s new · '+esc(dateText(latest.date))+'</h2><p class="subtle">'+esc(latest.title)+'</p>'+
+    '<ul class="updates-list">'+latest.items.slice(0,4).map(itemHtml).join('')+'</ul><a class="pill" href="'+href('updates.html')+'">All site updates ↗</a></section>';
+}
+// The pop-up: once per new version, on any page except Site Updates itself.
+const seenKey='going-updates-seen';
+export function showUpdatesOnce(routeId){
+  if(routeId==='updates'||typeof document==='undefined')return;
+  if(local(seenKey,null)===latest.version)return;
+  keep(seenKey,latest.version);
+  dialog('What’s new on GOING','<p class="tiny subtle">Version '+esc(latest.version)+' · '+esc(dateText(latest.date))+'</p><p><strong>'+esc(latest.title)+'</strong></p>'+
+    '<ul class="updates-list">'+latest.items.map(itemHtml).join('')+'</ul><p><a class="pill primary" href="'+href('updates.html')+'">See all updates</a></p>');
+}
