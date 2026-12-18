@@ -1,0 +1,29 @@
+{
+ "nov": {
+  "intercept": -0.03683,
+  "price": 1.0203,
+  "blowout": 0.05333,
+  "b2b": 0.04155,
+  "total_level": -0.01018,
+  "projection": 0.16096,
+  "n": 44550
+ },
+ "dec": {
+  "intercept": -0.02894,
+  "price": 1.02805,
+  "blowout": 0.08382,
+  "b2b": 0.02013,
+  "total_level": -0.0454,
+  "projection": 0.214,
+  "n": 32714
+ },
+ "all": {
+  "intercept": -0.03361,
+  "price": 1.02311,
+  "blowout": 0.06503,
+  "b2b": 0.03212,
+  "total_level": -0.02894,
+  "projection": 0.18428,
+  "n": 77264
+ }
+}

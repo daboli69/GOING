@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {legChance,legWeights} from '../site/nba-jackpot-players.mjs';
+import {readEntries,freeze,tracked,grade,summary} from '../scripts/nba-jackpot-freeze.mjs';
+
+test('v2 leg chance: price alone stands; tested signals move it in their measured direction', ()=>{
+  assert.equal(legChance(.4,null),.4);
+  const base=legChance(.4,.4,{});
+  assert.ok(legChance(.4,.4,{absSpread:12})>base,'Overs in likely blowouts beat their prices');
+  assert.ok(legChance(.4,.4,{absSpread:12,side:'Under'})<legChance(.4,.4,{side:'Under'}));
+  assert.ok(legChance(.4,.4,{b2b:true})>base,'books mark back-to-backs down a little too far');
+  assert.ok(legChance(.4,.4,{totalLevel:1})<base,'high totals: Overs fell short of their prices');
+  assert.ok(legChance(.4,.55,{})>base&&legChance(.4,.3,{})<base,'GOING projection pulls toward itself');
+  assert.ok(Math.abs(legChance(.4,.55,{})-.4)<.04,'the price dominates');
+  assert.ok(legWeights.price>.9&&legWeights.projection<.3);
+});
+
+const leg=(over={})=>({key:'k',game:'1',player:'p1',name:'A',team:'X',opp:'Y',stat:'Rebounds',side:'Over',line:4.5,price:'+150',
+  provider:'Fanatics',tip:'2026-12-19T00:00:00Z',bookChance:.38,goingChance:.4,...over});
+const capture={version:2,date:'2026-12-18',builtAt:'2026-12-18T15:00:00Z',
+  entries:{entries:[{legs:[leg(),leg({player:'p2',game:'2'}),leg({player:'p3',game:'3'})],decimal:21,bookChance:.055,goingChance:.064}],anyBook:.2,anyGoing:.24},
+  baseline:{entries:[{legs:[leg({player:'p4',game:'4'}),leg({player:'p5',game:'5'}),leg({player:'p6',game:'6'})],decimal:21,bookChance:.055,goingChance:.055}],anyBook:.2,anyGoing:.2}};
+
+test('freeze reads the page data and keeps the last capture before the first tip', ()=>{
+  const html='<main>...</main><script type="application/json" id="jackpot-entries">'+JSON.stringify(capture)+'</script>';
+  const data=readEntries(html);
+  assert.equal(data.date,'2026-12-18');
+  const first=freeze(null,data,Date.parse('2026-12-18T20:00:00Z'));
+  assert.equal(first.captures,1);
+  const later=freeze(first,data,Date.parse('2026-12-19T00:30:00Z'));
+  assert.equal(later,first,'after the first tip the pregame capture stays');
+  assert.equal(readEntries('<p>no data</p>'),null);
+});
+
+test('grading matches tracked legs, scores closing value and keeps a running verdict', ()=>{
+  const file=freeze(null,capture,Date.parse('2026-12-18T20:00:00Z'));
+  const rows=['p1','p2','p3','p4','p5','p6'].map((p,i)=>({game:String(i+1),player:p,stat:'Rebounds',side:'Over',line:4.5,
+    provider:'Kalshi',price:i<3?'+120':'+200',result:i===5?'lost':'won'}));
+  const g=grade(file,tracked(rows));
+  assert.equal(g.page.entries[0].won,true);
+  assert.equal(g.baseline.entries[0].won,false);
+  assert.ok(g.page.entries[0].legs.every(l=>l.clv>0),'price moved toward the leg (+150 at freeze, +120 at close)');
+  const s=summary([{...file,graded:g}]);
+  assert.equal(s.nights,1);assert.equal(s.entriesWon,1);assert.equal(s.baselineEntriesWon,0);
+  assert.match(s.verdict,/30 needed/);
+});

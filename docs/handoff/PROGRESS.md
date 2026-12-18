@@ -231,3 +231,14 @@ Newest checkpoint last. Template fields follow the owner's brief.
   (research/nfl-weather/BLEND.md, blend.py, blend.json). Like-with-like check: 22 confirmed, 22 consistent, 0 conflicts,
   3 not checkable. site/nfl-weather-effects.mjs adds EFFECT_SOURCE and TOTAL_RESIDUALS (rain −2.44, wind 20+ −1.54,
   20°F −2.34, snow +1.63); the TD model uses the largest applicable one. Weather page shows study / GOING / combined.
+
+## 2026-12-18 | Claude (cloud session) | GOING UP Fanatics NBA Jackpot v2
+- research/jackpot-v2: pre-registered post-mortem, walk-forward replay since Nov 13, signal tests against the price,
+  same-game pairs. The page's blend overstated its picks (legs hit 0.894 of stated over 26 nights, 0.764 in December);
+  book chances held up (0.995). No same-game pair beats its prices. See RESULTS.md.
+- Leg ranking now uses `legChance` (price + GOING projection + closing spread + back-to-back + game total); the page states
+  the book's chance with GOING's beside it.
+- scripts/nba-jackpot-freeze.mjs (deploy step before the pick record is saved): freezes the published entries with
+  headless Chrome before the first tip, plus book-only entries from the same legs, grades them, tracks closing value.
+  tracker jackpot-entries-DATE.json and jackpot-forward.json; shown in the page's Forward test box. Verdict after 30 nights.
+- Fix: the Jackpot page crashed on slates with a schedule spot (missing import); test/undefined-calls.test.mjs guards it.

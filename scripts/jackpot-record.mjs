@@ -47,6 +47,8 @@ try{
   const fanatics=(await Promise.all((index?.months||[]).map(m=>read(`fanatics-nfl-td-${m}.json`)))).flat().filter(Boolean);
   output.nfl=nflJackpotRecord(legs,boards,{fanatics});
 }catch(error){console.warn('NFL jackpot record skipped:',error.message);}
+// The NBA Jackpot forward test (scripts/nba-jackpot-freeze.mjs runs first in the deploy).
+output.nbaForward=await read('jackpot-forward.json').catch(()=>null);
 await writeFile(join(dir,'jackpot-record.json'),JSON.stringify(output));
 for(const sport of ['nba','nfl'])if(output[sport]){
   const {record,previous,calibration}=output[sport];

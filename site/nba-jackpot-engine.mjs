@@ -4,7 +4,7 @@ import {clamp,favorable,legKey,record} from './parlay-core.mjs';
 import {implied} from './math.mjs';
 import {bookChance,marketChance,marketMargin} from './market-chance.mjs';
 import {teamSchedules} from './nba-schedule-spots.mjs';
-import {blend,criteria,estimatedFanaticsDecimal,modeledLeg,playedYesterday,situation,studIds,teamGameDates} from './nba-jackpot-players.mjs';
+import {legChance as rankChance,criteria,estimatedFanaticsDecimal,modeledLeg,playedYesterday,situation,studIds,teamGameDates} from './nba-jackpot-players.mjs';
 
 export const jackpotMinimum=21;
 export const jackpotMinLegs=3;
@@ -93,6 +93,10 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
   const isStud=row=>studs.has(String(row.player?.id))&&Number(row.quote?.over)<=500;
   const homeTeam=new Map([...rows,...alternates,...referenceRows].map(r=>[String(r.game?.id??r.quote?.game),r.game?.h??r.quote?.h]).filter(([,h])=>h));
   const teamDates=opportunity?teamGameDates(logs):null, schedules=opportunity?teamSchedules(logs,games):null;
+  // Tonight's closing-line inputs for the leg chance: each game's spread and total, and the season's median total.
+  const lines=new Map([...rows,...alternates,...referenceRows].map(r=>[String(r.game?.id??''),r.game?.odds]).filter(([id,o])=>id&&o));
+  const seasonTotals=games.map(g=>Array.isArray(g)?g[8]:g?.tot).filter(Number.isFinite).sort((a,b)=>a-b);
+  const medianTotal=seasonTotals.length?seasonTotals[Math.floor(seasonTotals.length/2)]:null;
   const references=referencePrices(referenceRows,alternates);
   const priced=rows.filter(row=>row.quote.provider===fanatics&&available(row)&&fanaticsQuoteRecent(row.quote.capturedAt,now));
   const fanaticsOvers=new Set(priced.filter(row=>price(row.quote.over)!=null).map(selection));
@@ -130,9 +134,14 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
       (trend.comparable?' vs '+trend.prior.minutes.toFixed(1)+' earlier in this team stint':''):'Minutes sample unavailable';
     const impliedChance=implied(leg.price), prior=leg.milestone!=null&&Number(leg.price)>0?impliedChance:.5;
     const {chance:priceChance,basis}=legChance(leg,references);
-    // GOING's model (C1-D with teammates out, home and rest) beside the price; the blend ranks the leg.
+    // GOING's model (C1-D with teammates out, home and rest) beside the price. The leg chance that ranks tickets adds the
+    // tested signals to the price (research/jackpot-v2); the price alone is what the page states as the chance.
     const modeled=opportunity?modeledLeg(leg,opportunity,{teamDates,homeTeam:homeTeam.get(String(leg.game)),schedules}):null;
-    const chance=modeled?blend(priceChance,modeled.chance):priceChance;
+    const odds=lines.get(String(leg.game)), spread=Number(odds?.spread), total=Number(odds?.total);
+    const b2bLeg=!!modeled?.spot&&modeled.spot.rest===1||modeled?.sched?.b2b===true;
+    const signals={absSpread:Number.isFinite(spread)?Math.abs(spread):null,totalLevel:Number.isFinite(total)&&medianTotal?(total-medianTotal)/10:null,
+      b2b:b2bLeg,side:leg.side};
+    const chance=rankChance(priceChance,modeled?.chance,signals);
     // A leg priced away from Fanatics counts at its estimated Fanatics price, so the ticket still reaches +2000 there.
     const fanaticsDecimal=leg.provider===fanatics?1/impliedChance:estimatedFanaticsDecimal(priceChance);
     // The team's schedule (ESPN, refreshed every deploy) fills in last night if the player's logs are a day behind.
@@ -140,7 +149,7 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
     const spot=situations?situation(leg,situations,[...(logs[leg.player]||[]),...teamDays]):null;
     if(spot?.text)leg={...leg,reasons:[spot.text,...leg.reasons]};
     return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,situation:spot,b2b:spot?.kind==='b2b'||playedYesterday(leg,situations,logs[leg.player]||[])||!!modeled?.spot&&modeled.spot.rest===1,
-      priceChance:clamp(priceChance,.001,.999),modeled,stud:studs.has(String(leg.player)),
+      priceChance:clamp(priceChance,.001,.999),signals,modeled,stud:studs.has(String(leg.player)),
       modelChance:clamp(nbaLegChance(leg,prior)+change,.001,.999),
       bookDecimal:1/impliedChance,decimal:Math.min(1/impliedChance,fanaticsDecimal),reasons:[...leg.reasons,minutesNote,
         ...(comparable?.n>=5?[comparable.hits+'/'+comparable.n+' at similar minutes']:[])]};

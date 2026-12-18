@@ -349,6 +349,10 @@ jobs:
           BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
         run: node scripts/capture-fanatics-nfl-td.mjs
 
+      - name: Freeze and grade Fanatics NBA Jackpot entries
+        timeout-minutes: 4
+        run: node scripts/nba-jackpot-freeze.mjs || echo "::warning::Jackpot entries could not be frozen this run."
+
       - name: Build Fanatics Jackpot record
         run: node --max-old-space-size=6144 scripts/jackpot-record.mjs || echo "::warning::Jackpot record failed; the previous record is still published."
 

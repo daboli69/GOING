@@ -125,6 +125,22 @@ export function modeledLeg(leg,state,{teamDates,homeTeam,schedules}={}){
 }
 export const blend=(priceChance,modelChance)=>sigmoid(blendWeights.intercept+blendWeights.price*logit(clip(priceChance))+blendWeights.model*logit(clip(modelChance)));
 
+// Jackpot v2 leg chance (research/jackpot-v2): the price plus the signals that added to it on games the model was not
+// fit to, with the same sign in November and December: blowout risk (closing spread), second night of a back-to-back,
+// the game total against the season median, and GOING's projection against the price. Fit on 77,264 graded Kalshi
+// legs, Nov 13 - Dec 15, 2026. Signed for the side: a positive weight favors the Over. Recent hit rates, stud status,
+// projected minutes, minutes spread and rest were tested and are not used.
+export const legWeights={intercept:-.03361,price:1.02311,blowout:.06503,b2b:.03212,totalLevel:-.02894,projection:.18428};
+export function legChance(priceChance,modelChance,{absSpread=null,totalLevel=null,b2b=false,side='Over'}={}){
+  const w=legWeights, sgn=side==='Under'?-1:1, lp=logit(clip(priceChance));
+  // With nothing beyond the price (no projection, no game line, no back-to-back), the price stands as it is.
+  if(!Number.isFinite(modelChance)&&!Number.isFinite(absSpread)&&!Number.isFinite(totalLevel)&&!b2b)return priceChance;
+  return sigmoid(w.intercept+w.price*lp+
+    (Number.isFinite(absSpread)?w.blowout*absSpread/10*sgn:0)+(b2b?w.b2b*sgn:0)+
+    (Number.isFinite(totalLevel)?w.totalLevel*totalLevel*sgn:0)+
+    (Number.isFinite(modelChance)?w.projection*(logit(clip(modelChance))-lp):0));
+}
+
 // Fanatics price estimate for a leg priced at Kalshi or DraftKings: Fanatics' implied chance is the fair chance
 // times its markup in that fair-chance band (its board against tight Kalshi quotes, 2026-12-16, 1,352 offers).
 const fanaticsMarkup=[[.05,1.664],[.1,1.405],[.2,1.216],[.3,1.126],[.4,1.085],[.5,1.067],[.6,1.073],[.7,1.07],[.8,1.075],[.9,1.065],[1,1.047]];
