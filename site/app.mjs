@@ -13,7 +13,7 @@ import {archiveCache,different,mergeNbaSlate,modelFeed,newerModel,nflDeadlineCha
 // Each section's code loads the first time one of its pages opens, so a visit downloads only what it shows.
 // The build adds a modulepreload hint for the page's own section, so this costs no extra round trip.
 const loaders={
-  nfl:()=>import('./nfl.mjs').then(m=>({page:m.nflPage,player:m.nflPlayer,action:m.nflAction,result:m.nflResult,tdPrice:m.tdPrice})),
+  nfl:()=>import('./nfl.mjs').then(m=>({page:m.nflPage,player:m.nflPlayer,action:m.nflAction,result:m.nflResult,tdPrice:m.tdPrice,suggested:m.nflSuggestedData})),
   nba:()=>import('./nba.mjs').then(m=>({page:m.nbaPage,player:m.nbaPlayer,action:m.nbaAction,result:m.nbaResult,fbPrice:m.fbPrice,
     jackpotQuotes:m.nbaJackpotQuotes})),
   nhl:()=>import('./nhl.mjs').then(m=>({page:m.nhlPage,player:m.nhlPlayer,action:m.nhlAction,result:m.nhlResult})),
@@ -206,7 +206,7 @@ const basketInputs=()=>Promise.all([nbaInjuryReport(),
   get(dataURL('tracker/first-basket-backtest.json'),null)])
   .then(([injuries,live,backtest])=>({injuries,fbLog:{live,backtest:backtest?.games||[]}}));
 // Weather Plays: the NFL prop rows (lines, weather-adjusted projections) once the NFL data has loaded.
-const weatherRows=()=>{try{return S.data&&M.nfl?.nflSuggestedData?M.nfl.nflSuggestedData().rows:[];}catch(e){console.warn(e);return [];}};
+const weatherRows=()=>{try{return S.data&&M.nfl?.suggested?M.nfl.suggested().rows:[];}catch(e){console.warn(e);return [];}};
 const nflDraftViews=new Set(['nfl-parlays','nfl-sgp']);
 const nflParlayViews=new Set([...nflDraftViews,'nfl-target-odds','nfl-weather']);
 const nflTdViews=new Set(['nfl-tdboard','nfl-td-jackpot','nfl-td-sweepstakes']);
