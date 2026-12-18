@@ -5,6 +5,7 @@ import {legEvidenceButton} from './nba-evidence-view.mjs';
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
 import {accuracyNote,goingAccuracy,studIds} from './nba-jackpot-players.mjs';
 import {fanaticsQuoteRecent,findNbaJackpot,jackpotEntryPlan,jackpotLegRange,jackpotLongshot,jackpotMinLegs,jackpotProps,jackpotRules,matchupPool,matchupReads,nbaJackpotTicketKey,preferMatchups,ticketMatchup,ticketPreference} from './nba-jackpot-engine.mjs';
+import {spotText} from './nba-schedule-spots.mjs';
 
 const oddsText=price=>Number(price)>0?'+'+Number(price):String(price);
 const label=leg=>leg.name+' '+leg.side+' '+leg.line+' '+leg.stat;
