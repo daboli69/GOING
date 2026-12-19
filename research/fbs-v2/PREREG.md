@@ -74,3 +74,10 @@ wind 20+ mph, 20°F or colder, snow. Outcome: final total minus closing total, a
 ESPN's feed has opening lines for 2014-2016, part of 2023 (382 games) and every holdout game (2024-2026), but none
 for 2017-2022. The market-anchored layer (item 5) and the closing-value tests (H2, H4b) are therefore developed on
 2015, 2016 and 2023 only. All other development uses 2015-2023 as planned. The holdout is unchanged.
+
+## Addendum 2 (2026-12-19): data fix and one re-run of the holdout
+After the first holdout run (and the trend mining had begun) a schedule bug was found: ESPN's postseason scoreboard
+query without a week returns the whole calendar year, so in 2014-2023 about 400 games a season were labelled as
+postseason and January bowls were filed under the following season. The query now asks for postseason week 1 and keeps
+only events of the requested season and type. The data were rebuilt and the holdout evaluation re-run once with the
+settings left exactly as frozen (no re-tuning on the corrected development data). Both runs are reported.
