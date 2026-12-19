@@ -69,3 +69,8 @@ wind 20+ mph, 20°F or colder, snow. Outcome: final total minus closing total, a
 - v2 replaces v1 on the page only if H1 passes.
 - Anything is called a play only if its betting test (H2/H3/H4b, T1/T2, W1) passes after BH.
 - A forward test starts with the 2027 season on the same rules, whatever the holdout result.
+
+## Addendum (2026-12-19, after the line download and before any test): opening-line coverage
+ESPN's feed has opening lines for 2014-2016, part of 2023 (382 games) and every holdout game (2024-2026), but none
+for 2017-2022. The market-anchored layer (item 5) and the closing-value tests (H2, H4b) are therefore developed on
+2015, 2016 and 2023 only. All other development uses 2015-2023 as planned. The holdout is unchanged.
