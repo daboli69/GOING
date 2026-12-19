@@ -11,10 +11,16 @@ const time=t=>{if(!t)return '';const [h,m]=t.split(':').map(Number);return `${(h
 const lineText=x=>x==null?'—':x===0?'PK':(x>0?'+':'')+x;
 const ml=x=>x==null?'—':(x>0?'+':'')+x;
 
-export async function loadTrends(){
-  const [trends,history]=await Promise.all([get(dataURL('nfl-trends.json')),get(dataURL('nfl-trends-games.json'),null)]);
+// The same page serves GOING LONG (NFL, nflverse since 1999) and GOING FBS (ESPN with DraftKings closing lines since 2022).
+export const LEAGUES={
+  nfl:{title:'NFL Trends',file:'nfl-trends',games:'NFL games',source:'nflverse’s free game file (closing spreads, totals and moneylines)',unit:'week'},
+  fbs:{title:'FBS Trends',file:'college/fbs-trends',games:'FBS games',source:'ESPN’s scores with DraftKings closing spreads, totals and moneylines',unit:'week'}
+};
+export async function loadTrends(league='nfl'){
+  const L=LEAGUES[league];
+  const [trends,history]=await Promise.all([get(dataURL(L.file+'.json')),get(dataURL(L.file+'-games.json'),null)]);
   if(!trends?.version)throw new Error('Trend feed unavailable');
-  return {trends,history,index:null};
+  return {trends,history,index:null,league};
 }
 
 // Grading for a list of published games.
@@ -68,7 +74,7 @@ function gameCard(g,withGames=true){
 }
 
 function weekPage(week,{graded}){
-  if(!week)return box('',empty(graded?'No finished week yet.':'The next week’s lines are not posted yet. Trends appear once nflverse lists the games with a spread.'));
+  if(!week)return box('',empty(graded?'No finished week yet.':'The next week’s lines are not posted yet. Trends appear once the games are listed with a spread.'));
   const t=tally(week.games);
   const head=graded||t.all.w+t.all.l?grid(4,[
     metric('Trends graded',rec(t.all.w,t.all.l)+(t.all.p?'-'+t.all.p:''),pctText(t.all.w,t.all.l)),
@@ -118,11 +124,13 @@ function builderPage(state){
       return `<button type="button" class="pill${on.has(a.id)?' on':''}" ${blocked?'title="Replaces the other choice in this group"':''} aria-pressed="${on.has(a.id)}" ${action('trendsAtom',a.id)}>${esc(label)}</button>`;
     }).join('')}</div></div>`;
   }).join('');
-  const from=+(S.f.trendsFrom||1999);
+  const first=state.trends.first||1999, from=Math.max(first,+(S.f.trendsFrom||first));
   const seasons=[...new Set(index.rows.map(r=>r.season))];
   const latest=Math.max(...seasons);
   const mask=index.rows.reduce((b,r,i)=>{if(r.season>=from)b[i>>>5]|=1<<(i&31);return b;},new Uint32Array(Math.ceil(index.n/32)));
-  const controls=tools(select('Seasons','trendsFrom',[[1999,'Since 1999'],[2006,'Since 2006 (moneylines)'],[2014,'Since 2014'],[latest-4,'Last 5 seasons'],[latest,'This season']])+
+  const seasonOptions=first<2000?[[1999,'Since 1999'],[2006,'Since 2006 (moneylines)'],[2014,'Since 2014'],[latest-4,'Last 5 seasons'],[latest,'This season']]:
+    [[first,'Since '+first],...(latest-2>first?[[latest-2,'Last 3 seasons']]:[]),[latest,'This season']];
+  const controls=tools(select('Seasons','trendsFrom',seasonOptions)+
     (ids.length?`<button type="button" class="pill" ${action('trendsClear','')}>Clear</button>`:''));
   let result;
   if(!ids.length)result=empty('Pick one or more conditions. Each one narrows the games counted.');
@@ -139,7 +147,7 @@ function builderPage(state){
         '<p class="subtle">No team this week meets every condition.</p>')+
       `<h3>Latest matching games</h3>`+(r.games.length?sampleTable(r.games):empty('No games match.'));
   }
-  return box('Trend Builder',`<p class="subtle">Counts every regular-season and playoff game since 1999 from one team’s side, using only what was known
+  return box('Trend Builder',`<p class="subtle">Counts every regular-season and playoff game since ${first} from one team’s side, using only what was known
     before kickoff: the closing line, rest, the season record so far and the previous game of the same season.</p>`+controls+pills)+box('Result',result);
 }
 function upcomingFits(index,ids,slate){
@@ -148,13 +156,14 @@ function upcomingFits(index,ids,slate){
     .map(r=>({t:r.t,o:r.o,line:(r.line==null?'':lineText(r.line))+(r.total!=null?' · total '+r.total:'')}));
 }
 
-export function trendsPage(state){
-  const head=`<h1>NFL Trends</h1>`;
+export function trendsPage(state,league=state?.league||'nfl'){
+  const L=LEAGUES[league];
+  const head=`<h1>${L.title}</h1>`;
   if(!state)return head+box('',empty('Loading trends…'));
   const d=state.trends,view=VIEWS.includes(S.f.trendsView)?S.f.trendsView:'This Week';
   const tabs=tools(VIEWS.map(v=>toggle(esc(v),'trendsView',v)).join(''));
-  const note=`<p class="subtle">Situational trends mined from ${d.gamesCounted.toLocaleString()} NFL games since ${d.first}, from nflverse’s free game file
-    (closing spreads, totals and moneylines), through ${esc(d.through??'—')}. Updated ${new Date(d.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} ET.
+  const note=`<p class="subtle">Situational trends mined from ${d.gamesCounted.toLocaleString()} ${L.games} since ${d.first}, from ${L.source},
+    through ${esc(d.through??'—')}. Updated ${new Date(d.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} ET.
     Each game shows the strongest condition sets that need at least 25–30 past games and a 60%+ spread or total record, or a straight-up record 10+ points away from what the market expected.
     Searching thousands of combinations finds strong-looking records by chance, so check the Track Record before betting on them.</p>`;
   let body;
@@ -162,7 +171,9 @@ export function trendsPage(state){
   else if(view==='Last Week')body=(d.last?`<h2 class="nfl-trend-week">${esc(d.last.season+' '+d.last.label)} · graded</h2>`:'')+weekPage(d.last,{graded:true});
   else if(view==='Track Record')body=recordPage(d);
   else body=builderPage(state);
-  return head+note+tabs+body;
+  const html=head+note+tabs+body;
+  // College words for the shared conditions: a "division" game is a conference game, and every bowl is postseason.
+  return league==='fbs'?html.replace(/Non-division/g,'Non-conference').replace(/Division/g,'Conference').replace(/division/g,'conference').replace(/in the playoffs/g,'in the postseason'):html;
 }
 export function trendsAction(act,v){
   if(act==='trendsAtom'){
@@ -171,6 +182,6 @@ export function trendsAction(act,v){
     S.f.trendIds=next.join(',');return true;
   }
   if(act==='trendsClear'){S.f.trendIds='';return true;}
-  if(act==='trendsOpen'){S.f.trendIds=v;S.f.trendsView='Trend Builder';S.f.trendsFrom='1999';scrollTo({top:0});return true;}
+  if(act==='trendsOpen'){S.f.trendIds=v;S.f.trendsView='Trend Builder';S.f.trendsFrom='';scrollTo({top:0});return true;}
   return false;
 }

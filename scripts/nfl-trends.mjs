@@ -42,6 +42,11 @@ export async function publish({csv,now=eastern(new Date()),previous=null,log=con
   const parsed=parseCsv(csv);
   const compact=compactGames(parsed);
   if(compact.length<5000)throw new Error('games.csv has only '+compact.length+' games');
+  return publishCompact(compact,{now,previous,log,source:SOURCE,field:fieldContext(parsed)});
+}
+// Any league's games in the compact columns (COLS): mine the coming week, grade finished weeks, and build the files the
+// Trends page reads. GOING FBS uses it with ESPN's history (scripts/fbs-trends.mjs).
+export async function publishCompact(compact,{now=eastern(new Date()),previous=null,log=console.log,source=SOURCE,field=null,labelOf=label}={}){
   const index=buildIndex(compact);
   const games=index.games.map((g,gi)=>({...g,gi}));
   const {upcoming,recent}=slateWeeks(index,now);
@@ -65,21 +70,21 @@ export async function publish({csv,now=eastern(new Date()),previous=null,log=con
     const t0=Date.now();
     const graded=gameTrends(index,list).map(slim);
     mined++;
-    weeks.push({key,season:list[0].season,label:label(list[0]),start:list[0].date,sig,games:graded});
-    log(`Graded ${list[0].season} ${label(list[0])}: ${graded.length} games in ${Date.now()-t0} ms`);
+    weeks.push({key,season:list[0].season,label:labelOf(list[0]),start:list[0].date,sig,games:graded});
+    log(`Graded ${list[0].season} ${labelOf(list[0])}: ${graded.length} games in ${Date.now()-t0} ms`);
   }
   const t0=Date.now();
-  const slate=upcoming.length?{key:weekKey(upcoming[0]),season:upcoming[0].season,label:label(upcoming[0]),start:upcoming[0].date,
+  const slate=upcoming.length?{key:weekKey(upcoming[0]),season:upcoming[0].season,label:labelOf(upcoming[0]),start:upcoming[0].date,
     games:gameTrends(index,upcoming)}:null;
   if(slate)log(`Mined ${slate.label}: ${slate.games.length} games in ${Date.now()-t0} ms`);
   const lastKey=recent[0]?weekKey(recent[0]):null;
   // The last finished week keeps its sample games, mined again so the page can show them.
-  const last=lastKey?{key:lastKey,season:recent[0].season,label:label(recent[0]),start:recent[0].date,games:gameTrends(index,recent)}:null;
+  const last=lastKey?{key:lastKey,season:recent[0].season,label:labelOf(recent[0]),start:recent[0].date,games:gameTrends(index,recent)}:null;
   const updated=new Date().toISOString();
   const latest=games.filter(played).at(-1);
   return {
-    trends:{version:TRENDS_VERSION,updated,source:SOURCE,through:latest?.date??null,first:compact[0][0],
-      gamesCounted:index.n/2,season,slate,last,weeks,mined,field:fieldContext(parsed)},
+    trends:{version:TRENDS_VERSION,updated,source,through:latest?.date??null,first:compact[0][0],
+      gamesCounted:index.n/2,season,slate,last,weeks,mined,field},
     games:{version:TRENDS_VERSION,updated,cols:COLS,games:compact}
   };
 }

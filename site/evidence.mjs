@@ -23,7 +23,7 @@ export const ROUTE_TOOLS={
 export const OWN_BADGE=new Set(['nba:nba-book-lag']);
 export const OWN_RECORD=new Set(['nba:nba-parlays','nba:nba-sgp','nba:court','nba:basket','nba:nba-jackpot','nba:nba-trends','nba:nba-fair',
   'nfl:nfl-tdboard','nfl:nfl-parlays','nfl:nfl-target-odds','nfl:nfl-sgp','nfl:endzone','nfl:nfl-td-jackpot','nfl:nfl-td-sweepstakes',
-  'nfl:nfl-trends','nfl:nfl-weather','nhl:nhl-ensemble','nhl:crease','nhl:ice','nhl:hat','cbb:cbb-ensemble']);
+  'nfl:nfl-trends','nfl:nfl-weather','nhl:nhl-ensemble','nhl:crease','nhl:ice','nhl:hat','cbb:cbb-ensemble','fbs:fbs-ensemble','fbs:fbs-trends']);
 
 // The level from a record's numbers: graded picks, priced picks, games, edge over price, its t, and closing value.
 export function evidenceLevel({graded=0,priced=0,games=0,edge=null,t=null,clv=null,forward=false}={}){

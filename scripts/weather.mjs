@@ -57,6 +57,15 @@ export async function nflWeather(games,{previous,read=getJson,now=Date.now()}={}
     else outdoor.push({g,site,hour,location});
   }
   if(!outdoor.length)return out;
+  Object.assign(out,await kickoffForecasts(outdoor.map(({g,site,hour,location})=>({id:g.id,site,hour,location})),{read,checked}));
+  return out;
+}
+
+// Forecasts for a list of outdoor sites at their kickoff hours: [{id, site:{lat,lon,roof}, hour, location}]. One request
+// for every site (Open-Meteo takes comma-separated coordinates). Also used for GOING FBS venues.
+export async function kickoffForecasts(outdoor,{read=getJson,checked=new Date().toISOString()}={}){
+  const out={};
+  if(!outdoor.length)return out;
   const hours=outdoor.map(x=>x.hour).sort();
   const u=new URL('https://api.open-meteo.com/v1/forecast');
   for(const [k,v] of Object.entries({latitude:outdoor.map(x=>x.site.lat).join(','),longitude:outdoor.map(x=>x.site.lon).join(','),
@@ -65,7 +74,7 @@ export async function nflWeather(games,{previous,read=getJson,now=Date.now()}={}
     end_date:nextHour(hours.at(-1),2).slice(0,10)}))u.searchParams.set(k,v);
   const j=await read(u);
   const list=Array.isArray(j)?j:j?[j]:[];
-  outdoor.forEach(({g,site,hour,location},n)=>{
+  outdoor.forEach(({id,site,hour,location},n)=>{
     const h=list[n]?.hourly, i=h?.time?.indexOf(hour);
     if(i==null||i<0)return;
     const windows=[0,1,2];
@@ -78,7 +87,7 @@ export async function nflWeather(games,{previous,read=getJson,now=Date.now()}={}
     // which are the inputs the weather study used (research/nfl-weather).
     const at=k=>windows.map(offset=>h[k]?.[i+offset]).filter(Number.isFinite);
     const chances=at('precipitation_probability'), winds=at('wind_speed_10m'), temps=at('temperature_2m'), snow=at('snowfall');
-    out[g.id]={roof:site.roof,temp:Math.round(temp),wind:Math.round(wind),gust:Math.round(gust),
+    out[id]={roof:site.roof,temp:Math.round(temp),wind:Math.round(wind),gust:Math.round(gust),
       rain:Math.round(rain.reduce((a,b)=>a+b,0)*100)/100,rainChance:h.precipitation_probability?.[i]??null,
       maxRainChance:chances.length?Math.max(...chances):null,windAvg:winds.length?Math.round(winds.reduce((a,b)=>a+b,0)/winds.length):null,
       low:temps.length?Math.round(Math.min(...temps)):null,snow:snow.length?Math.round(snow.reduce((a,b)=>a+b,0)*100)/100:null,checked,hour,location};

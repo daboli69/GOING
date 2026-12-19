@@ -125,7 +125,7 @@ function render(options={}){
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
-    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='updates'?updatesPage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='nfl-weather'?M.nflWeather.weatherPage(S.nflWeatherPage,weatherRows()):S.route.id==='nfl-weather-research'?M.nflWeather.weatherResearchPage(S.nflWeatherPage):S.route.id==='nba-book-lag'?M.bookLag.bookLagPage(S.bookLag):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
+    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='updates'?updatesPage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='fbs-trends'?M.nflTrends.trendsPage(S.fbsTrends,'fbs'):S.route.id==='nfl-weather'?M.nflWeather.weatherPage(S.nflWeatherPage,weatherRows()):S.route.id==='nfl-weather-research'?M.nflWeather.weatherResearchPage(S.nflWeatherPage):S.route.id==='nba-book-lag'?M.bookLag.bookLagPage(S.bookLag):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
@@ -348,13 +348,14 @@ async function load(){
     // Weather Plays goes on to load the NFL lines, projections and kickoff forecasts for its player prop leans.
     if(id==='nfl-weather-research'||token!==req)return;
   }
-  if(id==='nfl-trends'){
+  if(id==='nfl-trends'||id==='fbs-trends'){
+    const league=id==='fbs-trends'?'fbs':'nfl', key=league+'Trends';
     try{
       await need('nflTrends');
-      const data=await M.nflTrends.loadTrends();
+      const data=await M.nflTrends.loadTrends(league);
       if(token!==req)return;
-      S.nflTrends=data;S.loaded=true;S.f.trendsNext=Date.now()+300000;render();
-    }catch(e){if(token===req)proLoadFailed('NFL Trends could not load.');console.error(e);}
+      S[key]=data;S.loaded=true;S.f.trendsNext=Date.now()+300000;render();
+    }catch(e){if(token===req)proLoadFailed(league.toUpperCase()+' Trends could not load.');console.error(e);}
     return;
   }
   if(id==='going-ladders'){
@@ -810,7 +811,7 @@ document.addEventListener('click',e=>{
   if(act==='step'){changePeriod(+v);return;}
   if(act==='retry'){S.error=null;load();return;}
   if(act==='gtaMore'&&S.route.id==='gta-special'){S.f.gtaLimit=(S.f.gtaLimit||30)+30;render();return;}
-  if(S.route.id==='nfl-trends'&&act.startsWith('trends')){if(M.nflTrends.trendsAction(act,v))render();return;}
+  if((S.route.id==='nfl-trends'||S.route.id==='fbs-trends')&&act.startsWith('trends')){if(M.nflTrends.trendsAction(act,v))render();return;}
   if(S.route.id==='nba-trends'&&act.startsWith('nbaTrend')){if(M.nbaTrends.nbaTrendsAction(act,v))render();return;}
   if(S.route.id==='going-ladders'&&act.startsWith('ladders')){
     if(act==='laddersRefresh'){S.f.laddersNext=0;void tickScores();return;}
@@ -1286,11 +1287,12 @@ async function tickOpenView(s,token){
     if(token===req&&next&&next.week.updated!==S.nflWeatherPage?.week.updated){S.nflWeatherPage=next;render({keepPosition:true});}
     return;
   }
-  if(S.route.id==='nfl-trends'){
+  if(S.route.id==='nfl-trends'||S.route.id==='fbs-trends'){
     if(!navigator.onLine||Date.now()<(S.f.trendsNext??0)||isEditing())return;
     S.f.trendsNext=Date.now()+300000;
-    const next=await M.nflTrends.loadTrends().catch(()=>null);
-    if(token===req&&next&&next.trends.updated!==S.nflTrends?.trends.updated){S.nflTrends=next;render({keepPosition:true});}
+    const league=S.route.id==='fbs-trends'?'fbs':'nfl', key=league+'Trends';
+    const next=await M.nflTrends.loadTrends(league).catch(()=>null);
+    if(token===req&&next&&next.trends.updated!==S[key]?.trends.updated){S[key]=next;render({keepPosition:true});}
     return;
   }
   if(S.route.id==='going-ladders'){

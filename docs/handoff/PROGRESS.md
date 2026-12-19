@@ -270,3 +270,17 @@ Newest checkpoint last. Template fields follow the owner's brief.
   value t 7.4 takeable; holdout t 8.1); speed, market selection and early lines fail.
 - scripts/book-lag.mjs (deploy step after the NBA leg tracker), site/book-lag-page.mjs, route nba-book-lag
   (up/book-lag.html). Forward record from Dec 19 in data/book-lag.json.
+
+## 2026-12-19 | Claude (cloud session) | GOING FBS Ensemble Forecasts, FBS Trends, college weather
+- scripts/fbs-history.mjs: every FBS game since 2022 from ESPN's scoreboard with DraftKings odds (core odds API).
+  `--seed` rebuilt scripts/data/fbs-history-seed.json (4,547 finals); each deploy adds this season to
+  site/data/college/fbs-history.json (kept in the college feeds cache).
+- scripts/fbs-trends.mjs: the NFL Trends engine (publishCompact, split out of scripts/nfl-trends.mjs) on FBS games.
+  site/nfl-trends.mjs takes a league (LEAGUES nfl/fbs); route fbs-trends (fbs/trends.html). FBS wording: division ->
+  conference, playoffs -> postseason.
+- scripts/fbs-ensemble-core.mjs + scripts/fbs-ensemble.mjs: margin Elo, ridge power ratings, ridge offense/defense,
+  replayed game by game; inverse-MSE stack. Settings tuned on 2023-25, 2026 untouched: trails the close by ~1.6 pts
+  MAE; spreads at 3+ gaps 47.9% in 2026. Shown as a second opinion, no plays. Route fbs-ensemble (fbs/models.html).
+- College weather: venue city geocoded (Open-Meteo, cached in college/fbs-geo.json), kickoff forecast via
+  scripts/weather.mjs kickoffForecasts (split out of nflWeather), NFL TOTAL_PLAYS applied and labelled untested.
+- Deploy: "Refresh FBS history", "Refresh FBS trends", "Build FBS ensemble forecasts" before "Save college feeds".

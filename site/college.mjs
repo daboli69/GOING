@@ -4,8 +4,9 @@ import {collegePicks,collegePickLabel,collegeMarketReads,collegeHomeElo,minCbbMa
 import {americanNumber} from './track-core.mjs';
 import {fbsPlayoffPage} from './fbs-playoff.mjs';
 import {cbbEnsembleLoad,cbbEnsemblePage} from './cbb-ensemble.mjs';
+import {fbsEnsembleLoad,fbsEnsemblePage} from './fbs-ensemble.mjs';
 
-export const collegeLoad=(s,id)=>id==='cbb-ensemble'?cbbEnsembleLoad():get(dataURL('college/'+s+(id==='college-players'?'-players':'')+'.json'),null);
+export const collegeLoad=(s,id)=>id==='cbb-ensemble'?cbbEnsembleLoad():id==='fbs-ensemble'?fbsEnsembleLoad():get(dataURL('college/'+s+(id==='college-players'?'-players':'')+'.json'),null);
 const fmt=(v,d=1)=>v==null?'—':round(v,d);
 const percent=v=>v==null?'—':pct(v,1);
 const signed=v=>v==null?'—':(v>0?'+':'')+v;
@@ -192,6 +193,7 @@ function cbbBoard(games,teams,checked,updated){
 export function collegePage(){
   const {sport,id}=S.route,fbs=sport==='fbs',section=sections[sport],snapshot=S.data;
   if(id==='cbb-ensemble')return cbbEnsemblePage();
+  if(id==='fbs-ensemble')return fbsEnsemblePage(S.data);
   const head=`<h1>${esc(S.route.title)} <span class="muted">· ${esc(section.league)}</span></h1>`;
   if(!snapshot)return head+box('',empty('College data has not been published yet.'));
   if(id==='fbs-playoff')return fbsPlayoffPage(snapshot.playoff);

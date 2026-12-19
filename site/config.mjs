@@ -19,7 +19,7 @@ export const menus={
   ufc:{Fights:[['Fight Cards','fights/','ufc-cards'],['Ensemble Forecasts','fights/forecasts.html','ufc-forecasts'],['Fighter Stats','fights/fighter-stats.html','ufc-fighters'],['Fight Lines','fights/fight-lines.html','ufc-lines']]},
   cbb:{Models:[['Ensemble Forecasts','cbb/models.html','cbb-ensemble']],Matchups:[['Winner Forecasts','cbb/','college-slate'],['Market Watch','cbb/market-watch.html','market-watch'],['Team Stats','cbb/team-stats.html','college-teams'],['Player Leaders','cbb/player-leaders.html','college-players']]},
   cwb:{Matchups:[['Slate Standouts','cwb/','college-slate'],['Market Watch','cwb/market-watch.html','market-watch'],['Team Stats','cwb/team-stats.html','college-teams'],['Player Leaders','cwb/player-leaders.html','college-players']]},
-  fbs:{Previews:[['Game Previews','fbs/','college-slate'],['Playoff Bracket','fbs/playoff.html','fbs-playoff'],['Team Stats','fbs/team-stats.html','college-teams'],['Game Lines','fbs/game-lines.html','college-lines'],['Market Watch','fbs/market-watch.html','market-watch']]},
+  fbs:{Models:[['Ensemble Forecasts','fbs/models.html','fbs-ensemble']],Previews:[['Game Previews','fbs/','college-slate'],['Playoff Bracket','fbs/playoff.html','fbs-playoff'],['Team Stats','fbs/team-stats.html','college-teams'],['Game Lines','fbs/game-lines.html','college-lines'],['Market Watch','fbs/market-watch.html','market-watch'],['Trends','fbs/trends.html','fbs-trends']]},
   nfl:{
     Models:[['Ensemble Forecasts','long/','nfl-models']],
     Previews:[['Game Previews','long/game-previews.html','nfl-preview'],['Market Watch','long/market-watch.html','market-watch'],['TD Data','long/td-data.html','td'],['Opening Drive Tool','long/opening-drives.html','drives'],['Trends','long/trends.html','nfl-trends']],
@@ -76,6 +76,7 @@ export const viewDefaults={
   'nfl-td-jackpot':{jackpotDay:'Sunday',jackpotDefense:'rush',jackpotOpp:'',jackpotMinChance:'0',jackpotQuestionable:'No',jackpotExposure:'2'},
   'nfl-td-sweepstakes':{sweepstakesRank:'either'},
   'nfl-trends':{trendsView:'This Week',trendsFrom:'1999',trendIds:''},
+  'fbs-trends':{trendsView:'This Week',trendsFrom:'',trendIds:''},
   'nfl-tdboard':{tdMarket:'Anytime TD',tdPos:'All',tdMinEdge:'4',tdMinOdds:'',tdMaxOdds:'',tdMinRz:'0',tdMinSnap:'0',tdMaxSpread:'20',tdMinTotal:'0',
     tdWeather:'Any',tdNoQ:'No',tdDue:'No',tdDst:'Yes',tdHold:'20',tdShow:'Top 40',tdLegs:'3',tdPerGame:'Yes',tdStack:'No'},
   basket:{fbHistory:'Season',fbMinEdge:'2',fbRatio:'1.2',fbHold:'30',fbRR:'3',fbBy:'2',fbShow:'Top 30'},

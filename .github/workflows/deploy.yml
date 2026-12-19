@@ -233,6 +233,18 @@ jobs:
       - name: Build GOING CBB ensemble forecasts
         run: node scripts/cbb-model-data.mjs || echo "::warning::GOING CBB ensemble forecasts could not refresh."
 
+      # GOING FBS: every FBS game since 2022 with DraftKings lines (seed in scripts/data, this season from ESPN), then
+      # the FBS Trends (graded weeks reused from the cached file) and the Ensemble Forecasts with kickoff weather.
+      - name: Refresh FBS history
+        run: node scripts/fbs-history.mjs || echo "::warning::FBS history could not refresh; keeping the last saved games."
+
+      - name: Refresh FBS trends
+        timeout-minutes: 10
+        run: node scripts/fbs-trends.mjs || echo "::warning::FBS trends could not refresh; keeping the last published trends."
+
+      - name: Build FBS ensemble forecasts
+        run: node scripts/fbs-ensemble.mjs || echo "::warning::FBS ensemble forecasts could not refresh."
+
       - name: Save college feeds
         uses: actions/cache/save@v6
         with:
