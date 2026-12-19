@@ -87,3 +87,41 @@ test('ensemble lines read for the favorite',()=>{
   assert.equal(fbsLine(g,-3),'IOWA −3.0');
   assert.equal(fbsLine(g,0),'Pick’em');
 });
+
+import {logForward,gradeForward,FBS_FORWARD_START} from '../site/fbs-forward.mjs';
+import {trendNote,gapCell,isEarly} from '../site/fbs-ensemble.mjs';
+
+test('an early line is unmoved, first seen 3+ days out, with kickoff more than a day away',()=>{
+  const g={model:'v2',start:'2026-12-26T20:00:00Z',first:{spread:-3,at:'2026-12-21T12:00:00Z'},market:{spread:-3}};
+  const now=Date.parse('2026-12-22T12:00:00Z');
+  assert.equal(isEarly(g,'spread',now),true);
+  assert.equal(isEarly({...g,market:{spread:-4}},'spread',now),false);
+  assert.equal(isEarly({...g,first:{spread:-3,at:'2026-12-25T12:00:00Z'}},'spread',now),false);
+  assert.equal(isEarly(g,'spread',Date.parse('2026-12-26T00:00:00Z')),false);
+});
+
+test('the early-line forward test logs each game once, at the line shown then, and grades it against the close',()=>{
+  const g={id:'9',date:'2026-12-20',start:'2026-12-20T20:00:00Z',model:'v2',a:{abbr:'A'},h:{abbr:'H'},
+    forecast:{margin:7,total:50},market:{spread:-3,total:45}};
+  let log=logForward(null,[g],'2026-12-18T12:00:00Z');
+  assert.equal(log.entries.length,1);assert.equal(log.start,FBS_FORWARD_START);
+  // A later run with a moved line does not log the game again.
+  log=logForward(log,[{...g,market:{spread:-6,total:48}}],'2026-12-18T18:00:00Z');
+  assert.equal(log.entries.length,1);assert.equal(log.entries[0].line,-3);
+  // v1 forecasts and games already under way are not logged.
+  assert.equal(logForward(null,[{...g,model:'v1'}],'2026-12-18T12:00:00Z').entries.length,0);
+  assert.equal(logForward(null,[g],'2026-12-19T00:00:01Z').entries.length,0);
+  // Final: home won by 10; the line closed at -6 (moved 3 toward GOING's home side) and the total closed at 48.
+  const r=gradeForward(log,[{id:'9',as:20,hs:30,spread:-6,total:48}]);
+  assert.equal(r.spread.n,1);assert.equal(r.spread.w,1);assert.equal(r.spread.clv,3);
+  assert.equal(r.total.n,1);assert.equal(r.total.w,1);assert.equal(r.total.clv,3);
+  assert.equal(r.spread.pass,false);
+});
+
+test('forecast rows show the matching FBS trend and mark 3+ point gaps',()=>{
+  const trends={slate:{games:[{away:'IOWA',home:'TENN',trends:[{pick:'TENN -4',text:'Home teams that won 3+ straight',w:46,l:23}]}]}};
+  assert.deepEqual(trendNote({a:{abbr:'IOWA'},h:{abbr:'TENN'}},trends),{pick:'TENN -4',text:'Home teams that won 3+ straight',record:'46-23',count:1});
+  assert.equal(trendNote({a:{abbr:'X'},h:{abbr:'Y'}},trends),null);
+  assert.match(gapCell(3.4,'TENN 3.4',true).html,/Early-line play/);
+  assert.doesNotMatch(gapCell(2.9,'TENN 2.9',true).html,/Early-line play/);
+});

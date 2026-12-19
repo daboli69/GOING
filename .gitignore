@@ -6,3 +6,7 @@ dist/
 node_modules/
 __pycache__/
 *.log
+
+# FBS v2 research downloads and derived tables (rebuilt by research/fbs-v2 scripts)
+research/fbs-v2/data/
+research/fbs-v2/*.log

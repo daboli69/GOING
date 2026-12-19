@@ -242,8 +242,13 @@ jobs:
         timeout-minutes: 10
         run: node scripts/fbs-trends.mjs || echo "::warning::FBS trends could not refresh; keeping the last published trends."
 
-      - name: Build FBS ensemble forecasts
-        run: node scripts/fbs-ensemble.mjs || echo "::warning::FBS ensemble forecasts could not refresh."
+      # GOING FBS v2 (research/fbs-v2): play-by-play ratings from the public espn_cfb_pbp release, rebuilt at most
+      # every 3 hours (the play file changes about daily; it is only downloaded when it has changed).
+      - name: Build FBS v2 forecasts
+        run: |
+          f=site/data/college/fbs-v2.json
+          if [ -s "$f" ] && [ $(( $(date +%s) - $(stat -c %Y "$f") )) -lt 10800 ]; then echo "FBS v2 is fresh"; exit 0; fi
+          pip install -q pandas pyarrow numpy && python3 scripts/fbs-v2.py || echo "::warning::FBS v2 forecasts could not refresh; keeping the last ones."
 
       - name: Save college feeds
         uses: actions/cache/save@v6
@@ -258,6 +263,10 @@ jobs:
         run: |
           mkdir -p site/data/tracker
           if git fetch --depth 1 origin tracker:refs/remotes/origin/tracker 2>/dev/null; then git archive refs/remotes/origin/tracker | tar -x -C site/data/tracker; fi
+
+      # GOING FBS forecasts page (v2 with v1 beside it), after the pick record so the early-line forward test persists.
+      - name: Build FBS ensemble forecasts
+        run: node scripts/fbs-ensemble.mjs || echo "::warning::FBS ensemble forecasts could not refresh."
 
       # GOING's pregame NBA projections, kept by day (first copy of the day, before games) for the Jackpot's
       # running record of modeled odds against book odds.

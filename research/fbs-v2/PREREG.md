@@ -81,3 +81,13 @@ query without a week returns the whole calendar year, so in 2014-2023 about 400 
 postseason and January bowls were filed under the following season. The query now asks for postseason week 1 and keeps
 only events of the requested season and type. The data were rebuilt and the holdout evaluation re-run once with the
 settings left exactly as frozen (no re-tuning on the corrected development data). Both runs are reported.
+
+## Addendum 3 (2026-12-19, before the forward test logs its first game): forward test rules
+- Starts 2026-12-19 (bowls) and continues through the 2027 season. Each game is logged once, the first time GOING
+  publishes a v2 forecast with a line at least 2 days before kickoff, at that line.
+- Bets: |v2 margin + logged spread| >= 3 (side v2 favours) and |v2 total - logged total| >= 3.
+- Graded against the last line GOING saw before kickoff (the close) and the final score.
+- Judged separately for spreads and totals after 300 bets each: pass if the mean move of the line toward v2
+  (closing value) is above 0 with t >= 3. The record at the logged line is reported beside it.
+- The page tags a gap "Early-line play" only while the line is unchanged from the first line GOING saw, that line was
+  first seen 3+ days before kickoff, and kickoff is more than a day away.

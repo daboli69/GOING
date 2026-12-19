@@ -284,3 +284,16 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - College weather: venue city geocoded (Open-Meteo, cached in college/fbs-geo.json), kickoff forecast via
   scripts/weather.mjs kickoffForecasts (split out of nflWeather), NFL TOTAL_PLAYS applied and labelled untested.
 - Deploy: "Refresh FBS history", "Refresh FBS trends", "Build FBS ensemble forecasts" before "Save college feeds".
+
+## 2026-12-19 | Claude (cloud session) | GOING FBS v2 (play-by-play model, early lines, trend and weather tests)
+- research/fbs-v2: PREREG (3 addenda), RESULTS. Raw: espn_cfb_pbp release files 2014-2026 (pbp.py), ESPN open/close
+  lines (lines.mjs), Open-Meteo observed weather (weather.mjs). Model: model.py (opponent-adjusted ridge toward a
+  returning-production prior; EPA, success, explosive, points, pace) + v1 Elo input (elo.py == JS eloModel exactly).
+- Holdout 2024-26: H1 pass (12.67 vs 13.25 MAE), H2/H4b pass (line moves toward v2 from the open), H3 fails (49.7% vs
+  the close). College weather W1: no condition significant. Trends: side_results.json.
+- Production: scripts/fbs-v2.py (Python, imports research/fbs-v2 code; state scripts/data/fbs-v2-state.json; play file
+  re-downloaded only when its Last-Modified changes; deploy step guarded to every 3 h). scripts/fbs-ensemble.mjs uses
+  v2 when present, logs the early-line forward test (site/data/tracker/fbs-v2-forward.json; site/fbs-forward.mjs) and
+  now runs after "Restore pick record". fbs-history keeps firstSpread/firstTotal/firstAt and refreshes current lines.
+- Fix: ESPN postseason scoreboard without a week returns the calendar year; fbs-history and college.mjs now ask for
+  postseason week 1 (and fbs-history filters by event season/type). Seed rebuilt.

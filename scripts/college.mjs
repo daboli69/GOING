@@ -42,7 +42,7 @@ async function footballArchive(year){
     weeks.push(w);
   }
   const items=await Promise.all(weeks.map(w=>scoreboard('fbs',year+'-week-'+w,`dates=${year}&seasontype=2&week=${w}`,6*hour)));
-  const post=weeks.length>=15?await scoreboard('fbs',year+'-post',`dates=${year}&seasontype=3`,hour/2):null;
+  const post=weeks.length>=15?await scoreboard('fbs',year+'-post-w1',`dates=${year}&seasontype=3&week=1`,hour/2):null;
   return {finals:items.concat(post).flatMap(item=>item?.data.filter(g=>g.status==='final')||[]),post:post?.data??[]};
 }
 async function make(s){

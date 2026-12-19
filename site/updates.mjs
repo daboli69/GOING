@@ -6,6 +6,10 @@ import {esc,dialog,local,keep} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.19',date:'2026-12-19',title:'Book Lag, FBS Ensemble and Trends, stricter plays, evidence levels',items:[
+    ['GOING FBS','Ensemble Forecasts now use GOING FBS v2, a play-by-play model (expected points, success rate and explosive plays, adjusted for opponents, with returning production carried into each season). In 2024 to 2026 it missed final margins by 12.7 points per game against 13.2 for the old model.','fbs/models.html'],
+    ['GOING FBS','Early-line plays: in testing, lines moved toward GOING v2 when it was 3+ points off the opening number (0.7 points on spreads, 1.1 on totals), but it has no edge against closing lines. Gaps are tagged "Early-line play" only while the line has not moved, and a forward test starts today.','fbs/models.html'],
+    ['GOING FBS','Each forecast now shows the game’s strongest FBS trend, with a measured record of how those trends have done, and a college check of the NFL weather angles.','fbs/models.html'],
+    ['Fix','College football schedules no longer mix last season’s January bowl games into this season.',null],
     ['GOING FBS','New Ensemble Forecasts: a line, win chance and total for every college football game from three rating models (Elo, power ratings, offense and defense), beside the market line. A holdout check shows it trails the closing line, so it is a second opinion, not picks.','fbs/models.html'],
     ['GOING FBS','Each FBS forecast shows the kickoff weather with GOING LONG’s NFL weather angles applied (rain Under, wind, cold and snow), labelled as not tested on college games.','fbs/models.html'],
     ['GOING FBS','New FBS Trends tab, built like GOING LONG Trends: situational trends for this week’s games from every FBS game since 2022 with closing lines, graded each week, plus a Trend Builder.','fbs/trends.html'],

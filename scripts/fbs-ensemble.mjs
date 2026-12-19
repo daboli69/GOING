@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {replay,fitStack,predictStack,grade,phi,MEMBERS} from './fbs-ensemble-core.mjs';
 import {kickoffForecasts,kickoffHour} from './weather.mjs';
 import {weatherConditions,totalPlay,weatherText,CONDITION_LABEL} from '../site/nfl-weather.mjs';
+import {logForward,gradeForward} from '../site/fbs-forward.mjs';
 
 const root=join(dirname(fileURLToPath(import.meta.url)),'..'),college=join(root,'site','data','college');
 const readJson=p=>readFile(p,'utf8').then(JSON.parse).catch(()=>null);
@@ -85,22 +86,33 @@ async function main(){
   const weather=sites.length?await kickoffForecasts(sites):{};
   for(const x of soon)if(x.g.indoor)weather[x.g.id]={roof:'dome'};
   const team=(g,side)=>({abbr:g[side],name:g[side+'Name'],id:g[side+'Id']});
+  // GOING FBS v2 (scripts/fbs-v2.py, research/fbs-v2) is the forecast when it has one; v1 stays beside it.
+  const v2=await readJson(join(college,'fbs-v2.json'));
   const games=upcoming.map(x=>{
-    const g=x.g,p=predictStack(stack,x);
-    return {id:g.id,date:g.date,time:g.time,start:g.start,a:team(g,'away'),h:team(g,'home'),neutral:!!g.neutral,note:g.note||'',
+    const g=x.g,p=predictStack(stack,x),n=v2?.games?.[g.id];
+    const v1f=p?{margin:r1(p.margin),wpH:Math.round(phi(p.margin/stack.sd)*1000)/1000,total:r1(p.total)}:null;
+    return {id:g.id,model:n?'v2':'v1',v1:v1f,first:g.firstSpread!=null||g.firstTotal!=null?{spread:g.firstSpread,total:g.firstTotal,at:g.firstAt}:null,date:g.date,time:g.time,start:g.start,a:team(g,'away'),h:team(g,'home'),neutral:!!g.neutral,note:g.note||'',
       venue:g.venue,city:g.city,state:g.state,indoor:!!g.indoor,
       market:g.spread!=null||g.total!=null?{spread:g.spread,total:g.total,aml:g.aml,hml:g.hml,wpH:noVig(g.aml,g.hml)}:null,
-      forecast:p?{margin:r1(p.margin),wpH:Math.round(phi(p.margin/stack.sd)*1000)/1000,total:r1(p.total),
-        members:Object.fromEntries(MEMBERS.map(m=>[m,x[m]==null?null:r1(stack.scale[m].a+stack.scale[m].b*x[m])]))}:null,
+      forecast:n?{margin:n.margin,wpH:n.wpH,total:n.total}:v1f,
       weather:weatherNote(weather[g.id],g.total)};
   });
   const names=new Map(history.flatMap(g=>[[g.homeId,[g.home,g.homeName]],[g.awayId,[g.away,g.awayName]]]));
   const ratings=[...power.r].map(([id,net])=>({id,abbr:names.get(id)?.[0],name:names.get(id)?.[1],net:r1(net),
     off:r1(offdef.o.get(id)),def:r1(offdef.d.get(id))})).sort((a,b)=>b.net-a.net).slice(0,25);
+  // Early-line forward test: log new games, grade finished ones (kept on the tracker branch).
+  const trackerDir=join(root,'site','data','tracker'),fwdFile=join(trackerDir,'fbs-v2-forward.json');
+  await mkdir(trackerDir,{recursive:true});
+  const log=logForward(await readJson(fwdFile),games);
+  await save(fwdFile,log);
+  const research=await readJson(join(root,'research','fbs-v2','results.json')),side=await readJson(join(root,'research','fbs-v2','side_results.json'));
   await mkdir(college,{recursive:true});
   await save(geoFile,geo);
   await save(join(college,'fbs-ensemble.json'),{updated:new Date().toISOString(),seasons:[seasons[0],seasons.at(-1)],
-    trained:stack.n,weights:stack.weights,sd:r1(stack.sd),totalSd:r1(stack.totalSd),holdout,games,ratings});
+    trained:stack.n,weights:stack.weights,sd:r1(stack.sd),totalSd:r1(stack.totalSd),holdout,games,ratings:v2?.ratings?.length?v2.ratings:ratings,
+    ratingsModel:v2?.ratings?.length?'v2':'v1',v2:v2?{updated:v2.updated,through:v2.through}:null,
+    research:research?{H1:research.H1,H2:research.H2,H3:research.H3,H4a:research.H4a,H4b:research.H4b,H5:research.H5,anchor:research.anchor_holdout}:null,
+    side:side||null,forward:gradeForward(log,history)});
   console.log(`FBS ensemble: ${games.length} upcoming games, ${Object.keys(weather).length} with weather, stack on ${stack.n} games.`);
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e);process.exit(1);});

@@ -52,10 +52,14 @@ export async function seasonGames(year){
   const out=[];
   const pull=async(type,week)=>{
     const j=await getJson(`${SITE}/scoreboard?dates=${year}&seasontype=${type}${week?'&week='+week:''}&groups=80&limit=400`);
-    for(const e of j?.events||[]){const g=gameOf(e,year,type===3?'POST':'REG',week||99);if(g)out.push(g);}
+    // Keep only events of the asked season and type: without a week, ESPN can answer with the whole calendar year.
+    for(const e of j?.events||[]){
+      if(e.season&&(e.season.year!==year||e.season.type!==type))continue;
+      const g=gameOf(e,year,type===3?'POST':'REG',week);if(g)out.push(g);
+    }
   };
   for(let w=1;w<=16;w++)await pull(2,w);
-  await pull(3,null);
+  await pull(3,1);
   return [...new Map(out.map(g=>[g.id,g])).values()];
 }
 export async function addOdds(games,{concurrency=8,only=g=>g.spread==null&&g.total==null}={}){
@@ -92,13 +96,19 @@ async function main(){
   const histFile=join(root,'site','data','college','fbs-history.json');
   const kept=new Map(((await readJson(histFile))||[]).map(g=>[g.id,g]));
   const fresh=await seasonGames(year);
+  const soon=Date.now()+8*86400000;
+  const keep=['spread','total','aml','hml','provider','firstSpread','firstTotal','firstAt'];
   for(const g of fresh){
     const old=kept.get(g.id)||base.find(x=>x.id===g.id);
-    if(old&&(old.spread!=null||old.total!=null))Object.assign(g,{spread:old.spread,total:old.total,aml:old.aml,hml:old.hml,provider:old.provider});
+    if(old)for(const k of keep)if(old[k]!=null)g[k]=old[k];
   }
-  // Odds for games without them: finished games (closing line) and the next 8 days (current line).
-  const soon=Date.now()+8*86400000;
-  await addOdds(fresh,{only:g=>(g.spread==null&&g.total==null)&&(g.as!=null||Date.parse(g.start)<soon)});
+  // Odds: games not yet played in the next 8 days are refreshed every run (the current line; the last refresh before
+  // kickoff is kept as the close), and finished games without odds get ESPN's closing line. The first line GOING saw is
+  // kept in firstSpread/firstTotal for the early-line forward test.
+  const open=g=>g.as==null&&Date.parse(g.start)>Date.now()&&Date.parse(g.start)<soon;
+  await addOdds(fresh,{only:g=>open(g)||(g.spread==null&&g.total==null&&g.as!=null)});
+  const at=new Date().toISOString();
+  for(const g of fresh)if(open(g)&&g.firstAt==null&&(g.spread!=null||g.total!=null))Object.assign(g,{firstSpread:g.spread,firstTotal:g.total,firstAt:at});
   const merged=[...new Map([...base,...fresh].map(g=>[g.id,g])).values()].sort((a,b)=>a.start.localeCompare(b.start));
   await mkdir(join(root,'site','data','college'),{recursive:true});
   await save(histFile,merged);
