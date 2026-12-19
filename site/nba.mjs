@@ -1,4 +1,5 @@
 import {series,rankMeter} from './visuals.mjs';
+import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
 import {nbaPropTabs,href} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone,american} from './math.mjs';
 import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,keep,et,dateKey,dateAdd} from './ui.mjs';
@@ -774,6 +775,15 @@ export function firstBasketBoard(){
   m.fb={games,rows:games.flatMap(x=>x.rows),league:opening.league,early:shotT.early};m.fbKey=key;m.fbInjuries=S.injuries;
   return m.fb;
 }
+// GOING's measured first-basket error by probability band, from the saved boards graded after the games.
+let fbErrorMemo={log:null,bands:null};
+function fbErrorBands(){
+  const log=S.fbLog;
+  if(fbErrorMemo.log===log&&fbErrorMemo.bands)return fbErrorMemo.bands;
+  const pairs=[...(log?.live||[]),...(log?.backtest||[])].filter(x=>x.actual!=null).flatMap(x=>(x.players||[]).map(p=>[p[3],String(p[0])===String(x.actual)]));
+  fbErrorMemo={log,bands:bandErrors(pairs,[[0,.05],[.05,.08],[.08,.11],[.11,.15],[.15,1.01]])};
+  return fbErrorMemo.bands;
+}
 // Every starter's price check, conviction and written reasons, shared by the board, the suggestions and the Why dialog.
 function fbAnalysis(){
   const board=firstBasketBoard(), f=S.f, prices=fbPrices(), hold=(+f.fbHold||30)/100, minEdge=(+f.fbMinEdge||0)/100, ratio=+f.fbRatio||1;
@@ -783,7 +793,10 @@ function fbAnalysis(){
   for(const x of board.games)Object.assign(fair,fairChances(Object.fromEntries(x.rows.map(r=>[r.p.id,priceOf(r)]).filter(([,v])=>v!=='')),hold).fair);
   const ranked=[...board.rows].sort((a,b)=>b.prob-a.prob);
   const rows=ranked.map((r,i)=>{
-    const fc=fair[r.p.id], v=fc==null?null:{fair:fc,edge:r.prob-fc,ratio:r.prob/fc,play:r.prob-fc>=minEdge&&r.prob>=ratio*fc,price:priceOf(r)};
+    const fc=fair[r.p.id], price=priceOf(r);
+    // The edge counts only past the fee, half the spread and GOING's measured error at this chance.
+    const test=fc==null?null:edgeTestFromFair(r.prob,fc,price,{kalshi:prices[r.p.id]==null&&kalshi(r)!=null,error:errorAt(fbErrorBands(),r.prob)});
+    const v=fc==null?null:{fair:fc,edge:r.prob-fc,ratio:r.prob/fc,test,play:r.prob-fc>=minEdge&&r.prob>=ratio*fc&&!!test?.clears,price};
     const reasons=[], add=(w,text)=>reasons.push({w,text});
     const t=r.team, o=r.opp, tf=r.tf, [tw,tn]=tf.tipRecord[t], pos=tf.pos[t];
     const tipMine=t===r.game.a?tf.tip:1-tf.tip;
@@ -802,8 +815,8 @@ function fbAnalysis(){
     if(r.status)add(-1,`${r.status} on the injury report: confirm he starts before betting.`);
     if(!r.lastStarted)add(-1,'Projected starter who did not start the last game: confirm the lineup.');
     if(i<5)add(1,`Model ${pct(r.prob,1)}, ${['1st','2nd','3rd','4th','5th'][i]} on the slate (fair odds ${americanFrom(r.prob)}).`);
-    if(v)add(v.play?2:-2,v.play?`Priced ${v.price}: ${pct(v.fair,1)} after removing the vig, against the model's ${pct(r.prob,1)}. Edge ${pct(v.edge,1)} at ${round(v.ratio,2)}× the price.`:
-      `Priced ${v.price}: ${pct(v.fair,1)} after removing the vig against the model's ${pct(r.prob,1)}. ${v.edge<minEdge?'Edge under '+pct(minEdge,1):'Ratio '+round(v.ratio,2)+'× is under '+ratio+'×'}, so no play at this price.`);
+    if(v)add(v.play?2:-2,v.play?`Priced ${v.price}: ${pct(v.fair,1)} after removing the vig, against the model's ${pct(r.prob,1)}. Edge ${pct(v.edge,1)} at ${round(v.ratio,2)}× the price. ${edgeText(v.test)}`:
+      `Priced ${v.price}: ${pct(v.fair,1)} after removing the vig against the model's ${pct(r.prob,1)}. ${v.edge<minEdge?'Edge under '+pct(minEdge,1):v.ratio<ratio?'Ratio '+round(v.ratio,2)+'× is under '+ratio+'×':edgeText(v.test)}, so no play at this price.`);
     const score=reasons.reduce((a,x)=>a+x.w,0);
     const tier=convictionTier(score,!!v,v?.play)||(r.prob>=.1&&!v&&score>=4?'Lean':null);
     return {r,v,reasons,score,tier:r.prob<.08?null:tier,rank:i+1};

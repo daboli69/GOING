@@ -5,6 +5,7 @@ import {heat,mean,signed} from './math.mjs';
 import {fairAnytime,fairField,impliedChance,americanFrom} from './nfl-td.mjs';
 import {badWeather} from './nfl-parlay-engine.mjs';
 import {weatherText} from './nfl-weather.mjs';
+import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
 
 const num=(v,d)=>{const x=Number(v);return v===''||v==null||!Number.isFinite(x)?d:x;};
 const yes=k=>S.f[k]==='Yes';
@@ -13,8 +14,19 @@ const tdPricesNow=()=>{try{return JSON.parse(localStorage.getItem('suite:td-pric
 const updated=iso=>iso&&Number.isFinite(Date.parse(iso))?new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'}):'—';
 
 // Every candidate in both markets, with its price check, reason tags and written reasons.
+// GOING's measured error by probability band, from the saved boards graded after the games (live and backtest).
+let errorMemo={log:null,bands:null};
+export function tdErrorBands(log=S.tdLog){
+  if(errorMemo.log===log&&errorMemo.bands)return errorMemo.bands;
+  const graded=[...(log?.live||[]),...(log?.backtest||[])].filter(x=>x.graded);
+  const any=[],first=[];
+  for(const x of graded)for(const p of x.players){any.push([p[4],x.tds.includes(p[0])]);first.push([p[5],x.first===p[0]]);}
+  const bands={'Anytime TD':bandErrors(any),'First TD':bandErrors(first,[[0,.02],[.02,.04],[.04,.07],[.07,.1],[.1,.2],[.2,1.01]])};
+  errorMemo={log,bands};
+  return bands;
+}
 export function tdAnalysis(data){
-  const f=S.f, hold=num(f.tdHold,20)/100, prices=tdPricesNow(), list=[];
+  const f=S.f, hold=num(f.tdHold,20)/100, prices=tdPricesNow(), list=[], bands=tdErrorBands();
   for(const x of data.games){
     // First TD is one market per game: the whole field of prices is normalized (Kalshi lists most players), and a
     // partial board of typed prices is divided by the hold.
@@ -28,10 +40,13 @@ export function tdAnalysis(data){
       // two-sided quotes are normalized, a one-sided ask is used as it stands.
       const fair=price===''?null:any?(manual!=null?fairAnytime(manual,null,hold):q.under!=null?fairAnytime(q.over,q.under,0):impliedChance(q.over)):firstFair[r.id]??null;
       const edge=fair==null?null:model-fair, source=manual!=null?'book':q?'kalshi':null;
+      // The edge counts only past the fee, half the spread and GOING's measured error at this chance.
+      const test=fair==null?null:edgeTestFromFair(model,fair,price,{kalshi:source==='kalshi',error:errorAt(bands[market],model)});
       const tagList=tags(r,x,market);
+      if(edge!=null&&edge>0&&test&&!test.clears)tagList.push('Inside GOING’s error');
       if(source==='kalshi'&&q.under==null)tagList.push('Kalshi ask (one-sided)');
       if(edge!=null&&Math.abs(edge)>.12)tagList.push('Big gap: confirm role');
-      list.push({r,x,market,model,price,fair,edge,source,quoteTime:manual!=null?null:q?.capturedAt||null,manual:manual!=null,tags:tagList,reasons:reasons(r,x,market,model,fair,price,source)});
+      list.push({r,x,market,model,price,fair,edge,test,source,quoteTime:manual!=null?null:q?.capturedAt||null,manual:manual!=null,tags:tagList,reasons:reasons(r,x,market,model,fair,price,source)});
     }
   }
   return list;
@@ -101,7 +116,7 @@ function passes(a){
   if(p!=null&&hi!=null&&p<impliedChance(hi))return false;
   return true;
 }
-const isPick=a=>a.edge!=null&&a.edge>=num(S.f.tdMinEdge,2)/100;
+const isPick=a=>a.edge!=null&&a.edge>=num(S.f.tdMinEdge,2)/100&&!!a.test?.clears;
 function ticket(picks){
   const legs=[],games=new Set(),teams=new Map();
   const qb=a=>a.r.role==='QB', catcher=a=>['WR','TE'].includes(a.r.role);
@@ -146,7 +161,7 @@ export function tdBoardPage(data){
   const picks=rows.filter(isPick);
   const legs=ticket(picks);
   const pickCards=picks.length?grid(1,picks.slice(0,12).map(a=>card(`${esc(a.r.p.name)} · ${esc(a.r.team)} · ${esc(a.market)} <span class="subtle">model ${pct(a.model,1)} · no-vig ${pct(a.fair,1)} · edge ${pct(a.edge,1)} · expected TDs ${round(a.r.lambda,2)}</span>`,
-    `<p class="subtle">${esc(a.tags.join(' · '))}</p>`+reasonList(a.reasons)))):empty('No player beats his vig-free price by the minimum edge. Kalshi prices fill in automatically; type a sportsbook price on any row to test it.');
+    `<p class="subtle">${esc(a.tags.join(' · '))}</p><p class="tiny">${esc(edgeText(a.test))}</p>`+reasonList(a.reasons)))):empty('No player’s edge clears the fee, half the spread and GOING’s measured error, and the minimum edge. Kalshi prices fill in automatically; type a sportsbook price on any row to test it.');
   const legModel=legs.reduce((a,x)=>a*x.model,1), legPrice=legs.reduce((a,x)=>a*impliedChance(x.price),1);
   const stacked=legs.some((a,i)=>legs.some((b,j)=>j>i&&a.x.g.id===b.x.g.id));
   const ticketBox=box('Ticket',tools(`<label class="field">Legs <input type="number" min="1" max="8" data-field="tdLegs" value="${esc(f.tdLegs)}"></label>`+
@@ -166,7 +181,7 @@ export function tdBoardPage(data){
   }),{wrap:'box',cls:'compact'})+`<p class="subtle">League rates this season: ${pct(data.league.rushShare,0)} of TDs on the ground, ${pct(data.league.drive,0)} of drives end in a TD (${pct(data.league.open,0)} of opening drives), ${pct(data.league.dst,1)} of first TDs come from a defense or special teams. ${S.f.tdDst!=='No'?'First-TD chances leave that share to defenses and special teams, as Kalshi settles on any player.':'Defense and special-teams TDs are ignored for first TD.'}</p>`);
   return head+box('Filters',controls)+box('TD Board',board+'<p class="subtle">Prices: Kalshi Anytime and First TD quotes fill in (with their capture time); type a sportsbook price to override. A two-sided Kalshi quote has its vig removed directly; a one-sided price is divided by the hold above; a first-TD field is normalized across the game. Scratch anyone ruled out at inactives and the board re-runs.</p>',
     'TD props carry heavy vig and first TD is mostly a lottery: a realistic first-TD pick is a single-digit chance. Keep stakes small; the calibration log below shows how the numbers hold up.')+
-    box('Picks',`<p class="subtle">Every player beating his vig-free price by the minimum edge, best first, with the reasons. Several from one game can qualify.</p>`+pickCards)+ticketBox+regression+check+tdCalibration();
+    box('Picks',`<p class="subtle">Every player whose edge over his vig-free price is bigger than the fee, half the spread and GOING’s measured error at that chance (from the calibration log below), and the minimum edge. Best first, with the reasons. Several from one game can qualify.</p>`+pickCards)+ticketBox+regression+check+tdCalibration();
 }
 function tdCalibration(){
   const log=S.tdLog||{live:[],backtest:[]};

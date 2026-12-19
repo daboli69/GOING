@@ -255,3 +255,11 @@ Newest checkpoint last. Template fields follow the owner's brief.
 ## 2026-12-18 | Claude (cloud session) | Public Site Updates
 - site/updates.mjs: version history shown on updates.html, as "What's new" on the homepage, and as a once-per-version
   pop-up (localStorage suite:going-updates-seen). Footer link "Site updates". Rule for every agent in AGENTS.md.
+
+## 2026-12-19 | Claude (cloud session) | Edge threshold, tracker t statistics, evidence levels
+- site/edge-test.mjs: edge counts only past fee + half spread + measured model error (bandErrors from graded pairs,
+  summaryError from totals, wide 8-point default when unmeasured). Used by the TD Board (tdLog), First Basket (fbLog),
+  GOING GOAL props (goal-record byMarket) and GOING LONG Best Plays (unmeasured: default).
+- track-core: edgeOverPrice, edgeT (game-clustered), picksNeeded; Pick Tracker shows them per group and overall.
+- site/evidence.mjs + scripts/evidence.mjs (deploy step "Build evidence levels"): levels 1-4 per pick tool from the
+  Pick Tracker's recommended picks (lean !== false), data/evidence.json, badge under each tool's title.

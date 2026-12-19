@@ -5,6 +5,7 @@ import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {switchGame} from './arena.mjs';
 import {homeLoad,homePage,tickHomeClocks} from './home.mjs';
 import {updatesPage,showUpdatesOnce} from './updates.mjs';
+import {placeEvidence} from './evidence.mjs';
 import {isCollege} from './college-core.mjs';
 import {refreshScores} from './live-scores.mjs';
 import {kickoff,refreshNflAvailability,upcomingNflGames} from './nfl-availability.mjs';
@@ -127,6 +128,11 @@ function render(options={}){
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
+  // Evidence level under the title of every pick tool (data/evidence.json, built from the Pick Tracker at deploy time).
+  if(S.loaded&&!S.error){
+    if(S.evidence===undefined){S.evidence=null;readSnapshot('evidence.json',8000).then(x=>{S.evidence=x||{};placeEvidence($('main'),S.route,S.evidence);}).catch(()=>{S.evidence={};});}
+    else placeEvidence(main,S.route,S.evidence);
+  }
   // Site updates: the newest version's notes pop up once per visitor (site/updates.mjs).
   if(S.loaded&&!S.error)showUpdatesOnce(S.route.id);
   if(S.route.id==='going-ladders'&&S.loaded)M.goingLadders?.setupLadderForm(main.querySelector('[data-going-ladder=settings]'));

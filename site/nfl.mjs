@@ -21,6 +21,7 @@ import {nflOut as outNow,nflReplacementGames,nflTeammateGames,nflTeammateSplit,n
 import {expectedQuarterback,qbReceiving,quarterbackHistory,quarterbackProjection,receiverWithQuarterback,starterRushing} from './nfl-quarterbacks.mjs';
 import {neutralEarlyDowns,rainCarryBudget,rainRushingProjection,rushingProp} from './nfl-rushing.mjs';
 import {weatherEffect,teamTotalShift} from './nfl-weather.mjs';
+import {edgeTest,edgeText} from './edge-test.mjs';
 import {whoGetsWork,targetMix} from './nfl-usage.mjs';
 export {kickoff} from './nfl-availability.mjs';
 export {playerRole} from './nfl-defense-targets.mjs';
@@ -310,15 +311,18 @@ function bestNfl(){
         const marketChance=implied(o.over);
         if(marketChance==null||!p.logs.length)continue;
         const raw=rate(p.logs,x=>x[pkey]>o.line),weight=p.logs.length/(p.logs.length+6),over=marketChance+(raw-marketChance)*weight;
-        const edge=over-marketChance,rating=edge>=.12?'Strong':edge>=.06?'Lean':'Check';
+        // Rated only past the fee, half the spread and the model's error. These hit rates have no graded record yet,
+        // so the error is the wide default until they do.
+        const edge=over-marketChance, test=edgeTest(over,o.over,{provider:o.provider,paired:o.under});
+        const rating=!test?.clears?'Check':edge>=.12?'Strong':'Lean';
         if(edge<.025)continue;
         if(S.f.rating&&S.f.rating!=='All Ratings'&&S.f.rating!==rating)continue;
-        prices.push({p,o,g,over,edge,rating,raw});
+        prices.push({p,o,g,over,edge,rating,raw,test});
       }
     }
   }
   return `<h1>Best Plays · Week ${S.week||'—'} ${info('These are empirical hit rates, compared with any imported market prices.')}</h1>`+tools(btn('YTD Model Performance','performance','NFL'))+
-    '<p class="callout">Small samples move these rates quickly. Use the underlying game logs to see what drove a result.</p>'+slate({navOnly:true})+tools(toggles(['Receiving','Rushing','Passing','Anytime TD','First TD'],'view')+select('Rating','rating',['All Ratings','Strong','Lean','Check'])+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+
+    '<p class="callout">Small samples move these rates quickly. Use the underlying game logs to see what drove a result. A play is rated Lean or Strong only when its edge is bigger than the fee, half the spread and the model’s error; these hit rates have no graded record yet, so that error is a wide 8 points.</p>'+slate({navOnly:true})+tools(toggles(['Receiving','Rushing','Passing','Anytime TD','First TD'],'view')+select('Rating','rating',['All Ratings','Strong','Lean','Check'])+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+
     table(['Rating','Player','Bet','Chance','Fair','Best Price','Edge','Hit','Why'],prices.sort((a,b)=>b.edge-a.edge).map(({p,o,g,over,edge,rating,raw})=>[badge(rating,rating==='Strong'?'g':''),person(p),market('o'+o.line,basePlay(p,m,g,{line:o.line,odds:o.over,side:'Over',prob:over,edge,rating})),pct(over),american(over),esc(o.over),cell(signed(edge*100),heat(edge,0,.05)),pct(raw),p.logs.length+' games']),{sort:'nflbest',wrap:'box',empty:'No priced props meet these filters. Use the Receiving, Rushing, Passing, and TD Data tabs to research the full slate.'});
 }
 function endzone(){

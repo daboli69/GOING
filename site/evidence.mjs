@@ -1,0 +1,57 @@
+// Evidence levels, weakest to strongest, for every GOING tool that makes picks. Computed at deploy time from the Pick
+// Tracker (scripts/evidence.mjs writes data/evidence.json) and shown as a badge under each tool page's title.
+//   1 Win rate only: graded, but too few priced picks to say anything about the price.
+//   2 Profit record: 30+ priced picks over 30+ games, but the edge over the price is not proven (t under 3).
+//   3 Edge over price: the average of (outcome - price paid, fees in) has t of 3 or more, each game counted once.
+//   4 Closing value and out of sample: level 3, plus a positive closing-value record and a passed forward test.
+import {esc} from './ui.mjs';
+import {BASE} from './config.mjs';
+
+export const LEVELS={1:'Win rate only',2:'Profit record',3:'Edge over price',4:'Closing value and out of sample'};
+export const MIN_PRICED=30, T_BAR=3;
+
+// Pick Tracker tools behind each tool page (sport:route id).
+export const ROUTE_TOOLS={
+  'nba:nba-props':['nba-props'],'nba:nba-models':['nba-model'],
+  'nfl:nfl-models':['nfl-model'],'nfl:nfl-best':['nfl-best'],'nfl:nfl-props':['nfl-props'],'nfl:td':['nfl-td'],
+  'nhl:nhl-props':['nhl-best','nhl-goals','nhl-points','nhl-saves','nhl-shots'],
+  'cbb:college-slate':['cbb-baseline','cbb-spread','cbb-total'],'cwb:college-slate':['cwb-baseline'],
+  'fbs:college-slate':['fbs-baseline','fbs-spread','fbs-total'],'ufc:ufc-forecasts':['ufc-ensemble','ufc-baseline'],
+  'mlb:yard-top':['yard-top'],'mlb:yard-board':['yard-heat70'],'mlb:yard-hits':['yard-hits','yard-hrr'],'mlb:yard-ks':['yard-ks']
+};
+// Pick tools that keep their own record on the page instead of in the Pick Tracker: not on the scale yet.
+export const OWN_RECORD=new Set(['nba:nba-parlays','nba:nba-sgp','nba:court','nba:basket','nba:nba-jackpot','nba:nba-trends','nba:nba-fair',
+  'nfl:nfl-tdboard','nfl:nfl-parlays','nfl:nfl-target-odds','nfl:nfl-sgp','nfl:endzone','nfl:nfl-td-jackpot','nfl:nfl-td-sweepstakes',
+  'nfl:nfl-trends','nfl:nfl-weather','nhl:nhl-ensemble','nhl:crease','nhl:ice','nhl:hat','cbb:cbb-ensemble']);
+
+// The level from a record's numbers: graded picks, priced picks, games, edge over price, its t, and closing value.
+export function evidenceLevel({graded=0,priced=0,games=0,edge=null,t=null,clv=null,forward=false}={}){
+  if(!graded)return null;
+  if(priced<MIN_PRICED||games<MIN_PRICED)return {level:1,name:LEVELS[1],detail:`${graded.toLocaleString('en-US')} graded picks, ${priced} with a price: too few priced picks to judge against the price.`};
+  const e=edge==null?'—':(edge>=0?'+':'')+(100*edge).toFixed(1)+' pts', tt=t==null?'—':t.toFixed(1);
+  if(!(t>=T_BAR&&edge>0))return {level:2,name:LEVELS[2],detail:`${priced.toLocaleString('en-US')} priced picks over ${games.toLocaleString('en-US')} games. Edge over price ${e}, t ${tt}: `+
+    (t<=-2?'behind the price: these picks have done worse than their odds implied, by about the bookmaker’s margin.':`not proven (needs t of ${T_BAR}).`)};
+  if(!(clv?.mean>0&&clv?.low>0&&forward))return {level:3,name:LEVELS[3],detail:`Edge over price ${e} with t ${tt} over ${games.toLocaleString('en-US')} games. Not yet confirmed by closing value and a forward test.`};
+  return {level:4,name:LEVELS[4],detail:`Edge over price ${e} (t ${tt}), positive closing value and a passed forward test.`};
+}
+
+const routeKey=route=>route?.sport+':'+route?.id;
+export function evidenceBadge(route,evidence){
+  const key=routeKey(route);
+  const link=`<a href="${BASE}tracker.html">Pick Tracker</a>`;
+  if(OWN_RECORD.has(key))return `<p class="evidence-badge" data-level="0"><span class="badge">Evidence: not on the scale yet</span> <span class="tiny subtle">This tool grades itself on this page; it is not in the ${link} yet.</span></p>`;
+  if(!ROUTE_TOOLS[key])return '';
+  const e=evidence?.routes?.[key];
+  if(!e)return `<p class="evidence-badge" data-level="0"><span class="badge">Evidence: no graded picks yet</span></p>`;
+  const steps=[1,2,3,4].map(n=>`<i class="${n<=e.level?'on':''}" title="${esc(LEVELS[n])}"></i>`).join('');
+  return `<p class="evidence-badge" data-level="${e.level}"><span class="badge ${e.level>=3?'g':''}">Evidence ${e.level} of 4: ${esc(e.name)}</span>`+
+    `<span class="evidence-steps" aria-hidden="true">${steps}</span> <span class="tiny subtle">${esc(e.detail)} From the ${link}.</span></p>`;
+}
+// Places the badge under the page's first heading (once).
+export function placeEvidence(main,route,evidence){
+  if(!main||main.querySelector('.evidence-badge'))return;
+  const html=evidenceBadge(route,evidence);
+  if(!html)return;
+  const h1=main.querySelector('h1');
+  if(h1)h1.insertAdjacentHTML('afterend',html);
+}

@@ -466,3 +466,8 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .updates-list .badge{margin-right:.25rem}
 .whats-new{margin-top:1rem}
 .updates-version .heading{margin-bottom:.1rem}
+/* Evidence level badge under each pick tool's title */
+.evidence-badge{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin:.2rem 0 .8rem}
+.evidence-steps{display:inline-flex;gap:3px}
+.evidence-steps i{width:14px;height:6px;border-radius:2px;background:var(--line,#333)}
+.evidence-steps i.on{background:var(--accent,#3c9)}

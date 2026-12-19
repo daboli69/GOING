@@ -78,7 +78,7 @@ export function mlbStat(box,id,market){
 }
 
 /* ---------- aggregation (page) ---------- */
-export function blank(){return {n:0,won:0,lost:0,push:0,pending:0,void:0,units:0,gross:0,priced:0,stake:0,be:0,beN:0,brier:0,brierN:0,ll:0,games:{}};}
+export function blank(){return {n:0,won:0,lost:0,push:0,pending:0,void:0,units:0,gross:0,priced:0,stake:0,be:0,beN:0,brier:0,brierN:0,ll:0,games:{},ex:0,exN:0,egames:{}};}
 export function add(s,p,prob){
   if(!p.result){s.pending++;return s;}
   if(p.result==='void'){s.void++;return s;}
@@ -92,7 +92,12 @@ export function add(s,p,prob){
       const g=(s.games??={})[String(p.game??p.k??s.stake)]??=[0,0];g[0]+=u;g[1]++;
     }
   }
-  const b=impliedProb(p.odds);if(b!=null&&p.result!=='push'){s.be+=p.provider==='Kalshi'?b+kalshiFee(b):b;s.beN++;}
+  const b=impliedProb(p.odds);if(b!=null&&p.result!=='push'){
+    const c=p.provider==='Kalshi'?b+kalshiFee(b):b;s.be+=c;s.beN++;
+    // Outcome minus the price paid (fee included): the edge over the price, by game for its t statistic.
+    const x=(p.result==='won'?1:0)-c;s.ex=(s.ex??0)+x;s.exN=(s.exN??0)+1;
+    const e=(s.egames??={})[String(p.game??p.k??s.exN)]??=[0,0];e[0]+=x;e[1]++;
+  }
   if(prob!=null&&p.result!=='push'){const y=p.result==='won'?1:0;s.brier+=(prob-y)**2;s.brierN++;s.ll+=-Math.log(Math.min(1-1e-6,Math.max(1e-6,y?prob:1-prob)));}
   return s;
 }
@@ -120,5 +125,22 @@ function normalTail(x){
   return d*t*(.31938153+t*(-.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));
 }
 export const breakeven=s=>s.beN?s.be/s.beN:null;
+// Average of (outcome - price): the edge over the price, the one number that judges a pick record (a 95-cent favorite
+// that wins 95% of the time has an edge of zero).
+export const edgeOverPrice=s=>s.exN?s.ex/s.exN:null;
+// Its t statistic, clustered by game: picks on the same game share an outcome, so each game counts once.
+export function edgeT(s){
+  const rows=Object.values(s.egames||{}),G=rows.length,N=s.exN;
+  if(G<2||!N)return null;
+  const r=s.ex/N, v=G/(G-1)*rows.reduce((sum,[x,n])=>sum+(x-r*n)**2,0)/N**2;
+  return v>0?r/Math.sqrt(v):null;
+}
+// More priced picks needed, at the current edge and spread, for t to reach z (2 alone; higher when many tools are
+// compared at once). null when the edge is not above zero: no number of picks proves a negative edge positive.
+export function picksNeeded(s,z=2){
+  const t=edgeT(s),N=s.exN;
+  if(t==null||!(s.ex/N>1e-9)||!(t>0))return null;
+  return Math.max(0,Math.ceil(N*(z/t)**2-N));
+}
 export const brier=s=>s.brierN?s.brier/s.brierN:null;
 export const logLoss=s=>s.brierN?s.ll/s.brierN:null;

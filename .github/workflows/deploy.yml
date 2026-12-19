@@ -353,6 +353,9 @@ jobs:
         timeout-minutes: 4
         run: node scripts/nba-jackpot-freeze.mjs || echo "::warning::Jackpot entries could not be frozen this run."
 
+      - name: Build evidence levels
+        run: node scripts/evidence.mjs || echo "::warning::Evidence levels could not refresh; the previous levels stay published."
+
       - name: Build Fanatics Jackpot record
         run: node --max-old-space-size=6144 scripts/jackpot-record.mjs || echo "::warning::Jackpot record failed; the previous record is still published."
 

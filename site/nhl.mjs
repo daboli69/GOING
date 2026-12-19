@@ -1,4 +1,5 @@
 import {menus,href} from './config.mjs';
+import {edgeTest,summaryError,ERROR_FALLBACK} from './edge-test.mjs';
 import {nhlFit,teamMu,splitByMoneyline,gameMembers,teamSkaters,skaterRates,skaterShots,goalieSaves,poissonAtLeast,nbAtLeast,blendKey,kalshiMid,blendChance} from './nhl-model.mjs';
 import {total,mean,round,pct,div,rate,heat,american,implied,signed,poissonTail,leaderShares} from './math.mjs';
 import {current as S,esc,box,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,propQuotes,gamesFor,gameDay,final,liveGame,dialog,badge,et,action} from './ui.mjs';
@@ -134,6 +135,9 @@ const goalieModel=(p,g)=>{const st=modelState();if(!st||!g)return null;const opp
 // Ratings (Lean, Play) appear only once the pre-registered betting test in the Track Record passes; until then
 // the model's edge is shown as a signal, not a play.
 const edgesProven=()=>S.goalRecord?.tests?.betting?.status==='Pass';
+// GOING GOAL's measured error for a market: how far its graded picks missed on average plus the 95% sampling margin
+// (tracker goal-record.json). A market without enough graded picks uses the wide default.
+const nhlError=m=>{const r=S.goalRecord, b=r?.byMarket?.find(x=>x.market===m);return summaryError(b||{})??summaryError(r?.legs||{})??ERROR_FALLBACK;};
 function v2Mean(p,m,g){
   const sog=m==='Shots on Goal',tm=sog&&!p.goal?teamModel(g,p.team):null;
   const r=m==='Saves'||sog?null:skaterModel(p,g);
@@ -208,7 +212,9 @@ function propsPage(){
       const overEdge=x?.over==null||up==null?null:up-implied(x.over),underEdge=x?.under==null||under==null?null:under-implied(x.under);
       const side=S.f.side==='Unders'?'Under':S.f.side==='Overs'||m==='Anytime Goals'||(overEdge??-1)>=(underEdge??-1)?'Over':'Under';
       const edge=side==='Over'?overEdge:underEdge,prob=side==='Over'?up:under,model=v?(side==='Over'?v.model:1-v.model):null;
-      const rating=edge==null||v&&!edgesProven()?'—':edge>=.12?'Check':edge>=.06?'Play':edge>=.03?'Lean':'—';
+      // A rating needs the edge to clear the fee, half the spread and GOING GOAL's measured error for this market.
+      const price=side==='Over'?x?.over:x?.under, test=prob==null||price==null?null:edgeTest(prob,price,{provider:x?.provider,paired:side==='Over'?x?.under:x?.over,error:nhlError(m)});
+      const rating=edge==null||v&&!edgesProven()||!test?.clears?'—':edge>=.12?'Check':edge>=.06?'Play':'Lean';
       if(S.f.hideCheck&&rating==='Check'||S.f.plays&&(!edge||edge<.06)||+S.f.edge>0&&(edge??-1)*100<+S.f.edge)continue;
       list.push({p,g,m,x,line,side,edge,prob,rating,...f,model});
     }

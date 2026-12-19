@@ -5,6 +5,10 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,keep} from './ui.mjs';
 
 export const UPDATES=[
+  {version:'2026.12.19',date:'2026-12-19',title:'Stricter plays, honest records and evidence levels',items:[
+    ['Site','Plays now need an edge bigger than the fee, half the spread and GOING’s own measured error for that kind of pick. Edges inside that error are tagged “Inside GOING’s error” and are not called plays: TD Board picks, First Basket plays, GOING GOAL prop ratings and GOING LONG Best Plays ratings.','long/td-board.html'],
+    ['Pick Tracker','Each tool now shows its edge over the price (the average of outcome minus the price paid, fees included), its t statistic with each game counted once, and how many more picks it would take to prove the edge.','tracker.html'],
+    ['Site','Every pick tool shows its evidence level under the title, from 1 (win rate only) to 4 (closing value and out of sample), worked out from the Pick Tracker.',null]]},
   {version:'2026.12.18',date:'2026-12-18',title:'Weather section, Fanatics NBA Jackpot v2',items:[
     ['GOING LONG','New Weather section. Weather Plays shows every game’s spread, total and kickoff forecast with the play the weather research supports: the rain-forecast Under, wind and cold Under leans, and the snow Over lean. It also lists player prop leans where weather moves a projection off the line, fantasy start/sit calls, and a forward record.','long/weather.html'],
     ['GOING LONG','Each Weather Plays game card notes where GOING LONG Trends and weather-bucket records agree or disagree with the weather play, on the total and on the game lines.','long/weather.html'],
