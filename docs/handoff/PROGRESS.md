@@ -263,3 +263,10 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - track-core: edgeOverPrice, edgeT (game-clustered), picksNeeded; Pick Tracker shows them per group and overall.
 - site/evidence.mjs + scripts/evidence.mjs (deploy step "Build evidence levels"): levels 1-4 per pick tool from the
   Pick Tracker's recommended picks (lean !== false), data/evidence.json, badge under each tool's title.
+
+## 2026-12-19 | Claude (cloud session) | Edge v3: where the losses come from, Book Lag
+- research/edge-v3 (PREREG, build.py, analysis.py, model.py, RESULTS.md): losses are the margin (2.8 of 3.2 points on
+  NBA props), side selection about even with the close, timing nil. T1/T2 book lag pass (DraftKings +4.0 closing
+  value t 7.4 takeable; holdout t 8.1); speed, market selection and early lines fail.
+- scripts/book-lag.mjs (deploy step after the NBA leg tracker), site/book-lag-page.mjs, route nba-book-lag
+  (up/book-lag.html). Forward record from Dec 19 in data/book-lag.json.

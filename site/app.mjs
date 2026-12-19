@@ -26,6 +26,7 @@ const loaders={
   goingLadders:()=>import('./going-ladders.mjs'),
   nflTrends:()=>import('./nfl-trends.mjs'),
   nflWeather:()=>import('./nfl-weather-page.mjs'),
+  bookLag:()=>import('./book-lag-page.mjs'),
   nbaTrends:()=>import('./nba-trends.mjs'),
   models:()=>import('./models.mjs'),
   marketWatch:()=>import('./market-watch.mjs'),
@@ -124,7 +125,7 @@ function render(options={}){
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
   else{
-    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='updates'?updatesPage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='nfl-weather'?M.nflWeather.weatherPage(S.nflWeatherPage,weatherRows()):S.route.id==='nfl-weather-research'?M.nflWeather.weatherResearchPage(S.nflWeatherPage):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
+    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='updates'?updatesPage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='nfl-weather'?M.nflWeather.weatherPage(S.nflWeatherPage,weatherRows()):S.route.id==='nfl-weather-research'?M.nflWeather.weatherResearchPage(S.nflWeatherPage):S.route.id==='nba-book-lag'?M.bookLag.bookLagPage(S.bookLag):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
@@ -326,6 +327,15 @@ async function load(){
       if(token!==req)return;
       S.nbaTrends=data;S.loaded=true;render();
     }catch(e){if(token===req)proLoadFailed('GOING UP Trends could not load.');console.error(e);}
+    return;
+  }
+  if(id==='nba-book-lag'){
+    try{
+      await need('bookLag');
+      const data=await M.bookLag.loadBookLag();
+      if(token!==req)return;
+      S.bookLag=data;S.loaded=true;S.f.bookLagNext=Date.now()+300000;render();
+    }catch(e){if(token===req)proLoadFailed('Book Lag could not load.');console.error(e);}
     return;
   }
   if(id==='nfl-weather'||id==='nfl-weather-research'){
@@ -1260,6 +1270,13 @@ async function tickOpenView(s,token){
       S.data=next;
       render({keepPosition:true});
     }
+    return;
+  }
+  if(S.route.id==='nba-book-lag'){
+    if(!navigator.onLine||Date.now()<(S.f.bookLagNext??0))return;
+    S.f.bookLagNext=Date.now()+300000;
+    const next=await M.bookLag.loadBookLag().catch(()=>null);
+    if(token===req&&next&&next.updated!==S.bookLag?.updated){S.bookLag=next;render({keepPosition:true});}
     return;
   }
   if(S.route.id==='nfl-weather'||S.route.id==='nfl-weather-research'){

@@ -1,0 +1,478 @@
+{
+ "diagnosis": {
+  "all": {
+   "picks": 3009,
+   "games": 60,
+   "edge_over_price": -0.031574190157560904,
+   "t": -3.365759722426367,
+   "margin": 0.02825293760495054,
+   "timing": 0.0,
+   "side_vs_close": -0.0033212525526103666,
+   "line_shopping": 0.00541135772992272,
+   "share_better_elsewhere": 0.2655367231638418,
+   "at_first_seen": -0.035365956603499824,
+   "at_close": 0.0
+  },
+  "stat: Assists": {
+   "picks": 722,
+   "games": 60,
+   "edge_over_price": -0.012413374770953955,
+   "t": -0.7491701840036565,
+   "margin": 0.028809547771058475,
+   "timing": 0.0,
+   "side_vs_close": 0.016396173000104517,
+   "line_shopping": 0.005909694679021756,
+   "share_better_elsewhere": 0.25346260387811637,
+   "at_first_seen": -0.035403165949092694,
+   "at_close": 0.0
+  },
+  "stat: Points": {
+   "picks": 814,
+   "games": 60,
+   "edge_over_price": -0.04758833022176761,
+   "t": -2.758435567135668,
+   "margin": 0.027794373101890396,
+   "timing": 0.0,
+   "side_vs_close": -0.01979395711987721,
+   "line_shopping": 0.00515387250540129,
+   "share_better_elsewhere": 0.22481572481572482,
+   "at_first_seen": -0.0368986340968617,
+   "at_close": 0.0
+  },
+  "stat: Rebounds": {
+   "picks": 792,
+   "games": 60,
+   "edge_over_price": -0.044789990447745155,
+   "t": -3.0175575072244483,
+   "margin": 0.027826546285039375,
+   "timing": 0.0,
+   "side_vs_close": -0.016963444162705787,
+   "line_shopping": 0.005676012565961365,
+   "share_better_elsewhere": 0.29419191919191917,
+   "at_first_seen": -0.04000563138806275,
+   "at_close": 0.0
+  },
+  "stat: Threes": {
+   "picks": 681,
+   "games": 60,
+   "edge_over_price": -0.017376957950571238,
+   "t": -0.7805253586001257,
+   "margin": 0.028706830249488977,
+   "timing": 0.0,
+   "side_vs_close": 0.011329872298917736,
+   "line_shopping": 0.0048829980608600665,
+   "share_better_elsewhere": 0.2936857562408223,
+   "at_first_seen": -0.028098574729067426,
+   "at_close": 0.0
+  },
+  "band: -150 to +150": {
+   "picks": 1592,
+   "games": 60,
+   "edge_over_price": -0.036366390954878605,
+   "t": -2.9310955068920017,
+   "margin": 0.02702682146352304,
+   "timing": 0.0,
+   "side_vs_close": -0.009339569491355577,
+   "line_shopping": 0.004138013929811137,
+   "share_better_elsewhere": 0.271356783919598,
+   "at_first_seen": -0.03803458027632029,
+   "at_close": 0.0
+  },
+  "band: over +150": {
+   "picks": 37,
+   "games": 23,
+   "edge_over_price": -0.015940348282500925,
+   "t": -0.20114604171453765,
+   "margin": 0.029242049440272262,
+   "timing": 0.0,
+   "side_vs_close": 0.013301701157771335,
+   "line_shopping": 0.0006041551256699891,
+   "share_better_elsewhere": 0.05405405405405406,
+   "at_first_seen": -0.03811499265308799,
+   "at_close": 0.0
+  },
+  "band: under -150": {
+   "picks": 1380,
+   "games": 60,
+   "edge_over_price": -0.026464964418464843,
+   "t": -1.9123154052218196,
+   "margin": 0.029640893952230022,
+   "timing": 0.0,
+   "side_vs_close": 0.0031759295337651728,
+   "line_shopping": 0.007009205430020539,
+   "share_better_elsewhere": 0.2644927536231884,
+   "at_first_seen": -0.032213664414394785,
+   "at_close": 0.0
+  },
+  "before tip: under 1 h": {
+   "picks": 3009,
+   "games": 60,
+   "edge_over_price": -0.031574190157560904,
+   "t": -3.365759722426367,
+   "margin": 0.02825293760495054,
+   "timing": 0.0,
+   "side_vs_close": -0.0033212525526103666,
+   "line_shopping": 0.00541135772992272,
+   "share_better_elsewhere": 0.2655367231638418,
+   "at_first_seen": -0.035365956603499824,
+   "at_close": 0.0
+  }
+ },
+ "others": {
+  "nhl-best": {
+   "picks": 2949,
+   "edge_over_price": -0.023943626435850268,
+   "margin": 0.028521101061620254
+  },
+  "nhl-points": {
+   "picks": 3172,
+   "edge_over_price": -0.04432231487368901,
+   "margin": 0.028130959355530345
+  },
+  "nhl-goals": {
+   "picks": 3170,
+   "edge_over_price": -0.018823532715311085,
+   "margin": 0.029165180330668977
+  },
+  "nhl-saves": {
+   "picks": 365,
+   "edge_over_price": -0.011964792537145308,
+   "margin": 0.027184381997088936
+  },
+  "fbs-baseline": {
+   "picks": 210,
+   "edge_over_price": -0.009933727140212194,
+   "margin": 0.0217955795516006
+  },
+  "fbs-spread": {
+   "picks": 201,
+   "edge_over_price": -0.06027797988742933,
+   "margin": 0.022964547051608428
+  },
+  "fbs-total": {
+   "picks": 210,
+   "edge_over_price": -0.0014436868067773715,
+   "margin": 0.02525321061630118
+  },
+  "ufc-baseline": {
+   "picks": 24,
+   "edge_over_price": 0.03514727919313997,
+   "margin": 0.021276607910271306
+  },
+  "ufc-ensemble": {
+   "picks": 31,
+   "edge_over_price": -0.08780589516300122,
+   "margin": 0.04246699529718401
+  },
+  "nfl-td": {
+   "picks": 956,
+   "edge_over_price": -0.0204554337441502,
+   "margin": 0.028929556485258544
+  },
+  "nfl-best": {
+   "picks": 1357,
+   "edge_over_price": -0.012345914496103068,
+   "margin": 0.02821697317157257
+  },
+  "nfl-props": {
+   "picks": 1047,
+   "edge_over_price": -0.009530139344526534,
+   "margin": 0.027109887915003628
+  },
+  "nfl-model": {
+   "picks": 72,
+   "edge_over_price": -0.008571821166318954,
+   "margin": 0.01376427621440185
+  },
+  "cbb-spread": {
+   "picks": 609,
+   "edge_over_price": -0.021954107244833578,
+   "margin": 0.024026214876050014
+  },
+  "cbb-total": {
+   "picks": 623,
+   "edge_over_price": -0.04464512688376549,
+   "margin": 0.024580921426301607
+  }
+ },
+ "kalshi_margin_by_band": {
+  "-150 to +150": 0.02702682146352304,
+  "over +150": 0.029242049440272262,
+  "under -150": 0.029640893952230022
+ },
+ "tests": {
+  "T1 book lag DraftKings": {
+   "n": 146,
+   "games": 47,
+   "mean": 0.039700097648385134,
+   "t": 7.891407004072996,
+   "p_one_sided": 1.4432899320127035e-15,
+   "pass": true
+  },
+  "T2 book lag Fanatics": {
+   "n": 69,
+   "games": 16,
+   "mean": 0.035201315474147,
+   "t": 4.533317800699837,
+   "p_one_sided": 2.9032176369625518e-06,
+   "pass": false
+  },
+  "T3 speed after Kalshi move": {
+   "n": 212,
+   "games": 48,
+   "mean": -0.012173553777883114,
+   "t": -1.6526024119072809,
+   "p_one_sided": 0.9507940965511479,
+   "pass": false
+  },
+  "T1 takeable 15 min later (robustness)": {
+   "n": 138,
+   "games": 47,
+   "mean": 0.03964933173572807,
+   "t": 7.383994529667394,
+   "p_one_sided": 7.682743330406083e-14,
+   "secondary": true
+  },
+  "T2 takeable 15 min later (robustness)": {
+   "n": 49,
+   "games": 14,
+   "mean": 0.02985654312653261,
+   "t": 2.7846413259807172,
+   "p_one_sided": 0.00267934814638382,
+   "secondary": true
+  },
+  "T1 outcome minus price (secondary)": {
+   "n": 146,
+   "games": 47,
+   "mean": -0.007814919577066377,
+   "t": -0.1919888715498816,
+   "p_one_sided": 0.5761245387549021,
+   "secondary": true
+  },
+  "T2 outcome minus price (secondary)": {
+   "n": 69,
+   "games": 16,
+   "mean": 0.041468252988326994,
+   "t": 1.2499895743657767,
+   "p_one_sided": 0.10565167791181884,
+   "secondary": true
+  },
+  "T3 outcome minus price (secondary)": {
+   "n": 212,
+   "games": 48,
+   "mean": -0.03461163418853588,
+   "t": -1.0060517335726717,
+   "p_one_sided": 0.8428046575478297,
+   "secondary": true
+  },
+  "T4 market selection: stat=Points": {
+   "n": 4,
+   "games": 3,
+   "mean": 0.019835337689658866,
+   "t": 0.7959468067210482,
+   "p_one_sided": 0.2130314769391517,
+   "pass": false
+  },
+  "T4 market selection: stat=Rebounds": {
+   "n": 18,
+   "games": 14,
+   "mean": 0.002284590493293215,
+   "t": 0.9302155999756114,
+   "p_one_sided": 0.17612973320139513,
+   "pass": false
+  },
+  "T4 market selection: stat=Assists": {
+   "n": 31,
+   "games": 23,
+   "mean": -0.0005434484195860327,
+   "t": -0.23599596794982888,
+   "p_one_sided": 0.5932821005337683,
+   "pass": false
+  },
+  "T4 market selection: stat=Threes": {
+   "n": 21,
+   "games": 18,
+   "mean": 0.005716587569702397,
+   "t": 1.6740280676314048,
+   "p_one_sided": 0.047062541645378486,
+   "pass": false
+  },
+  "T4 market selection: alt=True": {
+   "n": 7,
+   "games": 6,
+   "mean": -0.008075563373205792,
+   "t": -1.3538307315319844,
+   "p_one_sided": 0.9121048066266417,
+   "pass": false
+  },
+  "T4 market selection: alt=False": {
+   "n": 67,
+   "games": 38,
+   "mean": 0.004182005391148316,
+   "t": 1.75616438386986,
+   "p_one_sided": 0.03953017209754217,
+   "pass": false
+  },
+  "T4 market selection: band=under -150": {
+   "n": 52,
+   "games": 33,
+   "mean": 0.0035468095305286372,
+   "t": 1.7561807623641996,
+   "p_one_sided": 0.03952877421367862,
+   "pass": false
+  },
+  "T4 market selection: band=-150 to +150": {
+   "n": 22,
+   "games": 18,
+   "mean": 0.0017832419094094326,
+   "t": 0.29273792806444143,
+   "p_one_sided": 0.38486123839732145,
+   "pass": false
+  },
+  "T4 market selection: band=over +150": {
+   "n": 0,
+   "games": 0,
+   "mean": null,
+   "t": null,
+   "p_one_sided": null,
+   "pass": false
+  },
+  "T4 market selection: when=under 1 h": {
+   "n": 57,
+   "games": 36,
+   "mean": 0.0003169492822805645,
+   "t": 0.3719731084258721,
+   "p_one_sided": 0.35495643570489355,
+   "pass": false
+  },
+  "T4 market selection: when=1-4 h": {
+   "n": 5,
+   "games": 4,
+   "mean": 0.015939992471505727,
+   "t": 8.436619906755405,
+   "p_one_sided": 0.0,
+   "pass": false
+  },
+  "T4 market selection: when=4 h or more": {
+   "n": 12,
+   "games": 11,
+   "mean": 0.010491612178914653,
+   "t": 0.8696188636947614,
+   "p_one_sided": 0.19225436274226926,
+   "pass": false
+  },
+  "T5 early lines": {
+   "n": 46,
+   "games": 27,
+   "mean": 0.008167969433116238,
+   "t": 1.686723618205474,
+   "p_one_sided": 0.04582825423158432,
+   "pass": false
+  }
+ },
+ "promo": {
+  "Fanatics NBA Jackpot": {
+   "chance": 0.048,
+   "decimal": 21.0,
+   "parlay_ev": 0.040000000000000036,
+   "by_winners": [
+    {
+     "winners": 10,
+     "ev_per_entry": 480.04,
+     "roi": 96.00800000000001
+    },
+    {
+     "winners": 50,
+     "ev_per_entry": 96.04,
+     "roi": 19.208000000000002
+    },
+    {
+     "winners": 100,
+     "ev_per_entry": 48.04,
+     "roi": 9.608
+    },
+    {
+     "winners": 250,
+     "ev_per_entry": 19.24,
+     "roi": 3.848
+    },
+    {
+     "winners": 500,
+     "ev_per_entry": 9.64,
+     "roi": 1.9280000000000002
+    },
+    {
+     "winners": 1000,
+     "ev_per_entry": 4.84,
+     "roi": 0.968
+    },
+    {
+     "winners": 2500,
+     "ev_per_entry": 1.96,
+     "roi": 0.392
+    },
+    {
+     "winners": 5000,
+     "ev_per_entry": 1.0,
+     "roi": 0.2
+    }
+   ],
+   "breakeven_winners": null
+  },
+  "Fanatics NFL TD Jackpot (Sunday)": {
+   "chance": 0.085,
+   "decimal": 11.0,
+   "parlay_ev": -0.32499999999999973,
+   "by_winners": [
+    {
+     "winners": 10,
+     "ev_per_entry": 849.6750000000001,
+     "roi": 169.935
+    },
+    {
+     "winners": 50,
+     "ev_per_entry": 169.675,
+     "roi": 33.935
+    },
+    {
+     "winners": 100,
+     "ev_per_entry": 84.675,
+     "roi": 16.935
+    },
+    {
+     "winners": 250,
+     "ev_per_entry": 33.675,
+     "roi": 6.734999999999999
+    },
+    {
+     "winners": 500,
+     "ev_per_entry": 16.675,
+     "roi": 3.335
+    },
+    {
+     "winners": 1000,
+     "ev_per_entry": 8.175,
+     "roi": 1.6350000000000002
+    },
+    {
+     "winners": 2500,
+     "ev_per_entry": 3.0750000000000006,
+     "roi": 0.6150000000000001
+    },
+    {
+     "winners": 5000,
+     "ev_per_entry": 1.3750000000000004,
+     "roi": 0.2750000000000001
+    }
+   ],
+   "breakeven_winners": 26153.846153846174
+  }
+ },
+ "counts": {
+  "diag_picks": 3009,
+  "selected": 74,
+  "T1": 146,
+  "T2": 69,
+  "T3": 212
+ }
+}

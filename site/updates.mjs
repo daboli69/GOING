@@ -5,7 +5,8 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,keep} from './ui.mjs';
 
 export const UPDATES=[
-  {version:'2026.12.19',date:'2026-12-19',title:'Stricter plays, honest records and evidence levels',items:[
+  {version:'2026.12.19',date:'2026-12-19',title:'Book Lag, stricter plays, honest records and evidence levels',items:[
+    ['GOING UP','New Book Lag page: NBA props where DraftKings or Fanatics price a line at least 2 points of chance below Kalshi’s fair price. In GOING’s pre-registered test these closed about 4 points in the bettor’s favor (t 7.4); a forward test starts today.','up/book-lag.html'],
     ['Site','Plays now need an edge bigger than the fee, half the spread and GOING’s own measured error for that kind of pick. Edges inside that error are tagged “Inside GOING’s error” and are not called plays: TD Board picks, First Basket plays, GOING GOAL prop ratings and GOING LONG Best Plays ratings.','long/td-board.html'],
     ['Pick Tracker','Each tool now shows its edge over the price (the average of outcome minus the price paid, fees included), its t statistic with each game counted once, and how many more picks it would take to prove the edge.','tracker.html'],
     ['Site','Every pick tool shows its evidence level under the title, from 1 (win rate only) to 4 (closing value and out of sample), worked out from the Pick Tracker.',null]]},

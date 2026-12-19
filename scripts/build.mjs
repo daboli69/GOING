@@ -78,12 +78,13 @@ const deps={};
 for(const f of code.filter(f=>f.endsWith('.mjs')))deps[f]=[...(await readFile(join(site,f),'utf8')).matchAll(/\bfrom\s*['"]\.\/([\w.-]+\.mjs)['"]/g)].map(m=>m[1]);
 const tree=(...roots)=>{const seen=new Set(),walk=f=>{if(seen.has(f)||!deps[f])return;seen.add(f);deps[f].forEach(walk);};roots.forEach(walk);return [...seen];};
 const core=tree('app.mjs');
-const sectionCode=r=>r.id==='gta-special'?['gta-special.mjs']:r.id==='christmas-ladder'?['christmas-ladder.mjs']:r.id==='going-ladders'?['going-ladders.mjs']:r.id==='nfl-trends'?['nfl-trends.mjs']:r.id==='nfl-weather'||r.id==='nfl-weather-research'?['nfl-weather-page.mjs']:r.id==='nba-trends'?['nba-trends.mjs']:r.id==='market-watch'?['market-watch.mjs']:r.id==='tracker'?['tracker.mjs']:r.id==='nba-parlay-tracker'?['nba-parlay-tracker.mjs']:r.id==='nfl-parlay-tracker'?['nfl-parlay-tracker.mjs']:/-models$/.test(r.id)?['models.mjs']:
+const sectionCode=r=>r.id==='gta-special'?['gta-special.mjs']:r.id==='christmas-ladder'?['christmas-ladder.mjs']:r.id==='going-ladders'?['going-ladders.mjs']:r.id==='nfl-trends'?['nfl-trends.mjs']:r.id==='nfl-weather'||r.id==='nfl-weather-research'?['nfl-weather-page.mjs']:r.id==='nba-book-lag'?['book-lag-page.mjs']:r.id==='nba-trends'?['nba-trends.mjs']:r.id==='market-watch'?['market-watch.mjs']:r.id==='tracker'?['tracker.mjs']:r.id==='nba-parlay-tracker'?['nba-parlay-tracker.mjs']:r.id==='nfl-parlay-tracker'?['nfl-parlay-tracker.mjs']:/-models$/.test(r.id)?['models.mjs']:
   isCollege(r.sport)?['college.mjs']:{nfl:['nfl.mjs'],nba:['nba.mjs'],nhl:['nhl.mjs'],mlb:['yard.mjs','yard-engine.mjs','yard-more.mjs'],ufc:['fights.mjs']}[r.sport]||[];
 const preload=r=>tree(...core,...sectionCode(r)).filter(f=>f!=='app.mjs').map(f=>`<link rel="modulepreload" href="${f}?v=${v}">`).join('\n');
 const describe=r=>{
   if(r.id==='christmas-ladder')return 'Roll $40 toward your Christmas payout target with ranked singles, NBA alternate parlays, and a rollover log.';
   if(r.id==='nba-trends')return 'GOING UP: NBA situational trends from every game since 2022-23 with closing lines, graded every night, plus a Trend Builder.';
+  if(r.id==='nba-book-lag')return 'GOING UP Book Lag: NBA props where DraftKings or Fanatics trail Kalshi\'s fair price, with a forward-tested record.';
   if(r.id==='updates')return 'GOING site updates: what changed or was added on GOING, newest first.';
   if(r.id==='nfl-weather')return 'GOING LONG Weather Plays: each game’s lines and kickoff forecast, the weather total play, player prop leans and fantasy calls, with a forward record.';
   if(r.id==='nfl-weather-research')return 'GOING LONG Weather Research: what rain, wind, snow, cold and domes do to NFL scoring, fantasy points and totals, checked on GOING’s data.';

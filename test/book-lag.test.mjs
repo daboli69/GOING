@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {implied,kalshiState,firstFlag,bookLagFlags,record} from '../scripts/book-lag.mjs';
+
+const tip='2026-12-20T00:00:00Z', T=Date.parse(tip)/60000;
+const leg=(o)=>({date:'2026-12-19',game:'g1',tip,player:'p1',name:'A Player',stat:'Points',line:19.5,observedAt:new Date((T-20)*60000).toISOString(),result:'won',...o});
+// Kalshi: Over ask 52c (-108), Under ask 50c (+100): mid 51%, spread 2c.
+const kOver=leg({provider:'Kalshi',side:'Over',path:[[T-300,'-108']]}), kUnder=leg({provider:'Kalshi',side:'Under',path:[[T-300,'+100']],result:'lost'});
+
+test('book lag: a book 2+ points below the Kalshi midpoint with a tight spread is flagged', ()=>{
+  const s=kalshiState({Over:kOver,Under:kUnder},'Over',T-200);
+  assert.ok(Math.abs(s.mid-.51)<.002&&Math.abs(s.spread-.0192)<.002);
+  // DraftKings Over at +110 (47.6%): 3.4 points below 51%.
+  const dk=leg({provider:'DraftKings',side:'Over',path:[[T-250,'+110']]});
+  const flags=bookLagFlags([kOver,kUnder,dk],[],{});
+  assert.equal(flags.length,1);
+  const f=flags[0];
+  assert.equal(f.book,'DraftKings');assert.ok(f.gap>.02);assert.equal(f.takeable,true);
+  assert.ok(f.clv>.02,'closing value against the Kalshi close');assert.equal(f.result,1);
+  assert.equal(record(flags).clv.n,1);
+});
+
+test('no flag: small gap, wide Kalshi spread, or under an hour to tip', ()=>{
+  const near=leg({provider:'DraftKings',side:'Over',path:[[T-250,'-105']]});            // 51.2%: no gap
+  assert.equal(bookLagFlags([kOver,kUnder,near],[]).length,0);
+  const wideU=leg({provider:'Kalshi',side:'Under',path:[[T-300,'-110']]});            // spread 4.4c
+  const dk=leg({provider:'DraftKings',side:'Over',path:[[T-250,'+110']]});
+  assert.equal(bookLagFlags([kOver,wideU,dk],[]).length,0);
+  const late=leg({provider:'DraftKings',side:'Over',path:[[T-40,'+110']]});
+  assert.equal(firstFlag({Over:{...kOver,path:[[T-40,'-108']]},Under:{...kUnder,path:[[T-40,'+100']]}},'Over',late.path,T),null);
+});
+
+test('a price gone within 15 minutes is not takeable; Fanatics offers map to the same strike', ()=>{
+  const dk=leg({provider:'DraftKings',side:'Over',path:[[T-250,'+110'],[T-240,'-110']]});
+  assert.equal(bookLagFlags([kOver,kUnder,dk],[])[0].takeable,false);
+  const fan={game:'g1',player:'A Player',market:'points',line:20,kind:'milestone',iso:tip,date:'2026-12-19',path:[[T-250,110,null]]};
+  const f=bookLagFlags([kOver,kUnder],[fan]);
+  assert.equal(f.length,1);assert.equal(f[0].book,'Fanatics');assert.equal(f[0].line,19.5);
+  assert.equal(implied('+100'),.5);
+});

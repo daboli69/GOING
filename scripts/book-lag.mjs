@@ -1,0 +1,121 @@
+// Book Lag (research/edge-v3): a DraftKings or Fanatics NBA prop priced at least 2 points of chance below Kalshi's
+// midpoint for the same strike and side, 60+ minutes before tip, with Kalshi's spread 4 cents or less. In the
+// pre-registered test these closed +4 points toward Kalshi (t 7.4 on takeable prices, Dec 10-18; holdout t 8.1).
+// Each deploy replays the tracked price histories (tracker parlay-legs-*, fanatics-nba-props-*) from Dec 19 on: the
+// first flag per leg, whether the price was still posted 15 minutes later, its close and its result.
+//   node scripts/book-lag.mjs [--now ISO]
+import {readFile,writeFile,readdir,rename} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {join} from 'node:path';
+
+const root=fileURLToPath(new URL('../',import.meta.url)), data=join(root,'site','data'), tracker=join(data,'tracker');
+const FIRST='2026-12-19', GAP=.02, SPREAD=.04, LEAD=60;
+const arg=k=>{const i=process.argv.indexOf(k);return i>0?process.argv[i+1]:null;};
+const readJson=p=>readFile(p,'utf8').then(JSON.parse).catch(()=>null);
+
+export function implied(a){
+  const n=Number(String(a??'').replace('+',''));
+  if(!Number.isFinite(n)||Math.abs(n)<100)return null;
+  return n>0?100/(n+100):-n/(-n+100);
+}
+const minute=iso=>iso?Date.parse(iso)/60000:null;
+// Price in force at minute t: the last change at or before t. Entries are [minute, price, (under)].
+export function at(path,t,i=1){
+  let v=null;
+  for(const p of path||[]){if(p[0]>t)break;v=p[i];}
+  return v;
+}
+const MARKET={points:'Points',rebounds:'Rebounds',assists:'Assists',threes:'Threes','threes made':'Threes'};
+
+// Kalshi Over (Yes) and Under (No) legs of one strike: midpoint for a side and spread at minute t.
+export function kalshiState(pair,side,t){
+  if(!pair?.Over||!pair?.Under)return null;
+  const o=implied(at(pair.Over.path,t)), u=implied(at(pair.Under.path,t));
+  if(o==null||u==null)return null;
+  const mid=(o+1-u)/2;
+  return {mid:side==='Over'?mid:1-mid,spread:o+u-1};
+}
+export function kalshiClose(pair,side,tip){
+  if(!pair?.Over||!pair?.Under||tip==null)return null;
+  const last=Math.min(minute(pair.Over.observedAt)??0,minute(pair.Under.observedAt)??0);
+  if(!last||tip-last>LEAD||last>tip)return null;
+  return kalshiState(pair,side,last);
+}
+
+// The first flag for one book price history against its Kalshi pair.
+export function firstFlag(pair,side,bookPath,tip,{index=1,from=-Infinity,until=Infinity}={}){
+  if(!pair?.Over||!pair?.Under||tip==null)return null;
+  const times=[...new Set([...(bookPath||[]),...pair.Over.path,...pair.Under.path].map(p=>p[0]))].sort((a,b)=>a-b);
+  for(const t of times){
+    if(t<from)continue;
+    if(t>tip-LEAD||t>until)break;
+    const s=kalshiState(pair,side,t), b=implied(at(bookPath,t,index));
+    if(!s||b==null||s.spread>SPREAD||b>s.mid-GAP)continue;
+    const later=implied(at(bookPath,t+15,index));
+    return {t,price:b,american:at(bookPath,t,index),mid:s.mid,gap:s.mid-b,takeable:later!=null&&Math.abs(later-b)<1e-9};
+  }
+  return null;
+}
+
+export function bookLagFlags(legs,fanatics,{from,now=Infinity}={}){
+  const pairs=new Map(), dk=[], ids=new Map();
+  for(const l of legs){
+    if(!Array.isArray(l.path)||!l.path.length)continue;
+    const key=[l.game,l.player,l.stat,Number(l.line)].join('|');
+    ids.set(l.game+'|'+l.name,l.player);
+    if(l.provider==='Kalshi')(pairs.get(key)??pairs.set(key,{}).get(key))[l.side]=l;
+    else if(l.provider==='DraftKings')dk.push({key,leg:l});
+  }
+  const flags=[];
+  const add=(key,side,book,path,index,base)=>{
+    const pair=pairs.get(key), tip=minute(base.tip);
+    const f=firstFlag(pair,side,path,tip,{index,from,until:now});
+    if(!f)return;
+    const close=kalshiClose(pair,side,tip), result=pair[side]?.result;
+    flags.push({id:[key,side,book].join('|'),date:base.date,game:base.game,tip:base.tip,name:base.name,stat:base.stat,side,line:base.line,book,
+      flaggedAt:new Date(f.t*60000).toISOString(),price:f.price,american:f.american,kalshiMid:f.mid,gap:f.gap,takeable:f.takeable,
+      close:close?.mid??null,clv:close?close.mid-f.price:null,result:result==='won'?1:result==='lost'?0:null});
+  };
+  for(const {key,leg} of dk)add(key,leg.side,'DraftKings',leg.path,1,{date:leg.date,game:leg.game,tip:leg.tip,name:leg.name,stat:leg.stat,line:Number(leg.line)});
+  for(const o of fanatics){
+    const stat=MARKET[String(o.market).toLowerCase()], player=ids.get(o.game+'|'+o.player);
+    if(!stat||!player||!o.path?.length)continue;
+    const line=o.kind==='milestone'?o.line-.5:o.line, key=[o.game,player,stat,line].join('|');
+    for(const [side,index] of [['Over',1],['Under',2]])
+      add(key,side,'Fanatics',o.path,index,{date:o.date,game:o.game,tip:o.iso,name:o.player,stat,line});
+  }
+  return flags;
+}
+
+// Forward record, each game counted once.
+export function record(flags){
+  const t=(rows,f)=>{
+    const g=new Map();
+    for(const r of rows){const v=f(r);if(v==null)continue;const a=g.get(r.game)??[0,0];a[0]+=v;a[1]++;g.set(r.game,a);}
+    const G=g.size, N=[...g.values()].reduce((s,a)=>s+a[1],0);
+    if(!N)return {n:0,games:0,mean:null,t:null};
+    const m=[...g.values()].reduce((s,a)=>s+a[0],0)/N;
+    const v=G>1?G/(G-1)*[...g.values()].reduce((s,[x,n])=>s+(x-m*n)**2,0)/N**2:0;
+    return {n:N,games:G,mean:m,t:v>0?m/Math.sqrt(v):null};
+  };
+  const take=flags.filter(f=>f.takeable);
+  return {flags:flags.length,takeable:take.length,clv:t(take,f=>f.clv),outcome:t(take,f=>f.result==null?null:f.result-f.price)};
+}
+
+async function main(){
+  const now=arg('--now')?Date.parse(arg('--now'))/60000:Date.now()/60000;
+  const names=await readdir(tracker).catch(()=>[]);
+  const legFiles=names.filter(n=>/^parlay-legs-\d{4}-\d{2}-\d{2}-\d+\.json$/.test(n)&&n.slice(12,22)>=FIRST);
+  const fanFiles=names.filter(n=>/^fanatics-nba-props-\d{4}-\d{2}-\d{2}\.json$/.test(n)&&n.slice(19,29)>=FIRST);
+  const legs=(await Promise.all(legFiles.map(n=>readJson(join(tracker,n))))).filter(Array.isArray).flat();
+  const fan=(await Promise.all(fanFiles.map(async n=>(await readJson(join(tracker,n))||[]).map(o=>({...o,date:n.slice(19,29)}))))).flat();
+  const flags=bookLagFlags(legs,fan,{from:Date.parse(FIRST+'T00:00:00Z')/60000,now});
+  const open=flags.filter(f=>Date.parse(f.tip)/60000>now).sort((a,b)=>b.gap-a.gap);
+  const out={updated:new Date(now*60000).toISOString(),since:FIRST,rule:{gap:GAP,spread:SPREAD,leadMinutes:LEAD},
+    backtest:{draftkings:{flags:138,games:47,clv:.0396,t:7.38},fanatics:{flags:49,games:14,clv:.0299,t:2.78},
+      holdout:{flags:125,games:23,clv:.0316,t:8.08,outcome:.0578,outcomeT:1.52}},
+    open,record:record(flags.filter(f=>Date.parse(f.tip)/60000<=now)),recent:flags.filter(f=>Date.parse(f.tip)/60000<=now).sort((a,b)=>b.tip.localeCompare(a.tip)).slice(0,60)};
+  await writeFile(join(data,'book-lag.json.tmp'),JSON.stringify(out));await rename(join(data,'book-lag.json.tmp'),join(data,'book-lag.json'));
+  console.log(`Book lag: ${open.length} open flags, forward ${out.record.takeable} takeable flags graded`);
+}
+if(process.argv[1]===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e);process.exit(1);});

@@ -20,6 +20,7 @@ export const ROUTE_TOOLS={
   'mlb:yard-top':['yard-top'],'mlb:yard-board':['yard-heat70'],'mlb:yard-hits':['yard-hits','yard-hrr'],'mlb:yard-ks':['yard-ks']
 };
 // Pick tools that keep their own record on the page instead of in the Pick Tracker: not on the scale yet.
+export const OWN_BADGE=new Set(['nba:nba-book-lag']);
 export const OWN_RECORD=new Set(['nba:nba-parlays','nba:nba-sgp','nba:court','nba:basket','nba:nba-jackpot','nba:nba-trends','nba:nba-fair',
   'nfl:nfl-tdboard','nfl:nfl-parlays','nfl:nfl-target-odds','nfl:nfl-sgp','nfl:endzone','nfl:nfl-td-jackpot','nfl:nfl-td-sweepstakes',
   'nfl:nfl-trends','nfl:nfl-weather','nhl:nhl-ensemble','nhl:crease','nhl:ice','nhl:hat','cbb:cbb-ensemble']);
@@ -38,6 +39,7 @@ export function evidenceLevel({graded=0,priced=0,games=0,edge=null,t=null,clv=nu
 const routeKey=route=>route?.sport+':'+route?.id;
 export function evidenceBadge(route,evidence){
   const key=routeKey(route);
+  if(OWN_BADGE.has(key))return '';
   const link=`<a href="${BASE}tracker.html">Pick Tracker</a>`;
   if(OWN_RECORD.has(key))return `<p class="evidence-badge" data-level="0"><span class="badge">Evidence: not on the scale yet</span> <span class="tiny subtle">This tool grades itself on this page; it is not in the ${link} yet.</span></p>`;
   if(!ROUTE_TOOLS[key])return '';
