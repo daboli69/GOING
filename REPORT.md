@@ -1,22 +1,22 @@
-# Outside sources as market signals: report (2026-12-19)
+# Outside sources as market signals: report (2026-12-20)
 
 Method and rules: research/source-signals/PREREG.md on GOING main. CLV is cents per contract at Kalshi, net of the
 taker fee, for a follower entering 1, 5 or 15 minutes after the post. Intervals are always-valid 95% confidence
 sequences (shown from 50 posts). Labels are set by the pre-registered rules only.
 
-Graded picks: 90. Not graded: no matching Kalshi strike 148, no exact Kalshi market 173, waiting for the game 29, no parsable pick 14, no usable quote at the post 53, no exact Kalshi market (regulation-only moneyline) 2, no price before the post 7, within 10 minutes of the start 5, no matching Kalshi market 1, captured after the start 11.
+Graded picks: 120. Not graded: no matching Kalshi strike 162, no usable quote at the post 69, no exact Kalshi market 243, waiting for the game 33, no parsable pick 17, no exact Kalshi market (regulation-only moneyline) 2, no price before the post 13, within 10 minutes of the start 5, no matching Kalshi market 2, captured after the start 11.
 
 | Source | Label | Posts | Follow 1 min | Follow 5 min | Follow 15 min | Fade 5 min | Placebo 5 min (95th pct) | Move to close |
 |---|---|---|---|---|---|---|---|---|
-| Source A | not decidable yet (74 graded posts; about 200 needed) | 74 | -2.65 c (-4.67 to -0.64) | -2.60 c (-4.67 to -0.53) | -2.50 c (-4.60 to -0.41) | -2.15 c (-4.19 to -0.10) | -2.97 c (-2.74 c) | -0.38 c (-2.49 to +1.73) |
-| Source B | not decidable yet (12 graded posts; about 50 needed) | 12 | -1.61 c | -1.61 c | -1.52 c | -2.84 c | -2.05 c (-1.85 c) | +0.58 c |
-| Source D | not decidable yet (2 graded posts; about 200 needed) | 2 | -1.73 c | -1.73 c | -1.73 c | -2.73 c | -2.64 c (-2.23 c) | +0.50 c |
-| Source C | not decidable yet (2 graded posts; about 200 needed) | 2 | +2.54 c | +2.54 c | +2.54 c | -6.95 c | -2.55 c (-1.96 c) | +4.75 c |
+| Source A | not decidable yet (92 graded posts; about 200 needed) | 92 | -2.58 c (-4.21 to -0.95) | -2.53 c (-4.20 to -0.86) | -2.50 c (-4.18 to -0.81) | -2.25 c (-3.87 to -0.64) | -2.71 c (-2.52 c) | -0.26 c (-1.95 to +1.40) |
+| Source B | not decidable yet (20 graded posts; about 50 needed) | 20 | -1.64 c | -1.69 c | -1.69 c | -2.78 c | -1.93 c (-1.78 c) | +0.55 c |
+| Source D | not decidable yet (2 graded posts; about 200 needed) | 2 | -1.73 c | -1.73 c | -1.73 c | -2.73 c | -2.63 c (-2.22 c) | +0.50 c |
+| Source C | not decidable yet (6 graded posts; about 200 needed) | 6 | -1.43 c | -1.43 c | -1.43 c | -2.57 c | -3.14 c (-2.08 c) | +0.58 c |
 
 Stacking: not run: needs two sources with 100 graded picks each
 
-**Source A**: stated or implied chances: log loss 0.6722 vs market 0.631 on 72 settled picks.
+**Source A**: stated or implied chances: log loss 0.6752 vs market 0.6152 on 90 settled picks.
 
-**Source B**: stated or implied chances: log loss 0.7356 vs market 0.6773 on 12 settled picks.
+**Source B**: stated or implied chances: log loss 0.7735 vs market 0.7513 on 20 settled picks.
 
-**Source C**: stated or implied chances: log loss 0.6369 vs market 0.6341 on 2 settled picks.
+**Source C**: stated or implied chances: log loss 0.7834 vs market 1.0572 on 6 settled picks.
