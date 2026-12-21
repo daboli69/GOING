@@ -51,3 +51,14 @@ test('a flag stays live while the book is behind, and goes dead once the book ca
   const movedU=leg({provider:'Kalshi',side:'Under',path:[[T-300,'+100'],[T-180,'-135']]});
   assert.equal(bookLagFlags([moved,movedU,dk],[],{now:T-120})[0].live,false);
 });
+
+test('a Fanatics quote that stopped changing while the same player\'s other lines kept moving is not an open flag', ()=>{
+  const fan=(line,path)=>({game:'g1',player:'A Player',market:'Points',line,kind:'over_under',iso:tip,date:'2026-12-19',path});
+  const kO=leg({provider:'Kalshi',side:'Over',line:20.5,path:[[T-300,'-108']]}), kU=leg({provider:'Kalshi',side:'Under',line:20.5,path:[[T-300,'+100']]});
+  const old=fan(20.5,[[T-400,110,-130]]), moving=fan(21.5,[[T-400,100,-120],[T-150,-110,-110]]);
+  const flags=bookLagFlags([kO,kU],[old,moving],{now:T-120});
+  const o=flags.find(f=>f.line===20.5&&f.side==='Over');
+  assert.ok(o);assert.equal(o.live,false);            // price is below Kalshi, but the quote is 250 minutes behind the player's other lines
+  const fresh=bookLagFlags([kO,kU],[{...old,path:[[T-150,110,-130]]},moving],{now:T-120}).find(f=>f.line===20.5&&f.side==='Over');
+  assert.equal(fresh.live,true);
+});

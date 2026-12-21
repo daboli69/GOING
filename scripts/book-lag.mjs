@@ -67,6 +67,12 @@ export function bookLagFlags(legs,fanatics,{from,now=Infinity}={}){
     else if(l.provider==='DraftKings')dk.push({key,leg:l});
   }
   const flags=[];
+  // A quote that has not changed for 90+ minutes while the same player's other lines at that book kept moving is
+  // treated as off the board (books drop a line when the main line moves; the archive keeps the last price).
+  const STALE=90, groupOf=(book,game,name,stat)=>[book,game,name,stat].join('|'), newest=new Map();
+  const touch=(g,path)=>{const t=path?.at(-1)?.[0];if(t!=null&&t>(newest.get(g)??-Infinity))newest.set(g,t);};
+  for(const {leg} of dk)touch(groupOf('DraftKings',leg.game,leg.name,leg.stat),leg.path);
+  for(const o of fanatics){const st=MARKET[String(o.market).toLowerCase()];if(st)touch(groupOf('Fanatics',o.game,o.player,st),o.path);}
   const add=(key,side,book,path,index,base)=>{
     const pair=pairs.get(key), tip=minute(base.tip);
     const f=firstFlag(pair,side,path,tip,{index,from,until:now});
@@ -74,7 +80,8 @@ export function bookLagFlags(legs,fanatics,{from,now=Infinity}={}){
     const close=kalshiClose(pair,side,tip), result=pair[side]?.result;
     // Where the price stands now: a flag only stays open while the book is still below Kalshi's current midpoint.
     const nowT=Number.isFinite(now)?now:Infinity, ks=kalshiState(pair,side,nowT), bn=implied(at(path,nowT,index));
-    const live=!!(ks&&bn!=null&&ks.spread<=SPREAD&&bn<=ks.mid-GAP);
+    const posted=(path.at(-1)?.[0]??-Infinity)>=(newest.get(groupOf(book,base.game,base.name,base.stat))??Infinity)-STALE;
+    const live=!!(posted&&ks&&bn!=null&&ks.spread<=SPREAD&&bn<=ks.mid-GAP);
     flags.push({id:[key,side,book].join('|'),date:base.date,game:base.game,tip:base.tip,name:base.name,stat:base.stat,side,line:base.line,book,
       flaggedAt:new Date(f.t*60000).toISOString(),price:f.price,american:f.american,kalshiMid:f.mid,gap:f.gap,takeable:f.takeable,
       close:close?.mid??null,clv:close?close.mid-f.price:null,result:result==='won'?1:result==='lost'?0:null,
