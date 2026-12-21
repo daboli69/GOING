@@ -72,9 +72,13 @@ export function bookLagFlags(legs,fanatics,{from,now=Infinity}={}){
     const f=firstFlag(pair,side,path,tip,{index,from,until:now});
     if(!f)return;
     const close=kalshiClose(pair,side,tip), result=pair[side]?.result;
+    // Where the price stands now: a flag only stays open while the book is still below Kalshi's current midpoint.
+    const nowT=Number.isFinite(now)?now:Infinity, ks=kalshiState(pair,side,nowT), bn=implied(at(path,nowT,index));
+    const live=!!(ks&&bn!=null&&ks.spread<=SPREAD&&bn<=ks.mid-GAP);
     flags.push({id:[key,side,book].join('|'),date:base.date,game:base.game,tip:base.tip,name:base.name,stat:base.stat,side,line:base.line,book,
       flaggedAt:new Date(f.t*60000).toISOString(),price:f.price,american:f.american,kalshiMid:f.mid,gap:f.gap,takeable:f.takeable,
-      close:close?.mid??null,clv:close?close.mid-f.price:null,result:result==='won'?1:result==='lost'?0:null});
+      close:close?.mid??null,clv:close?close.mid-f.price:null,result:result==='won'?1:result==='lost'?0:null,
+      live,now:live?{american:at(path,nowT,index),price:bn,kalshiMid:ks.mid,gap:ks.mid-bn}:null});
   };
   for(const {key,leg} of dk)add(key,leg.side,'DraftKings',leg.path,1,{date:leg.date,game:leg.game,tip:leg.tip,name:leg.name,stat:leg.stat,line:Number(leg.line)});
   for(const o of fanatics){
@@ -110,7 +114,10 @@ async function main(){
   const legs=(await Promise.all(legFiles.map(n=>readJson(join(tracker,n))))).filter(Array.isArray).flat();
   const fan=(await Promise.all(fanFiles.map(async n=>(await readJson(join(tracker,n))||[]).map(o=>({...o,date:n.slice(19,29)}))))).flat();
   const flags=bookLagFlags(legs,fan,{from:Date.parse(FIRST+'T00:00:00Z')/60000,now});
-  const open=flags.filter(f=>Date.parse(f.tip)/60000>now).sort((a,b)=>b.gap-a.gap);
+  // Open flags show today's price and Kalshi's current midpoint; a flag the book has already corrected is dropped.
+  const open=flags.filter(f=>Date.parse(f.tip)/60000>now&&f.live)
+    .map(f=>({...f,firstAmerican:f.american,firstGap:f.gap,american:f.now.american,price:f.now.price,kalshiMid:f.now.kalshiMid,gap:f.now.gap}))
+    .sort((a,b)=>b.gap-a.gap);
   const out={updated:new Date(now*60000).toISOString(),since:FIRST,rule:{gap:GAP,spread:SPREAD,leadMinutes:LEAD},
     backtest:{draftkings:{flags:138,games:47,clv:.0396,t:7.38},fanatics:{flags:49,games:14,clv:.0299,t:2.78},
       holdout:{flags:125,games:23,clv:.0316,t:8.08,outcome:.0578,outcomeT:1.52}},

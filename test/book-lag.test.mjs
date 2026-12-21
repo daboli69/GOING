@@ -38,3 +38,16 @@ test('a price gone within 15 minutes is not takeable; Fanatics offers map to the
   assert.equal(f.length,1);assert.equal(f[0].book,'Fanatics');assert.equal(f[0].line,19.5);
   assert.equal(implied('+100'),.5);
 });
+
+test('a flag stays live while the book is behind, and goes dead once the book catches up or Kalshi moves back', ()=>{
+  const dk=leg({provider:'DraftKings',side:'Over',path:[[T-250,'+110']]});
+  assert.equal(bookLagFlags([kOver,kUnder,dk],[],{now:T-200})[0].live,true);
+  // The book reprices to -300 an hour later: the first flag is still recorded, but it is no longer open.
+  const caught=leg({provider:'DraftKings',side:'Over',path:[[T-250,'+110'],[T-190,'-300']]});
+  const f=bookLagFlags([kOver,kUnder,caught],[],{now:T-120})[0];
+  assert.equal(f.live,false);assert.equal(f.american,'+110');
+  // Kalshi moves down to 40%: the +110 price (47.6%) is no longer below it.
+  const moved=leg({provider:'Kalshi',side:'Over',path:[[T-300,'-108'],[T-180,'+140']]});
+  const movedU=leg({provider:'Kalshi',side:'Under',path:[[T-300,'+100'],[T-180,'-135']]});
+  assert.equal(bookLagFlags([moved,movedU,dk],[],{now:T-120})[0].live,false);
+});
