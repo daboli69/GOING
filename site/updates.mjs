@@ -6,6 +6,7 @@ import {esc,dialog,local,keep} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.21',date:'2026-12-21',title:'Best Bets by Evidence, Teaser Finder, Prop Pattern, Payout Builder',items:[
+    ['GOING FBS','Early-line plays now say plainly that they rest on the backtest alone: the forward test has no graded bets yet.','fbs/models.html'],
     ['Site','New Best Bets by Evidence page: the plays GOING can back with a record, across sports, best evidence first. Book Lag flags are Tier A; FBS early-line plays, the NFL prop pattern and strong teaser legs are Tier B. A “Proven today” strip on the homepage links to it.','best-bets.html'],
     ['GOING LONG','New Teaser Finder: this week’s NFL 6-point teaser legs, with how often each spot covered its teased line since 2010, 2018 and 2022, and the best 2 to 6 team tickets against DraftKings’ prices.','long/teasers.html'],
     ['GOING LONG','New Prop Pattern board: NFL rush-attempt Unders and passing-yard Overs priced against GOING’s calibrated chances, labelled as pattern evidence rather than proven edges.','long/prop-pattern.html'],
