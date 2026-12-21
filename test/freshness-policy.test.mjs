@@ -76,3 +76,10 @@ test('an empty parlay pool caused only by old quotes says so instead of blaming 
   assert.equal(staleQuoteNotice({screened:[leg(154,{'Quote freshness':'x'}),leg(5,{'Hit rate':'low'})]},t),null);
   assert.equal(staleQuoteNotice({screened:[]},t),null);
 });
+
+test('a later day whose prices were never posted is not stale, but today’s missing feed still is',()=>{
+  const m=assessFreshness({updated:ago(1),feeds:{
+    'odds-nba-2026-12-15.json':{retrievedAt:null,status:'missing'},      // tomorrow: not posted yet
+    'odds-nhl-2026-12-14.json':{retrievedAt:null,status:'missing'}}},now); // today: a real failure
+  assert.deepEqual(m.stale.map(s=>s.feed),['odds-nhl-2026-12-14.json']);
+});

@@ -2,14 +2,14 @@
 import {whatsNew} from './updates.mjs';
 import {arena,tickArena} from './arena.mjs';
 import {gtaVisible} from './gta-event.mjs';
-import {sections,menus,href,christmasLadder} from './config.mjs';
+import {sections,menus,href,christmasLadder,inSeason} from './config.mjs';
 import {logo,color,esc,get,dataURL,pct,dateKey,dateLabel,today} from './ui.mjs';
 
 let summary={},nextCheck=0,loading=null;
 export async function homeLoad(){
   if(loading)return loading;
   const feeds={live:'live/manifest.json',models:'models/summary.json',market:'models/market-compare.json',yard:'yard/summary.json',
-    college:'college/summary.json',ufc:'fights/summary.json'};
+    college:'college/summary.json',ufc:'fights/summary.json',best:'best-bets.json'};
   const day=dateKey(new Date());
   Object.assign(feeds,{nflGames:'nfl-schedule.json',nbaGames:'live/slate-nba-'+day+'.json',nhlGames:'live/slate-nhl-'+day+'.json'});
   if(gtaVisible())feeds.gta='gta-special-status.json';
@@ -106,13 +106,13 @@ export function accuracyBoard(report){
     const r=report?.[s];
     if(!Number.isInteger(r?.games)||r.games<1||![r.modelAccuracy,r.marketAccuracy].every(v=>Number.isFinite(v)&&v>=0&&v<=1))return '';
     const cell=v=>`<td style="--rate:${v*100}%">${pct(v,1)}</td>`;
-    return `<tr><th scope="row">${s.toUpperCase()} <small>${plural(r.games,'game')}</small></th>${cell(r.modelAccuracy)}${cell(r.marketAccuracy)}</tr>`;
+    return `<tr><th scope="row">${s.toUpperCase()} <small>${plural(r.games,'game')}${r.games<30?' · small sample':''}</small></th>${cell(r.modelAccuracy)}${cell(r.marketAccuracy)}</tr>`;
   }).join('');
   return rows?`<table class="accuracy-board"><caption>Winner accuracy <span>Matched games only</span></caption>
     <thead><tr><th scope="col">League</th><th scope="col">GOING</th><th scope="col">Betting favorite</th></tr></thead>
     <tbody>${rows}</tbody></table>`:'';
 }
-const record=r=>r?.games?`${pct(r.accuracy,1)} <span class="muted">of ${r.games} graded</span>`:null;
+const record=r=>r?.games?`${pct(r.accuracy,1)} <span class="muted">of ${r.games} graded${r.games<30?' · small sample, not a verdict':''}</span>`:null;
 const quick={nba:['Ensemble Forecasts','Slate Standouts','All Props','Shot Charts','Suggested Parlays','Parlay Leg Tracker'],nfl:['Ensemble Forecasts','Game Previews','TD Data','Best Plays','Suggested Parlays','NFL Leg Tracker'],nhl:['Game Previews','Line Matchups','Best Plays','Shots'],mlb:['HR Board','Top Plays','Game Scan','Model Record'],
   cbb:['Slate Standouts','Team Stats','Player Leaders'],cwb:['Slate Standouts','Team Stats','Player Leaders'],fbs:['Game Previews','Game Lines','Team Stats'],
   ufc:['Fight Cards','Ensemble Forecasts','Fighter Stats','Fight Lines']};
@@ -139,10 +139,18 @@ function facts(s){
 }
 const boardDate=now=>new Intl.DateTimeFormat('en-US',{...eastern,weekday:'long',month:'long',day:'numeric'}).format(now);
 
+// "Proven today": the plays GOING can back with a record, from the Best Bets board (scripts/best-bets.mjs).
+export function provenStrip(best){
+  if(!best?.counts)return '';
+  const n=best.counts,items=[['Book Lag flags',n.a,'up/book-lag.html','NBA props priced below Kalshi: the one edge GOING has proven'],['FBS early-line plays',best.tierB.filter(x=>x.kind==='Spread'||x.kind==='Total').length,'fbs/models.html','Lines still where GOING first saw them'],
+    ['NFL prop pattern',best.tierB.filter(x=>x.kind==='Prop pattern').length,'long/prop-pattern.html','Rush-attempt Unders, passing-yard Overs'],['Teaser legs',n.teaser,'long/teasers.html','Spots that cross 3 and 7']];
+  return `<section class="proven-strip" aria-label="Proven today"><div class="league-heading"><h2>Proven today</h2><a class="pill outline" href="${href('best-bets.html')}">Best bets by evidence ↗</a> <a class="pill outline" href="${href('payout-builder.html')}">Payout builder ↗</a></div>`+
+    `<div class="tools">${items.map(([t,c,p,d])=>`<a class="pill${c?' primary':' outline'}" href="${href(p)}" title="${esc(d)}">${esc(t)}: ${c}</a>`).join('')}</div></section>`;
+}
 export function homePage(){
   const now=Date.now();
   const status=snapshotNotice(summary.live,now);
-  const doors=Object.entries(sections).map(([s,x])=>{
+  const doors=Object.entries(sections).filter(([,x])=>inSeason(x)).map(([s,x])=>{
     const name=esc(x.league);
     if(!x.home)return `<article class="door soon" data-door="${s}"><h2 class="door-name">${name}</h2><p class="door-sport">${esc(x.name)} · ${esc(x.sport)}</p><p class="door-soon">Coming soon. Baseball dashboards and models are not built yet.</p></article>`;
     return `<article class="door" data-door="${s}"><h2 class="door-name"><a href="${href(x.home)}">${name}</a></h2><p class="door-sport">${esc(x.name)} · ${esc(x.sport)}</p>`+
@@ -157,5 +165,5 @@ export function homePage(){
     `<div class="home-actions"><a class="going-ladders-home" href="${href('ladders/')}"><span><strong>GOING Ladders</strong><span>Custom cash goals, deadlines, and wager tracking</span></span><b>Open ladders <span aria-hidden="true">↗</span></b></a>`+
     (day>=christmasLadder.start&&day<=christmasLadder.end?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">↗</span></b></a>`:'')+
     '</div>'+(gtaVisible(now,summary.gta)?`<nav class="tools gta-featured" aria-label="Featured research" data-gta-featured><a class="pill primary" href="${href('gta6-special.html')}">🎮 GTA 6 SPECIAL</a></nav>`:'')+
-    whatsNew()+`<div class="league-heading"><h2>Sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool ↗</button></div><div class="doors">${doors}</div>`;
+    provenStrip(summary.best)+whatsNew()+`<div class="league-heading"><h2>Sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool ↗</button></div><div class="doors">${doors}</div>`;
 }

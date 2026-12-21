@@ -377,6 +377,14 @@ jobs:
       - name: Find and grade Book Lag flags
         run: node scripts/book-lag.mjs || echo "::warning::Book Lag could not refresh; the previous flags stay published."
 
+      # Evidence boards (Best Bets, Teaser Finder, Prop Pattern, Payout Builder): built from the finished Book Lag, FBS, NFL
+      # trends and live Kalshi files above, so they run after those steps.
+      - name: Build evidence boards
+        run: |
+          node scripts/nfl-teasers.mjs || echo "::warning::NFL teasers could not refresh; keeping the last board."
+          node scripts/nfl-prop-pattern.mjs || echo "::warning::NFL prop pattern could not refresh; keeping the last board."
+          node scripts/best-bets.mjs || echo "::warning::Best bets could not refresh; keeping the last board."
+
       - name: Build evidence levels
         run: node scripts/evidence.mjs || echo "::warning::Evidence levels could not refresh; the previous levels stay published."
 

@@ -78,7 +78,7 @@ const deps={};
 for(const f of code.filter(f=>f.endsWith('.mjs')))deps[f]=[...(await readFile(join(site,f),'utf8')).matchAll(/\bfrom\s*['"]\.\/([\w.-]+\.mjs)['"]/g)].map(m=>m[1]);
 const tree=(...roots)=>{const seen=new Set(),walk=f=>{if(seen.has(f)||!deps[f])return;seen.add(f);deps[f].forEach(walk);};roots.forEach(walk);return [...seen];};
 const core=tree('app.mjs');
-const sectionCode=r=>r.id==='gta-special'?['gta-special.mjs']:r.id==='christmas-ladder'?['christmas-ladder.mjs']:r.id==='going-ladders'?['going-ladders.mjs']:r.id==='nfl-trends'||r.id==='fbs-trends'?['nfl-trends.mjs']:r.id==='nfl-weather'||r.id==='nfl-weather-research'?['nfl-weather-page.mjs']:r.id==='nba-book-lag'?['book-lag-page.mjs']:r.id==='nba-trends'?['nba-trends.mjs']:r.id==='market-watch'?['market-watch.mjs']:r.id==='tracker'?['tracker.mjs']:r.id==='nba-parlay-tracker'?['nba-parlay-tracker.mjs']:r.id==='nfl-parlay-tracker'?['nfl-parlay-tracker.mjs']:/-models$/.test(r.id)?['models.mjs']:
+const sectionCode=r=>r.id==='gta-special'?['gta-special.mjs']:r.id==='christmas-ladder'?['christmas-ladder.mjs']:r.id==='going-ladders'?['going-ladders.mjs']:r.id==='nfl-trends'||r.id==='fbs-trends'?['nfl-trends.mjs']:['best-bets','nfl-teasers','nfl-prop-pattern','payout-builder'].includes(r.id)?['evidence-boards.mjs']:r.id==='nfl-weather'||r.id==='nfl-weather-research'?['nfl-weather-page.mjs']:r.id==='nba-book-lag'?['book-lag-page.mjs']:r.id==='nba-trends'?['nba-trends.mjs']:r.id==='market-watch'?['market-watch.mjs']:r.id==='tracker'?['tracker.mjs']:r.id==='nba-parlay-tracker'?['nba-parlay-tracker.mjs']:r.id==='nfl-parlay-tracker'?['nfl-parlay-tracker.mjs']:/-models$/.test(r.id)?['models.mjs']:
   isCollege(r.sport)?['college.mjs']:{nfl:['nfl.mjs'],nba:['nba.mjs'],nhl:['nhl.mjs'],mlb:['yard.mjs','yard-engine.mjs','yard-more.mjs'],ufc:['fights.mjs']}[r.sport]||[];
 const preload=r=>tree(...core,...sectionCode(r)).filter(f=>f!=='app.mjs').map(f=>`<link rel="modulepreload" href="${f}?v=${v}">`).join('\n');
 const describe=r=>{
@@ -88,6 +88,10 @@ const describe=r=>{
   if(r.id==='updates')return 'GOING site updates: what changed or was added on GOING, newest first.';
   if(r.id==='nfl-weather')return 'GOING LONG Weather Plays: each game’s lines and kickoff forecast, the weather total play, player prop leans and fantasy calls, with a forward record.';
   if(r.id==='nfl-weather-research')return 'GOING LONG Weather Research: what rain, wind, snow, cold and domes do to NFL scoring, fantasy points and totals, checked on GOING’s data.';
+  if(r.id==='best-bets')return 'GOING Best Bets by Evidence: the plays GOING can back with a record, across sports, best evidence first.';
+  if(r.id==='payout-builder')return 'GOING Payout Builder: the parlay most likely to pay a target return, built from evidence-backed plays.';
+  if(r.id==='nfl-teasers')return 'GOING LONG Teaser Finder: NFL 6-point teaser legs with how often each spot has covered since 2010.';
+  if(r.id==='nfl-prop-pattern')return 'GOING LONG Prop Pattern: NFL rush-attempt Unders and passing-yard Overs, priced against GOING\u2019s calibrated chances.';
   if(r.id==='fbs-ensemble')return 'GOING FBS: ensemble forecasts for every college football game (Elo, power ratings, offense and defense), with kickoff weather.';
   if(r.id==='fbs-trends')return 'GOING FBS: college football situational trends mined from every FBS game since 2022 with closing lines, graded every week, plus a Trend Builder.';
   if(r.id==='nfl-trends')return 'GOING LONG: NFL situational trends mined from every game since 1999, graded every week, plus a Trend Builder.';

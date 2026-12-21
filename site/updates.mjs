@@ -5,6 +5,17 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,keep} from './ui.mjs';
 
 export const UPDATES=[
+  {version:'2026.12.21',date:'2026-12-21',title:'Best Bets by Evidence, Teaser Finder, Prop Pattern, Payout Builder',items:[
+    ['Site','New Best Bets by Evidence page: the plays GOING can back with a record, across sports, best evidence first. Book Lag flags are Tier A; FBS early-line plays, the NFL prop pattern and strong teaser legs are Tier B. A “Proven today” strip on the homepage links to it.','best-bets.html'],
+    ['GOING LONG','New Teaser Finder: this week’s NFL 6-point teaser legs, with how often each spot covered its teased line since 2010, 2018 and 2022, and the best 2 to 6 team tickets against DraftKings’ prices.','long/teasers.html'],
+    ['GOING LONG','New Prop Pattern board: NFL rush-attempt Unders and passing-yard Overs priced against GOING’s calibrated chances, labelled as pattern evidence rather than proven edges.','long/prop-pattern.html'],
+    ['Site','New Payout Builder: enter a stake and a target return (for example $75 FanCash to $500) and it finds the parlay from the evidence board most likely to pay it. FanCash stakes are treated as paying winnings only.','payout-builder.html'],
+    ['GOING LONG','Best Plays no longer has a “Strong” tier: the tool’s own record is behind the price. Edges are capped on screen and marked unproven. The TD Board has the same caution.','long/best-plays.html'],
+    ['GOING GOAL','The GOAL page now says when its forward tests have failed (its chances ran about 3 points high), and the GOAL model is updating again after a week without new games.','goal/best.html'],
+    ['GOING LONG','The Fanatics TD Jackpot page now notes that its model failed its forward tests (leg chances ran low and teammates scored together more than assumed).','long/fanatics-td-jackpot.html'],
+    ['GOING UP','Book Lag’s results sentence now updates from the live record, and its table puts the gap next to the prop so it shows on a phone.','up/book-lag.html'],
+    ['Site','Menus are tidier: baseball is hidden until spring, the NHL promo entries are one item, and the parlay pages share one menu. The What’s new pop-up is shorter on phones.',null],
+    ['Fix','The NBA Fair Price forward test, the Fanatics Jackpot terms date and the Target Odds page now say plainly what they are waiting on instead of showing an empty or out-of-date message.','up/fair-prices.html']]},
   {version:'2026.12.19',date:'2026-12-19',title:'Book Lag, FBS Ensemble and Trends, stricter plays, evidence levels',items:[
     ['GOING FBS','Ensemble Forecasts now use GOING FBS v2, a play-by-play model (expected points, success rate and explosive plays, adjusted for opponents, with returning production carried into each season). In 2024 to 2026 it missed final margins by 12.7 points per game against 13.2 for the old model.','fbs/models.html'],
     ['GOING FBS','Early-line plays: in testing, lines moved toward GOING v2 when it was 3+ points off the opening number (0.7 points on spreads, 1.1 on totals), but it has no edge against closing lines. Gaps are tagged "Early-line play" only while the line has not moved, and a forward test starts today.','fbs/models.html'],
@@ -83,5 +94,8 @@ export function showUpdatesOnce(routeId){
   if(local(seenKey,null)===latest.version)return;
   keep(seenKey,latest.version);
   dialog('What’s new on GOING','<p class="tiny subtle">Version '+esc(latest.version)+' · '+esc(dateText(latest.date))+'</p><p><strong>'+esc(latest.title)+'</strong></p>'+
-    '<ul class="updates-list">'+latest.items.map(itemHtml).join('')+'</ul><p><a class="pill primary" href="'+href('updates.html')+'">See all updates</a></p>');
+    // The pop-up shows the first few changes; a phone screen is small, so the rest sit behind the full list.
+    '<ul class="updates-list">'+latest.items.slice(0,3).map(itemHtml).join('')+'</ul>'+
+    (latest.items.length>3?'<p class="tiny subtle">and '+(latest.items.length-3)+' more.</p>':'')+
+    '<p><a class="pill primary" href="'+href('updates.html')+'">See all updates</a></p>');
 }

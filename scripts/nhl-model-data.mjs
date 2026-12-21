@@ -36,12 +36,50 @@ async function report(kind,date){
     if(!j.data?.length||rows.length>=j.total)return rows;
   }
 }
+// One day's rows from the NHL web API box scores, in the shape of the stats API reports. Box scores carry total time on ice but
+// not its even-strength and power-play split, so each skater's total is split by his own power-play share from the seed
+// state (10% when he has none yet). Wins and overtime losses come from the score and the game's last period type.
+const secs=s=>{const [m,x]=String(s||'0:00').split(':').map(Number);return (m||0)*60+(x||0);};
+let seedShare={};
+export const setShares=state=>{seedShare={};for(const [id,p] of Object.entries(state?.players||{})){const t=(p.ewEv||0)+(p.ewPp||0);if(t>0)seedShare[id]=p.ewPp/t;}};
+export async function dayFromBoxscores(date,fetchJson=json){
+  const sched=await fetchJson(`https://api-web.nhle.com/v1/score/${date}`);
+  const games=(sched.games||[]).filter(g=>g.gameType===2&&['OFF','FINAL'].includes(g.gameState));
+  const sum=[],toi=[],goal=[];
+  for(const g of games){
+    const box=await fetchJson(`https://api-web.nhle.com/v1/gamecenter/${g.id}/boxscore`);
+    const a=box.awayTeam,h=box.homeTeam,otLoss=box.gameOutcome?.lastPeriodType&&box.gameOutcome.lastPeriodType!=='REG';
+    const homeWon=h.score>a.score;
+    for(const [side,me,opp,hr] of [['awayTeam',a,h,'R'],['homeTeam',h,a,'H']]){
+      const team=box.playerByGameStats?.[side]||{};
+      for(const x of [...(team.forwards||[]),...(team.defense||[])]){
+        const sec=secs(x.toi);if(!sec)continue;
+        const share=seedShare[x.playerId]??.1,pp=sec*share;
+        sum.push({playerId:x.playerId,gameId:g.id,positionCode:x.position,teamAbbrev:me.abbrev,opponentTeamAbbrev:opp.abbrev,skaterFullName:x.name?.default,
+          goals:x.goals||0,assists:x.assists||0,ppGoals:x.powerPlayGoals||0,ppPoints:x.powerPlayGoals||0,shots:x.sog||0,timeOnIcePerGame:sec});
+        toi.push({playerId:x.playerId,gameId:g.id,evTimeOnIce:sec-pp,ppTimeOnIce:pp});
+      }
+      const goalies=(team.goalies||[]).filter(x=>secs(x.toi)>0).sort((x,y)=>secs(y.toi)-secs(x.toi));
+      const won=(side==='homeTeam')===homeWon;
+      goalies.forEach((x,i)=>goal.push({playerId:x.playerId,gameId:g.id,teamAbbrev:me.abbrev,goalieFullName:x.name?.default,homeRoad:hr,
+        shotsAgainst:x.shotsAgainst||0,saves:x.saves||0,gamesStarted:x.starter?1:0,wins:won&&i===0?1:0,otLosses:!won&&otLoss&&i===0?1:0}));
+    }
+  }
+  return {date,sum,toi,goal,source:'boxscore'};
+}
+
 async function day(date,today){
   const file=join(cache,`day-${date}.json`);
   const cached=await readFile(file,'utf8').then(JSON.parse).catch(()=>null);
   if(cached)return cached;
-  const [sum,toi,goal]=await Promise.all([report('skater/summary',date),report('skater/timeonice',date),report('goalie/summary',date)]);
-  const row={date,sum,toi,goal};
+  let row;
+  try{
+    const [sum,toi,goal]=await Promise.all([report('skater/summary',date),report('skater/timeonice',date),report('goalie/summary',date)]);
+    row={date,sum,toi,goal};
+  }catch{
+    // The stats API (api.nhle.com) now rejects its season and date filters: build the same rows from box scores.
+    row=await dayFromBoxscores(date);
+  }
   if(date<addDays(today,-2))await writeFile(file,JSON.stringify(row));
   return row;
 }
@@ -49,6 +87,7 @@ async function day(date,today){
 export async function buildNhlModel({now=Date.now(),concurrency=4}={}){
   await mkdir(cache,{recursive:true});
   const state=JSON.parse(await readFile(new URL('./data/nhl-model-seed.json',import.meta.url),'utf8'));
+  setShares(state);
   const today=etDate(new Date(now)),dates=[];
   for(let d=addDays(state.through,1);d<today;d=addDays(d,1)){const m=+d.slice(5,7);if(m<7||m>=9)dates.push(d);}
   const rows=new Array(dates.length);let i=0;

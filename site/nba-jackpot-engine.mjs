@@ -45,7 +45,7 @@ export function nbaJackpotQuotes(board,games,day,now=Date.now()){
 // entries per customer per Jackpot Night; $100,000 FanCash per night split among winning entries, on top of the
 // parlay's own payout; a voided leg (including a Fair Play void) disqualifies the entry. Confirm in the app.
 export const jackpotRules={pool:100000,currency:'FanCash',entries:5,minStake:5,minOdds:'+2000',minLegs:3,
-  voidDisqualifies:true,checked:'2026-12-16',window:'October 16 to November 30, 2026',
+  voidDisqualifies:true,checked:'2026-12-18',window:'October 16 to November 30, 2026',
   // Same-game parlays count for the promo (confirmed by the user in the Fanatics app, 2026-12-18). Different players in the
   // same game hit together no more often than their prices imply (0.94 to 0.99, research/jackpot-v2 RESULTS.md section 5),
   // so a cross-game ticket is at least as likely to hit at the same odds: one leg per game first, and same-game legs only

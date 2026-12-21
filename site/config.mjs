@@ -8,12 +8,14 @@ export const sections={
   nba:{name:'GOING UP',word:'UP',sport:'Basketball',league:'NBA',home:'up/'},
   nfl:{name:'GOING LONG',word:'LONG',sport:'Football',league:'NFL',home:'long/'},
   nhl:{name:'GOING GOAL',word:'GOAL',sport:'Hockey',league:'NHL',home:'goal/'},
-  mlb:{name:'GOING YARD',word:'YARD',sport:'Baseball',league:'MLB',home:'yard/'},
+  mlb:{name:'GOING YARD',word:'YARD',sport:'Baseball',league:'MLB',home:'yard/',offSeasonUntil:'2027-03-20'},
   cbb:{name:'GOING CBB',word:'CBB',sport:'Men’s college basketball',league:'CBB',home:'cbb/'},
   cwb:{name:'GOING CWB',word:'CWB',sport:'Women’s college basketball',league:'CWB',home:'cwb/'},
   fbs:{name:'GOING FBS',word:'FBS',sport:'College football',league:'FBS',home:'fbs/'},
   ufc:{name:'GOING FIGHTS',word:'FIGHTS',sport:'Mixed martial arts',league:'UFC',home:'fights/'}
 };
+// A sport marked offSeasonUntil is left out of the menus and the home page until that date; its pages still work by address.
+export const inSeason=(x,day=new Date().toISOString().slice(0,10))=>!x.offSeasonUntil||day>=x.offSeasonUntil;
 // [title, path relative to BASE, view id]. Titles double as view keys inside the sport modules, so keep them stable.
 export const menus={
   ufc:{Fights:[['Fight Cards','fights/','ufc-cards'],['Ensemble Forecasts','fights/forecasts.html','ufc-forecasts'],['Fighter Stats','fights/fighter-stats.html','ufc-fighters'],['Fight Lines','fights/fight-lines.html','ufc-lines']]},
@@ -23,6 +25,7 @@ export const menus={
   nfl:{
     Models:[['Ensemble Forecasts','long/','nfl-models']],
     Previews:[['Game Previews','long/game-previews.html','nfl-preview'],['Market Watch','long/market-watch.html','market-watch'],['TD Data','long/td-data.html','td'],['Opening Drive Tool','long/opening-drives.html','drives'],['Trends','long/trends.html','nfl-trends']],
+    Proven:[['Teaser Finder','long/teasers.html','nfl-teasers'],['Prop Pattern','long/prop-pattern.html','nfl-prop-pattern']],
     Weather:[['Weather Plays','long/weather.html','nfl-weather'],['Weather Research','long/weather-research.html','nfl-weather-research']],
     Props:[['Best Plays','long/best-plays.html','nfl-best'],['Receiving','long/player-props.html#receiving','nfl-props'],['Rushing','long/player-props.html#rushing','nfl-props'],['Passing','long/player-props.html#passing','nfl-props'],['TD Board','long/td-board.html','nfl-tdboard']],
     Parlays:[['Suggested Parlays','long/suggested-parlays.html','nfl-parlays'],['Target Odds Parlay','long/target-odds.html','nfl-target-odds'],
@@ -60,6 +63,8 @@ export const routes=[
   {group:'',title:'GTA 6 Special',path:'gta6-special.html',id:'gta-special',sport:'going'},
   {group:'',title:'Christmas Ladder',path:christmasLadder.path,id:'christmas-ladder',sport:'going'},
   {group:'',title:'GOING Ladders',path:'ladders/',id:'going-ladders',sport:'going'},
+  {group:'',title:'Best Bets',path:'best-bets.html',id:'best-bets',sport:'going'},
+  {group:'',title:'Payout Builder',path:'payout-builder.html',id:'payout-builder',sport:'going'},
   {group:'',title:'My Plays',path:'plays.html',id:'myplays',sport:'going'},
   {group:'',title:'Pick Tracker',path:'tracker.html',id:'tracker',sport:'going'},
   {group:'',title:'Source Tracker',path:'sources.html',id:'sources',sport:'going'},
@@ -77,6 +82,7 @@ export const viewDefaults={
   'nfl-td-sweepstakes':{sweepstakesRank:'either'},
   'nfl-trends':{trendsView:'This Week',trendsFrom:'1999',trendIds:''},
   'fbs-trends':{trendsView:'This Week',trendsFrom:'',trendIds:''},
+  'payout-builder':{payStake:75,payTarget:500,payFan:'FanCash (winnings only)',payMax:4,payTier:'Tier A and B'},
   'nfl-tdboard':{tdMarket:'Anytime TD',tdPos:'All',tdMinEdge:'4',tdMinOdds:'',tdMaxOdds:'',tdMinRz:'0',tdMinSnap:'0',tdMaxSpread:'20',tdMinTotal:'0',
     tdWeather:'Any',tdNoQ:'No',tdDue:'No',tdDst:'Yes',tdHold:'20',tdShow:'Top 40',tdLegs:'3',tdPerGame:'Yes',tdStack:'No'},
   basket:{fbHistory:'Season',fbMinEdge:'2',fbRatio:'1.2',fbHold:'30',fbRR:'3',fbBy:'2',fbShow:'Top 30'},

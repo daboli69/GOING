@@ -34,7 +34,7 @@ export function rulesNote(){
   return '<p class="subtle"><strong>Promo rules used here</strong> '+esc(R.minLegs+'+ player props at '+R.minOdds+' or longer, $'+R.minStake+
     '+ cash, opted in on the betslip, up to '+R.entries+' entries a night. Each Jackpot Night splits $'+R.pool.toLocaleString('en-US')+' '+R.currency+
     ' among winning entries, on top of the parlay’s own payout. A voided leg, including a Fair Play void, disqualifies the entry. '+
-    'Published for '+R.window+'; confirm the promo is running tonight and its current terms in the Fanatics app.')+'</p>';
+    'Terms last checked '+R.checked+'. The promo was published for '+R.window+' and was still running in December, so confirm it is running tonight and its current terms in the Fanatics app before you bet.')+'</p>';
 }
 // Which stats tonight's entries lean on. Rebounds swing together across the league from night to night (about ±5
 // points per leg, twice points or threes), so a rebound-heavy set rises and falls as one: on Dec 16, rebound Overs

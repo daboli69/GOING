@@ -91,7 +91,7 @@ await Promise.all(Object.entries({nfl:sportPath.nfl,mlb:'baseball/mlb'}).map(asy
   const board=await json(`${ESPN}/${path}/scoreboard?dates=${range}&limit=100`,5000);
   if(Array.isArray(board?.events))ladderGameLines[sport]={checked:new Date().toISOString(),games:scoreboard(board,sport)};
 }));
-if(Object.keys(ladderGameLines).length)await save('ladder-game-lines.json',ladderGameLines);
+await save('ladder-game-lines.json',ladderGameLines);
 
 // Injuries
 let nflInjuryPayload=null;

@@ -1,4 +1,4 @@
-import {gtaClasses,gtaDate,gtaQuoteAge,gtaVisible,stress} from './gta-event.mjs';
+import {gtaClasses,gtaDate,gtaEnd,gtaQuoteAge,gtaVisible,stress} from './gta-event.mjs';
 import {current as S,box,btn,cell,dataURL,dateLabel,empty,esc,get,grid,metric,pct,round,select,table,tools} from './ui.mjs';
 import {href,sections} from './config.mjs';
 
@@ -26,7 +26,7 @@ const sources=[
 ];
 
 export async function loadGta(){
-  const [snapshot,status,latest]=await Promise.all([get(href('gta-special-snapshot.json'),null),get(dataURL('gta-special-status.json'),null),
+  const [snapshot,status,latest]=await Promise.all([get(href('gta-special-snapshot.json'),null),Date.now()<gtaEnd+86400000?get(dataURL('gta-special-status.json'),null):null,
     gtaVisible()?get(dataURL('live/nba-main-lines-'+gtaDate+'.json'),null):null]);
   return {snapshot,status,latest};
 }

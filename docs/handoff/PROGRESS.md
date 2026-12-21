@@ -297,3 +297,22 @@ Newest checkpoint last. Template fields follow the owner's brief.
   now runs after "Restore pick record". fbs-history keeps firstSpread/firstTotal/firstAt and refreshes current lines.
 - Fix: ESPN postseason scoreboard without a week returns the calendar year; fbs-history and college.mjs now ask for
   postseason week 1 (and fbs-history filters by event season/type). Seed rebuilt.
+
+## 2026-12-21 | Claude (cloud session) | Audit fixes and evidence boards
+- NHL: api.nhle.com/stats now rejects the season and game-date filters (SEASON, GAME_DATE, CANONICAL_ORDER errors).
+  scripts/refresh.mjs falls back to web-API club stats (season totals) and box scores (per-game rows);
+  scripts/nhl-model-data.mjs builds the GOAL model's day rows from box scores (dayFromBoxscores: even-strength and
+  power-play time split by each skater's own share from the seed state, 10% if unknown). The stats API is still tried first.
+  Test: test/nhl-fallback.test.mjs.
+- Freshness: a later day's prices that were never posted ('missing') are not stale (scripts/freshness-policy.mjs); they were
+  triggering a recovery run every 15 minutes overnight.
+- Labels: NFL Best Plays has no "Strong" tier and caps the shown edge (tool is level 2, CLV negative); TD Board, GOAL and
+  NFL TD Jackpot pages state their record / failed forward tests; Book Lag's forward sentence is data-driven; Fanatics
+  Jackpot terms date, NBA Fair Price and Target Odds empty states say what they wait on.
+- Feeds: ladder-game-lines.json always published; NHL line files requested only if in the manifest; GTA status not
+  requested after its window; nba-tracking-stats keeps the last snapshot instead of failing every run.
+- New pages (deploy step "Build evidence boards"): best-bets.html (scripts/best-bets.mjs), long/teasers.html
+  (site/teaser-core.mjs, scripts/nfl-teasers.mjs), long/prop-pattern.html (site/prop-pattern-core.mjs,
+  scripts/nfl-prop-pattern.mjs), payout-builder.html (site/payout-core.mjs; FanCash pays winnings only). Homepage
+  "Proven today" strip. Tests: test/evidence-boards.test.mjs.
+- Menus: MLB hidden until 2027-03-20 (config offSeasonUntil), NHL promo entries merged, parlay pages in one menu.

@@ -28,9 +28,9 @@ function reliabilityChart(series){
 const FORWARD='https://raw.githubusercontent.com/daboli69/GOING/main/research/fair-price/forward_results.json';
 let forward=null,asked=false;
 function forwardHtml(){
-  if(!forward)return '<p class="tiny">Loading the forward test…</p>';
+  if(!forward)return '<p class="tiny">Loading the forward test… If this does not clear, the test has not produced results yet (see below).</p>';
   const f=forward,mark=x=>x?'Pass':f.ready?'Fail':'Not ready';
-  if(!f.lines)return `<p>No games from ${esc(f.start)} on have been scored yet. The first read comes after 30 slates.</p>`;
+  if(!f.lines)return `<p><strong>The forward test has not scored any slates yet.</strong> It started ${esc(f.start)} and is scored by a weekly job (Tuesdays); results count once 30 slates are in, so the first read is weeks away. Until then this page’s chances are research, not a verified edge.</p>`;
   const f3=Object.entries(f.F3||{});
   return `<p>${f.lines.toLocaleString()} lines over ${f.slates} slates since ${esc(f.start)}${f.ready?'':' (results count once 30 slates are in)'}.</p>`+table(['Test','Result','95% interval','Status'],[
     ['F1 · model minus market, log loss',f.F1?.model_minus_market,range(f.F1?.interval),mark(f.F1?.pass)],

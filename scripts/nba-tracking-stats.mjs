@@ -30,7 +30,12 @@ async function get(type,field){
 const [passing,rebounds]=await Promise.allSettled([get('Passing','POTENTIAL_AST'),get('Rebounding','REB_CHANCES')]);
 const assists=passing.status==='fulfilled'&&passing.value.length?passing.value:previous?.through===through?previous.assists||[]:[];
 const chances=rebounds.status==='fulfilled'&&rebounds.value.length?rebounds.value:previous?.through===through?previous.chances||[]:[];
-if(!assists.length&&!chances.length)throw new Error('NBA player tracking is unavailable');
+if(!assists.length&&!chances.length){
+  // stats.nba.com refuses most cloud addresses. Keep the last snapshot (shown with its own date) instead of failing the step
+  // on every run; only a first run with nothing saved is an error.
+  if(previous?.assists?.length||previous?.chances?.length){console.log('NBA player tracking unavailable; keeping the snapshot through '+previous.through+'.');process.exit(0);}
+  throw new Error('NBA player tracking is unavailable');
+}
 const tmp=new URL('nba-tracking-stats.json.tmp',dest);
 await mkdir(dest,{recursive:true});
 await writeFile(tmp,JSON.stringify({season,through,checked:new Date().toISOString(),assists,chances}));

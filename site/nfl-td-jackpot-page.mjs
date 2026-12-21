@@ -7,6 +7,13 @@ import {compareJackpotTickets,jackpotCandidates,jackpotExposure,jackpotExposureD
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
 import {fitTdCoScoring} from './nfl-td-jackpot-estimates.mjs';
 
+// The NFL TD Jackpot's forward tests (legs' chances, and teammates scoring together) have failed; say so above the tickets.
+function jackpotFailures(r){
+  const f=r?.nfl?.forward;if(!f)return '';
+  const bad=[['leg chances',f.legs],['teammates scoring together',f.sameGame]].filter(([,x])=>x?.status==='Fail').map(([n])=>n);
+  if(!bad.length)return '';
+  return `<p class="callout"><strong>The model behind these tickets failed its forward test${bad.length>1?'s':''} so far: ${esc(bad.join(' and '))}.</strong> Leg chances have run about 4 points too low, and teammates have scored together more often than the model assumes, so same-team stacks are worth more than shown and these totals are conservative. Treat the chances as rough guides until the model is refit under a new pre-registration.</p>`;
+}
 const odds=value=>value>0?'+'+value:String(value);
 const priceText=quote=>quote?odds(Number(quote.over)):'—';
 let profileMemo;
@@ -272,5 +279,6 @@ export function tdJackpotPage(data){
   const ticketPanels=thursday?tickets(rows,'thursday',profile,prefs):
     games.size>=3?tickets(rows,'fanatics',profile,prefs)+tickets(rows,'reference',profile,prefs):
       games.size?box('Ticket builder',empty('Building a ticket requires three pregame Sunday games. Browse the scorers below.')):'';
-  return header+options+ticketPanels+candidates+defenses+jackpotRecordBox(S.jackpotRecord,{sport:'nfl'});
+  const failed=jackpotFailures(S.jackpotRecord);
+  return header+failed+options+ticketPanels+candidates+defenses+jackpotRecordBox(S.jackpotRecord,{sport:'nfl'});
 }

@@ -12,14 +12,20 @@ const pctx=x=>x==null?'—':(100*x).toFixed(1)+'%';
 const when=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const prop=f=>f.name+' '+f.side+' '+f.line+' '+f.stat;
 
+// The forward sentence is built from the live record, so it stays true as games are graded.
+function forwardLine(r,d){
+  const c=r?.clv;if(!c||c.games==null)return 'The forward test is collecting games.';
+  const sig=c.t!=null&&c.t>=3;
+  return `Forward test since ${d.since}: closing value ${c.mean>=0?'+':''}${(100*c.mean).toFixed(1)} pts over ${c.games} game${c.games===1?'':'s'}${c.t!=null?` (t ${c.t.toFixed(1)}${sig?', significant':', not yet significant'})`:''}; it needs 20 games, ${Math.max(0,20-c.games)} to go.`;
+}
 export function bookLagPage(d){
   const head='<h1>Book Lag</h1><p class="subtle">NBA player props where DraftKings or Fanatics price a line at least 2 points of chance below Kalshi’s fair midpoint for the same line, an hour or more before tip, while Kalshi’s market is tight (spread 4 cents or less). Kalshi is the sharper market: in GOING’s tests its prices predicted results better and books moved toward it, not the other way. So when a book sits below Kalshi, the book’s price tends to be the better bet.</p>';
   if(!d)return head+box('',`<p class="subtle">Book Lag is not available right now.</p>`);
   const b=d.backtest, r=d.record;
-  const evidence='<p class="evidence-badge" data-level="3"><span class="badge g">Evidence 3 of 4: Edge over price (backtest)</span> <span class="tiny subtle">Closing value +'+(100*b.draftkings.clv).toFixed(1)+' pts at DraftKings (t '+b.draftkings.t.toFixed(1)+', '+b.draftkings.games+' games) and +'+(100*b.fanatics.clv).toFixed(1)+' at Fanatics (t '+b.fanatics.t.toFixed(1)+'), Dec 10–18, prices still posted 15 minutes later; held-out Dec 16–18: +'+(100*b.holdout.clv).toFixed(1)+' pts, t '+b.holdout.t.toFixed(1)+'. Results so far lean the same way but are not yet significant. Level 4 needs the forward test below.</span></p>';
+  const evidence='<p class="evidence-badge" data-level="3"><span class="badge g">Evidence 3 of 4: Edge over price (backtest)</span> <span class="tiny subtle">Closing value +'+(100*b.draftkings.clv).toFixed(1)+' pts at DraftKings (t '+b.draftkings.t.toFixed(1)+', '+b.draftkings.games+' games) and +'+(100*b.fanatics.clv).toFixed(1)+' at Fanatics (t '+b.fanatics.t.toFixed(1)+'), Dec 10–18, prices still posted 15 minutes later; held-out Dec 16–18: +'+(100*b.holdout.clv).toFixed(1)+' pts, t '+b.holdout.t.toFixed(1)+'. '+forwardLine(r,d)+' Level 4 needs the forward test below to reach 20 games with closing value still at t 3 or more.</span></p>';
   const open=d.open||[];
-  const openTable=open.length?table(['Prop','Book','Price','Book’s chance','Kalshi fair','Gap','Flagged','Tip'],open.map(f=>[esc(prop(f)),esc(f.book),
-    esc(String(f.american)),pctx(f.price),pctx(f.kalshiMid),badge(pts(f.gap),'g'),esc(when(f.flaggedAt)),esc(when(f.tip))]),{cls:'compact'}):
+  const openTable=open.length?table(['Prop','Gap','Price','Book','Book’s chance','Kalshi fair','Flagged','Tip'],open.map(f=>[esc(prop(f)),badge(pts(f.gap),'g'),
+    esc(String(f.american)),esc(f.book),pctx(f.price),pctx(f.kalshiMid),esc(when(f.flaggedAt)),esc(when(f.tip))]),{cls:'compact'}):
     '<p class="subtle">No open flags right now. They appear an hour or more before tip when a book falls behind Kalshi; the board refreshes every 15 minutes, and a flag can disappear when the book moves.</p>';
   const rec=grid(4,[metric('Forward flags',r.takeable,'still posted 15 minutes later · since '+d.since),
     metric('Closing value',pts(r.clv.mean),r.clv.t==null?'graded after tip':'t '+r.clv.t.toFixed(1)+' over '+r.clv.games+' games'),

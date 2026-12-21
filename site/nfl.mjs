@@ -314,7 +314,7 @@ function bestNfl(){
         // Rated only past the fee, half the spread and the model's error. These hit rates have no graded record yet,
         // so the error is the wide default until they do.
         const edge=over-marketChance, test=edgeTest(over,o.over,{provider:o.provider,paired:o.under});
-        const rating=!test?.clears?'Check':edge>=.12?'Strong':'Lean';
+        const rating=!test?.clears?'Check':'Lean';
         if(edge<.025)continue;
         if(S.f.rating&&S.f.rating!=='All Ratings'&&S.f.rating!==rating)continue;
         prices.push({p,o,g,over,edge,rating,raw,test});
@@ -322,8 +322,8 @@ function bestNfl(){
     }
   }
   return `<h1>Best Plays · Week ${S.week||'—'} ${info('These are empirical hit rates, compared with any imported market prices.')}</h1>`+tools(btn('YTD Model Performance','performance','NFL'))+
-    '<p class="callout">Small samples move these rates quickly. Use the underlying game logs to see what drove a result. A play is rated Lean or Strong only when its edge is bigger than the fee, half the spread and the model’s error; these hit rates have no graded record yet, so that error is a wide 8 points.</p>'+slate({navOnly:true})+tools(toggles(['Receiving','Rushing','Passing','Anytime TD','First TD'],'view')+select('Rating','rating',['All Ratings','Strong','Lean','Check'])+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+
-    table(['Rating','Player','Bet','Chance','Fair','Best Price','Edge','Hit','Why'],prices.sort((a,b)=>b.edge-a.edge).map(({p,o,g,over,edge,rating,raw})=>[badge(rating,rating==='Strong'?'g':''),person(p),market('o'+o.line,basePlay(p,m,g,{line:o.line,odds:o.over,side:'Over',prob:over,edge,rating})),pct(over),american(over),esc(o.over),cell(signed(edge*100),heat(edge,0,.05)),pct(raw),p.logs.length+' games']),{sort:'nflbest',wrap:'box',empty:'No priced props meet these filters. Use the Receiving, Rushing, Passing, and TD Data tabs to research the full slate.'});
+    '<p class="callout">These are hit rates from each player’s own games, compared with the market price. <strong>This tool has not beaten the price:</strong> its graded picks have won about what their prices implied (edge −0.8 points, t −0.7), and prices have moved against its picks after they were logged. A large “edge” here usually means a small sample, not a mispriced line, so there is no “Strong” tier. A play is a Lean only when its edge is bigger than the fee, half the spread and the model’s error (a wide 8 points while the tool has no proven record). For props with tested support, see the NFL Prop Pattern board.</p>'+slate({navOnly:true})+tools(toggles(['Receiving','Rushing','Passing','Anytime TD','First TD'],'view')+select('Rating','rating',['All Ratings','Lean','Check'])+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+
+    table(['Rating','Player','Bet','Chance','Fair','Best Price','Raw edge (unproven)','Hit','Why'],prices.sort((a,b)=>b.edge-a.edge).map(({p,o,g,over,edge,rating,raw})=>[badge(rating,''),person(p),market('o'+o.line,basePlay(p,m,g,{line:o.line,odds:o.over,side:'Over',prob:over,edge,rating})),pct(over),american(over),esc(o.over),cell(signed(Math.min(edge,.12)*100)+(edge>.12?'+':''),heat(Math.min(edge,.12),0,.05)),pct(raw),p.logs.length+' games']),{sort:'nflbest',wrap:'box',empty:'No priced props meet these filters. Use the Receiving, Rushing, Passing, and TD Data tabs to research the full slate.'});
 }
 function endzone(){
   const list=S.f.multi||S.games.map(g=>g.id);

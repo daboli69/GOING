@@ -1031,3 +1031,5 @@ body:has(.filter-sheet[open]){overflow:hidden}
  .arena-venue a{min-height:42px;padding:5px 10px}
  .arena-info .arena-count{font-size:10px}
 }
+
+.proven-strip{margin:18px 0 6px}.proven-strip .league-heading{margin:0 0 10px;flex-wrap:wrap}.proven-strip .tools{gap:8px;flex-wrap:wrap}

@@ -192,8 +192,9 @@ export function nflTargetPage(data,now=Date.now()){
   const slatePicker=windows.length?'<fieldset class="parlay-slates"><legend>Kickoff windows</legend>'+
     tools(slateButton('All slates','all',!draft.slates)+windows.map(w=>
       slateButton(w.label,w.key,!!draft.slates?.has(w.key))).join(''))+'</fieldset>':'';
-  const scope=available.length+' eligible priced props across '+new Set(available.map(l=>l.game)).size+' games'+
-    (includeAlt?' · '+available.filter(l=>l.alternate).length+' easier alt overs':'');
+  const scope=available.length?available.length+' eligible priced props across '+new Set(available.map(l=>l.game)).size+' games'+
+    (includeAlt?' · '+available.filter(l=>l.alternate).length+' easier alt overs':''):
+    'No eligible priced props right now. Kalshi posts NFL player props on game morning and takes them down once a game starts, so this fills in before the next kickoff window. Check back then.';
   const target=draft.target==null?'':odds(draft.target);
   const extras=[...draft.blocked].map(([key,name])=>button('Unblock '+esc(name),'Unblock',key))
     .concat([...draft.removed].map(([key,name])=>button('Restore '+esc(name),'Undo',key)));

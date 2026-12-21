@@ -1,5 +1,5 @@
 import {directory,dressPage,mobileNav} from './platform.mjs';
-import {menus,routes,sections,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,nflTdSweepstakesGame} from './config.mjs';
+import {menus,routes,sections,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,nflTdSweepstakesGame,inSeason} from './config.mjs';
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,keep,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {switchGame} from './arena.mjs';
@@ -26,6 +26,7 @@ const loaders={
   goingLadders:()=>import('./going-ladders.mjs'),
   nflTrends:()=>import('./nfl-trends.mjs'),
   nflWeather:()=>import('./nfl-weather-page.mjs'),
+  boards:()=>import('./evidence-boards.mjs'),
   bookLag:()=>import('./book-lag-page.mjs'),
   nbaTrends:()=>import('./nba-trends.mjs'),
   models:()=>import('./models.mjs'),
@@ -78,14 +79,20 @@ function header(){
     const id='nav-'+k.toLowerCase().replace(/[^a-z0-9]+/g,'-');
     return `<div class="navitem"><button type="button" class="navbutton ${k!=='Sports'&&items.some(([,p])=>p===S.route.path)?'active':''}" aria-expanded="${menu===k}" aria-controls="${id}" ${action('menu',k)}>${esc(k)} <small aria-hidden="true">▾</small></button><div id="${id}" class="navmenu" ${menu===k?'':'hidden'}>${items.map(([t,p])=>p?`<a href="${href(p)}" ${S.route.path===p?'aria-current="page"':''}>${esc(t)}</a>`:`<span class="nav-label">${esc(t)}</span>`).join('')}</div></div>`;
   };
-  const sportMenu=Object.entries(sections).map(([k,x])=>x.home?['GOING '+x.word+' · '+x.league,x.home]:null).filter(Boolean);
+  const sportMenu=Object.entries(sections).filter(([k,x])=>inSeason(x)||s===k).map(([k,x])=>x.home?['GOING '+x.word+' · '+x.league,x.home]:null).filter(Boolean)
+    .concat([['Best Bets by Evidence','best-bets.html'],['Payout Builder','payout-builder.html']]);
+  // Promo tools that live on one page (three NHL entries) show as one menu item.
+  const dedupe=(k,items)=>{
+    if(k!=='Promos')return items;
+    const seen=new Map();
+    for(const it of items){const base=it[1].split('#')[0];if(!seen.has(base))seen.set(base,it);}
+    return [...seen.values()].map(it=>items.filter(x=>x[1].split('#')[0]===it[1].split('#')[0]).length>1?['Promo Tools',it[1].split('#')[0],it[2]]:it);
+  };
   const nav=sec&&menus[s]?Object.entries(menus[s]).map(([k,items])=>{
-    // Parlay pages sit in the nav bar as direct links rather than a one- or two-item menu.
-    if((s==='nba'||s==='nfl')&&k==='Parlays')return items.map(([title,path])=>{const on=S.route.path===path;
-      return `<a class="navbutton${on?' active':''}" href="${href(path)}" ${on?'aria-current="page"':''}>${esc(title)}</a>`;}).join('');
-    return menuHTML(k,items);
+    // The parlay pages share one menu (they were four separate nav links).
+    return menuHTML(k,dedupe(k,items));
   }).join('')+menuHTML('Sports',sportMenu):
-    Object.entries(sections).filter(([k,x])=>x.home&&!isCollege(k)).map(([,x])=>`<a class="navbutton" href="${href(x.home)}">${x.league}</a>`).join('')+
+    Object.entries(sections).filter(([k,x])=>x.home&&!isCollege(k)&&inSeason(x)).map(([,x])=>`<a class="navbutton" href="${href(x.home)}">${x.league}</a>`).join('')+
     menuHTML('College',Object.entries(sections).filter(([k])=>isCollege(k)).map(([,x])=>[x.name+' · '+x.sport,x.home]));
   $('#site-header').innerHTML=`<a class="brand" href="${href('')}" aria-label="${sec?`${esc(sec.name)} | `:''}GOING home"><svg aria-hidden="true" class="brand-glyph" viewBox="0 0 40 36" fill="currentColor"><path d="M0 31L12 5H20L8 31ZM13 31L25 5H40L34 19L31 14L21 31Z"/></svg>${sec?`<span class="brand-chip">${sec.league}</span>`:''}${sec?sportWordmark(sec,''):`<img class="going-wordmark brand-main" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="">`}</a><nav id="tools-nav" class="nav" aria-label="${sec?esc(sec.name)+' tools':'Sports'}">${nav}<a class="navbutton ${S.route.id==='tracker'?'active':''}" href="${href('tracker.html')}">Tracker</a><a class="navbutton ${S.route.id==='myplays'?'active':''}" href="${href('plays.html')}">My Plays</a></nav><div class="head-actions"><button class="explore" type="button" aria-label="Explore all GOING tools and display settings" ${action('explore','')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Explore<kbd>${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button type="button" class="icon" aria-label="Switch light/dark theme" title="Switch light/dark theme" ${action('theme','')}>${document.documentElement.dataset.theme==='light'?'☾':'☼'}</button>
     <button class="nav-toggle" type="button" aria-label="Navigation" aria-controls="tools-nav" aria-expanded="${navExpanded}" data-act="navToggle">
@@ -123,9 +130,9 @@ function render(options={}){
   const focus=field?{selector:`[data-${field}="${CSS.escape(active.dataset[field])}"]`,
     selection:field==='pool'||['search','christmasSearch','nflTargetInput'].includes(active.dataset.field)?[active.selectionStart,active.selectionEnd]:null,value:active.value}:null;
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
-  else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':'Loading the slate…'));
+  else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':trackerOf(S.route.id)?'Loading every tracked leg (well over 100,000 of them). This takes a few seconds the first time.':'Loading the slate…'));
   else{
-    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='updates'?updatesPage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='fbs-trends'?M.nflTrends.trendsPage(S.fbsTrends,'fbs'):S.route.id==='nfl-weather'?M.nflWeather.weatherPage(S.nflWeatherPage,weatherRows()):S.route.id==='nfl-weather-research'?M.nflWeather.weatherResearchPage(S.nflWeatherPage):S.route.id==='nba-book-lag'?M.bookLag.bookLagPage(S.bookLag):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
+    try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='updates'?updatesPage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='best-bets'?M.boards.bestBetsPage(S.boards):S.route.id==='nfl-teasers'?M.boards.teaserPage(S.boards):S.route.id==='nfl-prop-pattern'?M.boards.propPatternPage(S.boards):S.route.id==='payout-builder'?M.boards.payoutPage(S.boards):S.route.id==='fbs-trends'?M.nflTrends.trendsPage(S.fbsTrends,'fbs'):S.route.id==='nfl-weather'?M.nflWeather.weatherPage(S.nflWeatherPage,weatherRows()):S.route.id==='nfl-weather-research'?M.nflWeather.weatherResearchPage(S.nflWeatherPage):S.route.id==='nba-book-lag'?M.bookLag.bookLagPage(S.bookLag):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
@@ -347,6 +354,15 @@ async function load(){
     }catch(e){if(token===req)proLoadFailed('GOING LONG Weather could not load.');console.error(e);}
     // Weather Plays goes on to load the NFL lines, projections and kickoff forecasts for its player prop leans.
     if(id==='nfl-weather-research'||token!==req)return;
+  }
+  if(['best-bets','nfl-teasers','nfl-prop-pattern','payout-builder'].includes(id)){
+    try{
+      await need('boards');
+      const data=await M.boards.loadBoards();
+      if(token!==req)return;
+      S.boards=data;S.loaded=true;S.f.boardsNext=Date.now()+300000;render();
+    }catch(e){if(token===req)proLoadFailed('This board could not load.');console.error(e);}
+    return;
   }
   if(id==='nfl-trends'||id==='fbs-trends'){
     const league=id==='fbs-trends'?'fbs':'nfl', key=league+'Trends';
@@ -597,7 +613,8 @@ function loadLineStats(){
   if(S.route.id!=='nhl-lines'||!S.game)return;
   const g=S.game,token=req,d=S.day;
   S.lineStats={};
-  get(dataURL('live/nhl-lines-'+d+'-'+g.a+'-'+g.h+'.json'),{}).then(x=>{
+  // The line file exists only once lineups are posted: ask the manifest first so a game without one is not a 404.
+  get(dataURL('live/manifest.json'),null).then(m=>{const name='nhl-lines-'+d+'-'+g.a+'-'+g.h+'.json';return !m||JSON.stringify(m).includes(name)?get(dataURL('live/'+name),{}):{};}).then(x=>{
     if(token!==req||S.game?.id!==g.id)return;
     S.lineStats=x;render();
   });
@@ -1285,6 +1302,13 @@ async function tickOpenView(s,token){
     S.f.weatherNext=Date.now()+300000;
     const next=await M.nflWeather.loadWeather().catch(()=>null);
     if(token===req&&next&&next.week.updated!==S.nflWeatherPage?.week.updated){S.nflWeatherPage=next;render({keepPosition:true});}
+    return;
+  }
+  if(['best-bets','nfl-teasers','nfl-prop-pattern'].includes(S.route.id)){
+    if(!navigator.onLine||Date.now()<(S.f.boardsNext??0)||isEditing())return;
+    S.f.boardsNext=Date.now()+300000;
+    const next=await M.boards.loadBoards().catch(()=>null);
+    if(token===req&&next&&next.best?.updated!==S.boards?.best?.updated){S.boards=next;render({keepPosition:true});}
     return;
   }
   if(S.route.id==='nfl-trends'||S.route.id==='fbs-trends'){

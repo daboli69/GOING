@@ -33,6 +33,9 @@ export function assessFreshness(manifest,now){
     const rule=targets.find(([re])=>re.test(file));
     const day=/(\d{4}-\d\d-\d\d)/.exec(file)?.[1];
     if(!rule||info?.expected===false||day&&day<today)continue;   // earlier slates are history, not live feeds
+    // A later day's prices that were never posted (source returned no slate or no markets yet) are not stale: books and
+    // Kalshi post them on the day. Treating them as stale made the scheduler start a recovery run every 15 minutes all night.
+    if(day&&day>today&&(info?.status==='missing'||info?.retrievedAt==null&&info?.status!=='kept'))continue;
     const a=age(info?.retrievedAt);
     if(a==null)stale.push({feed:file,label:rule[2],age:null,target:rule[1],reason:info?.status==='missing'?'source failed and no earlier copy':'never retrieved successfully'});
     else if(a>rule[1])stale.push({feed:file,label:rule[2],age:a,target:rule[1],reason:info.status==='kept'?'source failed; previous data kept':'old'});

@@ -150,10 +150,55 @@ function toNhlGame(g,date){
   return {id:String(g.id),date:date||g.gameDate,iso:g.startTimeUTC,a:map(g.awayTeam),h:map(g.homeTeam),sa:g.awayTeam.score,sh:g.homeTeam.score,
     status:g.gameState,venue:g.venue?.default,tv:g.tvBroadcasts?.find(x=>x.countryCode==='US')?.network};
 }
+// Season totals from the NHL web API (club stats), shaped like the stats API's skater and goalie summaries.
+async function clubTotals(teamIds){
+  const skaters=[],goalies=[];
+  const name=x=>[x.firstName?.default,x.lastName?.default].filter(Boolean).join(' ');
+  await pool(teamIds,8,async t=>{
+    const j=await json(`${nhlBase}/club-stats/${t}/${hockey}/2`);
+    for(const x of j.skaters||[])skaters.push({playerId:x.playerId,skaterFullName:name(x),lastName:x.lastName?.default,positionCode:x.positionCode,teamAbbrevs:t,
+      gamesPlayed:x.gamesPlayed,goals:x.goals,assists:x.assists,points:x.points,plusMinus:x.plusMinus,penaltyMinutes:x.penaltyMinutes,ppGoals:x.powerPlayGoals,
+      shGoals:x.shorthandedGoals,gameWinningGoals:x.gameWinningGoals,otGoals:x.overtimeGoals,shots:x.shots,shootingPct:x.shootingPctg,
+      timeOnIcePerGame:x.avgTimeOnIcePerGame,faceoffWinPct:x.faceoffWinPctg});
+    for(const x of j.goalies||[])goalies.push({playerId:x.playerId,goalieFullName:name(x),lastName:x.lastName?.default,teamAbbrevs:t,gamesPlayed:x.gamesPlayed,
+      gamesStarted:x.gamesStarted,wins:x.wins,losses:x.losses,otLosses:x.overtimeLosses,goalsAgainstAverage:x.goalsAgainstAverage,savePct:x.savePercentage,
+      shotsAgainst:x.shotsAgainst,saves:x.saves,goalsAgainst:x.goalsAgainst,shutouts:x.shutouts,timeOnIce:x.timeOnIce});
+  });
+  return {skaters,goalies};
+}
+// One day's player game rows from box scores, shaped like the stats API's per-game rows.
+async function boxscoreRows(games,date){
+  const rows=[];
+  await pool(games,4,async g=>{
+    const box=await json(`${nhlBase}/gamecenter/${g.id}/boxscore`);
+    for(const [side,t,o,home] of [['awayTeam',g.a,g.h,'R'],['homeTeam',g.h,g.a,'H']]){
+      const team=box.playerByGameStats?.[side]||{};
+      for(const x of [...(team.forwards||[]),...(team.defense||[])]){
+        const sec=dur(x.toi);if(!sec)continue;
+        rows.push({playerId:x.playerId,gameId:Number(g.id),gameDate:date,teamAbbrev:t,opponentTeamAbbrev:o,homeRoad:home,skaterFullName:x.name?.default,
+          positionCode:x.position,timeOnIcePerGame:sec,timeOnIce:sec,goals:x.goals||0,assists:x.assists||0,shots:x.sog||0,ppGoals:x.powerPlayGoals||0});
+      }
+      for(const x of team.goalies||[]){
+        const sec=dur(x.toi);if(!sec)continue;
+        rows.push({playerId:x.playerId,gameId:Number(g.id),gameDate:date,teamAbbrev:t,opponentTeamAbbrev:o,homeRoad:home,goalieFullName:x.name?.default,
+          shotsAgainst:x.shotsAgainst||0,saves:x.saves||0,gamesStarted:x.starter?1:0,timeOnIce:sec});
+      }
+    }
+  });
+  return rows;
+}
 async function hockeyArchive(){
-  const [stand,teams,skaters,goalies]=await Promise.all([json(nhlBase+'/standings/'+day),json(seasonPath('team/summary')),pages('skater/summary'),pages('goalie/summary')]);
+  const stand=await json(nhlBase+'/standings/'+day);
   for(const x of stand.standings||[]) keyNhl[x.teamAbbrev.default]=[x.teamName.default,x.teamLogo];
   const teamIds=Object.keys(keyNhl);
+  // The NHL stats API (api.nhle.com) now rejects the season and date filters it used to accept, so season totals fall back
+  // to the public web API's club stats. The stats API is still tried first in case it recovers.
+  let teams,skaters,goalies;
+  try{[teams,skaters,goalies]=await Promise.all([json(seasonPath('team/summary')),pages('skater/summary'),pages('goalie/summary')]);}
+  catch(e){
+    console.warn('NHL stats API unavailable ('+e.message.split(':')[0]+'): using club stats from the web API.');
+    ({skaters,goalies}=await clubTotals(teamIds));teams={data:[]};
+  }
   const seasonGames=Object.fromEntries((await pool(teamIds,8,async t=>{
     const j=await json(`${nhlBase}/club-schedule-season/${t}/${hockey}`);
     return [t,j.games.filter(g=>g.gameType===2).map(g=>toNhlGame(g))];
@@ -167,12 +212,15 @@ async function hockeyArchive(){
   const logDays=await pool(dayList,4,async date=>{
     const p=join(cache,'nhl-logs-'+date+'.json');
     if(await exists(p))return JSON.parse(await readFile(p,'utf8'));
-    const all=await Promise.all(['skater','goalie'].map(async k=>{
-      const url=`${nhlStats}/${k}/summary?limit=100&isGame=true&isAggregate=false&cayenneExp=${encodeURIComponent('gameDate="'+date+'" and gameTypeId=2')}&sort=${encodeURIComponent('[{"property":"gameId","direction":"ASC"},{"property":"playerId","direction":"ASC"}]')}`;
-      const j=await json(url);
-      const rest=await pool(Array.from({length:Math.max(0,Math.ceil(j.total/100)-1)},(_,i)=>(i+1)*100),3,async i=>(await json(url+'&start='+i)).data);
-      return j.data.concat(...rest);
-    }));
+    let all;
+    try{
+      all=await Promise.all(['skater','goalie'].map(async k=>{
+        const url=`${nhlStats}/${k}/summary?limit=100&isGame=true&isAggregate=false&cayenneExp=${encodeURIComponent('gameDate="'+date+'" and gameTypeId=2')}&sort=${encodeURIComponent('[{"property":"gameId","direction":"ASC"},{"property":"playerId","direction":"ASC"}]')}`;
+        const j=await json(url);
+        const rest=await pool(Array.from({length:Math.max(0,Math.ceil(j.total/100)-1)},(_,i)=>(i+1)*100),3,async i=>(await json(url+'&start='+i)).data);
+        return j.data.concat(...rest);
+      }));
+    }catch{all=[await boxscoreRows(unique.filter(g=>g.date===date),date)];}
     const records=all.flat();
     if(records.length&&date<day)await writeFile(p,JSON.stringify(records));return records;
   });
