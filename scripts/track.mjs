@@ -163,8 +163,18 @@ for(const g of nflFeed?.games||[]){
   for(const x of fc.models||[])modelPick('nfl','nfl-model:'+x.label,x.key,{...base,pHome:x.p_home});
 }
 const nbaFeed=await read('models/nba.json');
+// NBA model picks carry DraftKings' moneylines from the live slate (away 'am', home 'hm'), so they can be judged against the price.
+// Only today and the next few days have a slate file; a pick keeps the first price it was seen with.
+const nbaMoney=new Map();
+for(const d of Object.keys(nbaFeed?.days||{})){
+  for(const g of await read('live/slate-nba-'+d+'.json')||[]){
+    const am=Number(g.odds?.am),hm=Number(g.odds?.hm);
+    if(Number.isFinite(am)&&Number.isFinite(hm)&&am&&hm)nbaMoney.set(String(g.id),{away:am,home:hm});
+  }
+}
 for(const [d,rows] of Object.entries(nbaFeed?.days||{}))for(const r of rows){
-  const det=nbaFeed.games?.[r.gid],base={game:r.gid,date:d,a:r.away,h:r.home,start:r.tipoff_utc};
+  const m=nbaMoney.get(String(r.gid)),odds=m?{[r.away]:m.away,[r.home]:m.home}:null;
+  const det=nbaFeed.games?.[r.gid],base={game:r.gid,date:d,a:r.away,h:r.home,start:r.tipoff_utc,odds};
   modelPick('nba','nba-model','combined',{...base,pHome:r.p_home});
   for(const x of det?.models||[])modelPick('nba','nba-model:'+x.name,x.name,{...base,pHome:x.p_home});
 }
