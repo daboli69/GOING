@@ -7,8 +7,9 @@
 import {readFile,writeFile,readdir,rename} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
+import {fanaticsQuotes,dkQuotes,normName,imp} from '../site/quote-core.mjs';
 
-const root=fileURLToPath(new URL('../',import.meta.url)), data=join(root,'site','data'), tracker=join(data,'tracker');
+const root=fileURLToPath(new URL('../',import.meta.url)), data=process.env.GOING_DATA||join(root,'site','data'), tracker=join(data,'tracker');
 const FIRST='2026-12-19', GAP=.02, SPREAD=.04, LEAD=60;
 const arg=k=>{const i=process.argv.indexOf(k);return i>0?process.argv[i+1]:null;};
 const readJson=p=>readFile(p,'utf8').then(JSON.parse).catch(()=>null);
@@ -121,10 +122,26 @@ async function main(){
   const legs=(await Promise.all(legFiles.map(n=>readJson(join(tracker,n))))).filter(Array.isArray).flat();
   const fan=(await Promise.all(fanFiles.map(async n=>(await readJson(join(tracker,n))||[]).map(o=>({...o,date:n.slice(19,29)}))))).flat();
   const flags=bookLagFlags(legs,fan,{from:Date.parse(FIRST+'T00:00:00Z')/60000,now});
-  // Open flags show today's price and Kalshi's current midpoint; a flag the book has already corrected is dropped.
+  // Open flags are checked against what each book is showing NOW (its current board), not the archive of everything it ever showed:
+  // a flag whose line the book has taken down is dropped, and a flag the book still shows is priced at the board's price.
+  const live=path=>readJson(join(data,...path));
+  const [board,dkMainNow]=await Promise.all([live(['market-watch','ladder-fanatics-nba.json']),
+    readdir(join(data,'live')).then(async fs=>(await Promise.all(fs.filter(f=>/^nba-(main|dk-alternate)-lines-\d{4}-\d{2}-\d{2}\.json$/.test(f)).map(f=>readJson(join(data,'live',f))))).flat().filter(Boolean)).catch(()=>null)]);
+  const MAXAGE=60, nowMs=now*60000;
+  const key=q=>[normName(q.player),q.market,Number(q.line),q.side,q.book].join('|');
+  const present=new Map();
+  if(board?.props&&(nowMs-Date.parse(board.checked))/60000<=MAXAGE)for(const q of fanaticsQuotes(board))if((nowMs-Date.parse(q.checked))/60000<=MAXAGE)present.set(key(q),q.american);
+  if(dkMainNow?.length)for(const q of dkQuotes(dkMainNow.filter(r=>r.under!==undefined),dkMainNow.filter(r=>r.under===undefined&&r.milestone!==undefined)))present.set(key(q),q.american);
+  const verifiable=b=>b==='Fanatics'?(board?.props&&(nowMs-Date.parse(board.checked))/60000<=MAXAGE):!!dkMainNow?.length;
+  const MARK={Points:'Points',Rebounds:'Rebounds',Assists:'Assists',Threes:'Threes'};
   const open=flags.filter(f=>Date.parse(f.tip)/60000>now&&f.live)
-    .map(f=>({...f,firstAmerican:f.american,firstGap:f.gap,american:f.now.american,price:f.now.price,kalshiMid:f.now.kalshiMid,gap:f.now.gap}))
-    .sort((a,b)=>b.gap-a.gap);
+    .map(f=>{
+      const k=[normName(f.name),MARK[f.stat]??f.stat,Number(f.line),f.side,f.book].join('|'), board_=present.get(k);
+      if(!verifiable(f.book))return {...f,firstAmerican:f.american,firstGap:f.gap,american:f.now.american,price:f.now.price,kalshiMid:f.now.kalshiMid,gap:f.now.gap,onBoard:null};
+      if(board_===undefined)return null;                                  // the book is not offering it any more
+      const p=imp(board_), gap=f.now.kalshiMid-p;
+      return gap>=GAP?{...f,firstAmerican:f.american,firstGap:f.gap,american:board_,price:p,kalshiMid:f.now.kalshiMid,gap,onBoard:true}:null;
+    }).filter(Boolean).sort((a,b)=>b.gap-a.gap);
   const out={updated:new Date(now*60000).toISOString(),since:FIRST,rule:{gap:GAP,spread:SPREAD,leadMinutes:LEAD},
     backtest:{draftkings:{flags:138,games:47,clv:.0396,t:7.38},fanatics:{flags:49,games:14,clv:.0299,t:2.78},
       holdout:{flags:125,games:23,clv:.0316,t:8.08,outcome:.0578,outcomeT:1.52}},

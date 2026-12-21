@@ -5,14 +5,14 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,keep} from './ui.mjs';
 
 export const UPDATES=[
-  {version:'2026.12.21',date:'2026-12-21',title:'Best Bets by Evidence, Teaser Finder, Prop Pattern, Payout Builder',items:[
+  {version:'2026.12.21',date:'2026-12-21',title:'Parlay Builder, Best Bets by Evidence, Teaser Finder, Prop Pattern',items:[
     ['GOING UP','Book Lag no longer lists a price the book has taken down: if a player’s other lines at that book kept moving for 90 minutes and one did not, it is treated as off the board.','up/book-lag.html'],
     ['GOING UP','Book Lag open flags now show the book’s price and Kalshi’s fair chance as they are now, and drop a flag as soon as the book has caught up. Before, a flag kept its first price after the book had already moved.','up/book-lag.html'],
     ['GOING FBS','Early-line plays now say plainly that they rest on the backtest alone: the forward test has no graded bets yet.','fbs/models.html'],
     ['Site','New Best Bets by Evidence page: the plays GOING can back with a record, across sports, best evidence first. Book Lag flags are Tier A; FBS early-line plays, the NFL prop pattern and strong teaser legs are Tier B. A “Proven today” strip on the homepage links to it.','best-bets.html'],
     ['GOING LONG','New Teaser Finder: this week’s NFL 6-point teaser legs, with how often each spot covered its teased line since 2010, 2018 and 2022, and the best 2 to 6 team tickets against DraftKings’ prices.','long/teasers.html'],
     ['GOING LONG','New Prop Pattern board: NFL rush-attempt Unders and passing-yard Overs priced against GOING’s calibrated chances, labelled as pattern evidence rather than proven edges.','long/prop-pattern.html'],
-    ['Site','New Payout Builder: enter a stake and a target return (for example $75 FanCash to $500) and it finds the parlay from the evidence board most likely to pay it. FanCash stakes are treated as paying winnings only.','payout-builder.html'],
+    ['Site','New Parlay Builder: pick a book, your stake and the return you want (for example $75 FanCash to $500), or choose Steady, Balanced or Stretch odds, and it builds the parlay most likely to hit. Every price is one the book is showing right now, checked against Kalshi’s fair chance at the same line and the player’s season record and matchup. Lines a book has taken down, stale prices and injured players are dropped before anything is built, and every ticket it builds is logged and graded so the record is public.','payout-builder.html'],
     ['GOING LONG','Best Plays no longer has a “Strong” tier: the tool’s own record is behind the price. Edges are capped on screen and marked unproven. The TD Board has the same caution.','long/best-plays.html'],
     ['GOING GOAL','The GOAL page now says when its forward tests have failed (its chances ran about 3 points high), and the GOAL model is updating again after a week without new games.','goal/best.html'],
     ['GOING LONG','The Fanatics TD Jackpot page now notes that its model failed its forward tests (leg chances ran low and teammates scored together more than assumed).','long/fanatics-td-jackpot.html'],

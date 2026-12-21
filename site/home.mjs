@@ -144,7 +144,7 @@ export function provenStrip(best){
   if(!best?.counts)return '';
   const n=best.counts,items=[['Book Lag flags',n.a,'up/book-lag.html','NBA props priced below Kalshi: the one edge GOING has proven'],['FBS early-line plays',best.tierB.filter(x=>x.kind==='Spread'||x.kind==='Total').length,'fbs/models.html','Lines still where GOING first saw them'],
     ['NFL prop pattern',best.tierB.filter(x=>x.kind==='Prop pattern').length,'long/prop-pattern.html','Rush-attempt Unders, passing-yard Overs'],['Teaser legs',n.teaser,'long/teasers.html','Spots that cross 3 and 7']];
-  return `<section class="proven-strip" aria-label="Proven today"><div class="league-heading"><h2>Proven today</h2><a class="pill outline" href="${href('best-bets.html')}">Best bets by evidence ↗</a> <a class="pill outline" href="${href('payout-builder.html')}">Payout builder ↗</a></div>`+
+  return `<section class="proven-strip" aria-label="Proven today"><div class="league-heading"><h2>Proven today</h2><a class="pill outline" href="${href('best-bets.html')}">Best bets by evidence ↗</a> <a class="pill outline" href="${href('payout-builder.html')}">Parlay builder ↗</a></div>`+
     `<div class="tools">${items.map(([t,c,p,d])=>`<a class="pill${c?' primary':' outline'}" href="${href(p)}" title="${esc(d)}">${esc(t)}: ${c}</a>`).join('')}</div></section>`;
 }
 export function homePage(){

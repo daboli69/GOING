@@ -1,11 +1,12 @@
 // Evidence boards: Best Bets by Evidence (all sports), NFL Teaser Finder, NFL Prop Pattern and the Payout-Target Builder.
 // Data is built at deploy time by scripts/best-bets.mjs, scripts/nfl-teasers.mjs and scripts/nfl-prop-pattern.mjs.
 import {current as S,esc,get,dataURL,tools,select,table,box,empty,pct,cell,grid,metric,badge} from './ui.mjs';
-import {buildTargets,neededDecimal,toAmerican} from './payout-core.mjs';
+import {parlayBuilderPage} from './parlay-builder.mjs';
 
 export const loadBoards=async()=>{
-  const [best,teasers,pattern]=await Promise.all([get(dataURL('best-bets.json'),null),get(dataURL('nfl-teasers.json'),null),get(dataURL('nfl-prop-pattern.json'),null)]);
-  return {best,teasers,pattern};
+  const [best,teasers,pattern,quotes,auto]=await Promise.all([get(dataURL('best-bets.json'),null),get(dataURL('nfl-teasers.json'),null),get(dataURL('nfl-prop-pattern.json'),null),
+    get(dataURL('quote-book.json'),null),get(dataURL('auto-tickets.json'),null)]);
+  return {best,teasers,pattern,quotes,auto};
 };
 const stamp=iso=>iso?new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' ET':'—';
 const when=iso=>iso?new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'}):'—';
@@ -62,23 +63,5 @@ export function propPatternPage(d){
     box('What the record shows',`<ul>${notes}</ul><p class="tiny">Recalibration: logit(chance) = 1.45 × logit(market) ${Object.entries(p.offsets).map(([k,v])=>`${v>0?'+':'−'} ${Math.abs(v)} for ${k==='Passing'?'passing-yard':'rush-attempt'} Overs`).join(', ')}.</p>`);
 }
 
-// ---- Payout-target builder
-const fv=(k,d)=>{const v=S.f[k];return v==null||v===''?d:v;};
-export function payoutPage(d){
-  const head='<h1>Payout Builder</h1>';
-  const legs=d?.best?.legs||[];
-  const stake=Math.max(1,Number(fv('payStake',75))||75),target=Math.max(stake,Number(fv('payTarget',500))||500);
-  const fan=fv('payFan','FanCash (winnings only)')!=='Cash',maxLegs=Number(fv('payMax',4))||4,minTier=fv('payTier','Tier A and B')==='Tier A only'?'A':null;
-  const need=neededDecimal(stake,target,fan);
-  const results=legs.length?buildTargets(legs,{stake,target,fanCash:fan,maxLegs,top:5,minTier}):[];
-  const form=tools(`<label class="field">Stake $ <input type="number" min="1" step="1" data-field="payStake" value="${esc(stake)}"></label>`+
-    `<label class="field">Target return $ <input type="number" min="1" step="1" data-field="payTarget" value="${esc(target)}"></label>`+
-    select('Stake type','payFan',['FanCash (winnings only)','Cash'])+select('Max legs','payMax',[2,3,4,5,6])+select('Evidence','payTier',['Tier A and B','Tier A only']));
-  const cards=results.length?results.map((r,i)=>box(`#${i+1} · ${r.legCount} legs · ${r.american} · ${pct(r.chance,1)} to hit`,
-    table(['Leg','Price','Chance','Tier','Source'],r.legs.map(l=>[cell(esc(l.label),'left'),esc(odds(l.price)),pct(l.chance,0),esc(l.tier),esc(l.source)]),{cls:'compact'})+
-    `<p class="subtle">Pays about $${r.payout.toFixed(0)} ${fan?'in winnings':'in total'} on $${stake} (fair odds ${esc(r.fairOdds||'—')}). Value ${r.ev>=0?'+':''}${(r.ev*100).toFixed(0)}% if these chances are right; an edge of a few points per leg is not proven, so the real value is likely lower.</p>`)).join(''):
-    box('No combination reaches that payout',empty(legs.length?'No set of at most '+maxLegs+' legs from different games pays '+toAmerican(need)+' or better. Raise the number of legs, lower the target, or check back when more plays are posted.':'No legs are on the board yet.'));
-  return head+`<p class="subtle">Tell it your stake and the return you want. It searches the plays on the evidence board (one leg per game) for the combination most likely to pay it. ${fan?'FanCash and bonus bets pay winnings only, so $'+stake+' must win $'+target+': that needs '+toAmerican(need)+' or better.':'A cash bet returns the stake with the winnings, so $'+stake+' must return $'+target+' total: that needs '+toAmerican(need)+' or better.'} Each book price is assumed 3 cents worse than the one shown.</p>`+
-    `<p class="callout">Only plays GOING can back with a record are searched: Tier A (Book Lag) and Tier B (FBS early lines, NFL prop pattern). Parlays multiply the book’s margin on every leg, and an edge of a few points per leg rarely survives it; this finds the best of what exists, not a sure thing. Bet only what you can afford to lose.</p>`+
-    box('Settings',form)+cards;
-}
+// ---- Parlay Builder (replaces the first Payout Builder, which priced legs from archived quotes)
+export const payoutPage=d=>parlayBuilderPage(d);

@@ -316,3 +316,12 @@ Newest checkpoint last. Template fields follow the owner's brief.
   scripts/nfl-prop-pattern.mjs), payout-builder.html (site/payout-core.mjs; FanCash pays winnings only). Homepage
   "Proven today" strip. Tests: test/evidence-boards.test.mjs.
 - Menus: MLB hidden until 2027-03-20 (config offSeasonUntil), NHL promo entries merged, parlay pages in one menu.
+
+## 2026-12-21 (evening) | Claude (cloud session): live-price quote book and Parlay Builder
+
+- Cause of wrong parlay legs: auto tools priced from the archives (`tracker/fanatics-nba-props-*`, `parlay-legs-*`), which keep every row ever seen and only record changes, so lines a book had taken down looked live. Details and the cases found: `research/parlay-v2/RESULTS.md`.
+- New: `site/quote-core.mjs` (gates and fair chance, tested in `test/quote-core.test.mjs` with a regression per failure seen), `site/ticket-core.mjs` (DP builder: highest chance that still pays, one leg per game, 3-cent cushion, per-leg price floors), `site/data-check.mjs` (season-wide and matchup verdict, a filter and second opinion, not a chance adjustment), `scripts/quote-book.mjs` (writes `site/data/quote-book.json`), `scripts/auto-tickets.mjs` (daily tickets, forward log `site/data/tracker/auto-tickets-log.json` on the tracker branch, graded against the NBA leg tracker), `site/parlay-builder.mjs` (page `payout-builder.html`, now titled Parlay Builder; the old Payout Builder is gone).
+- Book Lag open flags (`scripts/book-lag.mjs`) are checked against the current Fanatics board and live DraftKings files and priced at the board's price; a flag the book no longer offers is dropped.
+- Deploy: `quote-book` and `auto-tickets` run in "Build evidence boards", after the NBA leg tracker.
+- Evidence: market chance is calibrated (Kalshi mid slope 1.04); season, last-10, venue, average-vs-line, defense-vs-position, pace and the old engine's reads add nothing beyond it (|t| under 1.3). The data check is set before its forward test and scored by verdict in the builder's record box.
+- Open: NFL props have no Fanatics or DraftKings feed (Kalshi only); Fanatics lines between Kalshi strikes have no fair chance; an independent minutes-times-rate model for the data side.

@@ -384,6 +384,8 @@ jobs:
           node scripts/nfl-teasers.mjs || echo "::warning::NFL teasers could not refresh; keeping the last board."
           node scripts/nfl-prop-pattern.mjs || echo "::warning::NFL prop pattern could not refresh; keeping the last board."
           node scripts/best-bets.mjs || echo "::warning::Best bets could not refresh; keeping the last board."
+          node scripts/quote-book.mjs || echo "::warning::Quote book could not refresh; keeping the last board."
+          node scripts/auto-tickets.mjs || echo "::warning::Auto tickets could not refresh; keeping the last board."
 
       - name: Build evidence levels
         run: node scripts/evidence.mjs || echo "::warning::Evidence levels could not refresh; the previous levels stay published."

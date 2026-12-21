@@ -80,7 +80,7 @@ function header(){
     return `<div class="navitem"><button type="button" class="navbutton ${k!=='Sports'&&items.some(([,p])=>p===S.route.path)?'active':''}" aria-expanded="${menu===k}" aria-controls="${id}" ${action('menu',k)}>${esc(k)} <small aria-hidden="true">▾</small></button><div id="${id}" class="navmenu" ${menu===k?'':'hidden'}>${items.map(([t,p])=>p?`<a href="${href(p)}" ${S.route.path===p?'aria-current="page"':''}>${esc(t)}</a>`:`<span class="nav-label">${esc(t)}</span>`).join('')}</div></div>`;
   };
   const sportMenu=Object.entries(sections).filter(([k,x])=>inSeason(x)||s===k).map(([k,x])=>x.home?['GOING '+x.word+' · '+x.league,x.home]:null).filter(Boolean)
-    .concat([['Best Bets by Evidence','best-bets.html'],['Payout Builder','payout-builder.html']]);
+    .concat([['Best Bets by Evidence','best-bets.html'],['Parlay Builder','payout-builder.html']]);
   // Promo tools that live on one page (three NHL entries) show as one menu item.
   const dedupe=(k,items)=>{
     if(k!=='Promos')return items;

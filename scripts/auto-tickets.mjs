@@ -1,0 +1,103 @@
+// Auto tickets: the day's best parlays at fixed odds levels, built only from the quote book (live, validated prices), plus a forward log that
+// grades every ticket and every leg against what actually happened.
+//   node scripts/auto-tickets.mjs
+// Writes site/data/auto-tickets.json (today's tickets and the forward record) and site/data/tracker/auto-tickets-log.json (kept on the tracker branch).
+import {readFile,writeFile,rename,mkdir} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {join} from 'node:path';
+import {buildTickets,eligibleLegs,legKey} from '../site/ticket-core.mjs';
+import {dataKey} from '../site/data-check.mjs';
+import {recentLegs} from './quote-book.mjs';
+import {dec} from '../site/quote-core.mjs';
+
+const root=fileURLToPath(new URL('../',import.meta.url)), data=process.env.GOING_DATA||join(root,'site','data'), tracker=join(data,'tracker');
+const readJson=p=>readFile(p,'utf8').then(JSON.parse).catch(()=>null);
+const save=async(p,o)=>{await writeFile(p+'.tmp',JSON.stringify(o));await rename(p+'.tmp',p);};
+
+export const PRESETS=[
+  {id:'steady',name:'Steady',odds:'about +250',minDecimal:3.5,maxLegs:4},
+  {id:'balanced',name:'Balanced',odds:'about +500',minDecimal:6,maxLegs:5},
+  {id:'stretch',name:'Stretch',odds:'about +1000',minDecimal:11,maxLegs:6}
+];
+export const BOOKS=['Fanatics','DraftKings'];
+export const filterLegs=(quotes,book,{requireData=true}={})=>eligibleLegs(quotes,{book,minChance:.3,maxChance:.93}).filter(q=>!requireData||['Supports','Neutral'].includes(q.check?.verdict));
+
+export function makeTickets(quotes,{requireData=true,top=3}={}){
+  const out=[];
+  for(const book of BOOKS){
+    const legs=filterLegs(quotes,book,{requireData});
+    for(const p of PRESETS){
+      const tickets=buildTickets(legs,{minDecimal:p.minDecimal,maxLegs:p.maxLegs,top,stake:1,fanCash:false,groupOf:q=>q.matchup});
+      tickets.forEach((t,i)=>out.push({preset:p.id,book,rank:i+1,requireData,...t}));
+    }
+  }
+  return out;
+}
+const ticketId=(date,t)=>[date,t.book,t.legs.map(l=>l.id).sort().join('+')].join('#');
+
+// Result of a leg from tracker rows: true | false | 'void' | undefined (not graded yet). Rows are keyed by date and the same data key.
+export function resultIndex(rows){
+  const m=new Map();
+  for(const r of rows||[]){
+    if(!['won','lost','void'].includes(r.result))continue;
+    m.set(r.date+'|'+dataKey(r.name,r.stat,r.line,r.side),r.result==='won'?true:r.result==='lost'?false:'void');
+  }
+  return m;
+}
+export function gradeLog(log,results){
+  for(const t of log){
+    let lost=false,pending=false,d=1;
+    for(const l of t.legs){
+      const r=results.get(t.date+'|'+l.key);
+      if(r!==undefined)l.result=r;
+      if(l.result===undefined||l.result===null)pending=true;else if(l.result===false)lost=true;else if(l.result===true)d*=dec(l.american);
+    }
+    if(lost){t.status='lost';t.return=0;}else if(pending)t.status='pending';else{t.status='won';t.return=d;}
+  }
+  return log;
+}
+// Forward record: tickets and legs, graded, against their own market chances.
+export function record(log){
+  const done=log.filter(t=>t.status==='won'||t.status==='lost');
+  const days=new Set(done.map(t=>t.date)).size;
+  const perPreset={};
+  for(const p of PRESETS){
+    const rows=done.filter(t=>t.preset===p.id), n=rows.length;
+    perPreset[p.id]={n,chance:n?rows.reduce((s,t)=>s+t.chance,0)/n:null,hit:n?rows.filter(t=>t.status==='won').length/n:null,
+      roi:n?rows.reduce((s,t)=>s+(t.return||0)-1,0)/n:null};
+  }
+  const legs={};
+  for(const t of log)for(const l of t.legs){
+    if(l.result!==true&&l.result!==false)continue;
+    const v=l.verdict||'No data', a=legs[v]??(legs[v]={n:0,fair:0,won:0});
+    a.n++;a.fair+=l.fair;a.won+=l.result?1:0;
+  }
+  for(const a of Object.values(legs)){a.fair=a.n?a.fair/a.n:null;a.hit=a.n?a.won/a.n:null;}
+  return {tickets:done.length,pending:log.length-done.length,days,perPreset,legsByVerdict:legs};
+}
+
+async function main(){
+  const qb=await readJson(join(data,'quote-book.json'));
+  if(!qb?.quotes?.length){console.log('Auto tickets: no quote book; nothing built.');return;}
+  const date=new Date(qb.updated).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
+  const tickets=makeTickets(qb.quotes,{requireData:true});
+  await mkdir(tracker,{recursive:true});
+  const logPath=join(tracker,'auto-tickets-log.json');
+  const log=(await readJson(logPath))||[];
+  const seen=new Set(log.map(t=>t.id));
+  for(const t of tickets){
+    const id=ticketId(date,t);if(seen.has(id))continue;seen.add(id);
+    log.push({id,date,createdAt:qb.updated,preset:t.preset,book:t.book,rank:t.rank,chance:t.chance,decimal:t.decimal,american:t.american,status:'pending',
+      legs:t.legs.map(l=>{const q=qb.quotes.find(x=>legKey(x)===l.id);return {key:dataKey(l.player,l.market,l.line,l.side),label:l.label,american:l.american,fair:l.fair,matchup:l.matchup,verdict:q?.check?.verdict||'No data'};})});
+  }
+  const days=[...new Set(log.filter(t=>t.status==='pending').map(t=>t.date))];
+  const results=resultIndex(days.length?await recentLegs(days):[]);
+  gradeLog(log,results);
+  // Keep the log bounded: graded tickets older than 60 days drop out.
+  const cutoff=new Date(Date.now()-60*864e5).toISOString().slice(0,10);
+  const kept=log.filter(t=>t.date>=cutoff);
+  await save(logPath,kept);
+  await save(join(data,'auto-tickets.json'),{updated:qb.updated,date,presets:PRESETS,tickets,record:record(kept),health:qb.health,note:'Built from live, validated prices only.'});
+  console.log(`Auto tickets: ${tickets.length} tickets for ${date}; forward log ${kept.length} tickets (${record(kept).tickets} graded).`);
+}
+if(process.argv[1]===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e);process.exit(1);});
