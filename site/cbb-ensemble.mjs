@@ -7,7 +7,7 @@ export const cbbEnsembleLoad=async()=>{
   const [feed,record]=await Promise.all([get(dataURL('cbb-model.json'),null),get(dataURL('tracker/cbb-record.json'),null)]);
   return {feed,record};
 };
-const logo=t=>/^\d+$/.test(t.espn)?`<img class="team-mark" src="${espnLogo('ncaa/500/'+t.espn+'.png')}" alt="" loading="lazy" decoding="async" onerror="this.remove()"> `:'';
+const logo=t=>/^\d+$/.test(t.espn)?`<img class="team-mark" src="${espnLogo('ncaa/500/'+t.espn+'.png')}" alt="" loading="lazy" decoding="async" data-fail> `:'';
 const name=t=>`<span class="team-inline">${logo(t)}${esc(t.name)}</span>`;
 const tip=iso=>new Date(iso).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
 const stamp=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' ET';

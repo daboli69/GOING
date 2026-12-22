@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { lineupUrl,parseLineups } from './lineups.mjs';
 import { quarterbackHistory } from '../site/nfl-quarterbacks.mjs';
 import { nflTeammateArchive } from './nfl-teammate-archive.mjs';
+import { normalizeArchive,oldest } from './archive-plan.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const cache=join(root,'.cache'), out=join(root,'site','data');
@@ -270,6 +271,16 @@ async function hockeyArchive(){
   console.log(`NHL archive refreshed: ${Object.keys(logs).length} player logs and ${games.length} play-by-play games.`);
 }
 // Daily slates, injuries, prices and lineups are captured hourly by scripts/live.mjs; this script only rebuilds the season archives.
-const tasks=await Promise.allSettled([archives(),hockeyArchive()]);
-for(const r of tasks)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1;}
-if(!process.exitCode)await save('archive',{updated:new Date().toISOString()});
+// Each group keeps its own date, so one failing source no longer makes every deploy rebuild the others
+// (scripts/archive-plan.mjs decides what is due).
+const only=process.argv.find(a=>a.startsWith('--only='))?.slice(7).split(',').filter(Boolean);
+const jobs=Object.entries({main:archives,nhl:hockeyArchive}).filter(([k])=>!only||only.includes(k));
+const stamp=normalizeArchive(await readFile(join(out,'archive.json'),'utf8').then(JSON.parse).catch(()=>null));
+const tasks=await Promise.allSettled(jobs.map(([,run])=>run()));
+tasks.forEach((r,i)=>{
+  const at=new Date().toISOString(), group=stamp.groups[jobs[i][0]];
+  group.tried=at;
+  if(r.status==='fulfilled')group.updated=at;
+  else{console.error(r.reason);process.exitCode=1;}
+});
+await save('archive',{updated:oldest(stamp),groups:stamp.groups});

@@ -41,7 +41,7 @@ export function propArt(leg,row){
   const player=row?.player;
   const src=player?.img;
   const face=typeof src==='string'&&src.startsWith('https://')?
-    `<img alt="" loading="lazy" decoding="async" class="portrait" src="${esc(headshot(src))}" onerror="this.remove()">`:'';
+    `<img alt="" loading="lazy" decoding="async" class="portrait" src="${esc(headshot(src))}" data-fail>`:'';
   return `<span class="club-face" style="--club:${color(leg.team)}">${logo(leg.team,S.route.sport)}${face}</span>`;
 }
 

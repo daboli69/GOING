@@ -10,7 +10,7 @@ const stamp=iso=>`<time datetime="${esc(iso)}">${esc(when(iso))}</time>`;
 const price=x=>Number.isFinite(x)?(x>0?'+':'')+x:'—';
 const prob=x=>Number.isFinite(x)?pct(x,1):'—';
 const cents=x=>Number.isFinite(x)?+(x*100).toFixed(2)+'¢':'—';
-const collegeTeam=(id,name)=>`<span class="team-inline">${/^\d+$/.test(id)?`<img class="team-mark" src="${espnLogo('ncaa/500/'+id+'.png')}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''} ${esc(name)}</span>`;
+const collegeTeam=(id,name)=>`<span class="team-inline">${/^\d+$/.test(id)?`<img class="team-mark" src="${espnLogo('ncaa/500/'+id+'.png')}" alt="" loading="lazy" decoding="async" data-fail>`:''} ${esc(name)}</span>`;
 
 export async function readMarkets(sport){
   const data=await readSnapshot('market-watch/'+sport+'.json');

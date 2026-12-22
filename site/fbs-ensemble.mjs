@@ -8,7 +8,7 @@ export const fbsEnsembleLoad=async()=>{
   const [feed,trends]=await Promise.all([get(dataURL('college/fbs-ensemble.json'),null),get(dataURL('college/fbs-trends.json'),null)]);
   return feed?{...feed,trends}:null;
 };
-const logo=t=>/^\d+$/.test(t.id)?`<img class="team-mark" src="${espnLogo('ncaa/500/'+t.id+'.png')}" alt="" loading="lazy" decoding="async" onerror="this.remove()"> `:'';
+const logo=t=>/^\d+$/.test(t.id)?`<img class="team-mark" src="${espnLogo('ncaa/500/'+t.id+'.png')}" alt="" loading="lazy" decoding="async" data-fail> `:'';
 const name=t=>`<span class="team-inline">${logo(t)}${esc(t.abbr||t.name)}</span>`;
 const kick=iso=>new Date(iso).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
 const stamp=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' ET';

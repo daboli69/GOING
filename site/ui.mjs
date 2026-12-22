@@ -36,7 +36,7 @@ export function logoURL(t,s=current.route.sport){
 // ESPN's logo files are 500x500 (about 75 KB each); the largest place GOING shows one is 43px. Its image resizer serves
 // the same logo at 96px, about 5 KB, sharp on high-density screens.
 export const espnLogo=path=>'https://a.espncdn.com/combiner/i?img=/i/teamlogos/'+path+'&w=96&h=96';
-export const logo=(t,s=current.route.sport)=>t?`<img class="team-mark" src="${logoURL(t,s)}" alt="${esc(t)}" loading="lazy" decoding="async" onerror="this.remove()">`:'';
+export const logo=(t,s=current.route.sport)=>t?`<img class="team-mark" src="${logoURL(t,s)}" alt="${esc(t)}" loading="lazy" decoding="async" data-fail>`:'';
 export const team=(t,verbose=false)=>`<span class="team-inline">${logo(t)} ${esc(verbose?teamName(t):t)}</span>`;
 export const teamBanner=(t,sub='')=>`<div class="team-banner" style="--team:${color(t)}">${logo(t)} ${esc(teamName(t))}<span class="right">${esc(sub)}</span></div>`;
 export const action=(act,v)=>`data-act="${esc(act)}" data-v="${esc(v)}"`;
