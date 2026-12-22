@@ -95,9 +95,13 @@ await Promise.all(days.map(async d=>{
 // A league whose request fails keeps its last copy, with that copy's own time.
 const previousLadderLines=await read('live/ladder-game-lines.json'), ladderGameLines={};
 await Promise.all(Object.entries({nfl:sportPath.nfl,mlb:'baseball/mlb'}).map(async ([sport,path])=>{
-  const range=[today,add(today,sport==='nfl'?7:2)].map(d=>d.replaceAll('-','')).join('-');
-  const board=await json(`${ESPN}/${path}/scoreboard?dates=${range}&limit=100`,5000);
-  if(Array.isArray(board?.events))ladderGameLines[sport]={checked:new Date().toISOString(),games:scoreboard(board,sport)};
+  // One request per day: ESPN answers 400 to a date range.
+  const days=await Promise.all(Array.from({length:sport==='nfl'?8:3},(_,i)=>
+    json(`${ESPN}/${path}/scoreboard?dates=${add(today,i).replaceAll('-','')}&limit=100`,5000)));
+  if(days.every(board=>Array.isArray(board?.events))){
+    const events=[...new Map(days.flatMap(board=>board.events).map(e=>[e.id,e])).values()];
+    ladderGameLines[sport]={checked:new Date().toISOString(),games:scoreboard({events},sport)};
+  }
   else{note.push('game lines '+sport);if(previousLadderLines?.[sport])ladderGameLines[sport]=previousLadderLines[sport];}
 }));
 await save('ladder-game-lines.json',ladderGameLines);
