@@ -95,7 +95,7 @@ for(const d of history?.days||[]){
 }
 season.daily.reverse();
 await writeFile(join(out,'results.json'),JSON.stringify({updated:history?.updated||null,season,
-  backtest:backtest?pick(backtest,['days','pool','hr','base_pct','by_month','by_tier','top_n','genius_rank_n','heat_calibration','heat_calibration_n']):null}));
+  backtest:backtest?pick(backtest,['days','pool','hr','base_pct','by_month','by_tier','top_n','genius_rank_n','heat_calibration','heat_calibration_n','rerun_required']):null}));
 // Small summary for the landing page.
 const top=[...slim.players].sort((a,b)=>(b.heat??-1)-(a.heat??-1))[0];
 const top10=season.ranks?.heat?.['10'];

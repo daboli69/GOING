@@ -202,6 +202,7 @@ function recordPage(){
     d.top10?`${d.top10.hr} of ${d.top10.n}`:'—',cell((d.hr_log||[]).map(h=>esc(h.name)+(h.hr>1?' ×'+h.hr:'')).join(', '),'plain')]),{wrap:'box'});
   const v=S.f.view;
   return pageHead('Model Record','Graded every morning by hr-board against real box scores. The question that matters: do higher Heat tiers homer more often, and does sorting by Heat beat sorting by ISO or barrel% alone?',` · ${s.days} graded days · ${s.total_hr} home runs`)+
+    (bt?.rerun_required?'<p class="callout"><strong>The backtest columns need a rerun.</strong> They replayed past days with lineups and season totals that were not all known before first pitch, so they flatter the model. The graded season results are not affected.</p>':'')+
     grid(4,[metric('Graded days',s.days),metric('Home runs',s.total_hr),metric('Off starters',s.total_hr?pct(s.sp_hr/s.total_hr):'—',s.sp_hr+' HR'),metric('Off bullpens',s.total_hr?pct(s.bp_hr/s.total_hr):'—',s.bp_hr+' HR')])+
     tools(toggles(['Heat tiers','Daily log'],'view'))+
     (v==='Daily log'?box('Daily log',daily+tools(btn(S.f.more?'Show fewer':'Show the full season','flip','more'))):

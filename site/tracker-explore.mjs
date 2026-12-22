@@ -53,6 +53,10 @@ function remember(seen,row){
   const previous=seen.get(row.p.k);
   if(!previous||!Number.isFinite(previous.m.prob)&&Number.isFinite(row.m.prob))seen.set(row.p.k,row);
 }
+// One vote per game in totals: a six-model ensemble also records each member's pick, which would count one opinion seven times.
+export const isEnsembleMember=t=>t.includes('-model:');
+export const headlineRows=(rows,tool='')=>tool||!rows.some(r=>!isEnsembleMember(r.t))?rows:rows.filter(r=>!isEnsembleMember(r.t));
+export const splitPriced=rows=>({priced:rows.filter(({p})=>americanNumber(p.odds)!=null),unpriced:rows.filter(({p})=>americanNumber(p.odds)==null)});
 export function uniqueTrackerPicks(rows){
   const seen=new Map();
   for(const row of rows)remember(seen,row);

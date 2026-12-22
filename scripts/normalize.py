@@ -122,7 +122,9 @@ def nfl_snaps(y):
 
 def nba(y):
     teams, players, playerGames, teamGames, shotGames, first, assists, gameDates = {},{},{},{},{},{},{},{}
-    def regular(r): return r["season_type"] == "2"
+    # The NBA Cup final is played inside the regular season but does not count in season records or player averages.
+    cup_finals = {"401909456"}
+    def regular(r): return r["season_type"] == "2" and r.get("game_id") not in cup_finals
     for r in rows(f"nba-team-{y}.csv"):
         if not regular(r): continue
         t=r["team_abbreviation"]; g=r["game_id"]; gameDates[g]=r["game_date"]

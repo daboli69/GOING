@@ -41,6 +41,7 @@ export const watched=[
   ['book-lag.json','updated','Book Lag',3],['evidence.json','updated','Evidence levels',3],
   ['nfl-trends.json','updated','NFL trends',6,inSeason('09-05','02-10')],['nba-trends.json','updated','NBA trends',6,inSeason('10-20','06-20')],
   ['college/fbs-ensemble.json','updated','FBS forecasts',6,inSeason('08-28','01-20')],
+  ['cbb-model.json',x=>x?.torvik?.fetched,'CBB ratings source',36,inSeason('11-06','04-06')],
   ['nhl-model.json',x=>x?.state?.through&&x.state.through+'T12:00:00Z','NHL model state',120,inSeason('10-12','06-10')],
   ['yard/summary.json','generated_at','GOING YARD board',30,inSeason('03-28','10-25')],
   ['models/nba.json','generated_at','NBA model feed',36,inSeason('10-22','06-20')],['models/nfl.json','generated_at','NFL model feed',36,inSeason('09-05','02-10')]];

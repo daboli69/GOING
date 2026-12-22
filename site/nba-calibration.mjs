@@ -36,7 +36,9 @@ export function nbaGradedGames(feed,archive){
   return [...games.values()].filter(g=>g.iso&&Number.isFinite(g.p)&&typeof g.homeWon==='boolean').sort((a,b)=>a.iso.localeCompare(b.iso)||a.gid.localeCompare(b.gid));
 }
 
-const day=g=>g.date||g.iso.slice(0,10);
+// Eastern date: a UTC date would put a late West Coast game on the next day and let the same night train its own test.
+const eastern=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'});
+const day=g=>eastern.format(new Date(g.iso));
 export function nbaCalibrationReport(feed,archive){
   const games=nbaGradedGames(feed,archive);
   const fit=games.length>=minNbaCalibrationGames?plattFit(games.map(g=>[logit(g.p),Number(g.homeWon)])):null;

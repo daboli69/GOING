@@ -113,7 +113,8 @@ export function collegeMarketReads(sport,g){
 // Retired after the December 2026 audit: these baseline reads lost money before fees on graded picks
 // (cbb-spread −4.0% on 598, cbb-total −9.2% on 609, fbs-spread −11.5% on 201). They are no longer captured;
 // earlier picks stay in the tracker history. Men's spreads and totals are forward-tested by the CBB ensemble.
-export const retiredCollegeTools=new Set(['cbb-spread','cbb-total','fbs-spread']);
+// The men's Elo winner baseline retired December 22, 2026: Winner Forecasts now shows the CBB ensemble's chance.
+export const retiredCollegeTools=new Set(['cbb-baseline','cbb-spread','cbb-total','fbs-spread']);
 export const isRetiredCollegePick=p=>Object.keys(p.tools||{}).some(t=>retiredCollegeTools.has(t));
 export function collegePicks(sport,g){
   const f=g.forecast;
@@ -135,8 +136,15 @@ export function collegePicks(sport,g){
   }
   return picks;
 }
+// ESPN sometimes lists a neutral-site game with home and away swapped. Same two teams means the same game: return the result
+// in the pick's own order, or null when the teams differ.
+export function collegeOrient(p,game){
+  if(!p||!game)return null;
+  if((!game.a||game.a===p.a)&&(!game.h||game.h===p.h))return game;
+  return game.a===p.h&&game.h===p.a?{...game,a:p.a,h:p.h,aScore:game.hScore,hScore:game.aScore}:null;
+}
 export function collegeScheduleChange(p,game){
-  if(!p||!game||(game.a&&game.a!==p.a)||(game.h&&game.h!==p.h))return null;
+  if(!collegeOrient(p,game))return null;
   if(game.status==='postponed')return 'Postponed';
   // Early corrections and ordinary delays still belong to the original slot.
   const moved=Math.abs(Date.parse(game.start)-Date.parse(p.start));
@@ -148,7 +156,8 @@ export function collegeCaptureKey(pick,prior,game){
   return prior.rescheduled||!prior.result&&collegeScheduleChange(prior,game)?pick.k+'|'+pick.date:pick.k;
 }
 export function collegeSettlement(p,final){
-  if(!final||(final.a&&final.a!==p.a)||(final.h&&final.h!==p.h))return null;
+  final=collegeOrient(p,final);
+  if(!final)return null;
   const change=collegeScheduleChange(p,final);
   if(change)return {result:'void',value:change,rescheduled:true};
   if(final?.status==='canceled')return {result:'void',value:'Canceled'};

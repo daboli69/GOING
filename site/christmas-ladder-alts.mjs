@@ -2,6 +2,7 @@ import {isAnytimeTdNo,legKey} from './parlay-core.mjs';
 import {americanNumber,impliedProb} from './track-core.mjs';
 import {christmasLadder} from './config.mjs';
 import {dateKey} from './ui.mjs';
+import {legFair,marketCap} from './market-chance.mjs';
 import {teamCode} from './market-watch-data.mjs';
 
 const band=rate=>Math.min(9,Math.floor(rate*10));
@@ -164,8 +165,10 @@ export function screenedLadderProps(legs,sport,evidence,now,estimate=null){
   return results;
 }
 
-function ladderProp(leg,sport,probability,calibration=null){
+function ladderProp(leg,sport,estimate,calibration=null){
   const context=leg.context||{};
+  // A leg's own history cannot make it likelier than its price says it is.
+  const probability=marketCap(estimate,leg.fair??legFair({price:leg.price,provider:leg.provider,sport}));
   return {sport,id:leg.game,iso:leg.tip,a:leg.a,h:leg.h,team:leg.team,player:leg.player,name:leg.name,market:leg.stat,side:leg.side,
     line:leg.line,milestone:leg.milestone,price:americanNumber(leg.price),provider:leg.provider,checked:leg.capturedAt,
     trackerKey:legKey(leg),alternate:!!leg.alternate,builder:leg.builder===true||sport==='nfl'&&leg.alternate,

@@ -32,12 +32,33 @@ const roster=(t,g=false)=>people().filter(p=>p.team===t&&p.goal===g);
 const findNamed=(t,name,goal=false)=>roster(t,goal).find(p=>canon(p.name)===canon(name))||people().find(p=>p.goal===goal&&canon(p.name)===canon(name));
 const before=t=>(archive().schedule?.[t]||[]).filter(g=>g.date<S.day&&final(g)).sort((a,b)=>a.date.localeCompare(b.date));
 const newSlate=()=>slate({score:true});
+// Team shots per game from the box-score logs (every skater's shots), and power-play goals and chances per game.
+let clubMemo={};
+function clubGames(){
+  const a=archive();if(clubMemo.a===a)return clubMemo.v;
+  const shots={};
+  for(const rows of Object.values(a.logs||{}))for(const r of rows)((shots[r[2]]??={})[r[0]]??={date:r[1],opp:r[3],n:0}).n+=r[8]||0;
+  clubMemo={a,v:shots};return shots;
+}
+function clubRates(t){
+  const shots=clubGames(),own=Object.entries(shots[t]||{}).filter(([,g])=>g.date<S.day),pp=[0,0,0,0];
+  const against=own.map(([id,g])=>shots[g.opp]?.[id]?.n).filter(n=>n!=null);
+  let covered=0;const games=before(t);
+  for(const g of games){
+    const s=archive().special?.[g.id];if(!s)continue;covered++;
+    const [mg,mc,og,oc]=g.a===t?s:[s[2],s[3],s[0],s[1]];pp[0]+=mg;pp[1]+=mc;pp[2]+=og;pp[3]+=oc;
+  }
+  const known=games.length&&covered>=games.length*.9;
+  return {sf:own.length?mean(own,([,g])=>g.n):null,sa:against.length?mean(against,n=>n):null,
+    pp:known&&pp[1]?pp[0]/pp[1]:null,pk:known&&pp[3]?1-pp[2]/pp[3]:null};
+}
 function seasonTeam(t){
+  const club=clubRates(t);
   const s=nowData()[t]||{},l=before(t);
   const goal=(g,own)=>g.a===t?(own?g.sa:g.sh):(own?g.sh:g.sa);
   return {t,gp:l.length||s.gamesPlayed,w:l.length?l.filter(g=>goal(g,true)>goal(g,false)).length:s.wins,l:s.losses,ot:s.otLosses,pts:s.points,
     gf:l.length?mean(l,g=>goal(g,true)):s.goalsForPerGame,ga:l.length?mean(l,g=>goal(g,false)):s.goalsAgainstPerGame,
-    sf:s.shotsForPerGame,sa:s.shotsAgainstPerGame,pp:s.powerPlayPct,pk:s.penaltyKillPct};
+    sf:s.shotsForPerGame??club.sf,sa:s.shotsAgainstPerGame??club.sa,pp:s.powerPlayPct??club.pp,pk:s.penaltyKillPct??club.pk};
 }
 const allShotRows=()=>Object.entries(archive().shots||{}).filter(([gid])=>(archive().opening?.[gid]?.[0]||'')<S.day);
 function shotsFor(t,against=false){
@@ -60,7 +81,7 @@ function goalieBoard(t){
 function skaterBoard(t){
   return table(['Player','GP','TOI','G','A','PTS','SOG','L5 SOG','PP TOI','Low Slot'],roster(t).sort((a,b)=>b.pts-a.pts).slice(0,15).map(p=>{
     const l=p.logs.slice(-5), s=p.stats, low=shotsFor(t).filter(r=>String(r[1])===p.id&&zone(r)===areas[0]);
-    return [person(p),p.gp,round(p.min),round(p.g,2),round(p.a,2),cell(round(p.pts,2),heat(p.pts,.6,.25)),round(p.sog,2),round(mean(l,r=>r[8]),2),round(div(mean(l,r=>r[12]),60)),low.length];
+    return [person(p),p.gp,round(p.min),round(p.g,2),round(p.a,2),cell(round(p.pts,2),heat(p.pts,.6,.25)),round(p.sog,2),round(mean(l,r=>r[8]),2),l.some(r=>r[12])?round(div(mean(l,r=>r[12]),60)):'—',low.length];
   }),{sort:'skaters-'+t});
 }
 function hPreview(){
@@ -68,7 +89,7 @@ function hPreview(){
   const {a,h}=g, stats=t=>seasonTeam(t);
   const low=t=>rate(shotsFor(t),r=>zone(r)===areas[0]);
   const teamTiles=t=>{const x=stats(t), rec=[x.w,x.l,x.ot].map(v=>v??'—').join('–');
-    return teamBanner(t,rec+(x.pts?' · '+x.pts+' pts':''))+grid(5,[metric('Goal Diff / Game',signed(x.gf==null||x.ga==null?null:x.gf-x.ga,2)),metric('Goals / Game',round(x.gf,2)),metric('Allowed / Game',round(x.ga,2)),metric('Shot Share',pct(div(x.sf,(x.sf||0)+(x.sa||0)),1)),metric('Low Slot Share',pct(low(t),1)),metric('Power Play',pct(x.pp,1)),metric('Penalty Kill',pct(x.pk,1))]);};
+    return teamBanner(t,rec+(x.pts?' · '+x.pts+' pts':''))+grid(5,[metric('Goal Diff / Game',signed(x.gf==null||x.ga==null?null:x.gf-x.ga,2)),metric('Goals / Game',round(x.gf,2)),metric('Allowed / Game',round(x.ga,2)),metric('Shot Share',pct(x.sf==null||x.sa==null?null:div(x.sf,x.sf+x.sa),1)),metric('Low Slot Share',pct(low(t),1)),metric('Power Play',pct(x.pp,1)),metric('Penalty Kill',pct(x.pk,1))]);};
   const compared=(t,o)=>{const x=stats(t),y=stats(o);return table(['',logo(t)+' '+t+' OFF',logo(o)+' '+o+' ALLOWS'],[['Goals / Game',round(x.gf,2),round(y.ga,2)],['Shots / Game',round(x.sf),round(y.sa)],['Special Teams',pct(x.pp,1),pct(y.pk,1)],['Low Slot Share',pct(low(t),1),pct(rate(shotsFor(o,true),r=>zone(r)===areas[0]),1)]]);};
   const zoned=(t,o)=>{const own=shotsFor(t),opp=shotsFor(o,true);return table(['Zone','Shot Share','Opp Allows','Goals'],areas.map(z=>{const a=own.filter(x=>zone(x)===z),b=opp.filter(x=>zone(x)===z);return [z,pct(div(a.length,own.length)),pct(div(b.length,opp.length)),a.filter(x=>x[5]===2).length];}));};
   const recent=t=>table(['Date','Opp','Score','Result'],before(t).slice(-7).reverse().map(g=>{const a=g.a===t;return [esc(g.date),team(a?g.h:g.a),(a?g.sa:g.sh)+'–'+(a?g.sh:g.sa),(a?g.sa>g.sh:g.sh>g.sa)?badge('W','g'):badge('L','r')];}));
@@ -213,7 +234,7 @@ function propsPage(){
       const overEdge=x?.over==null||up==null?null:up-implied(x.over),underEdge=x?.under==null||under==null?null:under-implied(x.under);
       const side=S.f.side==='Unders'?'Under':S.f.side==='Overs'||m==='Anytime Goals'||(overEdge??-1)>=(underEdge??-1)?'Over':'Under';
       const edge=side==='Over'?overEdge:underEdge,prob=side==='Over'?up:under,model=v?(side==='Over'?v.model:1-v.model):null;
-      // A rating needs the edge to clear the fee, half the spread and GOING GOAL's measured error for this market.
+      // Kept for the tracker's record only; the page shows no rating until one has beaten the price. It needs the edge to clear the fee, half the spread and GOING GOAL's measured error for this market.
       const price=side==='Over'?x?.over:x?.under, test=prob==null||price==null?null:edgeTest(prob,price,{provider:x?.provider,paired:side==='Over'?x?.under:x?.over,error:nhlError(m)});
       const rating=edge==null||v&&!edgesProven()||!test?.clears?'—':edge>=.12?'Check':edge>=.06?'Play':'Lean';
       if(S.f.hideCheck&&rating==='Check'||S.f.plays&&(!edge||edge<.06)||+S.f.edge>0&&(edge??-1)*100<+S.f.edge)continue;
@@ -222,8 +243,8 @@ function propsPage(){
   }
   list.sort((a,b)=>Number(final(a.g))-Number(final(b.g))||(b.edge??-1)-(a.edge??-1)||(b.proj??0)-(a.proj??0));
   const E=edgesProven()?'Edge':'Edge (signal)';
-  const baseCols=best?['#','Player','Play','Rating','Chance','Model','Fair','Odds','Good To',E,'Notes','Puck Drop','Result']:
-    ['#',saves?'Goalie':'Player',saves?'Starter':'Line',goals?'Anytime':'Play','Rating',...(goals?['Zone','G','xG']:name==='Points'?['P']:['AVG','PROJ']),'Fair','Model',E,'Result'];
+  const baseCols=best?['#','Player','Side','Chance','Model','Fair','Odds','Good To',E,'Notes','Puck Drop','Result']:
+    ['#',saves?'Goalie':'Player',saves?'Starter':'Line',goals?'Anytime':'Side',...(goals?['Zone','G','xG']:name==='Points'?['P']:['AVG','PROJ']),'Fair','Model',E,'Result'];
   const extras=adv?['TOI','Last 5','Opp Adjustment','Games']:[], cols=[...baseCols,...extras];
   const rows=list.slice(0,S.f.more?list.length:100).map((f,i)=>{
     const {p,g,m,x,line,side,edge,prob,rating,avg,proj,recent,opp,match,model}=f,price=side==='Over'?x?.over:x?.under;
@@ -231,9 +252,9 @@ function propsPage(){
     const label=x?((side==='Over'?'o':'u')+line+' '+(price??'')):line!=null?(goals?'Goal':(side==='Over'?'o':'u')+line):'—';
     const res=(archive().logs?.[p.id]||[]).find(r=>r[0]===g.id);
     const end=res?getLog(res,m):null;
-    const b=[i+1,person(p)],r=badge(rating,rating==='Play'?'g':rating==='Check'?'r':''),e=cell(edge==null?'—':signed(edge*100),heat(edge,0,.045));
-    const body=best?[market(label,play),r,pct(prob),pct(model),american(prob),esc(price??'—'),american(prob==null?null:prob-.03),e,esc(teamName(opp)),et(g),end??'—']:
-      [badge(getLine(p)||'—',getLine(p)?'g':''),market(label,play),r,...(goals?[match>1.045?badge('Match','g'):'—',round(avg,2),round(proj,2)]:m==='Points'?[round(proj,2)]:[round(avg,2),cell(round(proj,2),heat(proj,line??avg,.25))]),american(prob),pct(model),e,end??'—'];
+    const b=[i+1,person(p)],e=cell(edge==null?'—':signed(edge*100),heat(edge,0,.045));
+    const body=best?[market(label,play),pct(prob),pct(model),american(prob),esc(price??'—'),american(prob==null?null:prob-.03),e,esc(teamName(opp)),et(g),end??'—']:
+      [badge(getLine(p)||'—',getLine(p)?'g':''),market(label,play),...(goals?[match>1.045?badge('Match','g'):'—',round(avg,2),round(proj,2)]:m==='Points'?[round(proj,2)]:[round(avg,2),cell(round(proj,2),heat(proj,line??avg,.25))]),american(prob),pct(model),e,end??'—'];
     return {cls:final(g)||liveGame(g)?'dim':'',cells:[...b,...body,...(adv?[round(p.min),round(recent,2),signed((match-1)*100,0)+'%',p.gp]:[])]};
   });
   return slate({date:true,tall:true})+goalNotice(S.goalRecord)+box('',`<h2 class="heading">${name} ${info('Click a player to see game-by-game results.')}${btn('YTD Model Performance','performance','NHL','outline')}</h2>`+
@@ -244,8 +265,8 @@ function propsPage(){
       select('Edge','edge',[[0,'Any edge'],...[3,5,7,10,15].map(n=>[n,n+'+ points'])],true)+
       (!best?select('Odds','pricing',['All players','Priced only'],true):'')+
       (goals?select('Zone Match','zoneMatch',['Everyone','Zone Match only'],true):'')+
-      (shots?btn('Plays only','set','plays:1',S.f.plays?'on':'')+btn('Every line','set','plays:0',!S.f.plays?'on':''):'')+
-      (goals||saves?btn('Check plays: '+(S.f.hideCheck?'Hidden':'Shown'),'flip','hideCheck'):'')+
+      (shots?btn('Edge 6+ only','set','plays:1',S.f.plays?'on':'')+btn('Every line','set','plays:0',!S.f.plays?'on':''):'')+
+      (goals||saves?btn('Edges over 12 points: '+(S.f.hideCheck?'Hidden':'Shown'),'flip','hideCheck'):'')+
       (!best?btn(adv?'Collapse advanced stats':'Expand advanced stats','flip','advanced'):''))+
     tools(toggles(['All games','Not started','Live / final'],'status')+btn(S.f.allGames?'Filter to a game':'Show entire slate','flip','allGames')+search())+'</div>'+
     '<p class="tiny">Line designations are projected. K marks a public Kalshi quote. A dash means no usable price or edge is available.</p>'+

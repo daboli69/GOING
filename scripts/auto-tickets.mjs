@@ -1,5 +1,6 @@
 // Auto tickets: the day's best parlays at fixed odds levels, built only from the quote book (live, validated prices), plus a forward log that
-// grades every ticket and every leg against what actually happened.
+// grades every ticket and every leg against what actually happened. One set is kept per day, book and odds level: the first one built.
+// Logging every 15-minute rebuild would count one night's opinion dozens of times.
 //   node scripts/auto-tickets.mjs
 // Writes site/data/auto-tickets.json (today's tickets and the forward record) and site/data/tracker/auto-tickets-log.json (kept on the tracker branch).
 import {readFile,writeFile,rename,mkdir} from 'node:fs/promises';
@@ -33,6 +34,21 @@ export function makeTickets(quotes,{requireData=true,top=3}={}){
   }
   return out;
 }
+const setKey=t=>[t.date,t.book,t.preset].join('|');
+// The first set of the day per book and odds level. Also shrinks a log written before this rule existed.
+export function freezeSets(log){
+  const first=new Map();
+  for(const t of log){const k=setKey(t);if(!first.has(k)||t.createdAt<first.get(k))first.set(k,t.createdAt);}
+  return log.filter(t=>t.createdAt===first.get(setKey(t)));
+}
+// Range for a rate or a return, treating each night as one observation because its tickets share legs and games.
+export function nightRange(rows,value){
+  const nights=new Map();
+  for(const t of rows){const a=nights.get(t.date)??[0,0];a[0]+=value(t);a[1]++;nights.set(t.date,a);}
+  const G=nights.size,N=rows.length;if(G<5)return null;
+  const m=rows.reduce((s,t)=>s+value(t),0)/N,se=Math.sqrt(G/(G-1)*[...nights.values()].reduce((s,[x,n])=>s+(x-m*n)**2,0))/N;
+  return [m-1.96*se,m+1.96*se];
+}
 const ticketId=(date,t)=>[date,t.book,t.legs.map(l=>l.id).sort().join('+')].join('#');
 
 // Result of a leg from tracker rows: true | false | 'void' | undefined (not graded yet). Rows are keyed by date and the same data key.
@@ -52,7 +68,8 @@ export function gradeLog(log,results){
       if(r!==undefined)l.result=r;
       if(l.result===undefined||l.result===null)pending=true;else if(l.result===false)lost=true;else if(l.result===true)d*=dec(l.american);
     }
-    if(lost){t.status='lost';t.return=0;}else if(pending)t.status='pending';else{t.status='won';t.return=d;}
+    if(lost){t.status='lost';t.return=0;}else if(pending)t.status='pending';
+    else if(t.legs.every(l=>l.result==='void')){t.status='void';t.return=1;}else{t.status='won';t.return=d;}
   }
   return log;
 }
@@ -63,7 +80,7 @@ export function record(log){
   const perPreset={};
   for(const p of PRESETS){
     const rows=done.filter(t=>t.preset===p.id), n=rows.length;
-    perPreset[p.id]={n,chance:n?rows.reduce((s,t)=>s+t.chance,0)/n:null,hit:n?rows.filter(t=>t.status==='won').length/n:null,
+    perPreset[p.id]={n,nights:new Set(rows.map(t=>t.date)).size,hitRange:nightRange(rows,t=>t.status==='won'?1:0),chance:n?rows.reduce((s,t)=>s+t.chance,0)/n:null,hit:n?rows.filter(t=>t.status==='won').length/n:null,
       roi:n?rows.reduce((s,t)=>s+(t.return||0)-1,0)/n:null};
   }
   const legs={};
@@ -73,7 +90,7 @@ export function record(log){
     a.n++;a.fair+=l.fair;a.won+=l.result?1:0;
   }
   for(const a of Object.values(legs)){a.fair=a.n?a.fair/a.n:null;a.hit=a.n?a.won/a.n:null;}
-  return {tickets:done.length,pending:log.length-done.length,days,perPreset,legsByVerdict:legs};
+  return {tickets:done.length,pending:log.filter(t=>t.status==='pending').length,days,perPreset,legsByVerdict:legs};
 }
 
 async function main(){
@@ -83,10 +100,10 @@ async function main(){
   const tickets=makeTickets(qb.quotes,{requireData:true});
   await mkdir(tracker,{recursive:true});
   const logPath=join(tracker,'auto-tickets-log.json');
-  const log=(await readJson(logPath))||[];
-  const seen=new Set(log.map(t=>t.id));
+  const log=freezeSets((await readJson(logPath))||[]);
+  const seen=new Set(log.map(t=>t.id)), frozen=new Set(log.map(setKey));
   for(const t of tickets){
-    const id=ticketId(date,t);if(seen.has(id))continue;seen.add(id);
+    const id=ticketId(date,t);if(seen.has(id)||frozen.has(setKey({...t,date})))continue;seen.add(id);
     log.push({id,date,createdAt:qb.updated,preset:t.preset,book:t.book,rank:t.rank,chance:t.chance,decimal:t.decimal,american:t.american,status:'pending',
       legs:t.legs.map(l=>{const q=qb.quotes.find(x=>legKey(x)===l.id);return {key:dataKey(l.player,l.market,l.line,l.side),label:l.label,american:l.american,fair:l.fair,matchup:l.matchup,verdict:q?.check?.verdict||'No data'};})});
   }

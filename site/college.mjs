@@ -6,7 +6,21 @@ import {fbsPlayoffPage} from './fbs-playoff.mjs';
 import {cbbEnsembleLoad,cbbEnsemblePage} from './cbb-ensemble.mjs';
 import {fbsEnsembleLoad,fbsEnsemblePage} from './fbs-ensemble.mjs';
 
-export const collegeLoad=(s,id)=>id==='cbb-ensemble'?cbbEnsembleLoad():id==='fbs-ensemble'?fbsEnsembleLoad():get(dataURL('college/'+s+(id==='college-players'?'-players':'')+'.json'),null);
+// Winner Forecasts and Ensemble Forecasts must agree, so the men's slate takes its chance, margin and total from the ensemble.
+// A game the ensemble does not cover (or a day its ratings source is down) keeps GOING's own Elo forecast, labeled as a backup.
+export function withEnsemble(snapshot,model){
+  if(!snapshot?.games)return snapshot;
+  const byId=new Map((model?.games||[]).filter(g=>g.forecast).map(g=>[String(g.id),g]));
+  return {...snapshot,games:snapshot.games.map(g=>{
+    const e=byId.get(String(g.id)),same=e&&String(e.h.espn)===String(g.home.id),flip=e&&String(e.h.espn)===String(g.away.id);
+    if(!e||!same&&!flip)return g;
+    const x=e.forecast,m=flip?-x.margin:x.margin,p=flip?1-x.wpH:x.wpH;
+    return {...g,forecast:{...g.forecast,eloHome:g.forecast?.pHome??null,pHome:Math.min(.999,Math.max(.001,p)),marketMargin:m,
+      homePts:(x.total+m)/2,awayPts:(x.total-m)/2,ensemble:true}};
+  })};
+}
+const mensSlate=async()=>{const [snapshot,model]=await Promise.all([get(dataURL('college/cbb.json'),null),get(dataURL('cbb-model.json'),null)]);return withEnsemble(snapshot,model);};
+export const collegeLoad=(s,id)=>s==='cbb'&&id==='college-slate'?mensSlate():id==='cbb-ensemble'?cbbEnsembleLoad():id==='fbs-ensemble'?fbsEnsembleLoad():get(dataURL('college/'+s+(id==='college-players'?'-players':'')+'.json'),null);
 const fmt=(v,d=1)=>v==null?'—':round(v,d);
 const percent=v=>v==null?'—':pct(v,1);
 const signed=v=>v==null?'—':(v>0?'+':'')+v;
@@ -132,7 +146,7 @@ function cbbMarketPanel(g,{spread,total}){
   };
   return `<div class="cbb-market-reads">${market('Spread',spread,bookSpread,projection,line==null?'No spread posted':'No projected margin')}${
     market('Game total',total,bookTotal,projectedTotal,bookTotal?'No projected total':'No total posted')}</div>`+
-    `<p class="tiny">Baseline reads only. They were retired from the Pick Tracker after losing money (spreads −4.0%, totals −9.2% before fees). <a href="${href('cbb/models.html')}">CBB Ensemble Forecasts</a> forward-tests spreads and totals.</p>`+
+    `<p class="tiny">${g.forecast.ensemble?'From the ensemble, which has not beaten the line yet.':'Backup reads only: this method lost money on spreads (−4.0%) and totals (−9.2%) before fees.'} <a href="${href('cbb/models.html')}">CBB Ensemble Forecasts</a> forward-tests spreads and totals.</p>`+
     (m?.provider&&Number.isFinite(Date.parse(g.marketAt))?`<p class="tiny">${esc(m.provider)} via ESPN · Checked ${esc(stamp(g.marketAt))}</p>`:'');
 }
 
@@ -142,22 +156,22 @@ function cbbCard({g,a,h,f,markets}){
   const flag=f.kind==='clear'?badge('Clearer lean','g'):f.kind==='short'?badge('Short sample'):f.kind==='close'?badge('Close call'):'';
   const venue=g.neutral?'Neutral site\u00a0·\u00a00 home Elo':g.home.code+' home court\u00a0·\u00a0+'+collegeHomeElo+' Elo';
   const gap=Number.isFinite(a?.elo)&&Number.isFinite(h?.elo)?h.elo-a.elo+(g.neutral?0:collegeHomeElo):null, lean=f.pick;
-  const reason=gap==null?'Winner estimate uses season Elo and the venue.':!lean?'The adjusted Elo ratings are even.':
+  const reason=gap==null?'No Elo comparison for this game.':!lean?'The adjusted Elo ratings are even.':
     lean.name+' leads by '+fmt(Math.abs(gap),0)+' adjusted Elo points.';
   const evidence=table(['Team comparison',esc(g.away.code),esc(g.home.code)],[
-    ['Completed games',f.aN,f.hN],['Season Elo',fmt(a?.elo,0),fmt(h?.elo,0)],['Season record',record(a),record(h)],
+    ['Completed games',f.aN,f.hN],['Season Elo',fmt(a?.elo,0),fmt(h?.elo,0)],...(g.forecast.eloHome==null?[]:[['Win chance from Elo alone',percent(1-g.forecast.eloHome),percent(g.forecast.eloHome)]]),['Season record',record(a),record(h)],
     ['Last five · average margin',signed(fmt(a?.recentMargin)),signed(fmt(h?.recentMargin))],
-    ['Score projection for total',fmt(g.forecast.awayPts),fmt(g.forecast.homePts)]
+    ['Projected score',fmt(g.forecast.awayPts),fmt(g.forecast.homePts)]
   ],{cls:'cbb-forecast-evidence'});
   const body=`<div class="cbb-forecast-pick"><div><span class="tiny">${lean?'Projected winner':'Even matchup'}</span>
     ${lean?`<h3>${team(lean)}</h3>`:''}
     ${f.moneyline!=null?`<div class="tiny">Moneyline <strong>${signed(f.moneyline)}</strong></div>`:''}
-    </div><div><strong>${percent(f.chance)}</strong><span class="tiny">Model win chance</span></div></div>`+
+    </div><div><strong>${percent(f.chance)}</strong><span class="tiny">${g.forecast.ensemble?'Ensemble win chance':'Backup win chance (season Elo)'}</span></div></div>`+
     caption+`<p class="cbb-forecast-samples">${esc(g.away.code)} <strong>${f.aN}</strong> games ·
       ${esc(g.home.code)} <strong>${f.hN}</strong> games ${flag}</p>`+cbbMarketPanel(g,markets)+`
     <details data-cbb-forecast="${esc(g.id)}"><summary>Forecast evidence</summary>
       <p class="subtle">${esc(reason)} ${esc(venue)}.</p>${evidence}
-      <p class="tiny">Recent form provides context. The total uses the scoring baseline above. The spread uses a separate opponent-adjusted margin.</p>
+      <p class="tiny">${g.forecast.ensemble?'The win chance, spread and total come from the four-model ensemble. Elo and recent form are here for comparison.':'Recent form provides context. The total uses the scoring baseline above. The spread uses a separate opponent-adjusted margin.'}</p>
     </details>`;
   return card('',body,'cbb-forecast-card');
 }
@@ -187,7 +201,7 @@ function cbbBoard(games,teams,checked,updated){
       empty(checked?'No games match these filters.':'No schedule snapshot for this day.'))+
     (filtered.length>limit?tools(btn('Show '+Math.min(12,filtered.length-limit)+' more','moreRows','cbb-forecast:'+(limit+12))+
       `<span class="subtle">${limit} of ${filtered.length}</span>`):''),
-    `The winner estimate uses season Elo and adds ${collegeHomeElo} Elo for home court. Raw season Elo was too timid, so each win chance is rescaled by a slope fitted only on this season's earlier finals. In a walk-forward test that cut log loss from 0.624 to 0.596 (men), 0.604 to 0.541 (women) and 0.639 to 0.623 (FBS). Spread projections adjust past margins for opponent strength and home court. Total projections blend scoring and points allowed. Each projection needs at least ${minCollegeGames} completed games per team. Short samples use fewer than ${shortSample} games for either team. Close winner calls are below ${pct(closeChance)}.`);
+    `Games marked Ensemble use the same forecast as the CBB Ensemble page: four models, trained on earlier seasons. A game the ensemble does not cover uses a backup that starts from season Elo and adds ${collegeHomeElo} Elo for home court. Raw season Elo was too timid, so each win chance is rescaled by a slope fitted only on this season's earlier finals. In a walk-forward test that cut log loss from 0.624 to 0.596 for men’s games. Every forecast here needs at least ${minCollegeGames} completed games per team. Short samples use fewer than ${shortSample} games for either team. Close winner calls are below ${pct(closeChance)}.`);
 }
 
 export function collegePage(){

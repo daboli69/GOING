@@ -84,18 +84,18 @@ export function dkQuotes(main,alt,gameByPlayer={}){
     const market=MARKETS[String(r.market).toLowerCase()];if(!market)continue;
     for(const [side,price,pair] of [['Over',r.over,r.under],['Under',r.under,r.over]])
       if(imp(price)!=null)out.push({sport:'NBA',book:'DraftKings',player:r.player,market,line:Number(r.line),side,american:Number(String(price).replace('+','')),checked:r.capturedAt,
-        matchup:r.a+'@'+r.h,team:r.team,kind:'over_under',pair:imp(pair)!=null?Number(String(pair).replace('+','')):null});
+        matchup:r.a+'@'+r.h,date:r.date,team:r.team,kind:'over_under',pair:imp(pair)!=null?Number(String(pair).replace('+','')):null});
   }
   for(const r of alt||[]){
     const market=MARKETS[String(r.market).toLowerCase()];if(!market||imp(r.over)==null)continue;
     out.push({sport:'NBA',book:'DraftKings',player:r.player,market,line:Number(r.line),side:'Over',american:Number(String(r.over).replace('+','')),checked:r.capturedAt,
-      matchup:r.a+'@'+r.h,team:r.team,kind:'milestone',pair:null});
+      matchup:r.a+'@'+r.h,date:r.date,team:r.team,kind:'milestone',pair:null});
   }
   return out;
 }
 
 // Gate every quote and attach the market fair chance. Returns quotes in the same order, each with status, why[] and fair.
-export function gate(quotes,{now,kalshi,dkMain,injuries,boardChecked={},limits=LIMITS,tipByPlayer={}}){
+export function gate(quotes,{now,kalshi,dkMain,injuries,boardChecked={},limits=LIMITS,tipByPlayer={},tipByGame=null}){
   const K=kalshiFair(kalshi,now), D=dkFair(dkMain,now), inj=injuryMap(injuries);
   const boardStale=Object.fromEntries(Object.entries(boardChecked).map(([b,t])=>[b,t?minutes(now,t)>limits.boardStaleMin:true]));
   // Milestone ladder coherence per book/player/market: a longer milestone can't be likelier than a shorter one.
@@ -108,11 +108,12 @@ export function gate(quotes,{now,kalshi,dkMain,injuries,boardChecked={},limits=L
   }
   return quotes.map(q=>{
     const why=[], key=[normName(q.player),q.market,q.line].join('|'), k=K.get(key), d=D.get(key), p=imp(q.american);
-    const tip=q.tip||tipByPlayer[normName(q.player)], age=minutes(now,q.checked);
+    const tip=q.tip||(tipByGame?tipByGame[q.date+'|'+q.matchup]:tipByPlayer[normName(q.player)]), age=minutes(now,q.checked);
     let fair=null, fairSrc=null, spread=null;
     if(boardStale[q.book])why.push('book snapshot is stale');
     if(!(age<=limits.maxAgeMin))why.push('quote is '+(Number.isFinite(age)?Math.round(age)+' min':'of unknown age')+' old');
     if(tip&&minutes(tip,now)<limits.tipBufferMin)why.push('game is about to start or started');
+    if(tipByGame&&!tip)why.push('start time is unknown');
     if(broken.has(q))why.push('milestone ladder is inconsistent');
     if(q.pair!=null&&q.kind==='over_under'){const s=p+imp(q.pair);if(s<limits.overround[0]||s>limits.overround[1])why.push('two-sided margin is not believable');}
     const level=inj.get(normName(q.player));
@@ -127,7 +128,7 @@ export function gate(quotes,{now,kalshi,dkMain,injuries,boardChecked={},limits=L
     const gap=fair==null?null:fair-p;
     if(gap!=null&&Math.abs(gap)>limits.suspectGap)why.push('price is '+Math.round(Math.abs(gap)*100)+' points off the market (stale row or news)');
     const flags=level==='questionable'?['questionable']:[];
-    return {...q,bookP:p,fair,fairSrc,spread,gap,ageMin:Number.isFinite(age)?Math.round(age):null,flags,status:why.length?'dropped':'ok',why};
+    return {...q,tip:tip||null,bookP:p,fair,fairSrc,spread,gap,ageMin:Number.isFinite(age)?Math.round(age):null,flags,status:why.length?'dropped':'ok',why};
   });
 }
 
@@ -142,10 +143,12 @@ export function health(quotes,{now,boardChecked={}}){
   return by;
 }
 
-export function buildQuoteBook({now=new Date().toISOString(),fanatics,dkMain,dkAlt,kalshi,injuries,limits=LIMITS}={}){
+export function buildQuoteBook({now=new Date().toISOString(),fanatics,dkMain,dkAlt,kalshi,injuries,slate=null,limits=LIMITS}={}){
   const boardChecked={Fanatics:fanatics?.checked??null,DraftKings:(dkMain||[])[0]?.capturedAt??null};
   const tipByPlayer={};for(const r of fanatics?.props||[])tipByPlayer[normName(r.player)]=r.iso;
+  // DraftKings rows carry no start time. The schedule supplies it, and a quote whose game is not on the schedule is dropped.
+  const tipByGame=slate?Object.fromEntries(slate.map(g=>[g.date+'|'+g.a+'@'+g.h,g.iso])):null;
   const raw=[...fanaticsQuotes(fanatics),...dkQuotes(dkMain,dkAlt)];
-  const quotes=gate(raw,{now,kalshi,dkMain,injuries,boardChecked,limits,tipByPlayer});
+  const quotes=gate(raw,{now,kalshi,dkMain,injuries,boardChecked,limits,tipByPlayer,tipByGame});
   return {generatedAt:now,quotes,health:health(quotes,{now,boardChecked})};
 }

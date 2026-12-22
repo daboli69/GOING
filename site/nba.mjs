@@ -833,7 +833,7 @@ function fbAnalysis(){
 const fbReasonList=reasons=>`<ul class="fb-reasons">${reasons.map(x=>`<li class="${x.w>0?'good':x.w<0?'bad':''}">${x.w>0?'▲':x.w<0?'▼':'•'} ${esc(x.text)}</li>`).join('')}</ul>`;
 function fbWhy(id){
   const a=fbAnalysis().rows.find(x=>x.r.p.id===id);if(!a)return;
-  dialog(a.r.p.name+' · first basket',`<p class="subtle">${esc(a.r.team+' vs '+a.r.opp+' · '+et(a.r.game)+' ET')} · Model ${pct(a.r.prob,1)} · Conviction ${a.score>0?'+':''}${a.score}${a.tier?' · '+a.tier:''}</p>`+fbReasonList(a.reasons));
+  dialog(a.r.p.name+' · first basket',`<p class="subtle">${esc(a.r.team+' vs '+a.r.opp+' · '+et(a.r.game)+' ET')} · Model ${pct(a.r.prob,1)} · Signals ${a.score>0?'+':''}${a.score}</p>`+fbReasonList(a.reasons));
 }
 function firstBasketView(){
   const {board,rows,priceOf}=fbAnalysis(), f=S.f;
@@ -841,11 +841,11 @@ function firstBasketView(){
   const shown=f.fbShow==='All starters'?rows:rows.slice(0,30);
   const regBadge=g=>g?.kind==='positive'?' '+badge('↑ Positive regression','g'):g?.kind==='negative'?' '+badge('↓ Negative regression','r'):'';
   const nameCell=r=>cell(person(r.p).html+(r.status?' '+badge(r.status,'r'):'')+(!r.lastStarted?' '+badge('Fill-in starter'):'')+regBadge(r.regression),'player-cell');
-  const board1=table(['#','Player','Game','Team 1st','Share if team 1st','First basket','Fair odds','Price','No-vig','Edge','Conviction',''],shown.map(({r,v,score,tier},i)=>[
+  const board1=table(['#','Player','Game','Team 1st','Share if team 1st','First basket','Fair odds','Price','No-vig','Edge','Signals',''],shown.map(({r,v,score,tier},i)=>[
     i+1,nameCell(r),esc(r.game.a+' @ '+r.game.h+' · '+et(r.game)),pct(r.teamFirst,1),pct(r.given,1),cell(pct(r.prob,1),heat(r.prob,.08,.04)),
     esc(americanFrom(r.prob)),`<input class="fb-price" type="text" inputmode="numeric" placeholder="+600" aria-label="Price for ${esc(r.p.name)}" data-fb-price="${esc(r.p.id)}" value="${esc(priceOf(r))}">`,
     v?pct(v.fair,1):'—',v?cell((v.edge>=0?'+':'')+pct(v.edge,1),heat(v.edge,0,.03)):'—',
-    cell((score>0?'+':'')+score+(tier?' '+badge(tier,tier==='Strong'?'g':''):''),score>=4?'good heat':score<=0?'bad heat':''),
+    cell((score>0?'+':'')+score,score>=4?'good heat':score<=0?'bad heat':''),
     btn('Why','fbWhy',r.p.id,'outline')+btn('Scratch','fbOut',r.p.id,'outline')]),{wrap:'box',cls:'compact'});
   const out=board.games.flatMap(x=>Object.values(x.side).flatMap(s=>s.out));
   const scratchedList=fbScratched();
@@ -855,7 +855,7 @@ function firstBasketView(){
   const byGame=new Map();for(const x of picks){const l=byGame.get(x.r.game.id)||[];l.push(x);byGame.set(x.r.game.id,l);}
   const suggestions=picks.length?grid(1,picks.map(x=>{
     const mates=(byGame.get(x.r.game.id)||[]).filter(y=>y!==x).map(y=>y.r.p.name);
-    return card(`${esc(x.r.p.name)} · ${esc(x.r.team)} ${badge(x.tier,x.tier==='Strong'?'g':'')} <span class="subtle">${pct(x.r.prob,1)} · fair ${americanFrom(x.r.prob)}${x.v?' · priced '+esc(x.v.price)+' · edge '+pct(x.v.edge,1):' · add a price to confirm'}</span>`,
+    return card(`${esc(x.r.p.name)} · ${esc(x.r.team)} <span class="subtle">${pct(x.r.prob,1)} · fair ${americanFrom(x.r.prob)}${x.v?' · priced '+esc(x.v.price)+' · edge '+pct(x.v.edge,1):' · add a price to confirm'}</span>`,
       fbReasonList(x.reasons.filter(y=>y.w!==0||y.text.startsWith(x.r.team+' scores first')))+
       (mates.length?`<p class="subtle">Also suggested from this game: ${esc(mates.join(', '))}. Only one player can score first, so take them as separate singles; they never belong on the same round-robin ticket.</p>`:''));
   })):empty('No starter has enough signals lined up yet. Enter prices to test the edge, or check back after lineups post.');
@@ -878,14 +878,14 @@ function firstBasketView(){
       cell(pct(x.sum,1),ok?'good heat':'bad heat'),ok?'':badge('Check model','r')];
   }),{wrap:'box',cls:'compact'});
   return box('First Basket Board · Whole Slate',
-    `<p class="subtle">P(first basket) = P(team scores first) × P(he scores | team scores first). Team: tip rate shrunk toward 50%, then alternating possessions scored at each team's opening-possession rate against what the opponent allows (league ${pct(board.league,0)}). Player: share of the team's attempts in its first 8 possessions, blended with first-shot share and shrunk toward usage, times a ${pct(board.early,0)} early make rate adjusted only for a real shot-type edge, plus free throws. Free throws count as the first basket. Conviction adds the signals for a player (▲) and subtracts those against (▼); tap Why on any row for the full reasoning.</p>`+
+    `<p class="subtle">P(first basket) = P(team scores first) × P(he scores | team scores first). Team: tip rate shrunk toward 50%, then alternating possessions scored at each team's opening-possession rate against what the opponent allows (league ${pct(board.league,0)}). Player: share of the team's attempts in its first 8 possessions, blended with first-shot share and shrunk toward usage, times a ${pct(board.early,0)} early make rate adjusted only for a real shot-type edge, plus free throws. Free throws count as the first basket. The Signals column adds the points for a player (▲) and subtracts those against (▼); tap Why on any row for the full reasoning.</p>`+
     tools(select('Show','fbShow',['Top 30','All starters'])+`<label class="field">Min. edge (pts) <input type="number" min="0" max="20" step=".5" data-field="fbMinEdge" value="${esc(f.fbMinEdge)}"></label>`+
       `<label class="field">Min. ratio <input type="number" min="1" max="3" step=".05" data-field="fbRatio" value="${esc(f.fbRatio)}"></label>`+
       `<label class="field">Hold for partial boards % <input type="number" min="0" max="80" step="1" data-field="fbHold" value="${esc(f.fbHold)}"></label>`)+
     (scratched?tools('<span class="subtle">Out or scratched:</span>'+scratched):'')+board1+
     `<p class="subtle">Type your sportsbook price for any player (Kalshi prices fill in when Kalshi lists this market). No-vig: a full board is normalized to 100%; a partial board is divided by the hold above. Starters are projected from the last game and the injury report; scratch anyone ruled out when lineups post and the board re-runs.</p>`,
     'Your prices are saved in this browser for this date. First basket is a hard market: even good picks hit single digits to low double digits per leg, so size it as a small side bet.')+
-  box('Suggested Plays',`<p class="callout"><strong>This tool overstates its top picks.</strong> Across 248 graded games its top pick scored first 13.3% of the time against the 16.3% it stated, and its log loss is no better than giving every starter an equal share. Treat these as small side bets and prefer the lower end of the chance shown.</p><p class="subtle">Every starter whose signals line up: Strong at +5 conviction or more, Lean at +3 with a priced edge (+4 before a price is entered), and at least an 8% model chance. Several players from one game can qualify; each is a separate single.</p>`+suggestions)+
+  box('Where the signals line up',`<p class="callout"><strong>This tool overstates its top picks.</strong> Across 248 graded games its top pick scored first 13.3% of the time against the 16.3% it stated, and its log loss is no better than giving every starter an equal share. Treat these as small side bets and prefer the lower end of the chance shown.</p><p class="subtle">Starters with a signal count of +3 or more and a priced edge (+4 before a price is entered), and at least an 8% model chance. This is research: no rating is shown because none has held up.</p>`+suggestions)+
   box('Regression Watch',`<p class="subtle">Scored his team's first points well below what his share of early attempts predicts (due for positive regression), or well above it (negative regression, a fade candidate). Flags need a gap of at least 1.5 scores and one standard deviation.</p>`+(watch.length?series('Team-first scores above or below expected · largest gaps',watch.slice().sort((a,b)=>Math.abs(b.r.regression.diff)-Math.abs(a.r.regression.diff)).slice(0,10).map(({r})=>({
     value:r.regression.actual-r.regression.expected,tone:r.regression.actual>r.regression.expected?'hit':'miss',
     label:r.p.name+' · '+round(r.regression.expected,1)+' expected · '+r.regression.actual+' actual'

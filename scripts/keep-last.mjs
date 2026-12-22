@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const boards=['best-bets.json','quote-book.json','nfl-teasers.json','nfl-prop-pattern.json','nfl-weather.json','nba-trends.json',
-  'nfl-trends.json','book-lag.json','evidence.json','college/fbs-ensemble.json','yard/board.json','yard/board-full.json','yard/odds.json',
+  'nfl-trends.json','book-lag.json','evidence.json','college/fbs-ensemble.json','cbb-model.json','yard/board.json','yard/board-full.json','yard/odds.json',
   'yard/history.json','yard/results.json','yard/summary.json'];
 export async function keepLast(dir,{read=fetch,files=boards,origin='https://goingplaybook.com/data/'}={}){
   const kept=[], lost=[];

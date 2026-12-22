@@ -29,6 +29,8 @@ test('freeze reads the page data and keeps the last capture before the first tip
   assert.equal(first.captures,1);
   const later=freeze(first,data,Date.parse('2026-12-19T00:30:00Z'));
   assert.equal(later,first,'after the first tip the pregame capture stays');
+  const slate=[{iso:'2026-12-18T23:00:00Z'},{iso:'2026-12-19T00:00:00Z'}];
+  assert.equal(freeze(first,data,Date.parse('2026-12-18T23:10:00Z'),slate),first,'locked at the slate\'s first tip even when the entries start later');
   assert.equal(readEntries('<p>no data</p>'),null);
 });
 
@@ -40,7 +42,9 @@ test('grading matches tracked legs, scores closing value and keeps a running ver
   assert.equal(g.page.entries[0].won,true);
   assert.equal(g.baseline.entries[0].won,false);
   assert.ok(g.page.entries[0].legs.every(l=>l.clv>0),'price moved toward the leg (+150 at freeze, +120 at close)');
-  const s=summary([{...file,graded:g}]);
+  assert.equal(summary([{...file,date:'2026-12-23',graded:{...g,complete:false}}]).nights,0,'a night with legs still open is not counted');
+  assert.equal(summary([{...file,graded:{...g,complete:true}}]).nights,0,'nights saved after tip-off, before the restart, are not counted');
+  const s=summary([{...file,date:'2026-12-23',graded:{...g,complete:true}}]);
   assert.equal(s.nights,1);assert.equal(s.entriesWon,1);assert.equal(s.baselineEntriesWon,0);
   assert.match(s.verdict,/30 needed/);
 });
