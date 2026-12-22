@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {archiveCache,mergeNbaSlate,newerModel,nflDeadlineChanged,quoteAgeChanged} from '../site/pro-refresh.mjs';
-import {modelAction,modelStep,setModelFeed} from '../site/models.mjs';
-import {current as S} from '../site/ui.mjs';
+import {modelAction,modelStep,setModelFeed,modelPage} from '../site/models.mjs';
+import {current as S,dateKey} from '../site/ui.mjs';
 
 test('a failed archive read can recover and simultaneous callers share a valid load',async()=>{
   let now=0, calls=0;
@@ -91,5 +91,38 @@ test('a forecast page never moves the day or week the other pages use',()=>{
     assert.equal(S.mweek,202615);
     assert.equal(modelStep(-1),true);
     assert.equal(S.week,16,'Best Plays and the other NFL pages keep their week');
+  }finally{for(const k of Object.keys(S))delete S[k];Object.assign(S,saved);}
+});
+
+test('the forecast pages say when today or the next NFL week has no forecast',()=>{
+  const saved={...S};
+  try{
+    const day=dateKey(),hour=n=>new Date(Date.now()+n*3600000).toISOString();
+    const row=(gid,extra={})=>({gid,away:'TOR',home:'WSH',tipoff_utc:hour(1),p_home:.4,...extra});
+    const slate=[{id:'1',a:'TOR',h:'WSH',iso:hour(1),status:'FUT'},{id:'2',a:'DAL',h:'GS',iso:hour(2),status:'FUT'}];
+    const nba=(days,schedule=slate,on=day)=>{
+      Object.assign(S,{route:{sport:'nba'},mday:null,forecastSchedule:schedule,forecastDay:on});
+      setModelFeed('nba',{generated_at:hour(-1),days,games:{},meta:{}});return modelPage();
+    };
+    const old={'2026-12-17':[row('9')]};
+    assert.match(nba(old),/There is no forecast yet for today’s 2 games\.<\/strong> This page shows Thursday, December 17\./);
+    assert.match(nba(old),/newest forecasts: Thu, Dec 17/);
+    S.day='2026-12-21';S.week=16;
+    assert.match(nba(old),/period-label">Thu, Dec 17</,'the switcher names the day of the games it lists');
+    assert.match(nba({[day]:[row('1')]}),/1 of today’s 2 games has no forecast yet\./);
+    assert.match(nba({[day]:[row('1'),row('2',{p_home:null})]}),/1 of today’s 2 games has no forecast yet\./,'a listed game without a chance is still missing');
+    assert.match(nba(old,slate.map(g=>({...g,status:'FINAL'}))),/No forecast was published for today’s 2 games\./);
+    for(const [why,html] of [['covered',nba({[day]:[row('1'),row('2')]})],['no games',nba(old,[])],['schedule unreadable',nba(old,null)],["another day's schedule",nba(old,slate,'2026-01-01')]])
+      assert.doesNotMatch(html,/class="callout"/,why);
+
+    const et=n=>{const [d,t]=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',dateStyle:'short',timeStyle:'short'}).format(Date.now()+n*86400000).split(' ');return {date:d,time:t};};
+    const game=(week,n,played)=>({id:`2026_${week}_KC_NE_${n}`,week,a:'KC',h:'NE',...et(n),sa:played?20:null,sh:played?17:null});
+    const fc=(week,n)=>({game_id:`2026_${week}_KC_NE_${n}`,season:2026,week,status:'scheduled',away_team:'KC',home_team:'NE',kickoff_utc:hour(n*24),forecast:{champion:{p_home:.6}}});
+    const schedule=[game(15,-1,true),game(16,2),game(16,3),game(17,9)];
+    const nfl=games=>{Object.assign(S,{route:{sport:'nfl'},mweek:null,forecastSchedule:schedule});setModelFeed('nfl',{generated_at:hour(-1),games});return modelPage();};
+    assert.match(nfl([fc(15,-1)]),/Week 16 forecasts are not out yet\.<\/strong> The next game kicks off [^<]+ ET\. This page shows Week 15\./);
+    assert.match(nfl([fc(15,-1)]),/period-label">Week 15</);
+    assert.match(nfl([fc(16,2)]),/1 of 2 upcoming Week 16 games has no forecast yet\./);
+    assert.doesNotMatch(nfl([fc(16,2),fc(16,3)]),/class="callout"/,'Week 17 is not due yet');
   }finally{for(const k of Object.keys(S))delete S[k];Object.assign(S,saved);}
 });

@@ -9,6 +9,7 @@ import {nflModelAccuracy} from './nfl-model-accuracy.mjs';
 import {nbaGameMarkets} from './nba-game-market-view.mjs';
 import {nbaCalibrationReport,applyPlatt} from './nba-calibration.mjs';
 import {nflMarketRecord} from './model-market.mjs';
+import {nbaGaps,nflGaps} from './forecast-gaps.mjs';
 
 const marketLink=sport=>'<a href="'+href((sport==='nba'?'up/':'long/')+'market-watch.html')+'">Market Watch</a>';
 
@@ -21,10 +22,28 @@ const when=iso=>iso?new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York'
 const winPct=(p,t)=>`${logo(t)} ${esc(t)} ${pct(p)}`;
 const favored=(p,home,away)=>p>=.5?[home,p]:[away,1-p];
 const verdict=(pick,winner)=>winner==null?cell('—','none'):pick===winner?cell('Right','good heat'):cell('Wrong','bad heat');
-const published=iso=>`Published <time data-model-published datetime="${esc(iso)}" title="${esc(when(iso))}">${ago(iso)}</time>`;
+// The feed file is rewritten for scores too, so this time says when it was updated, not when its newest forecast was made.
+const published=iso=>`Updated <time data-model-published datetime="${esc(iso)}" title="${esc(when(iso))}">${ago(iso)}</time>`;
 export function updateModelClock(){
   const time=document.querySelector('[data-model-published]');
   if(time)time.textContent=ago(time.dateTime);
+}
+
+// Say so when today's NBA games, or the next NFL week, have no forecast. Without it an old board looks like the current one.
+const missingNotice=(lead,shown)=>`<p class="callout"><strong>${esc(lead)}</strong>${shown?' '+esc(shown):''}</p>`;
+function nbaMissing(){
+  const day=dateKey(),gap=S.forecastDay===day?nbaGaps(S.model,S.forecastSchedule,day):null;
+  if(!gap?.missing.length)return '';
+  const n=gap.games,k=gap.missing.length,games=n===1?'today’s game':`today’s ${n} games`,late=gap.missing.every(g=>g.started);
+  const lead=k<n?`${k} of ${games} ${k===1?'has':'have'} no forecast${late?'':' yet'}.`:late?`No forecast was published for ${games}.`:`There is no forecast yet for ${games}.`;
+  return missingNotice(lead,S.mday&&S.mday!==day?`This page shows ${dateLabel(S.mday)}.`:'');
+}
+function nflMissing(){
+  const gap=nflGaps(S.model,S.forecastSchedule);
+  if(!gap?.missing.length)return '';
+  const n=gap.games,k=gap.missing.length,shown=S.mweek%100;
+  return missingNotice(k<n?`${k} of ${n} upcoming Week ${gap.week} games ${k===1?'has':'have'} no forecast yet.`:`Week ${gap.week} forecasts are not out yet.`,
+    `The next game kicks off ${when(gap.first)}.`+(shown&&shown!==gap.week?` This page shows Week ${shown}.`:''));
 }
 
 // Resolve the summary inside its published slate only. A different week can contain a rematch.
@@ -89,7 +108,7 @@ function nflGames(){
 function nflPage(){
   const f=S.model,list=S.games;
   const head=`<h1>Ensemble Forecasts ${info('The champion is the lab’s frozen ensemble of six models (logistic regression, XGBoost, decision tree, random forest and two neural networks). They read the same inputs, so 6-0 agreement is not six independent confirmations.')}</h1>`+
-    `<p class="subtle">${published(f.generated_at)} · champion ${esc(f.source?.champion_version||'')} · ${marketLink('nfl')}</p>`;
+    `<p class="subtle">${published(f.generated_at)}${S.mweeks.length?' · newest forecasts: Week '+S.mweeks.at(-1)%100:''} · champion ${esc(f.source?.champion_version||'')} · ${marketLink('nfl')}</p>`+nflMissing();
   if(!list.length)return head+box('',empty('No forecasts are published for this week yet.'));
   const rows=list.map(x=>{
     const g=x.raw,fc=g.forecast||{},c=fc.champion||{},p=c.p_home;
@@ -107,7 +126,7 @@ function nflPage(){
   });
   const board=box('Week '+S.mweek%100+' board',table(['Game','Kickoff','Champion pick','Projected margin','Vote','Market (no-vig)','Model − market','Final','Pick'],rows,{wrap:'box'}),
     'Click a row for the full forecast. Market is the no-vig price at the forecast’s data refresh; a difference from the market is not a proven edge.');
-  return head+slate()+board+nflAccuracyPanel(S.nflModelAccuracy||nflModelAccuracy(f))+(S.game?nflDetail(S.game)+nflRecord(f):'');
+  return head+slate({period:'Week '+S.mweek%100})+board+nflAccuracyPanel(S.nflModelAccuracy||nflModelAccuracy(f))+(S.game?nflDetail(S.game)+nflRecord(f):'');
 }
 function nflAccuracyPanel(summary){
   const sample=summary?.[S.f.nflAccuracyWindow]||summary?.all;
@@ -228,7 +247,7 @@ function nbaPage(){
   const overall=accuracy.all.rows.find(row=>row.combined)?.accuracy??tr.accuracy;
   const marginGames=tr.margin_miss?.games;
   const head=`<h1>Ensemble Forecasts ${info('Six statistical models trained on past games. The headline win chance is their frozen combination. The models use no betting prices and current injuries do not change the original forecast.')}</h1>`+
-    `<p class="subtle">${published(f.generated_at)} · ${esc(m.evaluation_status||'')} · ${marketLink('nba')}</p>`;
+    `<p class="subtle">${published(f.generated_at)}${S.mdates.length?' · newest forecasts: '+esc(dateLabel(S.mdates.at(-1),true)):''} · ${esc(m.evaluation_status||'')} · ${marketLink('nba')}</p>`+nbaMissing();
   const record=grid(3,[metric('Graded games',esc(accuracy.all.games||tr.games||'—')),
     metric('Combined winner accuracy',pct(overall,1),'',overall==null?'':heat(overall,.6,.03).replace(' heat','')),
     metric('Average margin miss',tr.margin_miss?.points==null?'—':round(tr.margin_miss.points,1)+' pts',marginGames?'Score model · '+marginGames+' games':'')]);
@@ -247,7 +266,7 @@ function nbaPage(){
       e?esc((e.margin>=0?x.h:x.a)+' by '+round(Math.abs(e.margin),1)):'—',e?round(e.total,1):'—',
       x.status==='FINAL'?esc(`${x.a} ${x.sa}, ${x.h} ${x.sh}`):'—',verdict(t,winner)]};
   });
-  return head+record+leaderboard+picker+slate()+box(dateLabel(S.mday)+' board',table(['Game','Tip','Calibrated pick','Vote','Score model spread','Total','Final','Pick'],rows,{wrap:'box'}),
+  return head+record+leaderboard+picker+slate({period:dateLabel(S.mday,true)})+box(dateLabel(S.mday)+' board',table(['Game','Tip','Calibrated pick','Vote','Score model spread','Total','Final','Pick'],rows,{wrap:'box'}),
     'Click a row for the full forecast. Spread and total come from a separate score model, not a sportsbook.')+
     nbaGameMarkets()+(S.game?nbaDetail(S.game,details[S.game.id],fit):'')+(m.reality_check?`<div class="callout">${esc(m.reality_check)}</div>`:'');
 }
