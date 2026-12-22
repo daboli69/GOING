@@ -62,6 +62,15 @@ for(const file of dataFiles){
   const [archive,shots]=await Promise.all([readArchive(file),readArchive(shotFile)]);
   await writeFile(join(dataDir,'nba-parlay-'+year+'.json'),JSON.stringify(compactNbaParlays(archive,shots)));
 }
+// Content versions for the season archives, written into each page (see dataURL in site/ui.mjs). Boards and forecasts that
+// open pages poll for updates are left out.
+const archives={};
+for(const file of (await readdir(dataDir).catch(()=>[])).filter(f=>f.endsWith('.json'))
+  .concat(['models/nba-opportunity.json','models/nba-situations.json','models/nfl-opportunity.json'])){
+  if(/^(best-bets|book-lag|evidence|nfl-teasers|nfl-prop-pattern|nfl-trends|fbs-trends|nba-trends|gta-special)/.test(file)&&!file.endsWith('-games.json'))continue;
+  const bytes=await readFile(join(dataDir,file)).catch(()=>null);
+  if(bytes?.length>50000)archives[file]=createHash('sha256').update(bytes).digest('hex').slice(0,16);
+}
 // Version every script and stylesheet by a hash of the site code. GitHub Pages lets browsers cache files for ten
 // minutes; without this a visitor right after a deploy can mix old and new modules. Every import of a module gets the
 // same versioned name, so each module still loads once. Data-only deploys keep the same version (and the cache).
@@ -80,7 +89,8 @@ const tree=(...roots)=>{const seen=new Set(),walk=f=>{if(seen.has(f)||!deps[f])r
 const core=tree('app.mjs');
 const sectionCode=r=>r.id==='gta-special'?['gta-special.mjs']:r.id==='christmas-ladder'?['christmas-ladder.mjs']:r.id==='going-ladders'?['going-ladders.mjs']:r.id==='nfl-trends'||r.id==='fbs-trends'?['nfl-trends.mjs']:['best-bets','nfl-teasers','nfl-prop-pattern','payout-builder'].includes(r.id)?['evidence-boards.mjs']:r.id==='nfl-weather'||r.id==='nfl-weather-research'?['nfl-weather-page.mjs']:r.id==='nba-book-lag'?['book-lag-page.mjs']:r.id==='nba-trends'?['nba-trends.mjs']:r.id==='market-watch'?['market-watch.mjs']:r.id==='tracker'?['tracker.mjs']:r.id==='nba-parlay-tracker'?['nba-parlay-tracker.mjs']:r.id==='nfl-parlay-tracker'?['nfl-parlay-tracker.mjs']:/-models$/.test(r.id)?['models.mjs']:
   isCollege(r.sport)?['college.mjs']:{nfl:['nfl.mjs'],nba:['nba.mjs'],nhl:['nhl.mjs'],mlb:['yard.mjs','yard-engine.mjs','yard-more.mjs'],ufc:['fights.mjs']}[r.sport]||[];
-const preload=r=>tree(...core,...sectionCode(r)).filter(f=>f!=='app.mjs').map(f=>`<link rel="modulepreload" href="${f}?v=${v}">`).join('\n');
+const pageFiles=Object.fromEntries([...(await readFile(join(site,'page-code.mjs'),'utf8')).matchAll(/'([\w-]+)':\(\)=>import\('\.\/([\w.-]+)'\)/g)].map(m=>[m[1],m[2]]));
+const preload=r=>tree(...core,...sectionCode(r),...(pageFiles[r.id]?[pageFiles[r.id]]:[])).filter(f=>f!=='app.mjs').map(f=>`<link rel="modulepreload" href="${f}?v=${v}">`).join('\n');
 const describe=r=>{
   if(r.id==='christmas-ladder')return 'Roll $40 toward your Christmas payout target with ranked singles, NBA alternate parlays, and a rollover log.';
   if(r.id==='nba-trends')return 'GOING UP: NBA situational trends from every game since 2022-23 with closing lines, graded every night, plus a Trend Builder.';
@@ -113,7 +123,7 @@ const page=r=>{
     origin&&['og:image',origin+base+'brand/going-og.png'],origin&&['og:image:width','1200'],origin&&['og:image:height','630']].filter(Boolean)
     .map(([k,x])=>`<meta property="${k}" content="${esc(x)}">`).join('\n')+`\n<meta name="twitter:card" content="summary_large_image">`;
   return shell.replace('<meta charset="utf-8">','<meta charset="utf-8">\n'+policy).replace('<base href="/">',`<base href="${esc(base)}">`).replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${esc(describe(r))}">`)
-    .replace('</head>',meta+'\n'+preload(r)+'\n</head>').replace('data-sport="going"',`data-sport="${r.sport}"`).replace('<title>GOING</title>',`<title>${esc(title)}</title>`);
+    .replace('</head>',meta+'\n<script type="application/json" id="archive-versions">'+JSON.stringify(archives)+'</script>\n'+preload(r)+'\n</head>').replace('data-sport="going"',`data-sport="${r.sport}"`).replace('<title>GOING</title>',`<title>${esc(title)}</title>`);
 };
 const written=new Set();
 for(const r of routes){

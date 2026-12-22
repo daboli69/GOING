@@ -1,4 +1,4 @@
-import {current as S,esc,get,dataURL,dateLabel,tools,select,search,btn,table,box,empty,round,pct,badge} from './ui.mjs';
+import {current as S,esc,headshot,get,dataURL,dateLabel,tools,select,search,btn,table,box,empty,round,pct,badge} from './ui.mjs';
 import {href} from './config.mjs';
 import {fightPick,fightTool,ufcEnsembleVersions,ufcMembers} from './fights-core.mjs';
 import {impliedProb} from './track-core.mjs';
@@ -36,7 +36,7 @@ const numeric=v=>v==null?'—':round(v,2);
 const percent=v=>v==null?'—':pct(v);
 const name=f=>esc(f.name);
 const matchup=b=>b.fighters.map(name).join(' <span class="muted">vs</span> ');
-const portrait=(f,p)=>p?.headshot?`<span class="person"><img class="head" width="34" height="34" src="${esc(p.headshot)}" alt="" loading="lazy" decoding="async"> ${name(f)}</span>`:name(f);
+const portrait=(f,p)=>p?.headshot?`<span class="person"><img class="head" width="34" height="34" src="${esc(headshot(p.headshot))}" alt="" loading="lazy" decoding="async"> ${name(f)}</span>`:name(f);
 const cardStatus=c=>({scheduled:'Upcoming',live:'Live',final:'Final',canceled:'Canceled'})[c.status]||'TBD';
 const boutResult=b=>{
   if(b.status==='scheduled')return 'Scheduled';

@@ -8,6 +8,7 @@ import {updatesPage,showUpdatesOnce} from './updates.mjs';
 import {placeEvidence} from './evidence.mjs';
 import {isCollege} from './college-core.mjs';
 import {refreshScores} from './live-scores.mjs';
+import {loadPageCode,pageCode} from './page-code.mjs';
 import {kickoff,refreshNflAvailability,upcomingNflGames} from './nfl-availability.mjs';
 import {fetchSleeperNfl,mergeSleeperNfl} from './nfl-workload.mjs';
 import {archiveCache,different,mergeNbaSlate,modelFeed,newerModel,nflDeadlineChanged,object,quoteAgeChanged,readJson,readSnapshot} from './pro-refresh.mjs';
@@ -16,8 +17,7 @@ import {archiveCache,different,mergeNbaSlate,modelFeed,newerModel,nflDeadlineCha
 // The build adds a modulepreload hint for the page's own section, so this costs no extra round trip.
 const loaders={
   nfl:()=>import('./nfl.mjs').then(m=>({page:m.nflPage,player:m.nflPlayer,action:m.nflAction,result:m.nflResult,tdPrice:m.tdPrice,suggested:m.nflSuggestedData})),
-  nba:()=>import('./nba.mjs').then(m=>({page:m.nbaPage,player:m.nbaPlayer,action:m.nbaAction,result:m.nbaResult,fbPrice:m.fbPrice,
-    jackpotQuotes:m.nbaJackpotQuotes})),
+  nba:()=>import('./nba.mjs').then(m=>({page:m.nbaPage,player:m.nbaPlayer,action:m.nbaAction,result:m.nbaResult,fbPrice:m.fbPrice})),
   nhl:()=>import('./nhl.mjs').then(m=>({page:m.nhlPage,player:m.nhlPlayer,action:m.nhlAction,result:m.nhlResult})),
   mlb:()=>Promise.all([import('./yard.mjs'),import('./yard-engine.mjs'),import('./yard-more.mjs')]).then(([y,e,more])=>({page:y.yardPage,player:y.yardPlayer,
     action:y.yardAction,result:y.yardResult,field:y.yardField,input:y.yardInput,engineViews:y.ENGINE_VIEWS,setYardData:e.setYardData,setPrice:more.setPrice})),
@@ -138,8 +138,8 @@ function render(options={}){
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
   // Evidence level under the title of every pick tool (data/evidence.json, built from the Pick Tracker at deploy time).
   if(S.loaded&&!S.error){
-    if(S.evidence===undefined){S.evidence=null;readSnapshot('evidence.json',8000).then(x=>{S.evidence=x||{};placeEvidence($('main'),S.route,S.evidence);}).catch(()=>{S.evidence={};});}
-    else placeEvidence(main,S.route,S.evidence);
+    loadEvidence().then(()=>{if(S.loaded&&!S.error)placeEvidence($('main'),S.route,S.evidence);});
+    if(S.evidence)placeEvidence(main,S.route,S.evidence);
   }
   // Site updates: the newest version's notes pop up once per visitor (site/updates.mjs).
   if(S.loaded&&!S.error)showUpdatesOnce(S.route.id);
@@ -315,8 +315,12 @@ function start(){
 }
 // Offline, a page fails only when this device has never opened it (its code or data was never saved), so say that.
 const failed=msg=>navigator.onLine?msg:'You are offline, and this page has not been opened on this device before. It loads once you are back online.';
+// Requested with the page's data, not after the first draw, so the strip rarely arrives late and pushes the page down.
+let evidence;
+const loadEvidence=()=>evidence??=readSnapshot('evidence.json',8000).then(x=>{S.evidence=x||{};},()=>{S.evidence={};});
 async function load(){
   const token=++req,{sport:s,id}=S.route;
+  loadEvidence();
   if(id==='home'){
     try{await homeLoad();}catch(e){console.error(e);}
     if(token!==req)return;S.loaded=true;render();return;
@@ -496,7 +500,7 @@ async function load(){
   }
   try{
     const d=S.day,year=s==='nfl'?S.year:seasonFor(s,d);
-    const [,data,dayGames,injuries,publishedOdds,lineups,models,fanatics,jackpotRecord,lab]=await Promise.all([need(s),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)}),
+    const [,data,dayGames,injuries,publishedOdds,lineups,models,fanatics,jackpotRecord,lab]=await Promise.all([Promise.all([need(s),loadPageCode(id)]),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)}),
       s==='nfl'?null:slateFor(s,d).catch(()=>null),
       id==='court'&&d===dateKey()?nbaInjuryReport().then(x=>x??injuriesFor(s)):injuriesFor(s),oddsFor(s,d,id),
       s==='nhl'?get(dataURL('live/nhl-lineups-'+d+'.json'),{}):{},
@@ -524,7 +528,7 @@ async function load(){
     if(id==='nfl-td-jackpot')S.fanaticsTd=fanatics||S.fanaticsTd||[];
     if(id==='nba-jackpot'){
       S.f.nbaJackpotBoard=fanatics;
-      S.f.nbaJackpotQuotes=M.nba.jackpotQuotes(fanatics,dayGames||[],d);
+      S.f.nbaJackpotQuotes=pageCode['nba-jackpot'].nbaJackpotQuotes(fanatics,dayGames||[],d);
     }
     if(propBoard)S.f.nbaPropBoard=propBoard;
     if(s==='nba'){S.hoops=year;S.f.nbaFollowToday??=d===dateKey();}
@@ -535,6 +539,7 @@ async function load(){
     S.models=models?.models||null;S.extra=models?.extra||null;S.weather=models?.weather||null;
     S.nflAvailability=models?.availability||null;
     S.nflProjections=models?.projections||null;
+    if(S.nflAvailability)scheduleNflCheck(S.nflAvailability.checkedAt);
     S.nflQbHistory=models?.qbHistory||null;
     S.nflAlternates=models?.nflAlternates||null;
     S.nflTeammateHistory=models?.teammateHistory||null;
@@ -577,6 +582,15 @@ async function load(){
     loadLineStats();
     tickScores();
   }catch(e){if(token!==req)return;proLoadFailed('The public data could not load.');console.error(e);}
+}
+// The published injury report is usually minutes old, so the first live check can wait until it is ten. Within two hours
+// of a kickoff it still runs at once: inactives post about 90 minutes before the game.
+function scheduleNflCheck(checkedAt,now=Date.now()){
+  const age=now-Date.parse(checkedAt);
+  const near=(S.data.schedule||[]).some(g=>{const until=Date.parse(kickoff(g.date,g.time))-now;return until>0&&until<2*3600000;});
+  if(near||!(age<10*60000))return;
+  S.f.nflParlayNext=now+10*60000-Math.max(0,age);
+  S.f.nflProjectionNext=S.f.nflParlayNext;
 }
 function proLoadFailed(message){
   const retry=S.route.sport==='nba'||S.route.sport==='nfl';
@@ -1106,7 +1120,7 @@ async function tickNbaInputs(force=false){
     let jackpotChanged=false;
     if(jackpot){
       state.nbaJackpotBoard=fanatics??state.nbaJackpotBoard;
-      const quotes=M.nba.jackpotQuotes(state.nbaJackpotBoard,games,d);
+      const quotes=pageCode['nba-jackpot'].nbaJackpotQuotes(state.nbaJackpotBoard,games,d);
       jackpotChanged=different(quotes,state.nbaJackpotQuotes);
       if(jackpotChanged)state.nbaJackpotQuotes=quotes;
     }

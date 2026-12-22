@@ -21,7 +21,7 @@ function workloadTable(rows,size,stat,tracking){
       pct(recent.fg)+' / '+pct(prior.fg),metric('potential'),metric('chances'),reason,btn('Role details','nbaRolePlayer',p.id,'outline')];
   });
   return table(['Player','Team','Pregame role','Games','Starts','MIN','Δ MIN','FGA','Δ FGA','3PA','FTA','FG%','Potential AST/G','REB chances/G','Without listed out · '+stat,''],changes,
-    {cls:'compact',wrap:'box',sort:'nba-role-volume',empty:'No players match these filters.'});
+    {cls:'compact',wrap:'box',sort:'nba-role-volume',limit:50,empty:'No players match these filters.'});
 }
 
 function statusFilter(value,filter){
