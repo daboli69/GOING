@@ -44,9 +44,9 @@ test('the snapshot contains regular-season NFL play-by-play with resolvable play
   const regular=Object.entries(pbp.events).filter(([id])=>id.startsWith('2026_')&&+id.slice(5,7)<=18);
   assert.ok(regular.length>10);
   assert.ok(regular.every(([id])=>games.has(id)));
-  const targets=regular.flatMap(([,p])=>p).filter(x=>x[1]==='pass'&&x[9]);
-  assert.ok(targets.length>1000);
-  assert.ok(targets.filter(x=>pbp.players[x[9]]?.[0]).length/targets.length>.98);
+  const targets=regular.flatMap(([,p])=>p).filter(x=>x[1]==='pass'&&x[11]);
+  assert.ok(targets.length>1000,targets.length+' targets');
+  assert.ok(targets.filter(x=>pbp.players[x[11]]?.[0]).length/targets.length>.98);
 });
 test('shot and fair-price calculations handle their boundaries',()=>{
   assert.equal(round(5/8,2),'0.62');

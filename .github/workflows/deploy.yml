@@ -37,6 +37,8 @@ jobs:
     uses: ./.github/workflows/nba-main-lines.yml
     with:
       skip_if_fresh: true
+    secrets:
+      BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
 
   market-watch:
     runs-on: ubuntu-latest
@@ -204,6 +206,9 @@ jobs:
       - name: Capture live snapshots
         id: live
         continue-on-error: true
+        env:
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
         run: node scripts/live.mjs
 
       - name: Save live snapshots

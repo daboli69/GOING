@@ -378,3 +378,10 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Christmas Ladder: after December 25 the page shows the final balance and log. It leaves the menu, home page and tool list by itself.
 - Tests: seasons, the view table, pages on an empty season, storage, and one tracker run from capture to grade without network. The NFL archive test now checks shape instead of one game's exact numbers.
 - README split into `docs/models/`, with a new `docs/RUNBOOK.md`.
+
+## 2026-12-22 | Claude (audit follow-up, step 7: DraftKings prices and GitHub cleanup)
+
+- DraftKings NBA lines now come from BALLDONTLIE (`scripts/nba-book-lines.mjs`). GOING used to call DraftKings' own site, which its terms forbid. Compared on the December 22 slate (3 games): all 93 main lines present, 90 on the same line, 759 milestones against 762. The output format is unchanged. If any game cannot be read after a retry, the whole board fails and the last complete one stays.
+- The deploy and `nba-main-lines.yml` pass the key to those steps. Without the key, local runs show no DraftKings lines.
+- The deploy for #220 failed on a rewritten test that only runs with real data: it read the pass defender column instead of the receiver. Nothing was published. Run the suite against a real `site/data` before shipping a change to a data test.
+- GitHub: 100 merged branches deleted (each is restorable from its pull request) and five old workflows disabled: jp-probe, NBA player prop research pilot, Audit NBA sportsbook coverage, Capture NBA winner audit source records, Deploy GOING NBA main-line Worker. Branches that were never merged were kept.

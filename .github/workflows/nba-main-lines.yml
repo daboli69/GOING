@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/nba-main-lines.yml'
       - 'scripts/publish-nba-main-lines.mjs'
+      - 'scripts/nba-book-lines.mjs'
       - 'site/nba-main-lines.mjs'
   workflow_dispatch:
   workflow_call:
@@ -15,6 +16,9 @@ on:
       skip_if_fresh:
         type: boolean
         default: false
+    secrets:
+      BALLDONTLIE_API_KEY:
+        required: true
 
 permissions:
   contents: write
@@ -36,6 +40,8 @@ jobs:
       - name: Publish verified DraftKings lines for today and tomorrow Eastern
         env:
           SKIP_IF_FRESH: ${{ inputs.skip_if_fresh }}
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
         run: |
           dir=$(mktemp -d)
           if git fetch --no-tags --depth 1 origin refs/heads/nba-live-lines; then
