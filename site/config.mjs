@@ -96,7 +96,7 @@ export const viewDefaults={
   tracker:{sport:'',kind:'',market:'',side:'',provider:'',priceBand:'',tool:'',rating:'',window:'All recorded',lean:true,
     trackerFrom:'',trackerTo:'',trackerGroup:'sport',trackerSplit:'market',trackerOrder:'Decisions',trackerMin:'0',
     trackerResult:'Graded',trackerAdvanced:false},
-  'nba-parlay-tracker':{legDecision:'All',legMarket:'All',legSide:'All',legResult:'All',legWindow:'Last 30 days',legSource:'All',legRule:'All'},
+  'nba-parlay-tracker':{legDecision:'All',legMarket:'All',legSide:'All',legResult:'All',legWindow:'Last 7 days',legSource:'All',legRule:'All'},
   'nfl-parlay-tracker':{legDecision:'All',legMarket:'All',legSide:'All',legResult:'All',legWindow:'All time',legSource:'All',legRule:'All'},
   'college-players':{collegeSample:'3'},
   'ufc-fighters':{fightRoster:'All listed fighters'},

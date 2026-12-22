@@ -1,5 +1,6 @@
 import { footers,nflTeams,nhlColors,mlbTeams,sections,BASE } from './config.mjs';
 import {round,pct} from './math.mjs';
+import {unpackRows} from './columns.mjs';
 export const esc=(v='')=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const $=q=>document.querySelector(q);
 export function sportWordmark(section,alt=section.name){
@@ -205,7 +206,13 @@ export function saveImage(title,selector='main'){
 }
 export const dataURL=p=>BASE+'data/'+p;
 export async function get(url,fallback){
-  try{const r=await fetch(url);if(!r.ok)throw new Error(r.status);return await r.json();}
+  try{
+    const r=await fetch(url);
+    if(!r.ok)throw new Error(r.status);
+    if(!new URL(url,'https://going.invalid').pathname.endsWith('.gz'))return await r.json();
+    const value=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
+    return value?.columns===1?unpackRows(value):value;
+  }
   catch(e){if(arguments.length>1)return fallback;throw e;}
 }
 export const numCells=(rows)=>rows.map(x=>[x[0],...x.slice(1).map(y=>round(y,1))]);

@@ -6,7 +6,7 @@ import {createTracker,bucket,notes,round,signed,pct,impliedProb} from './parlay-
 
 const thirds=r=>bucket(r?.rank/r?.total,[[.34,'Top third (allows least)'],[.67,'Middle third'],[Infinity,'Bottom third (allows most)']]);
 const rates=[[.5,'Below 50%'],[.6,'50–59%'],[.7,'60–69%'],[Infinity,'70%+']];
-const breakdowns={
+export const breakdowns={
   'Stat & side':l=>l.stat+' · '+l.side,
   'Role':l=>l.context?.role||'Unknown',
   'Form sample':l=>l.context?.formSource==='comparable-role'?'Comparable role':

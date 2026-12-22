@@ -3,7 +3,8 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {readNbaTracker} from './nba-tracker-storage.mjs';
+import {readLegTracker} from './leg-tracker-storage.mjs';
+import {trackerFiles} from '../site/tracker-layout.mjs';
 import {nbaJackpotRecord,nbaPoolRecord,nflJackpotRecord} from '../site/jackpot-record.mjs';
 import {researchLab} from '../site/lab-core.mjs';
 import {nbaLegChance} from '../site/nba-parlay-engine.mjs';
@@ -21,7 +22,7 @@ const previousNba=leg=>{
 
 const output={updated:new Date().toISOString()};
 try{
-  const {store}=await readNbaTracker(dir);
+  const {store}=await readLegTracker(dir);
   const legs=[...store.values()];
   output.nba=nbaJackpotRecord(legs,{modelChance:previousNba});
   output.nbaPool=nbaPoolRecord(legs,{modelChance:leg=>Math.min(.999,Math.max(.001,nbaLegChance(leg)))});
@@ -42,7 +43,7 @@ try{
 }catch(error){console.warn('NBA jackpot record skipped:',error.message);}
 try{
   const index=await read('nfl-parlay-legs-index.json'), boardIndex=await read('td-board-index.json');
-  const legs=(await Promise.all((index?.months||[]).map(m=>read(`nfl-parlay-legs-${m}.json`)))).flat().filter(Boolean);
+  const legs=(await Promise.all((trackerFiles(index,'nfl-parlay-legs')||[]).map(f=>read(f.file)))).flat().filter(Boolean);
   const boards=(await Promise.all((boardIndex?.months||[]).map(m=>read(`td-board-${m}.json`)))).flat().filter(Boolean);
   const fanatics=(await Promise.all((index?.months||[]).map(m=>read(`fanatics-nfl-td-${m}.json`)))).flat().filter(Boolean);
   output.nfl=nflJackpotRecord(legs,boards,{fanatics});

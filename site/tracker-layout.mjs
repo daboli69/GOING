@@ -12,7 +12,9 @@ export function trackerFiles(index,prefix){
     for(const key of keys){
       const version=versions?.[key], stem=prefix+'-'+key;
       if(versions&&!/^[a-f0-9]{16}$/.test(version))return null;
-      files.push({month,key,stem,version,part:!!parts,path:version?'history/'+stem+'-'+version:stem});
+      files.push({month,key,stem,version,part:!!parts,path:version?'history/'+stem+'-'+version:stem,
+        // The build publishes gzip copies; monthly pick files also store records as columns (site/columns.mjs).
+        file:version?'history/'+stem+'-'+version+(index.packed?(parts?'':'.cols')+'.json.gz':'.json'):stem+'.json'});
     }
   }
   return files;

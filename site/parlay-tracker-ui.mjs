@@ -5,7 +5,7 @@ import {current as S,box,btn,dateAdd,dateKey,dialog,empty,esc,grid,metric,select
 import {pct,round,signed} from './math.mjs';
 import {add,blank,brier,breakeven,impliedProb,rate,roi} from './track-core.mjs';
 import {legKey,adjustedLegChance} from './parlay-core.mjs';
-import {trackerFeed} from './tracker-feed.mjs';
+import {legFeed} from './leg-feed.mjs';
 export {round,signed,pct,impliedProb};
 
 const pageSize=100;
@@ -39,14 +39,33 @@ export {time};
    empty           message before the first capture
 */
 export function createTracker(opts){
-const feed=trackerFeed(opts.prefix);
-let index={},legs=[],notice='';
+const feed=legFeed(opts.prefix,opts.recent.key);
+let index={},legs=[],notice='',linked=null,loading=false,tried=null;
 const label=opts.estimateLabel||'Adjusted';
 const adjusted=leg=>opts.chance?.(leg)??(leg.form?.season?.n?adjustedLegChance(leg,opts.prior):null);
 const legText=opts.legText||(l=>l.side+' '+l.line+' '+l.stat);
 
-async function load(){
-  ({index,rows:legs,notice}=await feed());
+// Days this view needs: the chosen period, plus the dates of saved tickets so their legs can be graded.
+const windows={'Last 7 days':7,'Last 30 days':30};
+const since=()=>{const n=windows[S.f.legWindow];return n?dateAdd(dateKey(),1-n):'';};
+const ticketDates=()=>new Set((opts.savedTickets()||[]).map(t=>t.date));
+const linkQuery=()=>{
+  if(!opts.linkedQuote||typeof location==='undefined')return null;
+  const query=new URLSearchParams(location.search);
+  return query.has('leg')?query:null;
+};
+async function load(refresh=true){
+  ({index,rows:legs,notice}=await feed.load(since(),ticketDates(),refresh));
+  const query=linkQuery();
+  linked=query?opts.linkedQuote(await feed.day(query.get('leg').slice(0,10)).catch(()=>[]),query):null;
+}
+// A longer period needs more days. Show what is here, fetch the rest, then draw again.
+function loadMore(){
+  const from=since();
+  if(loading||from===tried||feed.isLoaded(from,ticketDates()))return loading;
+  loading=true;tried=from;   // one try per period: a day that cannot load is reported, not requested on every redraw
+  load(false).finally(()=>{loading=false;document.dispatchEvent(new Event('going:render'));});
+  return true;
 }
 
 function groups(rows,keys){
@@ -67,7 +86,7 @@ function breakdown(rows){
   const view=S.f.legBreakdown||'Stat & side';
   const keys=opts.breakdowns;
   return box('Breakdown',tools(select('Group by','legBreakdown',Object.keys(keys)))+
-    tableGroups(view,groups(rows,leg=>[(keys[view]||keys['Stat & side'])(leg)]),'parlay-groups'));
+    tableGroups(view,groups(rows,leg=>[leg.groups[keys[view]?view:'Stat & side']]),'parlay-groups'));
 }
 
 
@@ -99,8 +118,7 @@ function byRule(rows,rules){
 }
 
 function filtered(){
-  const f=S.f, days={'Last 7 days':7,'Last 30 days':30};
-  const from=days[f.legWindow]?dateAdd(dateKey(),1-days[f.legWindow]):'';
+  const f=S.f, from=since();
   const query=f.search?.trim().toLowerCase();
   return legs.filter(l=>l.date>=from&&(!query||[l.name,l.team,l.opp].some(x=>x?.toLowerCase().includes(query)))&&
     (f.legDecision==='All'||(f.legDecision==='Ever selected'?l.everSelected:l.decision===f.legDecision))&&
@@ -142,18 +160,14 @@ function savedResults(){
 }
 
 function page(){
+  const more=!linkQuery()&&loadMore();
   const head=`<h1>${esc(opts.title)}</h1><p><a class="pill" href="${href(opts.suggested)}">Suggested Parlays</a></p>
-    ${index.updated?`<p class="subtle">Latest capture ${esc(time(index.updated))} · ${legs.length} distinct priced legs</p>`:''}`+
+    ${index.updated?`<p class="subtle">Latest capture ${esc(time(index.updated))} · ${(index.count??legs.length).toLocaleString('en-US')} distinct priced legs since tracking began</p>`:''}`+
+    (more?'<p class="subtle" role="status">Loading the rest of this period…</p>':'')+
     (notice?`<p class="subtle" role="status">${esc(notice)}</p>`:'');
-  if(opts.linkedQuote&&typeof location!=='undefined'){
-    const query=new URLSearchParams(location.search);
-    if(query.has('leg')){
-      const match=opts.linkedQuote(legs,query);
-      return head+box('Quote check',match?detail(match,true):
-        empty('No exact pregame capture for this book, line, price and time in the loaded archive. A refresh may have replaced the quote. This is not a grade.'))+
-        `<a class="pill" href="${href(S.route.path)}">Open full tracker</a>`;
-    }
-  }
+  if(linkQuery())return head+box('Quote check',linked?detail(linked,true):
+    empty('No exact pregame capture for this book, line, price and time in the archive. A refresh may have replaced the quote. This is not a grade.'))+
+    `<a class="pill" href="${href(S.route.path)}">Open full tracker</a>`;
   const coverage=box('Capture coverage',table(['Slate','Games','Quoted lines','Matched legs','Archive available'],
     Object.entries(index.coverage||{}).map(([date,c])=>[esc(date),c.games??'—',c.prices??'—',c.legs,c.archive?'Yes':'No']),
     {empty:'The first scheduled capture is pending.'}),opts.coverage(index));
@@ -182,7 +196,13 @@ function action(act,value){
   if(act!=='parlayTrackDetail')return false;
   const l=legs.find(leg=>leg.k===value);
   if(!l)return true;
-  dialog(l.name+' · '+legText(l),detail(l),true);
+  const title=l.name+' · '+legText(l);
+  dialog(title,'<p class="subtle" role="status">Loading this leg’s notes and price history…</p>',true);
+  feed.day(l.date).then(rows=>rows.find(x=>x.k===value)).then(full=>{
+    const open=document.querySelector('#dialog');
+    if(!open?.open||!open.textContent.includes(title))return;   // closed, or another leg opened meanwhile
+    dialog(title,full?detail(full):empty('This leg is not in the full record.'),true);
+  }).catch(()=>dialog(title,empty('The full record for this day could not load. Close this and try again.'),true));
   return true;
 }
 function detail(l,standalone=false){

@@ -5,7 +5,7 @@ import {markets,nbaLegEstimate} from './nba-parlay-engine.mjs';
 import {savedParlayTickets,screenNotes} from './nba-parlays.mjs';
 import {createTracker,result,bucket,notes,round,signed,pct,impliedProb} from './parlay-tracker-ui.mjs';
 
-const breakdowns={
+export const breakdowns={
     'Stat & side':l=>l.stat+' · '+l.side,
     'Player':l=>l.name,
     'Team':l=>l.team,
