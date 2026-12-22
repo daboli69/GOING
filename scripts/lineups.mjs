@@ -1,4 +1,8 @@
-export const lineupUrl='https://www.nhl.com/news/nhl-lineup-projections-2026-27-season';
+import {dateKey} from '../site/ui.mjs';
+import {seasonFor} from '../site/season.mjs';
+// NHL.com keeps one lineup page per season.
+export const lineupPage=year=>`https://www.nhl.com/news/nhl-lineup-projections-${year}-${String(year+1).slice(-2)}-season`;
+export const lineupUrl=lineupPage(seasonFor('nhl',dateKey()));
 const names={Ducks:'ANA',Bruins:'BOS',Sabres:'BUF',Hurricanes:'CAR','Blue Jackets':'CBJ',Flames:'CGY',Blackhawks:'CHI',Avalanche:'COL',Stars:'DAL','Red Wings':'DET',Oilers:'EDM',Panthers:'FLA',Kings:'LAK',Wild:'MIN',Canadiens:'MTL',Devils:'NJD',Predators:'NSH',Islanders:'NYI',Rangers:'NYR',Senators:'OTT',Flyers:'PHI',Penguins:'PIT',Kraken:'SEA',Sharks:'SJS',Blues:'STL',Lightning:'TBL','Maple Leafs':'TOR',Mammoth:'UTA',Canucks:'VAN','Golden Knights':'VGK',Jets:'WPG',Capitals:'WSH'};
 export function parseLineups(html,date){
   let article;

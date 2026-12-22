@@ -1,6 +1,6 @@
 # GOING
 
-One site for the ensemble models and the sports dashboards.
+The site behind goingplaybook.com: sports forecasts and prop research, each graded in public against the betting price.
 
 | Section | Sport | What is in it |
 | --- | --- | --- |
@@ -13,298 +13,53 @@ One site for the ensemble models and the sports dashboards.
 | GOING FIGHTS | Mixed martial arts (UFC) | Fight cards, Tale of the Tape, fighter stats, moneylines and round totals |
 | GOING YARD | Baseball (MLB) | The Going Yard home run model: HR Board, Top Plays, Top Picks, Daily Card, Signal Convergence, Game Scan, pitchers and bullpens, Team vs Pitch Mix, Split Overlaps, target teams, weather and parks, hits and H+R+RBI, King of the Bases, strikeouts, game totals, Edge Finder, Price Research, Alt Line Finder, parlays and jackpots, Parlay Builder, Parlay Scanner, Ladder Challenge, Model Record, HR Calendar, HR Patterns, My Bets, CLV, Guide |
 
-Each section uses its own accent color and the same dashboard typography, boards and charts.
+`site/config.mjs` lists every page. `site/season.mjs` holds the season dates.
 
-## How the data stays current
+## How it works
 
-**Market Watch.** Available in GOING UP, LONG, GOAL, YARD, CBB, CWB and FBS. Compare sportsbook moneylines, spreads and totals from ESPN with winner prices from Kalshi, Polymarket and Polymarket US. The NBA and NFL pages also show their published ensemble forecasts where available. The college pages use GOING’s published matchup forecasts, and GOING YARD uses its game winner forecast when it matches the matchup and first pitch. GOING FIGHTS has its own bout-level Fight Lines and ensemble pages. Sportsbook win chances remove the vig. Exchange prices are listed by venue. The scheduled Pages workflow runs the pinned Sports Leader MCP server over local stdio in a read-only job. The browser reads the published JSON and shows when each source was captured. Delayed sportsbook snapshots stop contributing to the forecast comparison after 45 minutes. Started games drop off the board at kickoff. No keys, VPS, or AI subscription are needed.
+GitHub Actions gathers public data every 15 minutes, builds a static site and publishes it to GitHub Pages. There is no
+application server. Nothing the refresh collects is committed to `main`.
 
-To capture Market Watch locally, clone [Sports Leader MCP](https://github.com/WalrusQuant/sports-leader-mcp) at the commit in `deploy.yml`, run `npm ci --ignore-scripts` and `npm run build` there, then point `SPORTS_LEADER_MCP` at its checkout and run `node scripts/market-watch.mjs` from GOING. The captured files go in `site/data/market-watch/`.
+| Data | Where it comes from | Where it is kept |
+| --- | --- | --- |
+| Slates, injuries, prices, lineups | `scripts/live.mjs` in the deploy | Pages, with a copy in the Actions cache |
+| Season archives (nflverse, hoopR, NHL) | `scripts/refresh.mjs`, twice a day | Actions cache |
+| NBA and NFL forecasts | the private going-labs repository: NBA in its GitHub workflow, NFL on the lab server | `model-feeds` branch |
+| Pick record and grades | `scripts/track.mjs` | `tracker` branch, with a working copy on the draft release `tracker-working` |
+| Outside sources as signals | `research/source-signals`, run on the lab server | `source-ledger` branch |
+| NBA main lines | `.github/workflows/nba-main-lines.yml` | `nba-live-lines` branch |
 
-**GOING UP Suggested Parlays.** The builder uses the existing NBA archives, ESPN game lines and injury reports, and DraftKings main player lines. Qualifying legs are ranked by estimated hit chance. With Both selected, the builder includes at least one Over and one Under when a ticket of the available size can satisfy the current limits. DraftKings prices are shown for the exact threshold. It can return a shorter ticket or no ticket when the available data and filters leave too few eligible legs. Combined odds multiply the individual quotes. The adjusted chance uses season win counts plus five wins and five losses per leg before multiplying, with no same-game correlation adjustment. While visible, the page checks today’s published prices and injuries about once a minute and reranks an existing draft as inputs move. If the published prices are missing or over 35 minutes old, the browser checks a separate NBA price feed and retries about every three minutes. A lightweight GitHub Actions publisher is scheduled every 15 minutes around the clock. It fetches DraftKings main lines for today and tomorrow Eastern. The Pages workflow also starts the publisher in parallel when its feed has not been updated in the last 12 minutes. Check for updates reads the separate feed immediately. If GitHub serves a stale branch file, the browser checks the repository contents endpoint for a newer copy. Generated tickets and filter settings are stored in this browser. Saved legs grade automatically against the exact saved line using the final ESPN box score. Confirmed nonparticipants and canceled games are void. Missing final data stays pending.
+Operating it, and what to do when something stops: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
-**GOING UP First Basket Board.** The 1st Basket page ranks every projected starter on the slate with one formula: P(first basket) = P(his team scores first) × P(he scores | his team scores first) (`site/first-basket.mjs`).
-- **Team side:** each team's tip rate is shrunk toward 50% (6 wins and 6 losses added) and combined head to head. Possessions then alternate from the tip, each team scoring on a possession at its opening-possession rate against what the opponent allows (both shrunk with 20 possessions of league average). The two teams sum to 100%.
-- **Player side:** his share of the team's attempts in its first 8 possessions (field goals and free-throw trips), blended with his first-shot share and shrunk toward usage, times a league-average early make rate. That rate moves only for a real shot-type edge (threes, rim, midrange; his makes and the defense's allowed rate, both shrunk and capped at ±15%), plus free throws. The bench keeps at least 3%.
-- **Check:** each game's ten starters should total about 95–100%, and the Model Check flags games outside 90–100%.
-- **Price:** type sportsbook prices (Kalshi's First Basket prices fill in if Kalshi lists them). A full board is normalized to remove the vig; a partial one is divided by an assumed hold. A play needs both a minimum edge and a minimum model-to-price ratio.
-- **Conviction and reasons:** every starter gets written reasons, each counted for (▲) or against (▼):
-  - team first-score
-  - early-attempt share and team rank
-  - first shots
-  - shot-type edge
-  - free throws
-  - regression
-  - sample size
-  - injury status
-  - slate rank
-  - the price check
+## Models and tests
 
-  The sum is his conviction. Suggested Plays lists everyone whose signals line up (Strong at +5, Lean at +3 with a priced edge or +4 before a price), several per game when the data supports it, each as a separate single. A Why button opens the full reasoning for any row.
-- **Regression Watch:** each starter's team-first scores are compared with what his share of early attempts predicts. Well below, with lots of first shots, means positive regression is due; well above means negative regression (a fade candidate). A flag needs a gap of at least 1.5 scores and one standard deviation.
-- **Round robin:** the top priced suggestions by edge, several per game allowed. Combinations holding two players from the same game are skipped and counted, since only one can score first.
-- **Starters:** projected from each team's last game and the live injury report. Scratch anyone ruled out when lineups post and the board re-runs.
-- **Log:** each refresh run saves the board before tip and grades it from the archive's first scorer (`scripts/track-nba-first-basket.mjs`). A backtest replays each past night with only earlier data. Both feed the Calibration Log, which stays rough until 100+ game-nights.
+- [NBA](docs/models/nba.md), [NFL](docs/models/nfl.md), [NHL](docs/models/nhl.md), [college](docs/models/college.md), [UFC](docs/models/ufc.md), [MLB](docs/models/yard.md)
+- [Fanatics jackpot tickets](docs/models/jackpots.md), [Market Watch](docs/models/market-watch.md), [Pick Tracker](docs/models/tracker.md)
+- [December 2026 model audit](docs/model-audit-2026-12.md), [NBA winner shadow trial](docs/nba-winner-shadow.md), [outside sources](docs/source-tracker.md)
 
-The opening possessions come from the play-by-play (`scripts/normalize.py` keeps each game's first 16 as team, points, shooters, free-throw shooter and scorer, and tags early shots with their possession number).
+These pages say how each tool was built and tested when it was written. For the current record, read the Pick Tracker.
 
-**GOING UP Model Accuracy.** Ensemble Forecasts compares the six individual models and the combined ensemble on the same graded games. Switch between all available games and the last 30. Winner accuracy ranks the models and shares the lead on ties. Brier measures the accuracy of the win probabilities. The Pages build combines verified pre-tip forecasts and finals from the NBA feed with the public pregame tracker so scores can update between forecast exports.
+## Working on it
 
-**GOING LONG Defense Targets.** In Game Previews, see the highest allowance ranks for both defenses and use the position filter for the full split. The board compares season, last-three and league averages for QB passing and rushing, RB rushing and receiving, all WRs, estimated slot and outside WRs, and tight ends. Volume, touchdowns and explosive plays are per game. Efficiency is per attempt, carry or target. Rankings require at least four completed games dated before the selected matchup. WR roles are estimated from prior target location and depth.
-
-**GOING LONG Trends.** Under Previews (`long/trends.html`). Trends like "home teams in a night game that won their last game by 10+ as an underdog, with a winning record, are 32-7 straight up since 1999" are built here from scratch rather than copied from a trends site. The source is nflverse's free `games.csv`, which lists every NFL game since 1999 with closing spreads and totals (moneylines from 2006), rest days, division flags and roof, and it already carries the coming week's games and lines. `scripts/nfl-trends.mjs` downloads it on every Pages run and writes `site/data/nfl-trends.json` and `site/data/nfl-trends-games.json`. The engine in `site/nfl-trends-core.mjs` looks at each game from both teams' sides and tags it with about 70 pre-game conditions: home or road, favorite or underdog by size, night, Thursday or Monday, division, playoffs or late season, total, roof, the previous game of the same season (won or lost, by 10+, as an underdog, covered or not, at home or away, over or under), streaks, season record, rest edge, bye and short week, and the same facts for the opponent. Relocated teams keep one history. For every team this week it counts every combination of up to four of its conditions, one per group, against the games played before kickoff, and keeps the strongest. A combination needs at least 30 spread or total decisions at 60% or better, or 25 straight-up games at least 10 points away from the market's average win chance. Mirrored trends from the other side of the same game are dropped, along with trends that bet against a stronger one in the same market, and no bet gets more than two. Each trend shows its record, its record over the last five seasons, moneyline profit at the closing price, the latest matching games and a button that opens it in the Trend Builder, where any set of conditions can be counted over a chosen range of seasons. Every week of this season and last is mined the same way using only earlier games, then graded. The Track Record tab shows that out-of-sample record. At launch it was 51.8% overall, about what chance would give, because searching thousands of combinations always turns up strong-looking records. Graded weeks are reused from the last saved file until the engine version changes, so a normal run re-mines only the current week (about 10 seconds).
-
-**GOING LONG TD Board.** Under Props (`long/td-board.html`), for anytime and first touchdown. Expected TDs come from opportunity, not past TD counts (`site/nfl-td.mjs`).
-- **Opportunity:** every carry and target counts at the league's TD rate for where it happened. This season a carry at the 1–2 scores 48% of the time, at the 3–5 29%, at the 6–10 11%. An end-zone target scores 42%, a target inside the 10 23%, a touch outside the 20 about 1%.
-- **Team TDs:** (implied points − two field goals) ÷ 7, from the total and spread, split between rushing and receiving by the team's TD split (shrunk to league), the game script and weather. A player's share is half his red-zone opportunity share and half his share of the team's carries and targets, flattened slightly. The weights come from the backtest, where pure red-zone shares were overconfident at the top. Missing teammates drop out and the rest renormalize.
-- **Matchup:** each defense's TD opportunity allowed to RBs, WRs, TEs and QBs, adjusted for the offenses it faced, and its red-zone TD rate allowed.
-- **Probabilities:** anytime is P = 1 − e^(−expected TDs). First TD is P(team scores the first TD) × P(he scores it | team does). The team side comes from who receives the opening kickoff (each team's history, shrunk to 50%, or set per game), opening-drive and per-drive TD rates against the defense, and a share left for defense and special-teams TDs, which Kalshi counts. The player side weighs his expected TDs and his share of the team's opening-drive touches.
-- **Prices:** typed sportsbook prices have the hold removed. Kalshi asks are exchange prices used as they stand (two-sided quotes normalized), and a first-TD field is normalized per game. Gaps over 12 points are flagged to confirm the player's role.
-- **Toggles:** market, position, odds range, minimum edge, minimum red-zone and snap share, spread and total limits, weather (any, no wind or rain, dome only), excluding questionable players, due for a TD, whether D/ST TDs count, legs, one per game, and a QB-with-receiver stack.
-- **Output:** picks come with written reasons, a TD Regression Watch (actual against expected TDs), a model check, and a calibration log. Each refresh run saves the board before kickoff and grades it from a reconciled ESPN final scoring summary or the archived play-by-play. A backtest replays earlier weeks (`scripts/track-nfl-td.mjs`).
-
-**GOING LONG Suggested Parlays.** The NBA generator's approach, adapted to football in ten steps (`site/nfl-parlay-engine.mjs`). It covers receiving, rushing and passing yards, receptions, rush and pass attempts, completions, anytime TD and first TD.
-
-1. **Rules.** Leg count, stat types, sides, one leg per game and exclusions, as in GOING UP.
-2. **Game screen.** Spread, total and game script (spread blended with the ensemble model's margin). Passing-game Overs are cut outdoors in 15+ mph wind or rain, and a toggle turns that cut off. Domes are noted.
-3. **Role edge.** Each player has a role: slot or outside WR, TE, receiving or rushing RB, or QB. The role is matched against what the defense allows per target, carry or dropback to that role, measured in EPA and yards and adjusted for the offenses it has faced. Slot is estimated from middle-of-field targets and depth. Alignment, man versus zone coverage and shadow assignments aren't public, so the engine uses each defense's starting cornerbacks (PFR coverage stats) instead.
-4. **Weak defense.** The defense must rank in the weak third against the role, or the strong third for an Under.
-5. **Projection.** The line is compared to the last-5 average blended with a usage projection, such as recent targets times yards per target.
-6. **Hit rates.** Last-8 hit rate at the exact line, the home or away split and reads. A leg is dropped when its hit rate conflicts with the role edge.
-7. **Volume props.** Receptions and attempts use what the defense allows per game to the role. A snap share under 50% over the last three games removes yardage and volume Overs.
-8. **Context.**
-   - starting QB, offensive line and opposing cornerbacks out
-   - teammate-out splits
-   - pace and pass rate over expected
-   - red-zone share
-   - rush yards over expected (Next Gen Stats)
-   - rest
-   - weather
-9. **Build.** Full List shows every qualifying leg ranked by estimated hit chance, along with its quote, form, matchup reasons and flags. The ticket uses the same ranking and includes both sides when a mixed ticket of the same size fits the selected limits. An optional toggle allows correlated same-game stacks, such as a QB Over with his receiver's Over. Opposite sides on the same passing game get a negative-correlation warning.
-10. **Price.** Hit rates shrink harder toward 50% than in GOING UP (8 wins and 8 losses added). Touchdown props shrink toward their price instead, and touchdown legs are capped at one by default. Kicking and longest-play props aren't offered.
-
-**Reading a leg.** Every leg on the ticket, the Full List and Builder Legs shows the same five checks instead of one long list of reasons (`site/nfl-leg-evidence.mjs`): hit rate at this exact line, the matchup against this defense, injuries and who's out, projection and price, and game script and weather. Each line gets ✓ when it backs the leg, ✕ when it works against it and • when it is neutral. The engine records facts against a leg too, such as a strong defense or a lineman out, which the old reason list left out. When this week's GOING LONG Trends include the game, a sixth line shows them: an Over trend on the total backs player Overs, an Under trend cuts against them. Trends are shown for context only and do not change the estimate. Why this leg? opens the full case, modeled on GOING UP: game-by-game results against the line, records at the line (season, last 8, last 5, home, away, the sample used for the estimate and against defenses that profile like this opponent), a with-and-without table for each teammate who is out, every fact in each group, and the game's trends with their record on games they had not seen. Rankings, cuts and chances are the same as before; only the presentation changed.
-
-**Builder Legs context.** Builder Legs opens with Milestone hit rates: pick a stat and each player gets a row showing how many games this season reached 25+, 40+, 50+ and so on, with the alternate price when one is posted at that exact number. Below the ticket, Who gets the work covers each confirmed absence. It compares the missing player's share of carries, targets or dropbacks with what his teammates got in games he sat (`site/nfl-usage.mjs`). A running back or quarterback usually has a clear successor. When a receiver or tight end is out, the work often spreads across several players, and the box says so rather than naming one winner. With too few games to compare, it falls back to the next player on the depth chart. Each leg also picks up four more facts. A player who gained work gets a line like "18% → 26% target share in 3 games without him". Receiving legs show how much of his team's passing goes to his position against the league average. Game script and weather add the home team's record against the spread at that stadium since 2015, and how totals have gone in similar wind and cold. Side trends now read as a game-script lean: a team expected to lead favors its runs and cuts against its late throws. All of this is context. It does not change rankings, cuts or estimates.
-
-Suggested Parlays checks ESPN injuries and the latest published prices while the tab is visible, about every three minutes on game day and every ten minutes otherwise. It also reads ESPN's game-specific inactive entries near kickoff. The suggested draft reranks when inputs or filters change and when you check manually. It removes legs that stop qualifying, including locked legs with unavailable players. When a confirmed absence materially changes a player’s workload, the engine uses prior games where the same teammates sat and snap counts confirm the player took the field. Both sides need at least four comparable results or your higher minimum. The injury-adjusted projection table shows the workload evidence and screening decisions, and the NFL Leg Tracker records which sample the engine used.
-
-The injury-adjusted projection assigns 75% of meaningful vacated volume to available players at the same position. It uses the last five team games and expected opportunities to estimate each replacement's share, then applies historical efficiency for yards or receptions. Supported raw-stat projections from RotoWire via Sleeper are an additional input, weighted at 25% normally and 65% in a detected replacement situation if the projection is newer than the relevant injury report. When a materially changed role has verified comparable games, their observed production is blended with four games of weight on the workload estimate. The page shows the historical baseline, adjusted estimate and source estimate side by side. Hit rates describe observed results. The TD Board uses current availability with its touchdown opportunity model.
-
-Data for the engine comes from the nflverse play-by-play (with expected pass rate and win probability), snap counts, PFR coverage stats and Next Gen Stats, all stored in `nfl-extra-<season>.json`. Kickoff forecasts come from Open-Meteo (`scripts/weather.mjs`, written on refresh to `live/weather-nfl.json`).
-
-**GOING LONG Same-Game Parlays.** Choose a matchup under Same-Game Parlays or open it from Game Previews. The generator screens that game's priced Overs and Unders using the NFL parlay inputs, including role defense, recent and season form, injuries and usage, weather, game script and the ensemble forecast when available. Similar-defense records use yards allowed, run or pass volume, target share and explosive-run or deep-target rate, with each profile built from games played before the relevant matchup. A short sample is labeled and does not count as separate matchup evidence. The builder prefers full qualifying tickets, allows at most one leg per player, and blocks directly opposed QB and receiver legs. The page displays individual quotes, and saved SGP tickets and their results use separate browser storage from Suggested Parlays and the main NFL Leg Tracker.
-
-**NFL Leg Tracker.** Each refresh run screens every priced NFL prop with the engine, keeps its last pregame quote, and records whether it was selected, eligible or rejected, and why (`scripts/track-nfl-parlays.mjs`). Yardage and volume markets can settle from ESPN’s final box score as soon as the next refresh. NFL touchdown legs use the finalized Kalshi contract when available, with nonbinary outcomes recorded as void in simulated performance. The play-by-play and snap counts cover cases without an exchange settlement. The page (`long/parlay-tracker.html`) reports:
-- results by decision
-- each rule's passed, failed and "only this rule failed" records
-- breakdowns by role, defense third, projection gap, game script, weather, snap share and injuries
-- calibration
-
-The NBA and NFL pages share `parlay-ui.mjs` and `parlay-tracker-ui.mjs`.
-
-**Parlay Leg Tracker.** Each Pages refresh archives the priced NBA legs the builder can match, including available alternate thresholds and both quoted sides. It records every applicable screening rule, the default ticket's selection, and the first and latest pregame observations for each line and side. Final ESPN box scores grade hits, misses, pushes and confirmed DNPs. When a final box score leaves a Kalshi leg unresolved, the tracker looks for the finalized contract and treats nonbinary settlements as void in simulated returns. Results without a verified grade stay pending. Compare rules by hit rate, hypothetical flat-stake ROI, and the subset where only one rule failed. Results start with the first successful capture. Empty quote feeds cannot be backfilled from box scores.
-
-Two sources feed the site, and neither commits data to `main`.
-
-**Public data (GitHub Actions, `.github/workflows/deploy.yml`).** The workflow runs every hour. It saves slates, injuries, Kalshi public player prices, NHL projected lineups and line-matchup stats (`scripts/live.mjs`, about a minute), then builds and deploys the site to GitHub Pages. The first run after 7am Eastern each morning, and the first after 17:00 UTC, also rebuilds the season archives from nflverse, hoopR and the NHL feed (`scripts/refresh.mjs`). Downloads and archives sit in the Actions cache, so each rebuild fetches only what changed. A push to `main` also deploys.
-
-**Model forecasts (your PC).** The NFL and NBA labs run locally and use private inputs, so they cannot run on GitHub. `publishers/publish_models.bat` runs each lab's own Python, exports the saved forecasts read-only, and commits them to the `model-feeds` branch. It then starts a deploy. When the forecasts haven't changed, it pushes nothing. The site keeps showing the last published forecasts while the PC is off, along with how old they are.
-
-```bat
-publishers\publish_models.bat
-```
-
-**Hourly backstop (your PC).** GitHub checks for updates every 15 minutes and can delay or skip scheduled runs. A failed Pages deploy gets one retry. Previous live snapshots back up failed sources, with their original quote times. `publishers/refresh_site.py` starts a refresh if no run is active and none succeeded in the last 40 minutes. Run this once to make it an hourly Windows scheduled task (at :20, while the PC is on and you are signed in):
-
-```bat
-publishers\install_refresh_task.bat
-```
-
-It uses the same `gh` login as the model publisher, and `publishers\last_refresh.log` shows what the last run did. To keep the site refreshing while the PC is off, use a free scheduler such as cron-job.org instead. Create a fine-grained GitHub token for this repository with "Actions: read and write" access. Then have the scheduler send `POST https://api.github.com/repos/daboli69/GOING/actions/workflows/deploy.yml/dispatches` every hour, with the headers `Authorization: Bearer <token>` and `Accept: application/vnd.github+json` and the body `{"ref":"main","inputs":{"mode":"live"}}`.
-
-**Delivery recovery.** The Check published GOING workflow reads the public snapshot on its own schedule and after deployments. If the live snapshot is unavailable or at least 35 minutes old, it opens one delivery issue and requests a live refresh. Recovery waits for active deployments and has a 45-minute cooldown. The issue closes when the public snapshot recovers. This check uses GitHub Actions, so an external timer is still needed to cover a complete Actions scheduling failure.
-
-Each deployment verifies the built routes and versioned assets, required tracker data, and published timestamps before uploading to Pages. It also restores the last public ensemble feeds if fetching the model branch fails.
-
-**Feed health.** After each refresh, `scripts/health.mjs` checks how old every feed is: live snapshots, season archives, the college feeds and both trackers. It also reports a grading backlog when confirmed final games remain ungraded. When a problem is found, the workflow opens a GitHub issue named "GOING feed health" (GitHub emails you), comments when the list of stale feeds changes, and closes the issue once everything is fresh again. The site keeps showing the last good data in the meantime. The home page reports when the live snapshot is over 30 minutes old or a refresh reported missing feeds. Tests run before every deploy, so a push that breaks them never reaches the site.
-
-Lab locations default to `Documents\ChatGPT\GOING\research\nfl-ensemble-lab` and `...\NBA ensemble`. Set `GOING_NFL_LAB` or `GOING_NBA_LAB` to override them.
-
-## GOING YARD
-
-GOING YARD shows the Going Yard model from [hr-board](https://github.com/daboli69/hr-board). hr-board keeps its own ETL and schedule (Statcast, MLB StatsAPI, FanGraphs) and publishes `board.json`, `history.json`, `backtest.json` and `odds.json` to its GitHub Pages site. Every GOING refresh copies those files with `scripts/yard.mjs`, drops the raw per-pitch tables the pages don't use (6 MB down to about 2 MB), and pre-computes the season record. Nothing in the model changes.
-
-Several views (Top Picks, Daily Card, Signal Convergence, Team vs Pitch Mix, Split Overlaps, Edge Finder, Price Research, Alt Line Finder, Parlay Builder, Parlay Scanner, Ladder Challenge, HR Calendar, HR Patterns) run hr-board's own in-browser math. `site/yard-engine.mjs` is generated from hr-board's page by `npm run yard-engine`, which parses that page and copies the functions those views call, and everything they depend on, word for word. It leaves out anything that draws hr-board's own page. Rerun it after changing that math in hr-board. These views load the full board, history and backtest.
-
-Prices you type into the Edge Finder, the Ladder Challenge, the Price Research minimum and the My Bets journal use the same browser storage keys as hr-board's page. My Bets grades each player from the MLB box score once his game is final and never overwrites a mark you set yourself. Backups use hr-board's file format, so either page can restore them. Both live on daboli69.github.io, so the two stay in step.
-
-When the live board has no games (offseason or an off day), the section shows the last slate hr-board published and says so. It switches back on its own once games return. Player photos and team logos come from MLB's image service.
-
-## College dashboards
-
-The Pages refresh workflow refreshes the college sections with `npm run college`. [hoopR](https://github.com/sportsdataverse/hoopR-mbb-data) and [wehoop](https://github.com/sportsdataverse/wehoop-wbb-data) provide basketball team and player box scores. ESPN supplies schedules and scores, plus available FBS game lines. [cfbfastR](https://github.com/sportsdataverse/cfbfastR-cfb-data/blob/main/DATASETS.md) provides FBS pregame EPA, success rates and pace. All use publicly available data and require no credentials. The pages show when the schedule, prices or box scores were checked. Missing quotes and stats appear as dashes.
-
-CBB and CWB provide basketball matchup and player research. CBB also has the Ensemble Forecasts page described below, which shows sportsbook lines. FBS markets cover full-game moneylines, spreads and totals. The college winner baseline starts with equal Elo ratings each season, updates with completed games, and applies a home-field or home-court adjustment to forecasts at non-neutral sites. Projected scores blend team points scored and opponent points allowed, with both averages pulled toward the league scoring average. Forecasts require three completed games per team. Raw season Elo was too timid (men's picks stated 58% and won 69%), so each win chance is rescaled by a slope fitted only on the season's earlier finals (`calibrationSlope` in `site/college-core.mjs`). The projected scores and winner ratings can disagree.
-
-Filter Pick Tracker by CBB, CWB or FBS to follow results by tool and market. The FBS total tool also breaks results out by the size of the projected difference from the line. The CBB spread, CBB total and FBS spread baselines were retired from the tracker in December 2026 after losing money on graded picks. Their earlier picks stay in the history. The tracker freezes the last valid pregame capture, grades by final score, and calculates hypothetical flat-stake ROI only where it captured a price. Canceled games are voided. Missing results stay pending. The record starts at deployment, with no retrospective picks.
-
-The FBS Playoff Bracket shows the official 2026–27 field and projected winners through the championship. It fits a ridge logistic model using season Elo, schedule-adjusted margins, venue, and passing and rushing EPA on offense and defense. The snapshot compares the model with season Elo on the same later-season games using information available before each game's kickoff. Elo fills in when matchup inputs or validation are insufficient. Bracket advancement percentages sum over all possible opponents and update as verified finals are published. The displayed bracket follows the projected game winners. The season-specific field and bowl paths are recorded in scripts/cfp-brackets.mjs.
-
-```bash
-npm run college
-node scripts/track.mjs
-npm start
-```
-
-## GOING FIGHTS
-
-The Pages refresh workflow publishes [ESPN UFC](https://www.espn.com/mma/) cards, results, fighter profiles and available moneylines and round totals. The fight card lists outcomes for recent events and shows scheduled bouts for upcoming cards. Tale of the Tape compares fighter attributes, career stats and the last five bouts in the archive. The feed excludes Contender Series and Road to UFC cards.
-
-Ensemble Forecasts starts from the betting market and adds a fighter model where it has earned weight. The market chance is the median no-vig price across ESPN's sportsbooks. The fighter model is one regularized logistic model. It uses Elo (finishes move ratings 25% more than decisions), recent results against opponent strength, experience, layoffs, prior meetings, age on fight night, reach, height and stance, striking and grappling matchups, and results against similar opponents. The page also shows each of these groups as a separate component view.
-
-Each year is scored by a fighter model fitted only on earlier years. A calibration step then maps those out-of-sample scores to outcomes, and the market blend is fitted the same way on earlier bouts with a closing line. When no price exists, the forecast is the calibrated fighter model alone. Every listed bout gets a forecast, including debuts. The Backtest, Against the Betting Market and Calibration tables show how the forecast, fighter model, Elo and market scored on the 2024–2026 test years.
-
-Historical bout statistics and results back to 1994 come from the pinned [UFC Stats archive compiled by UFC DataLab](https://github.com/komaksym/UFC-DataLab/tree/8524e139a08384cff001c222db3b173e2a7a3776), with newer completed bouts filled from [ESPN FightCenter](https://www.espn.com/mma/). Fighters' records before 2020 carry over to their ESPN profiles by name. Birth date, height, reach and stance come from ESPN athlete profiles, falling back to the DataLab fighter file. The DataLab career averages are not used because they include later fights. Closing lines come from ESPN's odds feed (most bouts from 2020, about half of 2019). Bios and closing lines are cached once fetched, and each refresh fills at most 900 missing entries.
-
-Pick Tracker captures the ensemble and Elo forecasts before the card starts, grades them by ESPN results, and counts hypothetical ROI where it captured a matching moneyline. Draws push, no contests and canceled bouts are void, and missing outcomes stay pending. Live ensemble tracking starts at deployment. Round totals are displayed for research.
-
-For a local preview, run `npm run fights`, `node scripts/track.mjs`, and `npm start`.
-
-## Pick Tracker
-
-The Tracker page (`tracker.html`) grades every pick the site makes. Each refresh run (`scripts/track.mjs`) renders the props pages, Best Plays and TD Data with the dashboard's own code. It records every priced line those pages show, plus every model pick (the combined forecast and each individual model). Picks are captured only while their game hasn't started, and the last capture before the start is the one that counts. A line pulled before the game is dropped once the feed reports a complete refresh. NHL prop grades can use official final box scores, with verified nonparticipants marked void.
-
-After the game, the pick is graded with the same result functions My Plays uses. Units assume a 1-unit stake at the captured price. Kalshi prices also pay the taker fee, ceil(0.07 × P × (1 − P)) per contract, so a Kalshi win returns (1 − P − fee) / (P + fee). ROI ranges treat each game as one draw, because picks on the same game share outcomes. In Compare results they are also widened for the number of groups shown (Bonferroni), so a range above zero survives the many comparisons. A pick with no result after four days (the player didn't play) is voided. Each pick also records whether the tool's own numbers favored that side (edge, projection or average against the line), so the page can show leans only. The page reports hit rate against the break-even rate of those prices, units, ROI, Brier score and calibration, and a head to head of the ensemble models. You can filter by sport, market, date range and tool.
-
-The record is committed to the `tracker` branch, so it survives cache resets. GOING YARD picks (Heat 70+ and Top Plays to homer, hits, H+R+RBI and pitcher strikeouts) are graded from the official MLB box score. Promo tools (King of the Court and the others) rank players rather than pick lines, so they are not graded yet.
-
-King of the Court has its own Track Record box. It replays the last 10 slates using only stats from before each date and the players who actually played, then shows the top pick, the actual PRA leader and where the leader ranked. Projected PRA is the player's PRA per minute this season times his average minutes over his last five games, adjusted for the opponent. Testing on this season's slates showed this beats the plain season average, because it catches players whose roles have grown or shrunk. Lead shares also use a 30% wider range of outcomes than a player's raw game-to-game swings, since the narrower range was overconfident: its top picks expected about 15 wins and got 11 over 37 slates. Fair Odds turn Lead % into American odds with no margin, so you can compare them with a promo's payout.
-
-**Fanatics TD Jackpot ticket sets.** The four suggested tickets are built as a set, not as the four likeliest single tickets. Those four usually share the same two or three top scorers, so they win or lose together. The set builder keeps the likeliest ticket first, then adds whichever ticket most raises the chance that at least one ticket in the set hits, worked out exactly by inclusion and exclusion over shared legs. A Tickets per player filter (default: up to 2) caps how often one scorer appears. Each panel shows the set's estimated chance of at least one hit and how many different players it uses, and each ticket shows how much chance it adds beyond the tickets above it. Replayed on the four Sundays tracked so far with Kalshi prices, the old method used 6 players for an estimated 13.4% chance a Sunday, and the set builder used 11–12 players for 15.0%. The Track Record box keeps this comparison up to date as Sundays are graded. On a one-game Thursday slate, limiting repeats can lower the set chance, and the summary line shows by how much. Thursday hit chances for two or more players from one game come from a joint TD model (`site/nfl-td-joint.mjs`), not from multiplying the players' chances. It was fitted on nflverse play-by-play results for 2019–2025. Each team's offensive player TDs follow a binomial with 7 tries whose mean grows with the team's implied points, the two teams' counts are linked by a Gaussian copula (correlation 0.14), and each player's share of the team's TDs is solved from their own chance. On the 2024–25 seasons, held out of the fit, the model put two teammates both scoring at 0.896 times the product of their chances against 0.900 observed, three teammates at 0.708 against 0.705, and two opponents at 1.038 against 1.026. On GOING's 43 graded games with Kalshi prices it predicted 93.5 teammate pairs both scoring against 93 observed. When the game's teams are unknown the page falls back on the older measured factors. Players with no Kalshi price fall back on the TD model with its odds roughly halved (log-odds −0.7). In graded weeks those players scored 4.3% of the time against a 9.5% model average, and the cut lowered log loss from 0.145 to 0.128 when fitted on earlier weeks and scored on later ones.
-
-Both Fanatics Jackpot pages (NBA in GOING UP, Anytime TD in GOING LONG) estimate each leg from a sharper market's price instead of a GOING model. An NBA leg uses the Kalshi or DraftKings price for the same line, and a TD leg uses the Kalshi price. A small margin comes off each price (`site/market-chance.mjs`). A leg with no other market price uses its own price (NBA) or the TD model (NFL). We tested this on GOING's graded legs from November and December 2026: about 44,000 NBA props and 1,000 Anytime TDs. The price predicted results better than either model, and adding the model to the price did not help on later dates. The old NBA estimate was far off at the extremes. Legs it put near 25% hit 9.5% of the time, and legs it put near 72% hit 88%. That made +2000 tickets look several times likelier to hit than they were. Each ticket now shows its fair odds and how much more or less Fanatics pays than fair, which is where any real edge comes from. The Track Record box at the bottom of each page comes from `tracker/jackpot-record.json`, which `scripts/jackpot-record.mjs` builds during each deploy. It compares the two estimates by chance band and replays recent slates with the jackpot's rules. Until the Fanatics archive has graded games, the replay prices tickets with the tracked Kalshi and DraftKings quotes.
-
-GOING UP Suggested Parlays uses the same price-based estimate for each leg's hit chance (`nbaLegEstimate` in `site/nba-parlay-engine.mjs`). On about 78,000 graded legs from November 13 to December 6, 2026, pool legs hit as often as their prices implied. The old season hit-rate estimate ran 10 to 20 points off at both ends, and tickets built from it lost 3.7% a leg against about break-even for the pool. The filters still decide which legs qualify. Tickets now fill first with qualifying legs priced −190 to −700, most likely to hit first, because favorites have lost less against their prices than longer odds. Every price range still lost money: from November 13 to December 8, DraftKings pool legs priced −190 to −700 returned −3.6% (95% range −6.3% to −0.9%, 2,505 legs) against −6.5% at other prices. Legs outside the window are used only when the window can't fill the ticket. The Full List shows the same legs, now ordered by the price-based chance. A Track Record box on the page, built from the same deploy-time record, compares ticket legs before and after the change, pool legs inside and outside the window, and rejected legs.
-
-GOING Ladders uses the same price-based estimate for NBA props, through the shared ladder feed (`scripts/christmas-ladder-data.mjs`). The old hit-rate estimate ran about 12 points low on heavy favorites, so the ladder understated its strongest legs. Few offers pass the ladder's evidence rules, often one a day out of more than a thousand priced offers. So a new setting, "Offers the plan may use", can add market-priced offers at their no-vig market probability. Those offers are labeled "Market price only · no GOING edge" and let the plan pace stakes toward the goal when the evidence-backed menu is empty. The plan also shows a goal check: at fair odds total cash is a martingale, so no betting plan reaches the goal more often than current cash divided by the goal.
-**GOING UP Same-Game Pricer** (`up/same-game-pricer.html`, `site/nba-sgp.mjs`, `site/fair-ladder.mjs`). It gives a fair price for any NBA prop line, and for several legs from one game combined. Kalshi quotes both sides of most lines, so each line's fair chance is the Over price divided by Over plus Under. On 68,874 graded legs those chances were close to perfectly calibrated. The ladder is kept in order (the Over chance never rises with the line) and interpolated on the log-odds scale between quoted lines. Past the last quoted line it follows the ladder's overall slope. A 5% log-odds stretch corrects a small longshot bias: it was fitted on the first half of the season and helped on the second. Same-game legs are combined with a Gaussian copula. Its correlations were measured from final results by relation (same player, teammates, opponents) and stat pair. One player's points and threes correlate +0.70, points and rebounds +0.24, and teammates' points −0.08. On games the correlations were not fitted on, correlated pricing beat treating legs as unrelated for every same-player stat pair. The page shows DraftKings' price at each line beside the fair price, and the expected return of any parlay price you enter. The correlations refresh nightly once a pair has at least 300 games.
-
-**GOING GOAL v2** (`site/nhl-model.mjs`, `scripts/nhl-model-data.mjs`, `site/goal-forward.mjs`). The NHL props, Icebreaker, King of the Hat Trick and King of the Crease pages price today's and later games with a model fitted on NHL game reports from 2022-23 through 2025-26. Past days keep the earlier formula, because the published state already includes their results.
-
-- **Skaters.** Expected goals and assists = expected ice time at even strength and on the power play (recent games weighted most) times per-hour scoring rates shrunk toward position averages, adjusted by both teams' scoring and shot rates in a Poisson regression. Each team's expected goals come from the same team rates. Its skaters' expected goals are scaled to add up to that total, so one game's props agree with each other. A rolling league scoring level follows league-wide changes.
-- **Goalies.** Saves = expected shots against (the opponent's shot rate and the goalie's team's shots allowed, relative to a rolling league level) times a save rate shrunk almost entirely to the league. The spread is negative binomial (size 30): saves vary more than a Poisson curve allows.
-- **Price blend.** Where Kalshi prices the same line, the shown chance is fitted as logit(chance) = a + b × logit(Kalshi midpoint) + c × logit(model), by market, on 2026-27 games through December 8. Elsewhere it is the model alone. The page shows this chance as Fair and the model alone as Model. Because no betting edge has been shown, the gap to the price is labeled a signal, and ratings such as Lean and Play stay off until forward test 3 below passes.
-- **Team goals from the moneyline.** When ESPN moneylines are posted, the game's expected goals (the model's total) are split between the teams so the win chance, counting half of ties for overtime, matches the moneyline. Skaters, Icebreaker and Hat Trick all use the split.
-- **Shots on Goal.** Expected shots = expected ice time times a shot rate per hour shrunk toward position averages, adjusted by both teams' shot rates in a Poisson regression. The spread is negative binomial (size 20).
-- **Starters.** A goalie with a posted saves line is taken as the starter. Otherwise the page uses NHL projected lineups, and then the goalie with the most starts. King of the Crease labels each goalie Line posted, Projected or Most starts.
-- **Icebreaker.** The day's first goal by game clock is a race between every selected game. If goals arrive at a steady rate, a skater's chance is their expected goals divided by the expected goals of every team selected. **Hat Trick** shows the chance of 3+ goals from the same expected goals, on a negative binomial curve (size 10). With the model on, both pages list only skaters in the projected lineup.
-- **State.** `scripts/nhl-model-data.mjs` replays NHL daily player reports (skater summary, skater time on ice, goalie summary) from a seed file, `scripts/data/nhl-model-seed.json`, through yesterday, and writes `site/data/nhl-model.json`. The seed is the state through December 8, 2026, built with the same code from the 2022-23 season on, so a deploy fetches only the days since. If a day's reports cannot be fetched, the state is published through the day before it. Day reports older than two days are cached in `.cache/nhl-model`.
-
-What the tests showed:
-
-- **Where an edge could be.** Kalshi's hourly NHL price history for about 460 games this season shows that price moves in the last 3–8 hours before puck drop partly reverse. But betting against the move at the ask lost money in every market once the spread was paid, so there is no timing edge to chase. Kalshi's midpoint ran about a point below the hit rate in every player market, which puts fair value near the ask. Kalshi lists no NHL shots-on-goal market, which is why Shots on Goal has no graded picks.
-- **Holdout.** Fitted on 2022-25 and scored once on 2025-26 (45,791 skater games), the model beat the earlier formula on every line. Log loss for anytime goal was 0.394 against 0.490, assist 1+ 0.519 against 0.623, points 1+ 0.593 against 0.693, and points 2+ 0.266 against 0.288. Anytime-goal chances were calibrated within about a point in every band. For saves (2,497 starts), the average was 24.8 against 24.4 actual (the earlier formula: 23.6), with lower log loss at every line from 22 to 31. On Icebreaker days, log loss for the winner was 5.28 against 5.66 for the earlier formula, which did no better than random. Both put the winner in their top 10 on 15 of 159 days, so the promo is still mostly luck.
-- **Shots on Goal.** Fitted on 2022-25 and scored on 2025-26 (47,110 skater games), the new model beat the earlier formula at every line. Log loss for 2+ shots was 0.608 against 0.641, 3+ 0.454 against 0.477, 4+ 0.278 against 0.293, and 5+ 0.152 against 0.161. It runs about 4% low on average (1.49 expected against 1.55 actual). Applying the league shots-against level made it worse, so the model leaves it out.
-- **Hat trick spread.** On 2025-26, a Poisson curve expected 78 hat tricks where 93 happened. A negative binomial curve of size 10 expected 96 and had the lowest log loss, so the page uses it.
-- **Team goals.** On 920 team-games this season, Kalshi's team-total prices an hour before puck drop predicted team goals better than the model (log loss 1.9154 against 1.9283). Splitting the model's game total by the Kalshi moneyline got most of the way there (1.9193). Scaling skaters to the split improved anytime-goal log loss by 0.0003 (95% range −0.0006 to +0.0001), a small gain that is not yet certain. The site has ESPN moneylines, not team totals, so it uses the split.
-- **Starters.** Kalshi voided 13 of 900 saves markets this season (1.4%) because the listed goalie did not start, so a posted saves line is close to confirmation. Adding the opposing starter's save rate to the skater goal model changed log loss by less than 0.0001, so a late goalie switch does not need skater prices to change.
-- **Inputs tried.** An expected-goals model from shot locations (AUC 0.76) improved anytime-goal log loss by only 0.0003–0.0007 and would need play-by-play for every game in the nightly build, so production leaves it out. Shot rates and game-to-game spread beyond Poisson added nothing for skaters. Giving top scorers a larger share of first goals made first-goal predictions worse.
-- **Against Kalshi, 2026-27.** Using only earlier seasons, the model alone was about as accurate as Kalshi's closing midpoint: anytime goal 0.4096 against 0.4106, first goal 0.1538 against 0.1550, points 1+ 0.6519 against 0.6505, and saves worse (0.6867 against 0.6822). Fitting the blend on the first half of the season and scoring the second, the blend was level with Kalshi alone or slightly better: the largest gain was for points 2+ (+0.0017 log loss, 95% range −0.0001 to +0.0033). Betting where the model was 2+ points above the ask: anytime goals returned +5.5% (95% range −5.3% to +15.4%) and assists +5.1% (−3.1% to +14.2%). No range cleared zero, and with 36 combinations tested a few would look good by chance. That is why the page now blends with the price rather than calling the model's gaps plays.
-
-Forward tests, written down on 2026-12-09 and graded only on games from 2026-12-10 (`scripts/goal-record.mjs` writes `tracker/goal-record.json`, shown as the Track Record on the props pages, failures included). The shown chance in tests 1–4 is the blended chance:
-
-1. Calibration: over 1,500+ Kalshi-priced legs, the average shown chance is within 2 points of the hit rate.
-2. Accuracy against the price: over 1,500+ legs, lower log loss than Kalshi's price (the ask less 1.2 points, about the midpoint).
-3. Betting: legs where the shown chance is 2+ points above the Kalshi ask, bought at the ask. Passes when the 95% range of the return over 400+ bets, resampling whole games, is above zero.
-4. Closing-line value: the same rule judged at the first price GOING saw. The tracker now keeps each pick's first price and chance (`first`). Passes when the 95% range of the move to the last pregame price is above zero over 400+ bets.
-
-Promo forward tests, also written down on 2026-12-09. `scripts/track.mjs` logs each day's Icebreaker, Hat Trick and Crease numbers for every game on the slate to `tracker/goal-promos.json`, keeping the last capture before the first puck drop. Each promo page shows its test as a Track Record.
-
-5. Icebreaker: over 60+ days, the log score of the day's first scorer is higher under GOING's chances than under each skater's goals per game scaled to sum to 1. Passes when the 95% range of the daily difference, resampling days, is above zero.
-6. Hat Trick: over 10,000+ skater-games, the number of hat tricks falls inside the 95% Poisson range of the count GOING expected.
-7. Crease: over 60+ days, the log score of the goalie with the most saves is higher under GOING's lead shares than under an equal share for every logged goalie. Passes when the 95% range is above zero.
-
-Before v2, the earlier formula's Kalshi-priced legs from November 12 to December 9 averaged a 38.6% chance and hit 32.3% of the time, with log loss 0.566 against Kalshi's 0.546.
-
-**GOING GOAL Ensemble Forecasts** (`goal/models.html`; `gameMembers` in `site/nhl-model.mjs`, tests in `site/goal-forward.mjs`). Each game's chance that the home team wins, overtime and shootout included.
-
-- **Members.** Elo (K 10, home ice 35 points, goal margin counts, overtime and shootout results count half, 40% regression between seasons), the GOING GOAL Poisson model (each team's expected goals turned into a win chance, with ties split evenly for overtime), and days of rest. They are stacked by logistic regression fitted on 2022-23 through 2025-26. Elo and each team's last game date are kept in the model state, so they replay with the same code as everything else.
-- **What the page shows.** The win chance is the market's: the ESPN moneyline with the margin removed. The ensemble and each member are shown beside it, and the ensemble stands in only where no moneyline is posted. Gap (ensemble minus market) is a signal, not a play.
-
-What the tests showed:
-
-- **Members.** Fitted on 2022-25 and scored on 2025-26 (log loss; always picking the home team scores 0.6930): Elo 0.6908, GOING GOAL 0.6871, and the stack with rest 0.6882. The stack's chances were calibrated in every band. Adding the starting goalies' save rates did not help. A measure of who is out of the lineup helped slightly on 2025-26 (0.6885) and not at all against the market, and production only knows projected lineups, so it is left out.
-- **Against Kalshi, 2026-27.** On 464 games with a Kalshi price an hour before puck drop, Kalshi's log loss was 0.6515 against 0.6628 for the ensemble. Fitting a blend on the first half of the season and scoring the second made the price worse (+0.0106, 95% range +0.0024 to +0.0192). Betting where the ensemble was 2+ points above the price lost 14.6% (95% range −26.9% to −1.9%). That is why the page shows the market's chance.
-
-Forward tests, written down on 2026-12-09 and graded on games from 2026-12-10. `scripts/track.mjs` logs every pregame game to `tracker/nhl-ensemble.json`, keeping the first and the latest moneyline and chances, and `scripts/goal-record.mjs` grades them into `tracker/goal-record.json`:
-
-8. Calibration: over 400+ games, the ensemble's average home-win chance is within 3 points of the home win rate.
-9. Accuracy: over 400+ games, the ensemble's log loss is lower than the market's.
-10. Betting: sides where the ensemble is 3+ points above the price's implied chance, bought at that price. Passes when the 95% range of the return over 300+ bets is above zero.
-
-**GOING CBB Ensemble Forecasts** (`cbb/models.html`; `scripts/cbb-ensemble-core.mjs`, `scripts/cbb-model-data.mjs`, forward tests in `site/cbb-forward.mjs`). A margin, a total and a win chance for every Division I game, with the sportsbook line beside them.
-
-- **Inputs.** Barttorvik's season schedule file (`https://barttorvik.com/YYYY_super_sked.csv`) holds every game's box score and Torvik's pregame T-Rank line. Its robots.txt allows the file and disallows the JSON feeds and time-machine pages, which are not used. The file is fetched at most once every four hours and cached in `.cache/college`. ESPN's scoreboard gives game ids, tip times and the current line. KenPom and EvanMiya are not used: KenPom needs a paid login and refused automated requests, and EvanMiya's ratings sit in a subscription app with no history to test against.
-- **Members.** Torvik's line; GOING adjusted efficiency, a KenPom-style fit of each team's offense, defense and tempo against opponent strength (home court 3.5 points, recent games weighted with a 120-day half-life, last season's ratings carried at 80% as a prior worth three games); a margin Elo (K 38, home 95 points, 70% carried between seasons); and gradient-boosted trees over those numbers plus each team's four factors on offense and defense, rest and games played. A linear stack weighs them, with extra weights for games where the two teams have played fewer than 12 games between them, when it leans more on Torvik. The margin becomes a win chance through a normal curve with an 11.36-point spread.
-- **Fitting.** Seasons 2019-20 through 2025-26 (Torvik's files from 2018-19), fitted with `scikit-learn` in the research code. The trees are exported to `scripts/data/cbb-model.json`, along with the stack and the season-start ratings, and evaluated in JavaScript. The JavaScript replay matches the research code to within 0.00002 points on this season's games. A new season replays the one before it from the shipped ratings, so the model needs no refit to keep running.
-
-What the tests showed (each season forecast by a stack fitted only on earlier seasons; lines from ESPN's odds archive):
-
-- **Against Torvik.** The ensemble had lower error than Torvik's line alone on margins, totals and winners in 2024-25, 2025-26 and 2026-27 to date.
-- **Against the closing line.** The close was better every season (margin error 11.19 against 11.36 in 2024-25, 11.26 against 11.52 in 2025-26). Betting the ensemble's side when it was 3+ points off the close won 50-51% on spreads and 50-53% on totals, short of the 52.4% needed at −110.
-- **Against the opening line.** At a 3+ point gap the ensemble won 56.8%, 54.2% and 55.2% on spreads (55.4% of 2,161 bets combined, 95% range 53.3-57.4%) and 54.0%, 56.5% and 53.5% on totals. The line moved toward the ensemble before tip-off far more often than away. Opening lines have low limits, and a forecast published on game day can come after the open, so this is a lead for the forward tests, not a result. The December 2026 audit (`docs/model-audit-2026-12.md`) found it does not survive stress tests. With all inputs lagged two days and Torvik's pregame line removed, the hit rate fell to 52.7% of 3,621 bets (95% range 51.1-54.3%), about break-even. On games whose line moved 1.5 points or less it was 51-54% by season. The 2024-25 holdout was also used while tuning. Treat the opening-line result as unsupported.
-- **NCAA tournament.** On 67 tournament games the ensemble picked 70.1% of winners against 73.1% for the betting favorite. The sample is small. `site/cbb-bracket.mjs` simulates a bracket from the ensemble's neutral-floor margins for when the field is set.
-
-Forward tests, written down on 2026-12-10 and graded on games from 2026-12-11. `scripts/cbb-record.mjs` logs each pregame game to `tracker/cbb-ensemble.json`, keeping the first snapshot that had a line and the latest one, grades finished games from Barttorvik's results, and writes `tracker/cbb-record.json`. Bets are graded at the line first published beside the forecast, at its listed price (−110 when none was listed):
-
-1. Spreads: the ensemble's side when it is 3+ points from that line. Passes when the 95% range of the return over 300+ bets is above zero.
-2. Totals: the same rule for overs and unders.
-3. Winners: over 400+ games with a moneyline, the ensemble's log loss is lower than the de-vigged moneyline's.
-
-**Fanatics TD price archive and jackpot forward tests.** Each deploy fetches Fanatics' Anytime TD prices from the balldontlie NFL API (`scripts/capture-fanatics-nfl-td.mjs`, secret `BALLDONTLIE_API_KEY`). The current prices go to `market-watch/fanatics-nfl-td.json`, which the TD Jackpot page uses as its Fanatics quotes. Every price change goes to a monthly archive, `tracker/fanatics-nfl-td-YYYY-MM.json`, because the API keeps no history. Five forward tests, written down on 2026-12-09, grade only games from 2026-12-10 on (`site/jackpot-forward.mjs`). Their pass rules are fixed in that file, and the Track Record box shows every result, failures included.
-
-1. Leg chances (Kalshi price less 0.10 log-odds) pass if the average estimate is within 2 points of the hit rate over 400 or more legs.
-2. Same-game scoring passes if, over 300 or more teammate pairs, teammates both score 0.80–0.98 times the product of their chances and opponents 0.95–1.12 times.
-3. Four-ticket sets pass if, after 12 or more Sundays, the number of Sundays with a winning ticket falls inside the 95% range implied by the sets' own chances.
-4. Price timing passes if the last Kalshi price within 30 minutes of kickoff has a lower Brier score than the price 2 hours out, over 300 or more legs. If it does, the jackpot should accept fewer stale quotes.
-5. Fanatics pricing is reported without a pass rule: the average gap between Fanatics' implied chance and the Kalshi estimate for the same player and game.
-
-Run on November and December data before the start date, tests 1 and 2 would pass. Estimates averaged 18.1% against an 18.6% hit rate on 1,104 legs, and teammates scored together 0.95 times the product against the model's 0.90 (opponents 1.09 against 1.03). That check is not out of sample, because the margin was fitted on those weeks.
-
-Two parts of a professional ticket choice are left out on purpose. Ranking tickets by expected value at Fanatics' price would favor the longest odds, where the estimate is least reliable, and each ticket already shows how much Fanatics pays above or below fair. A jackpot's real value also depends on how many other entrants share the prize, and no data on Fanatics entrants is available.
-
-**GOING UP Research Log** (`up/research-log.html`, `site/nba-lab.mjs`, `site/lab-core.mjs`). It lists every idea tested against the market with its result, including the rejected ones. Each deploy rebuilds `tracker/lab.json` from the graded tracker in the same step as the jackpot record: Kalshi calibration, the correlation table and the forward tests. Forward tests count only games on or after 2026-12-09, the day the rules were written down. They cover the player-type longshot split, DraftKings against the Kalshi ladder at the same minute, and correlated against unrelated pricing. Since 2026-12-09, every tracked leg keeps a compact price path (`path`: minute and odds at each change, at most 48 entries) so timing tests use only prices that existed at the time. An earlier test that seemed to show DraftKings lagging Kalshi (+12% on 694 bets) disappeared when restricted that way (−5.3% ±3.8). It had used Kalshi prices recorded after the DraftKings price.
-
-## Model audit fixes (December 2026)
-
-`docs/model-audit-2026-12.md` tested the site for leakage, overfitting, unrealistic assumptions and performance against the market. These changes followed:
-
-- **NBA win chances are calibrated.** The six-model forecast was overconfident: calls of 75% or more won 71% of the time. The board now shows the forecast rescaled by Platt scaling fitted on earlier completed games only (`site/nba-calibration.mjs`). In a walk-forward test on 120 games, log loss fell from 0.674 to 0.669. The closing line scored 0.636 on the same games, so it is still the better forecast. The tracker keeps recording the raw forecast.
-- **Model records sit beside the market.** `scripts/nba-closing-lines.mjs` archives ESPN's closing moneyline for each graded NBA game in `tracker/nba-closing-lines.json`. The NBA page, the NFL record box and the home page show the betting favorite's accuracy and log loss on the same games. `models/market-compare.json` carries the home page numbers.
-- **Kalshi fees and honest ranges.** The tracker deducts taker fees and shows game-clustered ranges. The GOAL forward tests were amended in the stricter direction only: betting returns pay the fee, and the five edge tests share one 95% error rate (each range is 99%). The two CBB betting tests split a 95% error rate the same way.
-- **Claims restated.** The CBB opening-line result (55.4% of 2,161) did not survive lagged inputs without Torvik's line (52.7% of 3,621), so the page calls it unsupported. Suggested Parlays now gives the measured loss for its price window.
-- **College calibration and retired picks.** College winner chances are rescaled as described under College dashboards. The money-losing CBB spread, CBB total and FBS spread baselines are no longer captured.
-
-Not changed: the tracker cannot see ask depth, so it assumes every quote filled at the captured price. `scripts/market-data.mjs` already reads `yes_ask_size_fp`. Storing it with each pick would show how often the quoted size was small.
-
-## Local preview
-
-Node.js 22 or newer.
-
-```bash
-npm run live
-```
+Node.js 22 or newer. Python 3 for the season archives.
 
 ```bash
 npm install
-```
-
-```bash
+npm run live
 npm start
 ```
 
-`npm start` serves `site/` at http://localhost:4387 (set `PORT` to change it). `npm run refresh` rebuilds the season archives locally (Python 3 required). `npm run preview` builds `dist/` the way Pages does. `npm test` checks the parsers and model math.
+`npm start` serves `site/` at http://localhost:4387 (set `PORT` to change it). `npm run refresh` rebuilds the season
+archives. `npm run preview` builds `dist/` the way Pages does. `npm test` runs the tests, which every pull request must pass.
+
+Every change a visitor can see also needs an entry in `site/updates.mjs`. See [AGENTS.md](AGENTS.md).
+
+- `site/`: the app, plain ES modules with no build step in development. `app.mjs` routes and handles clicks. `views.mjs` is
+  the table of what each page loads and which function draws it. `nfl.mjs`, `nba.mjs` and `nhl.mjs` are the dashboards.
+- `scripts/`: data refresh, tracker, health check and build.
+- `workers/freshness-watch`: the Cloudflare timer that starts a refresh when the site goes stale.
+- `publishers/`: exports the lab forecasts to `model-feeds`. The lab server runs it. Don't run it from a PC with older lab folders.
+- `docs/handoff/PROGRESS.md`: dated log of what changed and why.
 
 ## In the browser
 
@@ -312,11 +67,5 @@ npm start
 - **Offline.** `site/sw.js` saves each page, its code and its data as you open them. Offline, those pages still open with the data last seen on that device. The build stamps the worker with the code version, so a deploy replaces the saved code.
 - **Loading.** Each section's code loads only when one of its pages opens, and every page preloads its own section. Team logos and NFL and NBA player photos are requested at the size shown. The fonts are self-hosted (`site/fonts`, SIL Open Font License).
 - **Backups.** My Plays has Back up and Restore. A backup file holds everything GOING saved in that browser. Restoring adds the file's plays to the ones already there and fills in settings only where the browser has none.
-
-## Layout
-
-- `site/`: the static app. `app.mjs` routes, `home.mjs` is the landing page, `models.mjs` shows the ensemble forecasts, and `nfl.mjs`, `nba.mjs` and `nhl.mjs` are the dashboards. `live-scores.mjs` updates games in progress, and `sw.js` is the offline worker.
-- `scripts/`: data refresh, live snapshot, feed health check, build and local server.
-- `publishers/`: model export and push to `model-feeds`, and the hourly refresh backstop.
 
 Research only. Forecasts and prices are not betting advice, and the public price quotes are not sportsbook consensus.

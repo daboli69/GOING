@@ -1,0 +1,17 @@
+// The one place for season dates. A date is an Eastern day, 'YYYY-MM-DD'.
+// NFL and NHL seasons are named by the year they start in, the NBA season by the year it ends in (as the feeds name them).
+// The NHL switches in mid September because its regular season can open before October (September 29 in 2026).
+export const seasonStart={nfl:'09-01',nhl:'09-15',nba:'10-01'};
+export function seasonFor(sport,date){
+  const year=+date.slice(0,4),started=date.slice(5)>=seasonStart[sport];
+  return sport==='nba'?year+started:year-!started;
+}
+// The archive files a season needs, and what an unplayed season looks like. scripts/season-files.mjs publishes these on the
+// first day of a season, so pages open with no games instead of an error until the first results arrive.
+export const nhlTag=year=>''+year+(year+1);
+export const emptySeason={
+  nfl:year=>({['nfl-'+year+'.json']:{players:{},events:{}}}),
+  nba:year=>({['nba-'+year+'.json']:{teams:{},players:{},pg:{},tg:{},first:{},assists:{},dates:{}},['nba-shots-'+year+'.json']:{}}),
+  nhl:year=>({['nhl-'+nhlTag(year)+'.json']:{teams:{},teamRows:{},skaters:[],goalies:[],logs:{},opening:{},special:{},schedule:{},boxGames:0},
+    ['nhl-shots-'+nhlTag(year)+'.json']:{}})
+};

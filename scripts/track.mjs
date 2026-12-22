@@ -23,16 +23,17 @@ import { loadNhlFinals,nhlFinalGrade } from './nhl-finals.mjs';
 import { confirmedBacklog } from './health.mjs';
 import { gradeLeg as nbaGrade } from '../site/nba-parlay-tracking.mjs';
 import { loadTdContracts,neededTdContracts,tdGrade } from './nfl-td-settlement.mjs';
+import {nhlTag,seasonFor} from '../site/season.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const data=join(root,'site','data'), out=join(data,'tracker');
+// GOING_DATA points a run at another data folder; for testing only.
+const data=process.env.GOING_DATA||join(root,'site','data'), out=join(data,'tracker');
 // TRACK_NOW (ISO time) replays a capture as of that moment; for testing only.
 const now=Date.parse(process.env.TRACK_NOW||'')||Date.now(), nowIso=new Date(now).toISOString();
 const dayKey=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
 const today=dayKey(new Date(now));
 const add=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
 const read=name=>readFile(join(data,name),'utf8').then(JSON.parse).catch(()=>null);
-const seasonFor=(s,d)=>{const y=+d.slice(0,4),m=d.slice(5,7);return s==='nba'?y+(m>='10'):y-(m<(s==='nfl'?'09':'10'));};
 const unescape=s=>s.replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
 const harvest=html=>[...html.matchAll(/data-play="([^"]*)"/g)].map(m=>{try{return JSON.parse(unescape(m[1]));}catch{return null;}}).filter(Boolean);
 
@@ -43,7 +44,7 @@ function archive(s,y){
   if(!archives[k])archives[k]=(async()=>{
     if(s==='nfl'){const [x,schedule]=await Promise.all([read(`nfl-${y}.json`),read('nfl-schedule.json')]);return x&&{...x,schedule:schedule||[]};}
     if(s==='nba'){const [x,shots]=await Promise.all([read(`nba-${y}.json`),read(`nba-shots-${y}.json`)]);return x&&{...x,shots:shots||{}};}
-    const t=''+y+(y+1);const [x,shots,model]=await Promise.all([read(`nhl-${t}.json`),read(`nhl-shots-${t}.json`),read('nhl-model.json')]);return x&&{...x,shots:shots||{},model};
+    const t=nhlTag(y);const [x,shots,model]=await Promise.all([read(`nhl-${t}.json`),read(`nhl-shots-${t}.json`),read('nhl-model.json')]);return x&&{...x,shots:shots||{},model};
   })();
   return archives[k];
 }

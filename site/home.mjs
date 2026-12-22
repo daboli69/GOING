@@ -1,8 +1,7 @@
 // GOING landing: one door per sport, each carrying today's real slate and model numbers.
 import {whatsNew} from './updates.mjs';
 import {arena,tickArena} from './arena.mjs';
-import {gtaVisible} from './gta-event.mjs';
-import {sections,menus,href,christmasLadder,inSeason} from './config.mjs';
+import {sections,menus,href,christmasLadder,christmasOpen,inSeason} from './config.mjs';
 import {logo,color,esc,get,dataURL,pct,dateKey,dateLabel,today} from './ui.mjs';
 
 let summary={},nextCheck=0,loading=null;
@@ -12,7 +11,6 @@ export async function homeLoad(){
     college:'college/summary.json',ufc:'fights/summary.json',best:'best-bets.json'};
   const day=dateKey(new Date());
   Object.assign(feeds,{nflGames:'nfl-schedule.json',nbaGames:'live/slate-nba-'+day+'.json',nhlGames:'live/slate-nhl-'+day+'.json'});
-  if(gtaVisible())feeds.gta='gta-special-status.json';
   nextCheck=(Math.floor(Date.now()/60000)+5)*60000;
   loading=Promise.all(Object.entries(feeds).map(async ([key,path])=>{
     if(!key.endsWith('Games'))return [key,await get(dataURL(path),null)];
@@ -65,8 +63,6 @@ export function tickHomeClocks(){
   }
   const stamp=document.querySelector('[data-board-date]');
   if(stamp)stamp.textContent=boardDate(now);
-  const featured=document.querySelector('[data-gta-featured]');
-  if(featured&&!gtaVisible(now,summary.gta))featured.hidden=true;
   const status=document.querySelector('[data-snapshot-status]');
   const message=snapshotNotice(summary.live,now);
   if(status&&status.textContent!==message){status.textContent=message;status.hidden=!message;}
@@ -167,7 +163,7 @@ export function homePage(){
     testingStrip(summary.best)+`<div class="league-heading"><h2>Sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool ↗</button></div><div class="doors">${doors}</div>`+
     `<div class="match-prints">${['nba','nfl'].map(s=>matchupCard(s,summary.models?.[s],now)).join('')}</div>`+
     `<div class="home-actions"><a class="going-ladders-home" href="${href('ladders/')}"><span><strong>GOING Ladders</strong><span>Custom cash goals, deadlines, and wager tracking</span></span><b>Open ladders <span aria-hidden="true">↗</span></b></a>`+
-    (day>=christmasLadder.start&&day<=christmasLadder.end?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">↗</span></b></a>`:'')+
-    '</div>'+(gtaVisible(now,summary.gta)?`<nav class="tools gta-featured" aria-label="Featured research" data-gta-featured><a class="pill primary" href="${href('gta6-special.html')}">🎮 GTA 6 SPECIAL</a></nav>`:'')+
+    (christmasOpen(day)?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">↗</span></b></a>`:'')+
+    '</div>'+
     accuracyBoard(summary.market)+whatsNew();
 }

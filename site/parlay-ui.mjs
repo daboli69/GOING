@@ -4,7 +4,7 @@
 import {propArt,historyChart,matchupRead,hitSplits} from './visuals.mjs';
 import {pin} from './pins.mjs';
 import {american,pct,round} from './math.mjs';
-import {current as S,copyTicket,logo,badge,box,btn,empty,esc,et,grid,keep,local,metric,table,toast,tools} from './ui.mjs';
+import {current as S,copyTicket,logo,badge,box,btn,empty,esc,et,grid,keep,local,metric,store,table,toast,tools} from './ui.mjs';
 import {buildTicket,legKey,ticketMath} from './parlay-core.mjs';
 
 const outcomes=['Pending','Hit','Miss','Push','Void'];
@@ -363,7 +363,7 @@ export function createParlays(opts){
       const [key,val]=JSON.parse(value);
       if(key.startsWith('result:')){
         const [,id,index]=key.split(':'), all=readTickets(), ticket=all.find(t=>isTicket(t)&&t.id===id);
-        if(!resolveSavedLeg&&isSavedLeg(ticket?.legs[index])&&outcomes.includes(val)){ticket.legs[index].result=val;keep(ticketsKey,all);S.f.parlayHistory=id;}
+        if(!resolveSavedLeg&&isSavedLeg(ticket?.legs[index])&&outcomes.includes(val)){ticket.legs[index].result=val;store(ticketsKey,all);S.f.parlayHistory=id;}
         return true;
       }
       if(key.startsWith('weight-')){const k=key.slice(7);if(Object.hasOwn(weights,k))cfg.weights[k]=numbers(val,[0,10],weights[k]);S.f.parlayWeights=true;}
@@ -383,7 +383,7 @@ export function createParlays(opts){
     else if(act==='parlayIncludeGame')cfg.games=toggle(cfg.games,value);
     else if(act==='parlayIncludePlayer')cfg.players=toggle(cfg.players,value);
     else if(act==='parlayReset'){
-      keep(settingsKey,defaults);state.ticket=[];state.locked=[];state.message='';state.savedId=null;state.initialized=false;state.generated=false;return true;
+      store(settingsKey,defaults);state.ticket=[];state.locked=[];state.message='';state.savedId=null;state.initialized=false;state.generated=false;return true;
     }else if(act==='parlayLock'){
       if(state.ticket.some(leg=>legKey(leg)===value))state.locked=toggle(state.locked,value);
       return true;
@@ -410,7 +410,7 @@ export function createParlays(opts){
       if(state.savedId)state.message='Ticket saved in this browser.';
       return true;
     }else return false;
-    keep(settingsKey,cfg);
+    store(settingsKey,cfg);
     if(activeDraft(state))return refreshDraft(data,cfg,state);
     state.message='Filters changed. Generate to apply them to a new ticket.';
     return true;

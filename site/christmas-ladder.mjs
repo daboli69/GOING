@@ -3,7 +3,7 @@ import {readMarkets,readMarketModels} from './market-watch.mjs';
 import {readJson,readSnapshot} from './pro-refresh.mjs';
 import {americanNumber} from './track-core.mjs';
 import {signed} from './math.mjs';
-import {christmasLadder} from './config.mjs';
+import {christmasLadder,href} from './config.mjs';
 import {ladderBoardProps,ladderLegBookAllowed,ladderNbaAlternateQuotes,ladderPriceAllowed,ladderPropQuoteRecent,ladderScoringMilestone} from './christmas-ladder-alts.mjs';
 import {
   alternateDeadline,alternateLadderPace,alternateStart,bandOf,defaultGoalCents,editLadderBalance,ladderEnd,ladderEntryPriceAllowed,
@@ -277,9 +277,31 @@ function suggestionPool(options,state,now,alternate=false){
     (matches.length>limit?tools(btn('Show more legs','christmasMore','','outline')):''))+'</div>';
 }
 
+// After Christmas the page is a record: the final balance, the log and a way on to the year-round version.
+// A pick still waiting on its result keeps the normal page, so it can be settled.
+function closedPage(mode,now){
+  const rows=history(mode), {balance}=ladderStatus(rows,mode==='alternate'), goal=target(rows,mode);
+  const count=result=>rows.filter(r=>!r.kind&&r.result===result).length, won=count('won'), lost=count('lost');
+  return `<section class="christmas-hero">
+    <div class="christmas-intro">${modeSwitch(mode)}<p class="christmas-date">December ${mode==='alternate'?2:1} to 25, 2026</p>
+      <h1>${mode==='alternate'?'Alternate Christmas Ladder':'Christmas Ladder'}</h1>
+      <p class="lede">This ladder has finished. ${rows.length?'Your log is saved in this browser.':'No picks were saved in this browser.'}</p>
+      <div class="christmas-edit-controls"><a class="pill primary" href="${href('ladders/')}">Start a GOING Ladder</a></div></div>
+    ${rows.length?`<div class="christmas-board">
+      <div><small>Final balance</small><strong>${money(balance)}</strong></div>
+      <div><small>Goal</small><strong>${money(goal)}</strong></div>
+      <div><small>Picks won and lost</small><strong>${won}–${lost}</strong></div>
+      <progress max="100" value="${Math.min(100,balance/goal*100)}" aria-label="Progress toward ${esc(money(goal))}"></progress>
+    </div>`:''}
+  </section>
+  ${historyPanel(rows,now,mode==='alternate')}`;
+}
+
 function alternatePage(data,now){
   const day=dateKey(new Date(now)), rows=history('alternate');
-  const {balance,pending}=ladderStatus(rows,true), last=lastLadderPick(rows);
+  const {balance,pending}=ladderStatus(rows,true);
+  if(now>=alternateDeadline&&!pending)return closedPage('alternate',now);
+  const last=lastLadderPick(rows);
   const goal=target(rows,'alternate'), complete=last?.day===day&&!pending;
   const {days,rungs,multiple}=alternateLadderPace(complete?dateAdd(day,1):day,balance,goal);
   const active=day>=alternateStart&&now<alternateDeadline&&balance>0&&balance<goal;
@@ -336,6 +358,7 @@ function alternatePage(data,now){
 export function ladderPage(data,now=Date.now()){
   if(ladderMode()==='alternate')return alternatePage(data,now);
   const day=dateKey(new Date(now)), rows=history(), {balance,pending}=ladderStatus(rows);
+  if(day>ladderEnd&&!pending)return closedPage('original',now);
   const lastPick=lastLadderPick(rows), goal=target(rows), todayComplete=lastPick?.day===day&&!pending;
   const lostRun=day>=ladderStart&&day<=ladderEnd&&balance===0&&!pending&&lastPick?.result==='lost';
   const {days,multiple}=ladderPace(todayComplete?dateAdd(day,1):day,balance,goal);

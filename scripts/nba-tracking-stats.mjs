@@ -3,9 +3,10 @@
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
 import {dateAdd,dateKey} from '../site/ui.mjs';
 import {parseTrackingRows} from '../site/nba-tracking-stats.mjs';
+import {seasonFor} from '../site/season.mjs';
 
 const today=dateKey(), through=dateAdd(today,-1);
-const year=Number(today.slice(0,4))-(today.slice(5,7)<'10');
+const year=seasonFor('nba',today)-1;
 const season=year+'-'+String(year+1).slice(-2);
 const [y,m,d]=through.split('-');
 const dest=new URL('../site/data/tracker/',import.meta.url), path=new URL('nba-tracking-stats.json',dest);

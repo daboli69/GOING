@@ -1,6 +1,7 @@
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
 import {gradeNbaMarket,pregameNbaMarkets} from '../site/nba-game-markets.mjs';
 import {teamCode} from '../site/market-watch-data.mjs';
+import {seasonFor} from '../site/season.mjs';
 
 const root=new URL('../site/data/',import.meta.url);
 const read=name=>readFile(new URL(name,root),'utf8').then(JSON.parse).catch(error=>{
@@ -18,7 +19,7 @@ for(const row of pregameNbaMarkets(feed,snapshot,now)){
     old.checked===row.checked&&Date.parse(old.forecastAt)<Date.parse(row.forecastAt))rows.set(row.id,row);
 }
 const byGame=new Map(Object.values(feed?.games||{}).map(row=>[String(row.gid),row]));
-const season=day=>Number(day.slice(0,4))+Number(day.slice(5,7)>='10');
+const season=day=>seasonFor('nba',day);
 const years=new Set([...rows.values()].filter(row=>Date.parse(row.iso)<now).map(row=>season(row.date)));
 const archives=new Map(await Promise.all([...years].map(async year=>[year,(await read('nba-'+year+'.json'))?.tg||{}])));
 const scores=new Map();

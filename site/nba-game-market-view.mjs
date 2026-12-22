@@ -1,12 +1,13 @@
 import {current as S,badge,box,cell,empty,esc,grid,metric,table,team,tools,select} from './ui.mjs';
 import {round,signed} from './math.mjs';
 import {marketLean,marketResults,pregameNbaMarkets} from './nba-game-markets.mjs';
+import {seasonFor} from './season.mjs';
 
 const timestamp=iso=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',
   day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(iso));
 const label=(side,margin)=>side+' '+signed(-margin,1);
 const grade=result=>result?badge(result,result==='Hit'?'g':result==='Miss'?'r':''):'';
-const seasonFor=day=>day?Number(day.slice(0,4))+Number(day.slice(5,7)>='10'):null;
+const seasonOf=day=>day?seasonFor('nba',day):null;
 const bookLine=(line,book)=>esc(line)+(book?' '+esc(book):'');
 
 function compare(row,kind){
@@ -30,7 +31,7 @@ export function nbaGameMarkets(){
   const rows=[...merged.values()].sort((a,b)=>a.iso.localeCompare(b.iso));
   const filter=S.f.nbaMarketView||'All games', market=filter==='Spread comparison'?'spread':'total';
   const filtered=filter==='All games'?rows:rows.filter(row=>marketLean(row,market));
-  const slice=history.filter(row=>seasonFor(row.date)===seasonFor(date));
+  const slice=history.filter(row=>seasonOf(row.date)===seasonOf(date));
   const results=grid(2,['spread','total'].map(kind=>{
     const r=marketResults(slice,kind);
     return metric(kind==='spread'?'Spread record':'Total record',r.n?

@@ -602,3 +602,14 @@ test('old and newly generated pools exclude Anytime TD No in both Christmas mode
     assert.equal(saveLadderPick([],{...options[0],price:leg.price,legs:[leg],priceSource:'user-entered'},time,defaultGoalCents,alternate),null);
   }
 });
+
+test('after Christmas the page shows a finished record, and a pending pick can still be settled',t=>{
+  ladderStorage(t);
+  const start=Date.parse('2026-12-20T17:00Z'), after=Date.parse('2026-12-26T17:00Z');
+  assert.match(ladderPage({inputs:{}},after),/This ladder has finished\. No picks were saved/);
+  assert.equal(saveLadderAmount('balance','75',start),true);
+  const html=ladderPage({inputs:{}},after);
+  assert.match(html,/Final balance<\/small><strong>\$75/);
+  assert.match(html,/href="[^"]*ladders\/"/);
+  assert.doesNotMatch(html,/Restart Ladder<\/button>|Edit rollover balance|Refresh<\/button>/);
+});

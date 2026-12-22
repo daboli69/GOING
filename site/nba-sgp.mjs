@@ -173,7 +173,7 @@ export function sgpPage({desk,games,table}){
     `<p class="ledger-empty">${games.length?`No Kalshi prop ladders for ${esc(dateLabel(S.day))} yet. They usually post the morning of the games.`:`No NBA games on ${esc(dateLabel(S.day))}.`}</p></div>`;
   if(!priced.some(g=>g.id===S.f.sgpGame))S.f.sgpGame=priced[0].id;
   const game=priced.find(g=>g.id===S.f.sgpGame);
-  const inGame=ladders.filter(l=>l.game.id===game.id).sort((a,b)=>a.name.localeCompare(b.name)||sgpStats.indexOf(a.stat)-sgpStats.indexOf(b.stat));
+  const inGame=ladders.filter(l=>l.game.id===game.id).sort((a,b)=>String(a.name).localeCompare(String(b.name))||sgpStats.indexOf(a.stat)-sgpStats.indexOf(b.stat));
   if(!inGame.some(l=>l.key===S.f.sgpKey))S.f.sgpKey=inGame[0].key;
   const ladder=desk.ladders.get(S.f.sgpKey);
   // A new player or stat starts at the line nearest the middle of its ladder.

@@ -162,7 +162,7 @@ test('the compact NBA archive preserves parlay form, type, pace and assist input
 test('the compact NFL archive produces the same parlay and similar-defense inputs as the full archive',
   {skip:!existsSync(new URL('nfl-2026.json',data))&&'no local snapshot'},()=>{
   const archive=read('nfl-2026.json'),schedule=read('nfl-schedule.json');
-  const games=schedule.filter(g=>g.id.startsWith('2026_')&&g.week===10),game=games.find(g=>g.a==='KC');
+  const games=schedule.filter(g=>g.id.startsWith('2026_')&&g.week===10),game=games.find(g=>g.a==='KC')||games[0];
   Object.assign(S,{route:{id:'nfl-sgp',sport:'nfl'},year:2026,week:10,games,game,
     nflAsOf:Date.parse('2026-11-15T17:00Z'),injuries:{},odds:[{player:'Emmett Johnson',market:'Rushing',line:40.5,over:100,
       a:game.a,h:game.h,date:game.date}]});
