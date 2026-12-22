@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyPro,applyCollege,dueGames,isDone,startOf} from '../site/live-scores.mjs';
-import {healthProblems} from '../scripts/health.mjs';
+import {forecastProblems,healthProblems} from '../scripts/health.mjs';
 
 const now=Date.parse('2026-11-14T01:00:00Z');
 const iso=m=>new Date(now+m*60000).toISOString();
@@ -49,4 +49,22 @@ test('player photos and team logos are requested at the size the pages show',asy
   assert.equal(headshot('https://a.espncdn.com/i/headshots/nba/players/full/1.png'),'https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/1.png&w=96&h=70');
   assert.equal(headshot('https://assets.nhle.com/mugs/nhl/1.png'),'https://assets.nhle.com/mugs/nhl/1.png');
   assert.equal(espnLogo('nba/500/bos.png'),'https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/500/bos.png&w=96&h=96');
+});
+
+test('feed health warns about close games with no forecast, after the morning NBA run',()=>{
+  const at=Date.parse, slate=[{id:'1',a:'TOR',h:'WSH',iso:'2026-12-23T00:00Z',status:'FUT'},{id:'2',a:'DAL',h:'GS',iso:'2026-12-23T03:30Z',status:'FUT'}];
+  const sched=[{id:'2026_16_HOU_PHI',week:16,a:'HOU',h:'PHI',date:'2026-12-24',time:'20:15',sa:null,sh:null}];
+  const nbaSlates={'2026-12-22':slate}, keys=(f,t)=>forecastProblems(f,at(t)).map(p=>p.key);
+  const empty={nba:{days:{}},nfl:{games:[]},nbaSlates,nflSchedule:sched};
+  assert.deepEqual(keys(empty,'2026-12-22T13:30Z'),[],'the morning run may still be publishing');
+  const late=forecastProblems(empty,at('2026-12-22T16:00Z'));
+  assert.deepEqual(late.map(p=>p.key),['forecast:nba 2026-12-22']);
+  assert.match(late[0].text,/no forecast for 2 games starting within 12 h \(TOR @ WSH, DAL @ GS\)/);
+  assert.deepEqual(keys({...empty,nba:null},'2026-12-22T16:00Z'),['forecast:nba 2026-12-22'],'a missing feed is a missing forecast');
+  assert.deepEqual(keys({...empty,nba:{days:{'2026-12-22':[{gid:'1',p_home:.3},{gid:2,p_home:.5}]}}},'2026-12-22T16:00Z'),[]);
+  assert.deepEqual(keys(empty,'2026-12-23T04:00Z'),[],'started games are not reported');
+  assert.deepEqual(keys(empty,'2026-12-24T12:00Z'),[],'kickoff is 13 hours 15 minutes away');
+  assert.deepEqual(keys(empty,'2026-12-24T14:00Z'),['forecast:nfl week 16']);
+  assert.deepEqual(keys({...empty,nfl:{games:[{game_id:'2026_16_HOU_PHI',forecast:{champion:{p_home:.4}}}]}},'2026-12-24T14:00Z'),[]);
+  assert.deepEqual(forecastProblems({},at('2026-12-24T14:00Z')),[],'unreadable schedules stay quiet');
 });

@@ -448,15 +448,17 @@ async function load(){
   }
   if(isModel(id)){
     try{
-      const [,feed,accuracy,nbaMarkets,nbaMarketRecord]=await Promise.all([need('models'),readSnapshot('models/'+s+'.json',25000),
+      const day=dateKey();
+      const [,feed,accuracy,nbaMarkets,nbaMarketRecord,schedule]=await Promise.all([need('models'),readSnapshot('models/'+s+'.json',25000),
         s==='nba'?readSnapshot('models/nba-accuracy.json'):s==='nfl'?readSnapshot('models/nfl-accuracy.json'):null,s==='nba'?readSnapshot('market-watch/nba.json'):null,
-        s==='nba'?readSnapshot('tracker/nba-game-markets.json'):null]);
+        s==='nba'?readSnapshot('tracker/nba-game-markets.json'):null,forecastSchedule(s,day)]);
       if(token!==req)return;
       if(!modelFeed(s,feed))throw new Error('Forecast feed unavailable');
       const params=new URLSearchParams(location.search);
       const linked=M.models.forecastLink(s,feed,params);
       if(linked?.day)S.mday=linked.day;
       if(linked?.week)S.mweek=linked.week;
+      S.forecastSchedule=schedule;S.forecastDay=day;
       M.models.setModelFeed(s,feed,linked?.id);
       if(s==='nfl')S.nflModelAccuracy=accuracy?.all&&accuracy?.recent?accuracy:null;
       if(s==='nba'){
@@ -1221,22 +1223,27 @@ async function refreshNflInputs(force,quiet){
     if(force&&(!quiet||!checked))toast(checked?'Injury reports checked':'Live injury report unavailable');
   }catch(e){console.error(e);if(force&&!quiet&&token===req)toast('Could not check for updates');}
 }
+// The schedule the forecast pages compare with their feed. If it cannot be read, they show no missing-forecast notice.
+const forecastSchedule=(s,day)=>readSnapshot(s==='nba'?'live/slate-nba-'+day+'.json':'nfl-schedule.json',8000);
 async function tickModels(s,token){
   M.models.updateModelClock();
   const now=Date.now();
   if(S.f.modelNext>now)return;
   S.f.modelNext=now+120000;
-  const [feed,accuracy,nbaMarkets,nbaMarketRecord]=await Promise.all([newerModel(s,S.model),
+  const day=dateKey();
+  const [feed,accuracy,nbaMarkets,nbaMarketRecord,schedule]=await Promise.all([newerModel(s,S.model),
     s==='nba'?readSnapshot('models/nba-accuracy.json'):s==='nfl'?readSnapshot('models/nfl-accuracy.json'):null,s==='nba'?readSnapshot('market-watch/nba.json'):null,
-        s==='nba'?readSnapshot('tracker/nba-game-markets.json'):null]);
+        s==='nba'?readSnapshot('tracker/nba-game-markets.json'):null,s==='nba'?forecastSchedule(s,day):null]);
   if(token!==req)return;
   if(document.visibilityState!=='visible'){S.f.modelNext=0;return;}
   const changed=accuracy?.all&&accuracy?.recent&&different(S.nbaModelAccuracy,accuracy);
   if(changed)S.nbaModelAccuracy=accuracy;
+  const scheduleChanged=!!schedule&&(S.forecastDay!==day||different(S.forecastSchedule,schedule));
+  if(scheduleChanged){S.forecastSchedule=schedule;S.forecastDay=day;}
   if(feed)M.models.setModelFeed(s,feed,S.game?.id);
   const marketChanged=s==='nba'&&(nbaMarkets?.checked!==S.nbaMarkets?.checked||nbaMarketRecord?.updated!==S.nbaMarketRecord?.updated);
   if(marketChanged){S.nbaMarkets=nbaMarkets;S.nbaMarketRecord=nbaMarketRecord;}
-  if(!feed&&!changed&&!marketChanged)return;
+  if(!feed&&!changed&&!marketChanged&&!scheduleChanged)return;
   render({keepPosition:true});
 }
 

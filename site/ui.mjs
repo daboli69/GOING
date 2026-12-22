@@ -94,8 +94,10 @@ export function person(p,detail=true){
 }
 export function slate(opts={}){
   const {sport:s}=current.route;
+  // The forecast pages keep their own day and week, so they pass the label for the games they list.
+  const period=opts.period||(s==='nfl'?'Week '+(current.week||'—'):dateLabel(current.day,true));
   // GOING YARD shows the one slate hr-board publishes, so there is no day stepping.
-  const nav=s==='mlb'?tools(`<span class="period-label">${dateLabel(current.day,true)}</span>${opts.note?`<span class="subtle">${opts.note}</span>`:''}`,'tight'):tools(`<button class="sq" aria-label="Previous ${s==='nfl'?'week':'day'}" ${action('step',-1)}>‹</button><span class="period-label">${s==='nfl'?'Week '+(current.week||'—'):dateLabel(current.day,true)}</span><button class="sq" aria-label="Next ${s==='nfl'?'week':'day'}" ${action('step',1)}>›</button>${opts.date?` <input type="date" data-field="date" aria-label="Pick a day" value="${current.day}">`:''}`,'tight');
+  const nav=s==='mlb'?tools(`<span class="period-label">${dateLabel(current.day,true)}</span>${opts.note?`<span class="subtle">${opts.note}</span>`:''}`,'tight'):tools(`<button class="sq" aria-label="Previous ${s==='nfl'?'week':'day'}" ${action('step',-1)}>‹</button><span class="period-label">${period}</span><button class="sq" aria-label="Next ${s==='nfl'?'week':'day'}" ${action('step',1)}>›</button>${opts.date?` <input type="date" data-field="date" aria-label="Pick a day" value="${current.day}">`:''}`,'tight');
   if(opts.navOnly)return nav;
   return box('',nav+`<div class="matchup-row">${current.games.length?current.games.map(g=>{
     const multi=opts.multi&&current.f.multi;

@@ -6,6 +6,8 @@ import {esc,dialog,local,keep} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.21',date:'2026-12-21',title:'Parlay Builder, Best Bets by Evidence, Teaser Finder, Prop Pattern',items:[
+    ['Site','The NBA and NFL forecast pages now say when today’s games or the next NFL week have no forecast yet, and which day or week you are looking at. The top line also names the newest forecast day or week.','up/'],
+    ['Fix','The day and week switcher on the NBA and NFL forecast pages shows the date of the games listed under it again.','up/'],
     ['Fix','Opening All Props or another NBA or NFL page after Ensemble Forecasts now keeps your day or week. Before, it could jump to an old forecast date.','up/all-props.html'],
     ['GOING UP','Book Lag no longer lists a price the book has taken down: if a player’s other lines at that book kept moving for 90 minutes and one did not, it is treated as off the board.','up/book-lag.html'],
     ['GOING UP','Book Lag open flags now show the book’s price and Kalshi’s fair chance as they are now, and drop a flag as soon as the book has caught up. Before, a flag kept its first price after the book had already moved.','up/book-lag.html'],
