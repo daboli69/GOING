@@ -2,6 +2,7 @@
 // Data is built at deploy time by scripts/best-bets.mjs, scripts/nfl-teasers.mjs and scripts/nfl-prop-pattern.mjs.
 import {current as S,esc,get,dataURL,tools,select,table,box,empty,pct,cell,grid,metric,badge} from './ui.mjs';
 import {parlayBuilderPage} from './parlay-builder.mjs';
+import {TEASER_PRICES,teaserTicket} from './teaser-core.mjs';
 
 export const loadBoards=async()=>{
   const [best,teasers,pattern,quotes,auto]=await Promise.all([get(dataURL('best-bets.json'),null),get(dataURL('nfl-teasers.json'),null),get(dataURL('nfl-prop-pattern.json'),null),
@@ -10,9 +11,10 @@ export const loadBoards=async()=>{
 };
 const stamp=iso=>iso?new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' ET':'—';
 const when=iso=>iso?new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'}):'—';
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const odds=p=>p==null?'—':(Number(p)>0?'+':'')+Number(p);
 const rate=r=>r==null?'—':pct(r,0);
-const legend=`<p class="tiny">Evidence tiers: <strong>A</strong> evidence level 3 or better (proven against the price in a pre-registered test). <strong>B</strong> backtested or pattern evidence that has not yet passed a forward test: a lean, with an edge of a few points at most. Nothing here is ranked by raw model edge.</p>`;
+const legend=`<p class="tiny">Evidence tiers: <strong>A</strong> evidence level 3 or better: results have beaten the price by more than luck explains. <strong>B</strong> still being tested, so a lean at most. Nothing here is ranked by raw model edge.</p>`;
 
 // ---- Best Bets by Evidence
 export function bestBetsPage(d){
@@ -22,32 +24,36 @@ export function bestBetsPage(d){
   const row=x=>[cell(esc(x.sport),'left'),esc(x.kind),cell(`<strong>${esc(x.label)}</strong><br><span class="tiny">${esc(x.detail)}</span>`,'left'),
     x.price==null?'—':esc(odds(x.price)),esc(when(x.start)||'—')];
   const cols=['Sport','Type','Play','Price','Starts'];
-  const a=b.tierA.length?table(cols,b.tierA.slice(0,40).map(row),{cls:'compact'})+(b.tierA.length>40?`<p class="tiny">${b.tierA.length-40} more on the Book Lag page.</p>`:''):
-    empty('No Tier A plays right now. Book Lag flags appear an hour or more before tip when a book falls behind Kalshi.');
+  const a=b.tierA.length?table(cols,b.tierA.slice(0,40).map(row),{cls:'compact'}):
+    empty('No GOING tool has reached this level yet.');
   const bt=b.tierB.length?table(cols,b.tierB.map(row),{cls:'compact'}):empty('No Tier B plays right now.');
-  return head+`<p class="subtle">Updated ${esc(stamp(b.updated))}. One page for the plays GOING can back with a record, best evidence first. Tools whose own record is behind the price (most NBA, NHL and NFL pick tools) are not on this board.</p>`+legend+
-    box(`Tier A · proven against the price (${b.counts.a})`,a,b.notes.A)+box(`Tier B · pattern or backtest evidence (${b.counts.b})`,bt,b.notes.B)+
-    box('Where the evidence comes from',`<p class="subtle"><strong>Book Lag</strong> (NBA props priced below Kalshi): closing value in a pre-registered test and a forward test now running. <strong>FBS early lines</strong>: GOING’s play-by-play model against the opening line, backtested on 2024 to 2026; a forward test started December 19. <strong>NFL prop pattern</strong>: rush-attempt Unders and passing-yard Overs in GOING’s graded Kalshi legs. <strong>Teaser legs</strong>: how often each side covered its 6-point teased line in the same spot since 2010.</p>`);
+  return head+`<p class="subtle">Updated ${esc(stamp(b.updated))}. Plays from the angles GOING is still testing. Tools whose own record is behind the price (most NBA, NHL and NFL pick tools) are not on this board.</p>`+legend+
+    box(`Tier A · beats the price (${b.counts.a})`,a,b.notes.A)+box(`Tier B · being tested (${b.counts.b})`,bt,b.notes.B)+
+    box('Where the evidence comes from',`<p class="subtle"><strong>Book Lag</strong> (NBA props priced below Kalshi): prices have moved toward its flags, but results are not yet clear of luck. A forward test is running. <strong>FBS early lines</strong>: GOING’s play-by-play model against the opening line, backtested on 2024 to 2026; a forward test started December 19. Bowl games are left out, because the backtest covers whole seasons and not bowls. <strong>NFL prop pattern</strong>: rush-attempt Unders and passing-yard Overs in GOING’s graded Kalshi legs. <strong>Teaser legs</strong>: 6-point teasers on underdogs of 1.5 to 2.5 and favorites of 7.5 to 8.5, which cover about 75% of the time. That pays only at some prices.</p>`);
 }
 
 // ---- NFL Teaser Finder
 export function teaserPage(d){
   const head='<h1>Teaser Finder</h1>';
   const t=d?.teasers;
-  if(!t)return head+box('',empty('The teaser board has not been published yet.'));
-  const legs=t.legs.filter(l=>l.tier!=='Thin').sort((a,b)=>({Strong:0,OK:1,Avoid:2}[a.tier]-{Strong:0,OK:1,Avoid:2}[b.tier])||b.shrunk-a.shrunk);
-  const tone={Strong:'good heat',OK:'',Avoid:'bad heat'};
-  const rows=legs.map(l=>[cell(esc(l.game),'left'),cell(`<strong>${esc(l.text)}</strong> → ${esc(l.teased)}`,'left'),
-    l.crosses.three&&l.crosses.seven?'3 and 7':l.crosses.three?'3':l.crosses.seven?'7':'—',
-    cell(esc(l.tier),tone[l.tier]||''),
-    rate(l.record.y2010.rate)+` <span class="tiny">(${l.record.y2010.n})</span>`,rate(l.record.y2018.rate)+` <span class="tiny">(${l.record.y2018.n})</span>`,rate(l.record.y2022.rate)+` <span class="tiny">(${l.record.y2022.n})</span>`,rate(l.shrunk)]);
-  const tickets=t.tickets.length?table(['Teams','DraftKings price','Needs per leg','Chance (best legs)','Value'],t.tickets.map(x=>[x.teams,esc(odds(x.price)),pct(Math.pow(x.breakeven,1/x.teams),0),pct(x.chance,1),
-    cell((x.ev>=0?'+':'')+(x.ev*100).toFixed(0)+'%',x.ev>0?'good heat':'bad heat')]),{cls:'compact'}):empty('No tickets: fewer than two Strong or OK legs this week.');
-  return head+`<p class="subtle">${esc(t.week)} · updated ${esc(stamp(t.updated))}. A 6-point teaser moves each line 6 points in your favor. Teased underdogs of 1.5 to 2.5 points (to +7.5 or +8.5) and favorites of 7 or 8 (to −1.5 or −2.5) cross both 3 and 7, the two most common NFL margins. Each row is how often that exact spot covered its teased line: same side of the line, home or road, similar total. Rates are shown since 2010, 2018 and 2022 (games in brackets): teasers have been less profitable in recent seasons.</p>`+
-    box('Legs',legs.length?table(['Game','Leg → teased','Crosses','Tier','Since 2010','Since 2018','Since 2022','Used in tickets'],rows,{cls:'compact'}):empty('No priced games left this week.'),
-      'Strong: 74%+ since 2018 and 70%+ since 2022. OK: 70%+ since 2018. Avoid: below that. A leg needs about 73% to break even at DraftKings’ 2 to 6 team prices.')+
-    box('Best tickets from this week’s Strong and OK legs',tickets+`<p class="tiny">${esc(t.source)} Teasers cannot be mixed with straight legs. A push drops the ticket one level. Chances multiply each leg’s record (pulled toward 72% for small samples) and assume the games are independent.</p>`)+
-    `<p class="tiny">Evidence: tier B (a long history, not a forward test). Built from ${t.games.toLocaleString('en-US')} NFL games.</p>`;
+  if(!t?.classic)return head+box('',empty('The teaser board has not been published yet.'));
+  const legs=t.legs.filter(l=>l.classic),c=t.classic.y2018,recent=t.classic.y2022;
+  const teams=Math.min(6,Math.max(2,Number(S.f.teaserTeams)||2));
+  const typed=Number(String(S.f.teaserPrice??'').replace('+','').trim()),usable=Number.isFinite(typed)&&Math.abs(typed)>=100;
+  const price=usable?typed:(t.prices||TEASER_PRICES)[teams];
+  const k=teaserTicket(legs,{teams,price,rate:c.rate,low:c.low});
+  const signed=x=>(x>=0?'+':'−')+Math.abs(x*100).toFixed(0)+'%';
+  const verdict=k.ev<=0?`<p><strong>No bet at ${esc(odds(price))}.</strong> Each leg has to cover ${pct(k.needs,1)} of the time, and these spots have covered ${pct(c.rate,1)}.</p>`:
+    `<p><strong>${k.legs?`${teams} legs at ${esc(odds(price))}`:`Not enough legs for ${teams} teams this week.`}</strong>${k.legs?'':` ${plural(k.available,'game')} ${k.available===1?'has':'have'} a leg in these spots.`}</p>`+
+      (k.legs?`<ul>${k.legs.map(l=>`<li>${esc(l.text)} → <strong>${esc(l.teased)}</strong> <span class="muted">${esc(l.game)}</span></li>`).join('')}</ul><p>Chance every leg covers: ${pct(k.chance,1)}. Expected return ${signed(k.ev)}, or ${signed(k.evLow)} if the true rate is at the low end of its range (${pct(c.low,1)} a leg).</p>`:'');
+  const rows=legs.map(l=>[cell(esc(l.game),'left'),cell(`<strong>${esc(l.text)}</strong> → ${esc(l.teased)}`,'left'),...['y2010','y2018','y2022'].map(y=>rate(l.record[y].rate)+` <span class="tiny">(${l.record[y].n})</span>`)]);
+  return head+`<p class="subtle">${esc(t.week)} · updated ${esc(stamp(t.updated))}. A 6-point teaser moves each line 6 points in your favor. This page lists only the two spots that cross both 3 and 7, the most common NFL margins: underdogs of 1.5 to 2.5 and favorites of 7.5 to 8.5. They have covered ${pct(c.rate,1)} of the time since 2018 (${c.n} legs) and ${pct(recent.rate,1)} since 2022 (${recent.n}).</p>`+
+    box('Check your price',tools(select('Teams','teaserTeams',[2,3,4,5,6].map(n=>[String(n),n+' teams']),String(teams))+`<label class="field">Your book’s price <input type="text" name="teaser-price" data-field="teaserPrice" value="${esc(S.f.teaserPrice??'')}" placeholder="${esc(odds((t.prices||TEASER_PRICES)[teams]))}" autocomplete="off" size="7"></label>`)+
+      (S.f.teaserPrice&&!usable?'<p role="alert">Enter American odds such as −120 or +160. Showing DraftKings’ listed price for now.</p>':'')+verdict+
+      `<p class="tiny">${esc(t.source)} Teasers cannot be mixed with straight legs, and a push drops the ticket one level. Chances assume the games are independent.</p>`)+
+    box('Legs in these spots',legs.length?table(['Game','Leg → teased','Since 2010','Since 2018','Since 2022'],rows,{cls:'compact'}):empty('No game left this week has a line in these spots.'),
+      'How often this exact line covered its teased number, home or road, with a similar total. Games in brackets.')+
+    `<p class="tiny">Until December 22 this page rated legs Strong, OK or Avoid from their own past record. In a week-by-week test from 2018 the Strong legs covered less than a two-team ticket needs, so those ratings are gone. This is a backtest, not a forward test.</p>`;
 }
 
 // ---- NFL Prop Pattern

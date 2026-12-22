@@ -4,7 +4,7 @@ import { cp, mkdir, readFile, writeFile, rm, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { routes, sections } from '../site/config.mjs';
+import { moved, routes, sections } from '../site/config.mjs';
 import { isCollege } from '../site/college-core.mjs';
 import { compactNflParlays } from './nfl-parlay-archive.mjs';
 import { compactNbaParlays } from './nba-parlay-archive.mjs';
@@ -118,6 +118,14 @@ for(const r of routes){
   written.add(file);
   await mkdir(dirname(join(dist,file)),{recursive:true});
   await writeFile(join(dist,file),page(r));
+}
+// Retired and merged pages forward to their new address, keeping any filters in the link.
+for(const [from,to] of Object.entries(moved)){
+  if(written.has(from))throw new Error('Moved page is still a live page: '+from);
+  const url=esc(base+to),script=JSON.stringify(base+to).replace(/</g,'\\u003c');
+  await mkdir(dirname(join(dist,from)),{recursive:true});
+  await writeFile(join(dist,from),`<!doctype html><html lang="en"><meta charset="utf-8"><title>Moved · GOING</title><link rel="canonical" href="${url}"><meta http-equiv="refresh" content="1;url=${url}">`+
+    `<script>{const [path,hash]=${script}.split('#');location.replace(path+location.search+(location.hash||(hash?'#'+hash:'')))}</script><p>This page moved to <a href="${url}">its new address</a>.</p></html>`);
 }
 await writeFile(join(dist,'404.html'),page(routes[0]));
 await writeFile(join(dist,'.nojekyll'),'');

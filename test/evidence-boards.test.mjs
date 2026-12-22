@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sample,legRecord,teaserLegs,teaserTickets,tier,shrunk,breakeven,decimal,TEASER_PRICES} from '../site/teaser-core.mjs';
+import {sample,legRecord,teaserLegs,teaserTicket,classicSpot,classicRecord,startsAt,breakeven,decimal,TEASER_PRICES} from '../site/teaser-core.mjs';
 import {noVigOver,calibratedOver,patternPicks,implied,PATTERN} from '../site/prop-pattern-core.mjs';
 import {buildTargets,neededDecimal,toAmerican,worsen} from '../site/payout-core.mjs';
-import {fbsEarly,build} from '../scripts/best-bets.mjs';
+import {fbsEarly,build,isBowl} from '../scripts/best-bets.mjs';
+import {testingStrip} from '../site/home.mjs';
+import {teaserPage} from '../site/evidence-boards.mjs';
+import {current as S} from '../site/ui.mjs';
 
 const g=(season,home,away,hs,as,spread,total=42)=>({season,type:'REG',home,away,hs,as,neutral:0,spread,total});
 
@@ -26,17 +29,37 @@ test('teaser legs show the bettor’s line and the teased line for both sides, a
   assert.equal(ind.line,-1.5);assert.equal(ind.teasedLine,4.5);
   assert.deepEqual(ten.crosses,{three:true,seven:true});assert.deepEqual(ind.crosses,{three:true,seven:false});
 });
-test('teaser tiers and DraftKings break-evens',()=>{
-  const rec=(a,b,c)=>({y2010:{n:100,rate:c},y2018:{n:80,pushes:0,wins:Math.round(80*a),rate:a},y2022:{n:40,rate:b}});
-  assert.equal(tier(rec(.80,.78,.79)),'Strong');assert.equal(tier(rec(.72,.70,.72)),'OK');assert.equal(tier(rec(.60,.60,.65)),'Avoid');
-  assert.equal(tier({y2010:{n:5,rate:1},y2018:{n:10,rate:1},y2022:{n:2,rate:1}}),'Thin');
+test('teaser spots: only lines that cross both 3 and 7 count, and their combined record sets the chance',()=>{
+  assert.deepEqual([1,1.5,2.5,3,-7,-7.5,-8.5,-9].map(classicSpot),[false,true,true,false,false,true,true,false]);
+  // Home favored by 8: teased to -2. Away +8 is not a classic spot. Home favored by 2: the away +2 side is, teased to +8.
+  const rows=[g(2020,'A','B',20,10,8),g(2020,'A','B',20,18,8),g(2020,'A','B',20,19,8),g(2020,'C','D',30,20,2),g(2020,'C','D',21,20,2),g(2017,'A','B',20,10,8)];
+  const r=classicRecord(rows,2018);
+  assert.deepEqual([r.n,r.wins,r.pushes],[5,2,1]);assert.equal(r.rate,.5);assert.ok(r.low<.5&&r.high>.5);
   assert.ok(Math.abs(breakeven(TEASER_PRICES[2])-.574)<.001);assert.ok(Math.abs(breakeven(TEASER_PRICES[6])-1/6)<.001);
-  assert.ok(shrunk({y2018:{n:100,wins:90,pushes:0}})<.9&&shrunk({y2018:{n:100,wins:90,pushes:0}})>.72);
 });
-test('teaser tickets use one leg per game and the DraftKings price for that size',()=>{
-  const mk=(game,shrunk,t='Strong')=>({game,text:game+' +2.5',teased:game+' +8.5',shrunk,tier:t});
-  const t=teaserTickets([mk('A@B',.8),mk('A@B',.75),mk('C@D',.78),mk('E@F',.7,'Avoid')]);
-  assert.equal(t.length,1);assert.equal(t[0].teams,2);assert.equal(t[0].price,-135);assert.ok(Math.abs(t[0].chance-.8*.78)<1e-9);
+test('a teaser ticket uses one leg per game and is judged at the bettor’s price',()=>{
+  const mk=(game,classic=true)=>({game,text:game,teased:game,classic});
+  const legs=[mk('A@B'),mk('A@B'),mk('C@D'),mk('E@F',false)];
+  const at=price=>teaserTicket(legs,{teams:2,price,rate:.753,low:.719});
+  assert.deepEqual(at(-120).legs.map(l=>l.game),['A@B','C@D']);
+  assert.ok(at(-135).ev<0,'75.3% legs lose at -135');assert.ok(at(-120).ev>0,'and win at -120');assert.ok(at(-120).evLow<0);
+  assert.equal(teaserTicket(legs,{teams:3,price:160,rate:.753,low:.719}).legs,null);
+  const board={teasers:{week:'Week 16',updated:'2026-12-22T12:00:00Z',source:'',games:5,prices:TEASER_PRICES,legs:legs.map(l=>({...l,record:{y2010:{n:1,rate:1},y2018:{n:1,rate:1},y2022:{n:1,rate:1}}})),
+    classic:{y2018:{n:595,rate:.753,low:.718},y2022:{n:369,rate:.734}}}};
+  S.f={};assert.match(teaserPage(board),/No bet at -135/);
+  S.f={teaserPrice:'-120'};assert.match(teaserPage(board),/2 legs at -120/);
+  S.f={teaserPrice:'12'};assert.match(teaserPage(board),/Enter American odds/);
+});
+test('teaser legs drop games that have kicked off, by Eastern time',()=>{
+  assert.equal(new Date(startsAt({date:'2026-12-24',time:'20:15'})).toISOString(),'2026-12-25T01:15:00.000Z');
+  assert.equal(new Date(startsAt({date:'2026-09-13',time:'13:00'})).toISOString(),'2026-09-13T17:00:00.000Z');
+  const slate=[{away:'A',home:'B',date:'2026-12-24',time:'20:15',spread:2,total:40}];
+  assert.equal(teaserLegs([],slate,{today:'2026-12-24',now:Date.parse('2026-12-25T01:00:00Z')}).length,2);
+  assert.equal(teaserLegs([],slate,{today:'2026-12-24',now:Date.parse('2026-12-25T01:15:00Z')}).length,0);
+});
+test('the home strip names each angle’s evidence level and never calls one proven',()=>{
+  const html=testingStrip({counts:{a:0,b:2},tierB:[{kind:'Book Lag'},{kind:'Total'}]});
+  assert.match(html,/Book Lag: 1 open/);assert.match(html,/evidence 2 of 4\)/);assert.doesNotMatch(html,/[Pp]roven/);
 });
 
 test('prop pattern: no-vig, calibration direction and the picks list',()=>{
@@ -69,15 +92,17 @@ test('payout target search: one leg per game, meets the payout, best chance firs
 });
 
 test('best bets: FBS early-line plays need an unmoved line seen 3+ days out, and Book Lag flags must be takeable',()=>{
-  const now=Date.parse('2026-12-22T12:00:00Z');
-  const game=(over={})=>({model:'v2',start:'2026-12-27T20:00:00Z',date:'2026-12-27',a:{abbr:'AAA'},h:{abbr:'HHH'},forecast:{margin:7,total:50},
-    market:{spread:-3,total:45},first:{spread:-3,total:45,at:'2026-12-20T00:00:00Z'},...over});
+  const now=Date.parse('2026-11-22T12:00:00Z');
+  const game=(over={})=>({model:'v2',start:'2026-11-27T20:00:00Z',date:'2026-11-27',a:{abbr:'AAA'},h:{abbr:'HHH'},forecast:{margin:7,total:50},
+    market:{spread:-3,total:45},first:{spread:-3,total:45,at:'2026-11-20T00:00:00Z'},...over});
   const e=fbsEarly({games:[game()]},now);
   assert.deepEqual(e.map(x=>x.kind),['Spread','Total']);assert.equal(e[0].label,'HHH -3');assert.equal(e[1].label,'Over 45');
   assert.equal(fbsEarly({games:[game({market:{spread:-4,total:45}})]},now).length,1);                       // spread moved: only the total
-  assert.equal(fbsEarly({games:[game({first:{spread:-3,total:45,at:'2026-12-25T00:00:00Z'}})]},now).length,0); // first seen too late
-  assert.equal(fbsEarly({games:[game({start:'2026-12-23T00:00:00Z'})]},now).length,0);                       // kicks off within a day
+  assert.equal(fbsEarly({games:[game({first:{spread:-3,total:45,at:'2026-11-25T00:00:00Z'}})]},now).length,0); // first seen too late
+  assert.equal(fbsEarly({games:[game({start:'2026-11-23T00:00:00Z'})]},now).length,0);                       // kicks off within a day
   const out=build({bookLag:{open:[{id:'x',takeable:false,name:'P',stat:'Points',side:'Over',line:20.5,book:'Fanatics',american:-110,gap:.03,kalshiMid:.55,game:'g',date:'d',tip:'t'},
     {id:'y',takeable:true,name:'Q',stat:'Rebounds',side:'Under',line:5.5,book:'Fanatics',american:-135,gap:.04,kalshiMid:.6,game:'g2',date:'d',tip:'t'}]}},new Date(now));
-  assert.equal(out.counts.a,1);assert.equal(out.legs[0].tier,'A');assert.match(out.tierA[0].label,/Q Under 5.5 rebounds/);
+  assert.equal(out.counts.a,0);assert.equal(out.counts.bookLag,1);assert.equal(out.legs[0].tier,'B');assert.match(out.tierB[0].label,/Q Under 5.5 rebounds/);
+  assert.deepEqual(['2026-12-05','2026-12-13','2026-12-14','2027-01-19'].map(isBowl),[false,false,true,true]);
+  assert.equal(fbsEarly({games:[game({date:'2026-12-27'})]},now).length,0,'the backtest does not cover bowls');
 });

@@ -104,9 +104,9 @@ export function matchupCard(s,model,now){
 export function accuracyBoard(report){
   const rows=['nba','nfl'].map(s=>{
     const r=report?.[s];
-    if(!Number.isInteger(r?.games)||r.games<1||![r.modelAccuracy,r.marketAccuracy].every(v=>Number.isFinite(v)&&v>=0&&v<=1))return '';
+    if(!Number.isInteger(r?.games)||r.games<30||![r.modelAccuracy,r.marketAccuracy].every(v=>Number.isFinite(v)&&v>=0&&v<=1))return '';
     const cell=v=>`<td style="--rate:${v*100}%">${pct(v,1)}</td>`;
-    return `<tr><th scope="row">${s.toUpperCase()} <small>${plural(r.games,'game')}${r.games<30?' · small sample':''}</small></th>${cell(r.modelAccuracy)}${cell(r.marketAccuracy)}</tr>`;
+    return `<tr><th scope="row">${s.toUpperCase()} <small>${plural(r.games,'game')}</small></th>${cell(r.modelAccuracy)}${cell(r.marketAccuracy)}</tr>`;
   }).join('');
   return rows?`<table class="accuracy-board"><caption>Winner accuracy <span>Matched games only</span></caption>
     <thead><tr><th scope="col">League</th><th scope="col">GOING</th><th scope="col">Betting favorite</th></tr></thead>
@@ -139,13 +139,14 @@ function facts(s){
 }
 const boardDate=now=>new Intl.DateTimeFormat('en-US',{...eastern,weekday:'long',month:'long',day:'numeric'}).format(now);
 
-// "Proven today": the plays GOING can back with a record, from the Best Bets board (scripts/best-bets.mjs).
-export function provenStrip(best){
+// Angles still being tested, from the Best Bets board (scripts/best-bets.mjs), each with its evidence level.
+export function testingStrip(best){
   if(!best?.counts)return '';
-  const n=best.counts,items=[['Book Lag flags',n.a,'up/book-lag.html','NBA props priced below Kalshi: the one edge GOING has proven'],['FBS early-line plays',best.tierB.filter(x=>x.kind==='Spread'||x.kind==='Total').length,'fbs/models.html','Lines still where GOING first saw them'],
-    ['NFL prop pattern',best.tierB.filter(x=>x.kind==='Prop pattern').length,'long/prop-pattern.html','Rush-attempt Unders, passing-yard Overs'],['Teaser legs',n.teaser,'long/teasers.html','Spots that cross 3 and 7']];
-  return `<section class="proven-strip" aria-label="Proven today"><div class="league-heading"><h2>Proven today</h2><a class="pill outline" href="${href('best-bets.html')}">Best bets by evidence ↗</a> <a class="pill outline" href="${href('payout-builder.html')}">Parlay builder ↗</a></div>`+
-    `<div class="tools">${items.map(([t,c,p,d])=>`<a class="pill${c?' primary':' outline'}" href="${href(p)}" title="${esc(d)}">${esc(t)}: ${c}</a>`).join('')}</div></section>`;
+  const kind=k=>(best.tierB||[]).filter(x=>x.kind===k).length;
+  const items=[['Book Lag',kind('Book Lag'),2,'up/book-lag.html'],['FBS early lines',kind('Spread')+kind('Total'),1,'fbs/models.html'],
+    ['NFL Prop Pattern',kind('Prop pattern'),1,'long/prop-pattern.html'],['NFL teaser legs',kind('Teaser leg'),1,'long/teasers.html']];
+  return `<section class="testing-strip" aria-labelledby="testing-title"><div class="league-heading"><h2 id="testing-title">Being tested</h2><a class="pill outline" href="${href('best-bets.html')}">See every play and its evidence</a></div>`+
+    `<p class="subtle">None of these has beaten the market by more than luck could explain yet.</p><div class="tools">${items.map(([t,c,level,p])=>`<a class="pill outline" href="${href(p)}">${esc(t)}: ${c} open (evidence ${level} of 4)</a>`).join('')}</div></section>`;
 }
 export function homePage(){
   const now=Date.now();
@@ -165,5 +166,5 @@ export function homePage(){
     `<div class="home-actions"><a class="going-ladders-home" href="${href('ladders/')}"><span><strong>GOING Ladders</strong><span>Custom cash goals, deadlines, and wager tracking</span></span><b>Open ladders <span aria-hidden="true">↗</span></b></a>`+
     (day>=christmasLadder.start&&day<=christmasLadder.end?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">↗</span></b></a>`:'')+
     '</div>'+(gtaVisible(now,summary.gta)?`<nav class="tools gta-featured" aria-label="Featured research" data-gta-featured><a class="pill primary" href="${href('gta6-special.html')}">🎮 GTA 6 SPECIAL</a></nav>`:'')+
-    provenStrip(summary.best)+whatsNew()+`<div class="league-heading"><h2>Sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool ↗</button></div><div class="doors">${doors}</div>`;
+    testingStrip(summary.best)+whatsNew()+`<div class="league-heading"><h2>Sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool ↗</button></div><div class="doors">${doors}</div>`;
 }

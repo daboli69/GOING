@@ -35,46 +35,54 @@ export function legRecord(rows,spot){
   }
   return out;
 }
-// Shrunk rate used for the joint chance: the 2018+ record pulled toward 72% (a typical leg) with 100 games of weight.
-export const shrunk=(rec,prior=.72,weight=100)=>{
-  const s=rec.y2018;if(!s||s.n<10)return prior;
-  const decided=s.n-s.pushes;return (s.wins+prior*weight)/(decided+weight);
-};
-export function tier(rec){
-  const a=rec.y2018,b=rec.y2022,c=rec.y2010;
-  if(!a||a.n<40||a.rate==null)return 'Thin';
-  const recent=b&&b.n>=25&&b.rate!=null?b.rate:a.rate;
-  if(a.rate>=.74&&recent>=.70)return 'Strong';
-  if(a.rate>=.70&&recent>=.66&&(c?.rate??a.rate)>=.70)return 'OK';
-  return 'Avoid';
+// The classic spots: underdogs of 1.5 to 2.5 and favorites of 7.5 to 8.5, whose teased lines cross both 3 and 7. In a
+// week-by-week backtest from 2018 using only earlier games, they covered about 75% and every other spot covered less than
+// a leg needs, including legs this page once rated "Strong" from their own past record.
+export const classicSpot=line=>(line>=1.5&&line<=2.5)||(line>=-8.5&&line<=-7.5);
+export function classicRecord(rows,since){
+  let n=0,wins=0,pushes=0;
+  for(const g of rows){
+    if(g.season<since||g.hs==null||g.as==null||g.spread==null||g.neutral)continue;
+    for(const side of [1,-1]){
+      const line=-side*g.spread;
+      if(!classicSpot(line))continue;
+      const v=side*(g.hs-g.as)+line+TEASER_POINTS;
+      n++;if(v>0)wins++;else if(v===0)pushes++;
+    }
+  }
+  const decided=n-pushes,rate=decided?wins/decided:null,half=decided?1.96*Math.sqrt(rate*(1-rate)/decided):null;
+  return {n,wins,pushes,rate,low:decided?rate-half:null,high:decided?rate+half:null};
 }
 const fmt=x=>x==null?'—':(x>0?'+':'')+(Number.isInteger(x)?x:x.toFixed(1));
+// Kickoff as a timestamp from the schedule's Eastern date and time.
+export function startsAt(g){
+  const guess=Date.parse(g.date+'T'+g.time+':00Z');
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit'}).formatToParts(guess).map(p=>[p.type,p.value]));
+  return guess+(guess-Date.parse(`${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:00Z`));
+}
 // legs for every unplayed game: both sides, with market line, teased line and the historical record.
-export function teaserLegs(rows,slate,{today}={}){
+export function teaserLegs(rows,slate,{today,now}={}){
   const legs=[];
   for(const g of slate){
-    if(g.as!=null||g.spread==null||(today&&g.date<today))continue;
+    if(g.as!=null||g.spread==null||(today&&g.date<today)||(now&&g.time&&startsAt(g)<=now))continue;
     for(const home of [true,false]){
       const q=home?g.spread:-g.spread, team=home?g.home:g.away;   // q: points the side is favored by
       const line=-q, teasedLine=line+TEASER_POINTS;               // the bettor's line (+ for an underdog) and the teased line
       const rec=legRecord(rows,{home,q,total:g.total});
       legs.push({game:g.away+'@'+g.home,date:g.date,time:g.time||null,team,opp:home?g.away:g.home,home,line,total:g.total,
-        text:`${team} ${fmt(line)}`,teased:`${team} ${fmt(teasedLine)}`,teasedLine,record:rec,shrunk:shrunk(rec),tier:tier(rec),
+        text:`${team} ${fmt(line)}`,teased:`${team} ${fmt(teasedLine)}`,teasedLine,record:rec,classic:classicSpot(line),
         crosses:{three:line<3&&teasedLine>3,seven:line<7&&teasedLine>7}});
     }
   }
   return legs;
 }
-// Best k-team teasers from the legs rated Strong or OK, one leg per game, with the chance, the DraftKings price and the value.
-export function teaserTickets(legs,{prices=TEASER_PRICES,pool=['Strong','OK']}={}){
+// One teaser at the bettor's price: one classic leg per game, each at the classic spots' combined rate. Legs are not ranked
+// by their own small records, because that ranking did not hold up.
+export function teaserTicket(legs,{teams,price,rate,low}){
   const byGame=new Map();
-  for(const l of legs.filter(l=>pool.includes(l.tier)).sort((a,b)=>b.shrunk-a.shrunk))if(!byGame.has(l.game))byGame.set(l.game,l);
-  const ranked=[...byGame.values()].sort((a,b)=>b.shrunk-a.shrunk);
-  const tickets=[];
-  for(const [k,price] of Object.entries(prices)){
-    const n=Number(k);if(ranked.length<n)continue;
-    const picked=ranked.slice(0,n),chance=picked.reduce((p,l)=>p*l.shrunk,1);
-    tickets.push({legs:picked.map(l=>l.text+' → '+l.teased),teams:n,price,chance,breakeven:breakeven(price),ev:chance*decimal(price)-1});
-  }
-  return tickets;
+  for(const l of legs)if(l.classic&&!byGame.has(l.game))byGame.set(l.game,l);
+  const ev=p=>Math.pow(p,teams)*decimal(price)-1;
+  return {teams,price,available:byGame.size,legs:byGame.size>=teams?[...byGame.values()].slice(0,teams):null,
+    chance:Math.pow(rate,teams),needs:Math.pow(breakeven(price),1/teams),ev:ev(rate),evLow:ev(low)};
 }
