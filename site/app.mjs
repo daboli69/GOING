@@ -291,8 +291,8 @@ const savedGames={};
 function start(){
   navExpanded=false;S.route=route();S.sort=null;S.error=null;
   S.f=viewSetup(S.route,location.hash);S.game=null;S.games=[];
-  // GOING UP's forecast board sets the day to its latest saved board, often last night. Pages priced from today's
-  // live lines (the Jackpot, Suggested Parlays, the Same-Game Pricer) open on today instead of inheriting it.
+  // Pages priced from today's live lines (the Jackpot, Suggested Parlays, the Same-Game Pricer) open on today, even
+  // after an earlier day was picked on another page.
   if(nbaDraftPricing(S.route.id)&&!(S.day>=dateKey()))S.day=dateKey();
   if(['keys','nhl-preview'].includes(S.route.id)){
     S.f.requestedGame=new URLSearchParams(location.search).get('game');

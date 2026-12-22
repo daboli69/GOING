@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {archiveCache,mergeNbaSlate,newerModel,nflDeadlineChanged,quoteAgeChanged} from '../site/pro-refresh.mjs';
-import {setModelFeed} from '../site/models.mjs';
+import {modelAction,modelStep,setModelFeed} from '../site/models.mjs';
 import {current as S} from '../site/ui.mjs';
 
 test('a failed archive read can recover and simultaneous callers share a valid load',async()=>{
@@ -72,4 +72,24 @@ test('NFL drafts refresh at the inactives window for the scheduled Eastern kicko
   const before=Date.parse('2026-11-16T23:44:30Z'),after=Date.parse('2026-11-16T23:45:30Z');
   assert.equal(nflDeadlineChanged([],games,before,after),true);
   assert.equal(nflDeadlineChanged([],games,after,after+60000),false);
+});
+
+test('a forecast page never moves the day or week the other pages use',()=>{
+  const saved={...S};
+  try{
+    Object.assign(S,{day:'2026-12-21',week:16,mday:null,mweek:null,route:{sport:'nba'}});
+    const game={gid:1,away:'LAL',home:'MIN',tipoff_utc:'2026-12-17T02:30:00Z',completed:true,away_score:121,home_score:118};
+    setModelFeed('nba',{generated_at:'2026-12-18T01:20Z',days:{'2026-12-16':[game],'2026-12-17':[{...game,gid:2}]},games:{}});
+    assert.equal(S.mday,'2026-12-17');
+    assert.equal(modelStep(-1),true);
+    assert.equal(modelAction('field','mday:2026-12-17'),true);
+    assert.equal(S.games[0].date,'2026-12-17');
+    assert.equal(S.day,'2026-12-21','All Props and the other NBA pages keep their day');
+    S.route={sport:'nfl'};
+    const nfl=(week,id)=>({game_id:id,season:2026,week,status:'final',away_team:'KC',home_team:'NE',kickoff_utc:'2026-12-1'+(week-14)+'T18:00Z'});
+    setModelFeed('nfl',{generated_at:'2026-12-18T01:20Z',games:[nfl(15,'a'),nfl(14,'b')]});
+    assert.equal(S.mweek,202615);
+    assert.equal(modelStep(-1),true);
+    assert.equal(S.week,16,'Best Plays and the other NFL pages keep their week');
+  }finally{for(const k of Object.keys(S))delete S[k];Object.assign(S,saved);}
 });
