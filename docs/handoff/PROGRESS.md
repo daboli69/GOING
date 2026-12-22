@@ -343,3 +343,12 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Live NFL checks wait until the published injury report is ten minutes old, except within two hours of a kickoff.
 - `fair-price-forward.yml` saves its weekly result to the `forward-results` branch, because `main` will take only tested pull requests.
 - Not done: a price-only refresh every five minutes with an hourly full deploy. It needs a job on the lab server.
+
+## 2026-12-22 | Claude (audit follow-up, step 4: layout)
+
+- Menus: all sports use Forecasts, Matchups, Props, Parlays, Promos, Record (`menus` in `site/config.mjs`). `tabGroups` lists pages that share one menu entry. Pages were grouped, not merged, so no address changed and no redirect was needed. `test/layout.test.mjs` checks both.
+- Filters: `trackFilters` in `site/app.mjs` writes changed filters to the address as `f.<name>=<value>`, and `linkedFilters` reads them. Values are limited to plain characters because views draw some of them into the page. Search text and game choices are left out.
+- History: scroll position is kept in `history.state.y`. An open dialog has its own history entry (`dialog:true`), handled by one observer on `#dialog`.
+- Phone filters: put `data-sheet="<number of changed filters>"` on a filter panel and `dressPage` turns it into a sheet.
+- `placeFreshness` adds one "Prices, Model" line to NBA, NFL and NHL pages. Other sports have no shared price feed, so they keep their own times.
+- Checked: all 118 pages at 1440, 820 and 375 px for errors, one title and sideways overflow.

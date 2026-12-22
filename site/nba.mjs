@@ -344,7 +344,7 @@ const hitCell=(l,key,line)=>{
   const hits=l.filter(r=>r[key]>line).length,val=div(hits,l.length);return cell(val==null?'—':pct(val)+'<br><small>'+hits+' of '+l.length+'</small>',heat(val,.5,.1));
 };
 function propTable(){
-  const a=S.route.title,all=a==='All Props',ast=a==='Assist Spots', title=all||ast?a:a+' Research';
+  const a=S.route.title,all=a==='All Props',ast=a==='Assist Spots';
   const markets=all?Object.keys(nbaKeys).filter(k=>S.f.markets?.includes(k)??true):[ast?'Assists':a];
   const priced=S.f.pricing==='With A Line', expanded=S.f.filters;
   const data=filtered().filter(p=>p.min>=12);
@@ -400,16 +400,16 @@ function propTable(){
       round(mean(vs)),type(p.id),opp?team(opp):'—',line==null?'—':reads.filter(x=>x!=null&&x>line).length,line==null?'—':reads.filter(x=>x!=null&&x<line).length,opp?round(teamStat(opp).game.pace):'—',esc(g?.odds?.details||'—'),g?.odds?.total??'—',line==null?'—':legEvidenceButton({player:p.id,stat:m,side:'Over',line}),cell(esc((S.injuries[teamName(p.team)]||[]).slice(0,2).map(x=>x.name).join(' · ')||'—'))];
   });
   const columns=ast?['Player','Line','Over','Under','AVG','AST/36','L5','Season','Targets','Types','Lineup','Read','Chances','Volume']:['Player',...(all?['Stat']:[]),'Line','Over','Under','AVG','Model','Fair O / U','No-vig Over','Edge at price',...(!all?[a==='Threes'?'3PA':'MIN','Volume']:[]),'Last Game','L5','L10','Season','Home','Away','Opp Allows','Type','Matchup','O','U','Pace','Spread','Total','Evidence','Teammates on the report'];
-  return navProps()+box(title,`<p class="lede">Research ${all?'points, threes, assists, and rebounds':a.toLowerCase()} with real game logs, recent hit rates, and opponent context.</p>`+
-    '','Click a player to open the game log. K marks a public Kalshi quote. DraftKings main lines fill markets without recent exchange quotes. Guard and forward sub-positions are inferred from box scores when the feed only lists G or F.')+
-    slate({date:true})+tools(select('Position','position',positions)+toggles(['With A Line','Every Player'],'pricing')+(!S.f.allGames?btn('All games','flip','allGames'):''))+
-    box('',tools(btn('Filters ▾','flip','filters','outline')+(all?Object.keys(nbaKeys).map(k=>btn(k,'marketFilter',k,S.f.markets?.includes(k)??true?'on':'')).join(''):''),'tight')+
-      (expanded?tools(search()+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+tools(bounds)+savedScreens:''),'','slate')+
-    (ast?'':fairNote())+
-    `<p class="callout"><strong>Reading this board:</strong> GOING’s graded NBA prop picks have been about 2 points behind the price over 11,000+ picks (t −4.7), roughly the bookmaker’s margin. The hit rates and fair prices here are research, not an edge. The angle with the best early results is <a href="${href('up/book-lag.html')}">Book Lag</a>, lines a book prices below Kalshi, and it is still being tested.</p>`+
-    `<p class="tiny">${list.length} ${priced?'priced markets':'player and market rows'}${!S.odds.length?' · No player price feed connected. Season averages are available under Every Player.':''}</p>`+
+  // The table comes first: filters sit in one panel (a sheet on phones) and the reading notes follow the table.
+  const changed=[S.f.position&&!/^all/i.test(S.f.position),S.f.search,S.f.gameFilter&&S.f.gameFilter!=='All games',S.f.markets&&S.f.markets.length<Object.keys(nbaKeys).length&&all,...Object.values(filters).map(r=>r?.min||r?.max)].filter(Boolean).length;
+  const how=info('Click a player to open the game log. K marks a public Kalshi quote. DraftKings main lines fill markets without recent exchange quotes. Guard and forward sub-positions are inferred from box scores when the feed only lists G or F.');
+  return navProps()+slate({date:true})+
+    `<section class="panel slate" data-sheet="${changed}">`+tools(toggles(['With A Line','Every Player'],'pricing')+(!S.f.allGames?btn('All games','flip','allGames'):'')+btn(expanded?'Fewer filters':'More filters','flip','filters','outline sheet-hide')+(all?Object.keys(nbaKeys).map(k=>btn(k,'marketFilter',k,S.f.markets?.includes(k)??true?'on':'')).join(''):'')+`<span class="tiny">${list.length} ${priced?'priced markets':'player and market rows'}${!S.odds.length?' · No player price feed connected. Season averages are available under Every Player.':''}</span>`+how,'tight')+
+      `<div class="sheet-more"${expanded?' data-open':''}>`+(tools(select('Position','position',positions)+search()+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+tools(bounds)+savedScreens)+'</div></section>'+
     table(columns,rows,{cls:'wide',wrap:'box',sort:'nba-props',limit:50,empty:priced?'No prices match these filters. Choose Every Player to see the public game logs.':'No players match these filters.',
-      groups:ast?[group('',6),group('Hit Rate – Over Tonight’s Line',2),group('Reads',4),group('Tonight’s Game',2)]:[group('',all?6:5),group('Fair Price',4),group('',all?1:3),group('Hit Rate – Over Tonight’s Line',5),group('Reads',5),group('Tonight’s Game',5)]});
+      groups:ast?[group('',6),group('Hit Rate – Over Tonight’s Line',2),group('Reads',4),group('Tonight’s Game',2)]:[group('',all?6:5),group('Fair Price',4),group('',all?1:3),group('Hit Rate – Over Tonight’s Line',5),group('Reads',5),group('Tonight’s Game',5)]})+
+    (ast?'':fairNote())+
+    `<p class="callout">The angle with the best early results is <a href="${href('up/book-lag.html')}">Book Lag</a>, lines a book prices below Kalshi, and it is still being tested.</p>`;
 }
 const cardCats=['All','Points','Threes','Paint & Mid-Range','Rebounds','Turnovers','Free Throws','Pace & Total'];
 const features=[['Points','Scoring','ppg'],['Threes','Three-Point Volume','threes'],['Paint & Mid-Range','Paint Scoring','paint'],['Rebounds','Glass','oreb'],['Turnovers','Ball Security','tov'],['Free Throws','Free Throw Rate','ftr'],['Pace & Total','Pace','pace']];
@@ -911,7 +911,7 @@ function fbCalibration(){
     'Each hourly run saves the board before tip; the archive\'s first scorer (free throws count) grades it the next morning.');
 }
 function basket(){
-  const g=S.game;if(!g)return slate()+firstBasketView();
+  const g=S.game,title='<h1>1st Basket</h1>';if(!g)return title+slate()+firstBasketView();
   const first=source().first||{},sh=shots(),window=S.f.fbHistory||'Season';
   const roster=t=>players().filter(p=>p.team===t&&p.logs.some(x=>x[16])).sort((a,b)=>total(b.logs.slice(-5),x=>x[16])-total(a.logs.slice(-5),x=>x[16])||b.min-a.min).slice(0,5);
   const item=(t,o)=>teamBanner(t,'Recent starters')+table(['Player','Shot Early','1st Shot','Scored 1st','Team Share','1st FG','Took game’s 1st shot','Scored game’s 1st points','Defense Type','Best'],roster(t).map(p=>{
@@ -922,7 +922,7 @@ function basket(){
     return [person(p),pct(div(open.length,all.length)),pct(event('firstShot')),pct(event('firstPts')),pct(event('shot',true)),pct(event('firstFg')),recent.tookFirstShot+'/'+recent.firstShots,recent.firstPoints+'/'+recent.n,type(p.id),cell(pct(event('pts',true)),heat(event('pts',true),.14,.1))];
   }),{sort:'basket-'+t});
   const history=t=>Object.values(first).filter(x=>x.date<S.day&&x.by[t]);
-  return slate()+firstBasketView()+hero(g)+tools(select('Opening history','fbHistory',['Season','Last 10','Last 5','Last 3','Head-to-head']))+box('Starters',
+  return title+slate()+firstBasketView()+hero(g,true)+tools(select('Opening history','fbHistory',['Season','Last 10','Last 5','Last 3','Head-to-head']))+box('Starters',
     '<p class="subtle">Starting candidates from recent box scores. First points include free throws.</p>'+grid(2,[item(g.a,g.h),item(g.h,g.a)]),'Click a player to see game-by-game stats.')+
     box('The Matchup',table([team(g.a),'The Tip',team(g.h)],[['Tip win rate','Season','Tip win rate'],[pct(rate(history(g.a),x=>x.tip===g.a)),'Jump ball',pct(rate(history(g.h),x=>x.tip===g.h))]]))+
     box('By Player Type: Every Letter Against Tonight’s Defense',table(['Team',...letters],[g.a,g.h].map(t=>[team(t),...letters.map(k=>history(t).filter(x=>x.by[t]?.pts&&type(x.by[t].pts)===k).length)]),{sort:'basket-types'}));

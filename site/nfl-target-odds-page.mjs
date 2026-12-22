@@ -1,4 +1,4 @@
-import {current as S,action,box,btn,dialog,empty,esc,grid,keep,local,metric,slate,table,tools} from './ui.mjs';
+import {current as S,copyTicket,action,box,btn,dialog,empty,esc,grid,keep,local,metric,slate,table,tools} from './ui.mjs';
 import {pct,round} from './math.mjs';
 import {fromAmerican,timeLabel,toAmerican} from './parlay-ui.mjs';
 import {tdMarkets,yardMarkets} from './nfl-parlay-engine.mjs';
@@ -203,6 +203,7 @@ export function nflTargetPage(data,now=Date.now()){
     hits?'Meets target':legs.length<2?'Needs at least two legs':'Below target'),
     metric('Estimated hit chance',pct(ticket.chance,1),legs.length+(legs.length===1?' leg':' legs'))])+
     (hits?'':tools(button('Refill to target','Refill','','primary')))+
+    copyTicket('GOING ticket',legs.map(leg=>label(leg)+', '+leg.team+' vs '+leg.opp+', '+odds(Number(leg.price))+' '+leg.provider))+
     '<ol class="parlay-pool">'+legs.map(legCard).join('')+'</ol>':
     empty(draft.started?'No complete qualifying draft is available.':'Enter the minimum odds you want to reach.');
   const report=S.nflAvailability?.reportAt?timeLabel(S.nflAvailability.reportAt):null;

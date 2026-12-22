@@ -232,7 +232,7 @@ function fanaticsPropBoard(props){
     esc(gameTime(q.checked))]);
   return box('Fanatics NBA player props',
     '<p class="subtle">Pregame quotes reported by BALLDONTLIE. Ladder picks require a matching GOING suggestion and an eligible current price.</p>'+
-    (rows.length?table(['Game','Player','Market','Line','Fanatics odds','Quote updated'],rows,{wrap:'box',sort:'christmas-fanatics-props',limit:50}):
+    (rows.length?'<details><summary>Every price ('+rows.length.toLocaleString('en-US')+')</summary>'+table(['Game','Player','Market','Line','Fanatics odds','Quote updated'],rows,{wrap:'box',sort:'christmas-fanatics-props',limit:50})+'</details>':
       '<p class="subtle">No current Fanatics NBA player props at −400 or longer.</p>'));
 }
 

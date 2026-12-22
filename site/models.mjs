@@ -105,6 +105,7 @@ function nflGames(){
     status:g.status==='final'?'FINAL':g.status==='scheduled'?'FUT':'LIVE',sa:g.final_score?.away??null,sh:g.final_score?.home??null,raw:g}));
   S.game=S.games.find(g=>g.status!=='FINAL')||S.games[0]||null;
 }
+const gameCell=x=>cell(`<button type="button" class="row-open" data-act="game" data-v="${esc(x.id)}">${team(x.a)} <span class="muted">@</span> ${team(x.h)}</button>`);
 function nflPage(){
   const f=S.model,list=S.games;
   const head=`<h1>Ensemble Forecasts ${info('The champion is the lab’s frozen ensemble of six models (logistic regression, XGBoost, decision tree, random forest and two neural networks). They read the same inputs, so 6-0 agreement is not six independent confirmations.')}</h1>`+
@@ -116,16 +117,16 @@ function nflPage(){
     const m=g.market?.at_forecast?.p_home_novig,edge=g.market?.champion_minus_market_at_forecast;
     const winner=g.final_score?(g.final_score.home>g.final_score.away?x.h:g.final_score.away>g.final_score.home?x.a:'TIE'):null;
     return {act:'game',v:x.id,cls:'clickable'+(S.game?.id===x.id?' selection':''),cells:[
-      cell(`${team(x.a)} <span class="muted">@</span> ${team(x.h)}`),when(x.iso),
+      gameCell(x),when(x.iso),
       t?cell(winPct(pf,t),heat(pf,.5,.12)):cell('—','none'),
       c.margin_home==null?'—':esc(c.margin_home>=0?x.h+' by '+round(c.margin_home,1):x.a+' by '+round(-c.margin_home,1)),
       esc(fc.disagreement?.vote||'—'),
       m==null?'—':esc((m>=.5?x.h:x.a)+' '+pct(m>=.5?m:1-m)),
-      edge==null?'—':cell(signed(edge*100,1)+' pts',heat(Math.abs(edge),.05,.05)),
+      edge==null||!t?'—':esc(t+' '+signed((t===x.h?edge:-edge)*100,1)+' pts'),
       g.final_score?esc(`${x.a} ${g.final_score.away}, ${x.h} ${g.final_score.home}`):'—',verdict(c.predicted_winner,winner)]};
   });
   const board=box('Week '+S.mweek%100+' board',table(['Game','Kickoff','Champion pick','Projected margin','Vote','Market (no-vig)','Model − market','Final','Pick'],rows,{wrap:'box'}),
-    'Click a row for the full forecast. Market is the no-vig price at the forecast’s data refresh; a difference from the market is not a proven edge.');
+    'Click a row for the full forecast. Market is the no-vig price at the forecast’s data refresh. Model − market is for the team picked: minus means the market likes that team more. A difference from the market is not a proven edge.');
   return head+slate({period:'Week '+S.mweek%100})+board+nflAccuracyPanel(S.nflModelAccuracy||nflModelAccuracy(f))+(S.game?nflDetail(S.game)+nflRecord(f):'');
 }
 function nflAccuracyPanel(summary){
@@ -260,7 +261,7 @@ function nbaPage(){
     const winner=x.status==='FINAL'&&x.sa!=null?(x.sh>x.sa?x.h:x.a):null;
     const e=d?.expected;
     return {act:'game',v:x.id,cls:'clickable'+(S.game?.id===x.id?' selection':''),cells:[
-      cell(`${team(x.a)} <span class="muted">@</span> ${team(x.h)}`),when(x.iso),
+      gameCell(x),when(x.iso),
       t?cell(winPct(pf,t),heat(pf,.5,.12)):cell('No forecast','none'),
       d?.vote?esc(d.vote.tie?`${d.vote.home}-${d.vote.away} split`:d.vote.home>d.vote.away?`${d.vote.home}-${d.vote.away} ${x.h}`:`${d.vote.away}-${d.vote.home} ${x.a}`):'—',
       e?esc((e.margin>=0?x.h:x.a)+' by '+round(Math.abs(e.margin),1)):'—',e?round(e.total,1):'—',

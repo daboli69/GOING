@@ -1034,3 +1034,54 @@ body:has(.filter-sheet[open]){overflow:hidden}
 }
 
 .testing-strip{margin:18px 0 6px}.testing-strip .league-heading{margin:0 0 6px;flex-wrap:wrap}.testing-strip .tools{gap:8px;flex-wrap:wrap}
+
+/* ---- Layout and reading fixes ---- */
+.skip-link{position:absolute;left:12px;top:-60px;z-index:60;padding:12px 16px;background:var(--panel);color:var(--accent-text);border:2px solid var(--accent-text);border-radius:7px}
+.skip-link:focus{top:8px}
+main h1:focus{outline:none} /* focused by script to announce the page; it is not a control */
+body:has(dialog[open]){overflow:hidden}
+.team-block{min-width:0}
+/* Selected filters are outlined and tinted; the solid fill is left for the page's main action. */
+.pill.on:not(.primary),.subnav a.on,.viewtab.on{background:var(--accent-bg);color:var(--accent-text);border-color:var(--accent-text);font-weight:740;box-shadow:none}
+.pill.on:not(.primary):hover,.viewtab.on:hover{color:var(--accent-text)}
+.page-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.freshness{color:var(--sub);margin:-4px 0 12px}
+.going-lede{margin:8px 0 0;max-width:62ch;color:var(--sub);font-size:15px}
+.match-prints{margin-block:18px}
+.metric,.grid:has(>.metric)+.panel{margin-block-start:0}
+main>.grid:has(>.metric){margin-bottom:16px}
+.wx-lines{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0}
+.row-open{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.row-open:hover{text-decoration:underline}
+#toast .pill{margin-left:10px}
+/* The player stays in view while a wide table scrolls sideways. */
+.wide-board :is(td,th).player-cell,.wide-board .board.wide thead tr:last-child th:first-child{position:sticky;left:0;z-index:2;background:var(--panel)}
+/* Filter panel that becomes a sheet on phones. */
+.sheet-more:not([data-open]){display:none}
+.sheet-open{display:none}
+.person small,.badge,.metric small,.board .badge,.game .badge{font-size:12px}
+[data-theme=light] .fb-reasons li.good{color:#126337}
+.ledger .evidence-badge :is(.subtle,.tiny),.ledger .freshness{color:var(--ink-2)}
+.ledger .evidence-badge a{color:var(--mark)}
+.ledger .evidence-badge .badge{background:var(--paper-2);color:var(--ink);border-color:var(--hair)}
+@media(max-width:700px){
+ .sheet-open{display:inline-flex;align-items:center;min-height:44px;margin:0 0 12px}
+ main [data-sheet]{display:none}
+ .filter-sheet [data-sheet]{display:block;box-shadow:none;border:0;margin:0;padding-inline:4px}
+ .filter-sheet .sheet-more{display:block}
+ .filter-sheet .sheet-hide{display:none}
+}
+@media(max-width:760px){
+ .board.wide .player-cell{min-width:0;max-width:136px;white-space:normal}
+ .person small,.badge,.grid .metric small{font-size:12px}
+}
+@media(pointer:coarse){
+ .market input[type=checkbox]{position:relative;width:20px;height:20px;margin:12px}
+ .market input[type=checkbox]:before{content:"";position:absolute;inset:-12px}
+ .board .sort-heading,.row-open{min-height:44px}
+ footer .sources a{display:inline-block;padding:12px 6px}
+ input:not([type=checkbox],[type=radio],[type=range]),select,textarea{font-size:16px!important} /* below 16px iPhones zoom the page on tap */
+}
+main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past a narrow screen */
+:has(>.shortcuts){min-width:0}
+@media(min-width:761px) and (max-width:900px){.navbutton{padding:6px 5px;font-size:12px;letter-spacing:-.2px;gap:3px}.nav{gap:0}}

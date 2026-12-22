@@ -4,7 +4,7 @@
 import {propArt,historyChart,matchupRead,hitSplits} from './visuals.mjs';
 import {pin} from './pins.mjs';
 import {american,pct,round} from './math.mjs';
-import {current as S,logo,badge,box,btn,empty,esc,et,grid,keep,local,metric,table,toast,tools} from './ui.mjs';
+import {current as S,copyTicket,logo,badge,box,btn,empty,esc,et,grid,keep,local,metric,table,toast,tools} from './ui.mjs';
 import {buildTicket,legKey,ticketMath} from './parlay-core.mjs';
 
 const outcomes=['Pending','Hit','Miss','Push','Void'];
@@ -205,7 +205,7 @@ export function createParlays(opts){
         esc(oddsText(leg.price)+' · '+leg.provider)+`<small class="muted"><br>Last updated ${esc(timeLabel(leg.capturedAt))}</small>`,
         ...(opts.rankByChance?[pct(opts.chance(leg),1)]:[]),pct(leg.form[opts.recent.key]?.rate),pct(leg.form.season.rate),...(evidence?[evidence(leg)]:[tagList(leg.reasons),tagList(leg.flags)]),
         (opts.legAction?.(leg)||'')+btn(pinned?'Unlock':'Lock','parlayLock',key,pinned?'on':'outline')+(pinned?'':btn('Swap','parlaySwap',key,'outline'))];
-    }),{wrap:'box',cls:'ticket-lines'});
+    }),{wrap:'box',cls:'ticket-lines'})+copyTicket('GOING ticket',ticket.map(leg=>`${leg.name} (${leg.team}) ${legText(leg)}, ${oddsText(leg.price)} ${leg.provider}`));
   }
 
   function mathSummary(ticket){

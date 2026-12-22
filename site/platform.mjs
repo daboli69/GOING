@@ -1,6 +1,6 @@
 import {connectCharts} from './visuals.mjs';
 import {bindPins,personalize} from './pins.mjs';
-import {sections,href} from './config.mjs';
+import {routes,sections,href,tabsFor} from './config.mjs';
 import {directoryLinks} from './directory.mjs';
 import {dialog,local,keep} from './ui.mjs';
 import {gtaVisible} from './gta-event.mjs';
@@ -45,8 +45,8 @@ export function mobileNav(route){
   }).join('');
 }
 
-export function directory(query=''){
-  const lists=directoryLinks(gtaVisible());
+export function directory(query='',sport=''){
+  const lists=directoryLinks(gtaVisible(),sport);
   dialog('Explore GOING',`<div class="find-bar"><input type="search" aria-label="Find a tool or league" placeholder="Search leagues, trackers, props…" autocomplete="off">
     <details><summary>Display</summary><div class="tools"><label><input type="checkbox" data-pref="designMotion" ${motion()?'checked':''} ${pixel.matches?'disabled':''}> Motion${pixel.matches?' (off in system settings)':''}</label>
     <label><input type="checkbox" data-pref="designLight" ${local('designLight',false)?'checked':''}> Illustrated headers</label></div></details></div>
@@ -275,6 +275,31 @@ function recordSort(table,labels){
   toggle.onclick=()=>sort(select.value);
 }
 
+// Tabs for pages that share one menu entry (tabGroups in config.mjs).
+function pageTabs(main,route){
+  const group=tabsFor(route.path);
+  if(!group||group.ownTabs)return;
+  const nav=document.createElement('nav');
+  nav.className='subnav page-tabs';nav.setAttribute('aria-label',group.label);
+  nav.innerHTML=group.paths.map(p=>{
+    const r=routes.find(x=>x.path===p),on=p===route.path;
+    return `<a href="${href(p)}" class="${on?'on':''}"${on?' aria-current="page"':''}>${r.title}</a>`;
+  }).join('');
+  const title=main.querySelector(':scope>.masthead');
+  if(title)title.after(nav);else main.prepend(nav);
+}
+// On phones a filter panel marked data-sheet opens as the same bottom sheet the parlay pages use.
+function filterSheet(main){
+  const panel=main.querySelector('[data-sheet]');
+  if(!panel)return null;
+  const n=Number(panel.dataset.sheet)||0,button=document.createElement('button');
+  button.type='button';button.className='pill sheet-open';
+  button.textContent='Filters'+(n?' ('+n+' changed)':'');
+  button.onclick=()=>openFilters(panel,button);
+  panel.before(button);
+  return {panel,button};
+}
+
 export function dressPage(main,route){
   stopSectionNav?.();
   const changed=root.dataset.view!==route.id;
@@ -325,6 +350,9 @@ export function dressPage(main,route){
     h.before(banner);
     banner.append(label,h);
   }
+  pageTabs(main,route);
+  const sheet=filterSheet(main);
+  if(reopen&&sheet)openFilters(sheet.panel,sheet.button,scroll);
   const filter=main.querySelector('.draft-jumps [data-v=filters]');
   if(reopen&&filter&&filter.hasAttribute('aria-controls'))openFilters(document.getElementById(filter.getAttribute('aria-controls')),filter,scroll);
   personalize(main,route,changed);
