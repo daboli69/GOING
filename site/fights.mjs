@@ -191,7 +191,7 @@ function directoryPage(snapshot){
   const active=new Set(snapshot.cards.filter(c=>c.status==='scheduled'||c.status==='live').flatMap(c=>c.bouts.flatMap(b=>b.fighters.map(f=>f.id))));
   const names=new Map([...snapshot.cards].sort((a,b)=>a.start.localeCompare(b.start)).flatMap(c=>c.bouts.flatMap(b=>b.fighters.map(f=>[f.id,f]))));
   const fighters=[...names].map(([id,f])=>({...snapshot.fighters[id],...f}));
-  const rows=fighters.filter(f=>(S.f.fightRoster!=='Upcoming cards'||active.has(f.id))&&f.name.toLowerCase().includes(q))
+  const rows=fighters.filter(f=>(S.f.fightRoster!=='Upcoming cards'||active.has(f.id))&&f.name&&f.name.toLowerCase().includes(q))
     .sort((a,b)=>(b.rating??0)-(a.rating??0)||a.name.localeCompare(b.name))
     .map(f=>[portrait(f,f),esc(f.record??'—'),f.rating==null?'—':round(f.rating,0),f.rating==null?'—':`${f.wins}–${f.losses}–${f.draws}`,
       esc(f.stance??'—'),esc(f.reach??'—'),numeric(f.strikesPerMinute),numeric(f.takedowns)]);
@@ -208,7 +208,7 @@ export function fightsPage(){
   const cards=snapshot.cards,card=cards.find(c=>c.id===S.f.fightCard)||cards.find(c=>c.status==='live')||cards.find(c=>c.status==='scheduled')||cards[0];
   S.f.fightCard=card.id;
   const q=(S.f.search||'').trim().toLowerCase();
-  const bouts=card.bouts.filter(b=>b.fighters.some(f=>f.name.toLowerCase().includes(q))||(b.division||'').toLowerCase().includes(q));
+  const bouts=card.bouts.filter(b=>b.fighters.some(f=>(f.name||'').toLowerCase().includes(q))||(b.division||'').toLowerCase().includes(q));
   const options=cards.map(c=>[c.id,`${dateLabel(c.date,true)} · ${c.name} · ${cardStatus(c)}`]);
   const controls=tools(select('Event','fightCard',options)+search('Fighter or division')+tracker+
     `<a class="pill" href="https://www.espn.com/mma/fightcenter/_/id/${encodeURIComponent(card.id)}/league/ufc" target="_blank" rel="noopener">ESPN FightCenter</a>`);

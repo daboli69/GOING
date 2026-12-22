@@ -420,22 +420,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - name: Check GTA 6 special outcomes
-        id: gta-evaluation
-        continue-on-error: true
-        run: node scripts/gta-evaluate.mjs publish-status
-        env:
-          GTA_PRIVATE_ARCHIVE: ${{ runner.temp }}/going-gta6-evaluation.enc
-
-      - name: Preserve encrypted GTA 6 evaluation
-        if: hashFiles('site/data/gta-special-status.json') != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: gta6-encrypted-evaluation
-          path: ${{ runner.temp }}/going-gta6-evaluation.enc
-          retention-days: 90
-          if-no-files-found: ignore
-
       - name: Keep the last copy of any board that failed
         run: node scripts/keep-last.mjs
 

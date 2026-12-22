@@ -16,7 +16,7 @@ const SIGNALS=[['pull_air_pct','Pull-air%',1],['avg_ev','EV',1],['barrel_pct','B
 const fmt=(k,v)=>v==null?'—':k==='iso'||k==='slg'?Number(v).toFixed(3).replace(/^0/,''):round(v,1);
 const shade=(k,v)=>{if(v==null)return 'none';const [p,g]=ANCHORS[k];return v>=g?'good heat':v>=p?'mid heat':'bad heat';};
 const sig=(p,k,w='recent')=>p.metrics?.[k]?.[w]??(w==='recent'?p[k]:null);
-const sigCell=(p,k,w)=>{const v=sig(p,k,w);return cell(fmt(k,v),shade(k,v),`${w}: poor ${ANCHORS[k][0]}, good ${ANCHORS[k][1]}, elite ${ANCHORS[k][2]}`);};
+const sigCell=(p,k,w='recent')=>{const v=sig(p,k,w);return cell(fmt(k,v),shade(k,v),`${w}: poor ${ANCHORS[k][0]}, good ${ANCHORS[k][1]}, elite ${ANCHORS[k][2]}`);};
 const heatCell=h=>h==null?cell('—','none'):cell(h,h>=70?'good heat':h>=55?'mid heat':h>=40?'':'none');
 // Arm form from the hitter's side: a hittable arm is good news.
 const TARGET=['SHELLABLE','STEADY-BAD','HITTABLE','SLIPPING'],AVOID=['DEALING','BOUNCING-BACK','BAD-IMPROVING'];

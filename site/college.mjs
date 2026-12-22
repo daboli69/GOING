@@ -59,7 +59,7 @@ function comparison(g,teams,fbs,formAt){
     for(const [label,key,format=fmt] of [['Offensive EPA/play','offEpa',v=>fmt(v,3)],['EPA/play allowed','defEpa',v=>fmt(v,3)],
       ['Offensive success rate','offSuccess',percent],['Success rate allowed','defSuccess',percent],
       ['Pass EPA/play','pass',v=>fmt(v,3)],['Rush EPA/play','rush',v=>fmt(v,3)],['Offensive plays per game','pace']]){
-      rows.push([label,...[0,1].map(i=>format(form[i]?.[key]))]);
+      rows.push([label,...[0,1].map(i=>form[i]?.[key]==null?'—':format(form[i][key]))]);
     }
   }
   const note=fbs&&formAt?`<p class="tiny">FBS matchup metrics checked ${esc(stamp(formAt))}</p>`:'';
@@ -68,7 +68,7 @@ function comparison(g,teams,fbs,formAt){
 }
 const matchesSearch=(q,...terms)=>terms.some(t=>String(t??'').toLowerCase().includes(q));
 function rankPage(snapshot,fbs,q){
-  const teams=snapshot.teams.filter(t=>matchesSearch(q,t.name,t.code)).sort((a,b)=>b.elo-a.elo||a.name.localeCompare(b.name));
+  const teams=snapshot.teams.filter(t=>t.name&&matchesSearch(q,t.name,t.code)).sort((a,b)=>(b.elo??0)-(a.elo??0)||a.name.localeCompare(b.name));
   const rows=teams.map(t=>[team(t),t.n,record(t),fmt(t.elo,0),fmt(t.pf),fmt(t.pa),fmt(t.recentMargin),
     ...(fbs?[]:[fmt(t.pace),fmt(t.offRtg),fmt(t.defRtg),percent(t.threes),percent(t.threeRate),fmt(t.paint)])]);
   return tools(search('Search teams'))+box('Team stats',table(['Team','Games','W–L','Elo','Pts/G','Allowed/G','Last 5 margin',

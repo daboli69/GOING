@@ -1,6 +1,7 @@
 import { footers,nflTeams,nhlColors,mlbTeams,sections,BASE } from './config.mjs';
 import {round,pct} from './math.mjs';
 import {unpackRows} from './columns.mjs';
+import {seasonFor} from './season.mjs';
 export const esc=(v='')=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const $=q=>document.querySelector(q);
 export function sportWordmark(section,alt=section.name){
@@ -21,8 +22,8 @@ export const et=(g)=>g?.iso?easternTime.format(new Date(g.iso)):g?.time?plainTim
 export const final=g=>g&&(['OFF','FINAL'].includes(g.status)||(!g.status&&g.sa!=null&&g.sh!=null));
 export const liveGame=g=>['LIVE','CRIT'].includes(g?.status);
 export const current={
-  day:today,week:null,year:+today.slice(0,4)-(today.slice(5,7)<'09'),
-  hoops:+today.slice(0,4)+(today.slice(5,7)>='10'),ice:+today.slice(0,4)-(today.slice(5,7)<'10'),
+  day:today,week:null,year:seasonFor('nfl',today),
+  hoops:seasonFor('nba',today),ice:seasonFor('nhl',today),
   data:{},games:[],odds:[],injuries:{},game:null,route:null,f:{},sort:null,loaded:false
 };
 export const gamesFor=t=>current.games.find(g=>g.a===t||g.h===t);
@@ -134,8 +135,20 @@ export const oddsNote=(g)=>g?.odds?.provider?'<span class="tiny">Game lines: '+e
 export const injuryList=(t,list=current.injuries[teamName(t)]||[])=>{
   return list.length?`<div class="chips">${list.slice(0,24).map(x=>`<span title="${esc(x.detail)}">${badge([x.name,x.pos,x.status].filter(Boolean).join(' · '),/^(out|inactive|injured reserve)$/i.test(x.status||'')?'r':'')}</span>`).join('')}</div>`:'<span class="tiny">No entries on the available report.</span>';
 };
-export function local(k,fallback){try{return JSON.parse(localStorage.getItem('suite:'+k))??fallback;}catch{return fallback;}}
+// A saved value that is damaged, or not the kind of value the caller expects, counts as not saved.
+export function local(k,fallback){
+  let v;
+  try{v=JSON.parse(localStorage.getItem('suite:'+k))??fallback;}catch{return fallback;}
+  if(Array.isArray(fallback))return Array.isArray(v)?v.filter(x=>x!=null):fallback;
+  return fallback&&typeof fallback==='object'&&(typeof v!=='object'||Array.isArray(v))?fallback:v;
+}
+// keep throws when the browser blocks storage or it is full, for callers with their own message. store says so once and carries on.
 export function keep(k,v){localStorage.setItem('suite:'+k,JSON.stringify(v));}
+let warned=false;
+export function store(k,v){
+  try{keep(k,v);return true;}
+  catch{if(!warned&&typeof document!=='undefined'&&$('#toast'))toast('This browser is not saving data for GOING, so changes last only until you leave.');warned=true;return false;}
+}
 export const notesKey=()=>current.route.sport+':'+(current.game?.id||[current.f.away,current.f.home].join('-'));
 export function notes(){
   const saved=local('plays',[]).filter(p=>p.game===current.game?.id);

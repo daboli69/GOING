@@ -2,8 +2,7 @@ import {connectCharts} from './visuals.mjs';
 import {bindPins,personalize} from './pins.mjs';
 import {routes,sections,href,tabsFor} from './config.mjs';
 import {directoryLinks} from './directory.mjs';
-import {dialog,local,keep} from './ui.mjs';
-import {gtaVisible} from './gta-event.mjs';
+import {dialog,local,store} from './ui.mjs';
 
 const pixel=matchMedia('(prefers-reduced-motion: reduce)');
 const root=document.documentElement;
@@ -46,7 +45,7 @@ export function mobileNav(route){
 }
 
 export function directory(query='',sport=''){
-  const lists=directoryLinks(gtaVisible(),sport);
+  const lists=directoryLinks(sport);
   dialog('Explore GOING',`<div class="find-bar"><input type="search" aria-label="Find a tool or league" placeholder="Search leagues, trackers, props…" autocomplete="off">
     <details><summary>Display</summary><div class="tools"><label><input type="checkbox" data-pref="designMotion" ${motion()?'checked':''} ${pixel.matches?'disabled':''}> Motion${pixel.matches?' (off in system settings)':''}</label>
     <label><input type="checkbox" data-pref="designLight" ${local('designLight',false)?'checked':''}> Illustrated headers</label></div></details></div>
@@ -54,7 +53,7 @@ export function directory(query='',sport=''){
   const d=document.querySelector('#dialog'),input=d.querySelector('input[type=search]');
   d.scrollTop=0;
   for(const box of d.querySelectorAll('[data-pref]'))box.onchange=()=>{
-    keep(box.dataset.pref,box.checked);applySettings();
+    store(box.dataset.pref,box.checked);applySettings();
   };
   input.oninput=()=>{
     const words=input.value.toLowerCase().trim().split(/\s+/);

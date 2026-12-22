@@ -12,6 +12,7 @@ import {defaults,nbaLegEstimate,nbaTicketRank} from '../site/nba-parlay-engine.m
 import {appendRevision,menuRevision} from '../site/decision-archive.mjs';
 import {readLegTracker,saveLegTracker} from './leg-tracker-storage.mjs';
 import {applyNbaInactiveBackfill,correctNbaInactiveProvenance} from './nba-inactive-backfill.mjs';
+import {seasonFor} from '../site/season.mjs';
 
 const data=fileURLToPath(new URL('../site/data/',import.meta.url)), out=join(data,'tracker');
 const now=Date.parse(process.env.TRACK_NOW||'')||Date.now(), today=dateKey(new Date(now));
@@ -22,7 +23,7 @@ const {store,changed,previous}=state;
 
 const archives=new Map(), coverage={};
 for(const date of [today,dateAdd(today,1)]){
-  const year=+date.slice(0,4)+(date.slice(5,7)>='10');
+  const year=seasonFor('nba',date);
   if(!archives.has(year))archives.set(year,Promise.all([read(`nba-${year}.json`),read(`nba-shots-${year}.json`)]));
   const [[archive,shots],games,main,alternates,milestones,injuries]=await Promise.all([archives.get(year),read(`live/slate-nba-${date}.json`),
     read(`live/nba-main-lines-${date}.json`),read(`live/nba-alternate-lines-${date}.json`),read(`live/nba-dk-alternate-lines-${date}.json`),

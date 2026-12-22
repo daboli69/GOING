@@ -12,14 +12,15 @@ import { normalizeArchive,oldest } from './archive-plan.mjs';
 import {nhlPhotos} from './nhl-photos.mjs';
 import {archiveLoss} from './archive-guard.mjs';
 import {mergeTraded,specialTeams} from './nhl-archive-core.mjs';
+import {nhlTag,seasonFor} from '../site/season.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const cache=join(root,'.cache'), out=join(root,'site','data');
 const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const year=Number(process.argv.find(x=>/^20\d\d$/.test(x))) || Number(day.slice(0,4))-(day.slice(5,7)<'09');
-const hockeyYear=Number(process.argv.find(x=>/^20\d\d$/.test(x))) || Number(day.slice(0,4))-(day.slice(5,7)<'10');
-const hoopsYear=Number(process.argv.find(x=>/^20\d\d$/.test(x))) || Number(day.slice(0,4))-(day.slice(5,7)<'10');
-const hockey=Number(''+hockeyYear+(hockeyYear+1)), hoops=hoopsYear+1;
+// A year on the command line is the season's first year for every sport.
+const asked=Number(process.argv.find(x=>/^20\d\d$/.test(x)));
+const year=asked||seasonFor('nfl',day), hockeyYear=asked||seasonFor('nhl',day), hoops=asked?asked+1:seasonFor('nba',day);
+const hockey=Number(nhlTag(hockeyYear));
 await Promise.all([mkdir(cache,{recursive:true}),mkdir(out,{recursive:true})]);
 const exists=async p=>!!(await stat(p).catch(()=>null));
 const nflBase='https://github.com/nflverse/nflverse-data/releases/download';

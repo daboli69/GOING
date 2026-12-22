@@ -367,3 +367,14 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - NHL archive: `scripts/archive-guard.mjs` refuses a season that shrank. Power-play results come from the game summary, 60 games a run until the backlog is done.
 - Ratings on NHL props, NFL Best Plays and First Basket are hidden. The tracker still records them.
 - Not done: rerun the YARD backtest before April (its page now shows the warning).
+
+## 2026-12-22 | Claude (audit follow-up, step 6: seasons and code health)
+
+- Season dates: `site/season.mjs` replaces 12 separate calculations. The NHL now changes on September 15, because it opened on September 29 this year. `scripts/season-files.mjs` publishes an empty archive in a season's first 60 days when none exists yet.
+- Storage: `local` returns the default when a saved value is damaged or of the wrong kind. `store` saves and warns once when the browser refuses. `keep` still throws, for callers with their own message. `test/views.test.mjs` fails if a page saves outside a guard.
+- A missing NHL archive is now an error with a retry, not an empty slate. The NFL accuracy panel refreshes while the page is open.
+- `site/views.mjs`: one table for the pages that load a feed and draw it. `load`, `render` and the refresh timer in `app.mjs` read it. The NBA, NFL, NHL, college and UFC dashboards keep their own loading code.
+- GTA 6 page removed with its scripts, snapshot and deploy steps. Its address forwards to Site Updates. The last encrypted evaluation is an Actions artifact that expires on February 18, 2027; the code is in git history before this commit.
+- Christmas Ladder: after December 25 the page shows the final balance and log. It leaves the menu, home page and tool list by itself.
+- Tests: seasons, the view table, pages on an empty season, storage, and one tracker run from capture to grade without network. The NFL archive test now checks shape instead of one game's exact numbers.
+- README split into `docs/models/`, with a new `docs/RUNBOOK.md`.

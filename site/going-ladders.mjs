@@ -1,4 +1,4 @@
-import {action,box,btn,current as S,dialog,esc,et,keep,local,toast} from './ui.mjs';
+import {action,box,btn,current as S,dialog,esc,et,local,toast,store} from './ui.mjs';
 import {href} from './config.mjs';
 import {amendSettings,canPlace,confirmWagerPrice,easternInput,easternTime,fairCeiling,goalBalance,newLadder,outcomes,
   payout,pendingOf,stakeChoices,recordWager,resolveWager,settleWager,validateSettings,wagerDay,weekendPreset} from './going-ladders-core.mjs';
@@ -29,7 +29,7 @@ const statusText={reached:'Target reached by the deadline.',unconfirmed:'The win
 
 function save(book,run,message){
   const runs=book.runs.some(l=>l.id===run.id)?book.runs.map(l=>l.id===run.id?run:l):[...book.runs,run];
-  keep(storage,{active:run.id,runs});
+  store(storage,{active:run.id,runs});
   if(message){S.f.laddersChange=message;toast(message);}
 }
 
@@ -305,7 +305,7 @@ export async function gradeGoingLadders(now=Date.now()){
     return updated??run;
   });
   if(changed){
-    keep(storage,{...latest,runs});
+    store(storage,{...latest,runs});
     S.f.laddersChange='An official result was recorded. The plan uses your updated settled balance.';
   }
   return changed;

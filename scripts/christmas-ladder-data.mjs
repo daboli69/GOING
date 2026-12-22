@@ -12,6 +12,7 @@ import {nflSuggestedData} from '../site/nfl.mjs';
 import {nhlLadderProps} from '../site/nhl.mjs';
 import {builderLegs,defaults as nbaDefaults,evaluate as evaluateNba,nbaLegEstimate} from '../site/nba-parlay-engine.mjs';
 import {defaults as nflDefaults,evaluate as evaluateNfl,markets as nflMarkets,nflBuilderLegs} from '../site/nfl-parlay-engine.mjs';
+import {seasonFor} from '../site/season.mjs';
 
 async function nbaProps(read,day,year,evidence,now,pool,christmas,qualityPool,qualityEvidence){
   const [archive,shots,games,main,alts,exchange,injuries,fanatics]=await Promise.all([
@@ -114,8 +115,7 @@ export async function publishChristmasAlternates(dir,read,now=Date.now()){
   ]);
   const age=now-Date.parse(manifest?.updated);
   const fresh=age>=0&&age<=45*60000, missing=manifest?.missing||[];
-  const saved={...S}, year=d=>Number(d.slice(0,4)), month=d=>d.slice(5,7);
-  const nbaYear=d=>year(d)+Number(month(d)>='10'), nflYear=d=>year(d)-Number(month(d)<'09');
+  const saved={...S}, nbaYear=d=>seasonFor('nba',d), nflYear=d=>seasonFor('nfl',d);
   const nbaEvidence=nbaHistory.christmas,nflEvidence=nflHistory.christmas;
   const legs=[], pool=[], ladderPool=[];
   try{

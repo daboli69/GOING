@@ -1,5 +1,5 @@
 // GOING UP Suggested Parlays: the shared parlay page (parlay-ui.mjs) with the NBA engine and filters.
-import {current as S,box,btn,esc,keep,local,playCheck,select,slate,tools} from './ui.mjs';
+import {current as S,box,btn,esc,local,playCheck,select,slate,tools,store} from './ui.mjs';
 import {legKey} from './parlay-core.mjs';
 import {href} from './config.mjs';
 import {builderLegs,buildNbaTicket,defaults,evaluate,markets,nbaLegEstimate,weights} from './nba-parlay-engine.mjs';
@@ -124,7 +124,7 @@ export function parlayAction(act,value,data,target){
     return true;
   }
   if(act==='parlayBuilderRange'){
-    if(Object.hasOwn(builderRanges,value))keep(builderRangeKey,value);
+    if(Object.hasOwn(builderRanges,value))store(builderRangeKey,value);
     return true;
   }
   return nba.action(act,value,data,target);

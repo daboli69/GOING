@@ -24,7 +24,7 @@ test('grouped pages are real, appear once in the menu, and every page stays reac
 test('Explore finds everyday words and lists the current sport first',()=>{
   const finds=q=>[...directoryLinks().matchAll(/data-find="([^"]*)"/g)].some(m=>m[1].includes(q));
   for(const q of ['touchdown','moneyline','injuries','home run','sgp'])assert.ok(finds(q),q);
-  assert.match(directoryLinks(false,'nhl'),/^<section><h3>GOING GOAL/);
+  assert.match(directoryLinks('nhl'),/^<section><h3>GOING GOAL/);
 });
 test('a team banner and its table share one grid cell',()=>{
   assert.match(grid(2,['<div class="team-banner"></div><table></table>','<p>x</p>']),/<div class="team-block"><div class="team-banner"><\/div><table><\/table><\/div><p>x<\/p>/);

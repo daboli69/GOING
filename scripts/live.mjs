@@ -13,6 +13,7 @@ import { kickoffHour,nflWeather } from './weather.mjs';
 import { priceStatus } from './freshness-policy.mjs';
 import { kickoff,refreshNflAvailability,upcomingNflGames } from '../site/nfl-availability.mjs';
 import { fetchSleeperNfl,mergeSleeperNfl } from '../site/nfl-workload.mjs';
+import {nhlTag,seasonFor} from '../site/season.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const data=join(root,'site','data'), out=join(data,'live'), tmp=out+'.next';
@@ -171,7 +172,7 @@ for(const date of days.slice(0,2)){
     if(prior!=null)await save(file,prior,'kept');
   }
 }
-const year=Number(today.slice(0,4))-(today.slice(5,7)<'10'), season=''+year+(year+1);
+const season=nhlTag(seasonFor('nhl',today));
 const [archive,shots]=await Promise.all([read(`nhl-${season}.json`),read(`nhl-shots-${season}.json`)]);
 const lineGames=(slates.nhl[today]||[]).filter(g=>lineups[g.a]||lineups[g.h]);
 let shiftsMissing=false;

@@ -207,7 +207,7 @@ export function weatherPage(data,rows=[]){
     metric('Wind 15+ mph',slate.filter(g=>(g.conditions||[]).some(c=>c.startsWith('wind'))).length,slate.filter(g=>(g.conditions||[]).includes('wind20')).length+' at 20+'),
     metric('Snow or 20°F and below',slate.filter(g=>(g.conditions||[]).some(c=>c==='snow'||c==='cold20')).length)]);
   const order=g=>g.play?0:(g.conditions||[]).filter(c=>c!=='dome').length?1:(g.weather?.roof||g.roof)==='dome'?3:2;
-  const cards=[...slate].sort((a,b)=>order(a)-order(b)||a.kick.localeCompare(b.kick)).map(g=>gameCard(g,rows)).join('');
+  const cards=[...slate].sort((a,b)=>order(a)-order(b)||String(a.kick).localeCompare(String(b.kick))).map(g=>gameCard(g,rows)).join('');
   const label=week.week?(week.week.type==='REG'?'Week '+week.week.week:week.week.type):'This week';
   const props=rows?.length?'':'<p class="tiny subtle">Player prop leans appear once this week’s prop lines and projections have loaded.</p>';
   return head+summary+box(label+': games and plays','<div class="grid two">'+cards+'</div>'+props+'<p class="tiny">Forecasts from Open-Meteo at each stadium, for the kickoff hour and the two after. Lines from nflverse; updated every 15 minutes; last '+

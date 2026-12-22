@@ -1,6 +1,6 @@
 import {href,nflTeams} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,american,implied,signed,seasonLimit,poissonTail} from './math.mjs';
-import {current as S,dateKey,esc,box,grid,card,metric,logo,color,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,notes,person,market,basePlay,propOdds,gameDay,final,local,dialog,badge,playCheck,propQuotes,keep} from './ui.mjs';
+import {current as S,dateKey,esc,box,grid,card,metric,logo,color,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,notes,person,market,basePlay,propOdds,gameDay,final,local,dialog,badge,playCheck,propQuotes,store} from './ui.mjs';
 import {allowedRanks,clamp,format as fmt} from './parlay-core.mjs';
 import {markets as parlayMarkets,tdMarkets,badWeather} from './nfl-parlay-engine.mjs';
 import {bucket,isRush,offenseTd,bucketRates,impliedPoints,impliedTds,rushShare,anytime,firstTdChance,shrink,log5,tdRegression,tdSettings} from './nfl-td.mjs';
@@ -677,7 +677,7 @@ let tdMemo={};
 const tdPeriod=()=>S.year+'-'+S.week;
 export const tdPrices=()=>local('td-prices:'+tdPeriod(),{});
 export const tdScratched=()=>local('td-out:'+tdPeriod(),[]);
-export function tdPrice(key,value){const all=tdPrices();if(String(value).trim())all[key]=String(value).trim();else delete all[key];keep('td-prices:'+tdPeriod(),all);}
+export function tdPrice(key,value){const all=tdPrices();if(String(value).trim())all[key]=String(value).trim();else delete all[key];store('td-prices:'+tdPeriod(),all);}
 export function tdBoardData(){
   const key=[S.data,S.extra,S.week,S.year,S.odds,S.injuries,S.nflAvailability?.games,S.games,S.models,S.weather,JSON.stringify(tdScratched()),S.f?.tdDst,JSON.stringify(Object.entries(S.f||{}).filter(([k])=>k.startsWith('tdOpen:')))];
   if(tdMemo.key&&tdMemo.key.every((x,i)=>x===key[i]))return tdMemo.data;

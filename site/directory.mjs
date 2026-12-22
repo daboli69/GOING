@@ -1,5 +1,5 @@
-import {routes,sections,href,inSeason} from './config.mjs';
-import {esc} from './ui.mjs';
+import {christmasOpen,routes,sections,href,inSeason} from './config.mjs';
+import {dateKey,esc} from './ui.mjs';
 
 // Everyday words people type that no page title uses.
 const words=[
@@ -16,10 +16,10 @@ const words=[
   [/^(nhl-props)$/,'goalscorer shots on goal saves']
 ];
 // Always derive shortcuts from the actual routes, including query and hash views.
-export function directoryLinks(specialVisible=false,sport=''){
+export function directoryLinks(sport='',day=dateKey()){
   const groups=new Map();
   for(const r of routes){
-    if(r.id==='gta-special'&&!specialVisible)continue;
+    if(r.id==='christmas-ladder'&&!christmasOpen(day))continue;
     const label=sections[r.sport]?.name||'GOING';
     if(!groups.has(label))groups.set(label,[]);
     groups.get(label).push(r);

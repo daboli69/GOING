@@ -6,9 +6,9 @@ import {directoryLinks} from '../site/directory.mjs';
 import {homePage,accuracyBoard,matchupCard} from '../site/home.mjs';
 
 test('Explore keeps every registered view, including deep links and seasonal visibility',()=>{
-  for(const visible of [false,true]){
-    const links=[...directoryLinks(visible).matchAll(/<a href="([^"]*)" data-find="([^"]*)"/g)];
-    const active=routes.filter(r=>visible||r.id!=='gta-special');
+  for(const [day,open] of [['2026-12-22',true],['2026-12-26',false]]){
+    const links=[...directoryLinks('',day).matchAll(/<a href="([^"]*)" data-find="([^"]*)"/g)];
+    const active=routes.filter(r=>open||r.id!=='christmas-ladder');
     assert.deepEqual(links.map(m=>m[1]).sort(),active.map(r=>href(r.path)).sort());
     for(const sport of ['nba','nfl']){
       const path=href((sport==='nba'?'up':'long')+'/suggested-parlays.html');

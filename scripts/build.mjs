@@ -16,6 +16,8 @@ import { nflMarketRecord } from '../site/model-market.mjs';
 import { ladderTracker } from '../site/christmas-ladder-core.mjs';
 import { goingWinnerEvidence } from '../site/going-ladders-evidence.mjs';
 import { publishChristmasAlternates } from './christmas-ladder-data.mjs';
+import { ensureSeasons } from './season-files.mjs';
+import { dateKey } from '../site/ui.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const site=join(root,'site'), dist=join(root,'dist');
@@ -28,6 +30,7 @@ await rm(dist,{recursive:true,force:true});
 await cp(site,dist,{recursive:true});
 const dataDir=join(dist,'data');
 await publishTrackerHistory(join(dataDir,'tracker'));
+for(const file of await ensureSeasons(dataDir,dateKey()))console.log('New season: published an empty '+file);
 const dataFiles=new Set(await readdir(dataDir).catch(()=>[]));
 const readArchive=async file=>JSON.parse(await readFile(join(dataDir,file),'utf8'));
 const optionalArchive=file=>readArchive(file).catch(error=>{if(error.code!=='ENOENT')throw error;return null;});
@@ -67,7 +70,7 @@ for(const file of dataFiles){
 const archives={};
 for(const file of (await readdir(dataDir).catch(()=>[])).filter(f=>f.endsWith('.json'))
   .concat(['models/nba-opportunity.json','models/nba-situations.json','models/nfl-opportunity.json'])){
-  if(/^(best-bets|book-lag|evidence|nfl-teasers|nfl-prop-pattern|nfl-trends|fbs-trends|nba-trends|gta-special)/.test(file)&&!file.endsWith('-games.json'))continue;
+  if(/^(best-bets|book-lag|evidence|nfl-teasers|nfl-prop-pattern|nfl-trends|fbs-trends|nba-trends)/.test(file)&&!file.endsWith('-games.json'))continue;
   const bytes=await readFile(join(dataDir,file)).catch(()=>null);
   if(bytes?.length>50000)archives[file]=createHash('sha256').update(bytes).digest('hex').slice(0,16);
 }
@@ -87,7 +90,7 @@ const deps={};
 for(const f of code.filter(f=>f.endsWith('.mjs')))deps[f]=[...(await readFile(join(site,f),'utf8')).matchAll(/\bfrom\s*['"]\.\/([\w.-]+\.mjs)['"]/g)].map(m=>m[1]);
 const tree=(...roots)=>{const seen=new Set(),walk=f=>{if(seen.has(f)||!deps[f])return;seen.add(f);deps[f].forEach(walk);};roots.forEach(walk);return [...seen];};
 const core=tree('app.mjs');
-const sectionCode=r=>r.id==='gta-special'?['gta-special.mjs']:r.id==='christmas-ladder'?['christmas-ladder.mjs']:r.id==='going-ladders'?['going-ladders.mjs']:r.id==='nfl-trends'||r.id==='fbs-trends'?['nfl-trends.mjs']:['best-bets','nfl-teasers','nfl-prop-pattern','payout-builder'].includes(r.id)?['evidence-boards.mjs']:r.id==='nfl-weather'||r.id==='nfl-weather-research'?['nfl-weather-page.mjs']:r.id==='nba-book-lag'?['book-lag-page.mjs']:r.id==='nba-trends'?['nba-trends.mjs']:r.id==='market-watch'?['market-watch.mjs']:r.id==='tracker'?['tracker.mjs']:r.id==='nba-parlay-tracker'?['nba-parlay-tracker.mjs']:r.id==='nfl-parlay-tracker'?['nfl-parlay-tracker.mjs']:/-models$/.test(r.id)?['models.mjs']:
+const sectionCode=r=>r.id==='christmas-ladder'?['christmas-ladder.mjs']:r.id==='going-ladders'?['going-ladders.mjs']:r.id==='nfl-trends'||r.id==='fbs-trends'?['nfl-trends.mjs']:['best-bets','nfl-teasers','nfl-prop-pattern','payout-builder'].includes(r.id)?['evidence-boards.mjs']:r.id==='nfl-weather'||r.id==='nfl-weather-research'?['nfl-weather-page.mjs']:r.id==='nba-book-lag'?['book-lag-page.mjs']:r.id==='nba-trends'?['nba-trends.mjs']:r.id==='market-watch'?['market-watch.mjs']:r.id==='tracker'?['tracker.mjs']:r.id==='nba-parlay-tracker'?['nba-parlay-tracker.mjs']:r.id==='nfl-parlay-tracker'?['nfl-parlay-tracker.mjs']:/-models$/.test(r.id)?['models.mjs']:
   isCollege(r.sport)?['college.mjs']:{nfl:['nfl.mjs'],nba:['nba.mjs'],nhl:['nhl.mjs'],mlb:['yard.mjs','yard-engine.mjs','yard-more.mjs'],ufc:['fights.mjs']}[r.sport]||[];
 const pageFiles=Object.fromEntries([...(await readFile(join(site,'page-code.mjs'),'utf8')).matchAll(/'([\w-]+)':\(\)=>import\('\.\/([\w.-]+)'\)/g)].map(m=>[m[1],m[2]]));
 const preload=r=>tree(...core,...sectionCode(r),...(pageFiles[r.id]?[pageFiles[r.id]]:[])).filter(f=>f!=='app.mjs').map(f=>`<link rel="modulepreload" href="${f}?v=${v}">`).join('\n');

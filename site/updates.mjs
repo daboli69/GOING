@@ -2,7 +2,7 @@
 // on the homepage, and once per new version as a pop-up. Add an entry with every user-facing change (newest at the top).
 // Each item: [section, what changed, page path or null].
 import {BASE} from './config.mjs';
-import {esc,dialog,local,keep} from './ui.mjs';
+import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.22',date:'2026-12-22',title:'New menus, faster pages, corrected evidence labels',items:[
@@ -29,6 +29,10 @@ export const UPDATES=[
     ['Fix','NBA, NFL and NHL prop boards should stop losing whole markets: GOING was asking Kalshi for prices faster than its limit allows.','goal/saves.html'],
     ['Fix','My Plays shows Over or Under next to each saved line.','plays.html'],
     ['Fix','Buttons inside tables no longer print one letter per line on phones, which had made Role Changes many screens long.','up/role-changes.html'],
+    ['Site','My Plays backups now include your MLB bets, and restoring a file adds them to the ones already saved.','plays.html'],
+    ['Fix','GOING keeps working when a browser blocks or loses saved data, and says so once.',null],
+    ['Fix','An NHL page that cannot load its season file now says so and lets you try again. It used to look like a day without games.','goal/'],
+    ['Site','The GTA 6 Special is gone now that its weekend is over. After December 25 the Christmas Ladder keeps your final balance and log.','christmas-ladder/'],
     ['GOING LONG','The FanDuel TD Sweepstakes page is gone, since that offer ended on November 26.','long/td-board.html']
   ]},
   {version:'2026.12.21',date:'2026-12-21',title:'Parlay Builder, Best Bets by Evidence, Teaser Finder, Prop Pattern',items:[
@@ -126,7 +130,7 @@ export function showUpdatesOnce(routeId){
   if(routeId==='updates'||typeof document==='undefined')return;
   const seen=local(seenKey,null);
   if(seen===latest.version)return;
-  keep(seenKey,latest.version);
+  store(seenKey,latest.version);
   if(seen===null)return;   // a first visit: nothing is new to someone who has not been here
   dialog('What’s new on GOING','<p class="tiny subtle">Version '+esc(latest.version)+' · '+esc(dateText(latest.date))+'</p><p><strong>'+esc(latest.title)+'</strong></p>'+
     // The pop-up shows the first few changes; a phone screen is small, so the rest sit behind the full list.

@@ -2,7 +2,7 @@ import {series,rankMeter} from './visuals.mjs';
 import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
 import {nbaPropTabs,href} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone,american} from './math.mjs';
-import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,keep,et,dateKey,dateAdd} from './ui.mjs';
+import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,et,dateKey,dateAdd,store} from './ui.mjs';
 import {courtDefense,courtField,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
 import {propQuotes} from './ui.mjs';
@@ -732,7 +732,7 @@ function shotCharts(){
 const fbOutNow=x=>/^(out|injured reserve|suspension|suspended)$/i.test(x||'');
 const fbPrices=()=>local('fb-prices:'+S.day,{});
 const fbScratched=()=>local('fb-out:'+S.day,[]);
-export function fbPrice(id,value){const all=fbPrices();if(String(value).trim())all[id]=String(value).trim();else delete all[id];keep('fb-prices:'+S.day,all);}
+export function fbPrice(id,value){const all=fbPrices();if(String(value).trim())all[id]=String(value).trim();else delete all[id];store('fb-prices:'+S.day,all);}
 // Projected starters: who started the team's last game, minus anyone listed out or scratched here, filled by recent starts.
 function projectedStarters(t,report,scratched){
   const roster=players().filter(p=>p.team===t);
@@ -1131,7 +1131,7 @@ export function nbaAction(act,v,target){
     if(!name)return false;
     const screens=local('nba-prop-screens',[]).filter(s=>s.name!==name);
     const {propBounds={},position='All',pricing='Every Player',markets}=S.f;
-    keep('nba-prop-screens',[...screens,{name,propBounds,position,pricing,markets}].slice(-20));
+    store('nba-prop-screens',[...screens,{name,propBounds,position,pricing,markets}].slice(-20));
     return true;
   }
   if(act==='nbaPropLoad'){
@@ -1151,7 +1151,7 @@ export function nbaAction(act,v,target){
     return false;
   }
   if(act==='fbWhy'){fbWhy(v);return false;}
-  if(act==='fbOut'){const list=fbScratched();keep('fb-out:'+S.day,list.includes(v)?list.filter(x=>x!==v):[...list,v]);return true;}
+  if(act==='fbOut'){const list=fbScratched();store('fb-out:'+S.day,list.includes(v)?list.filter(x=>x!==v):[...list,v]);return true;}
   if(act==='allSummaries'){dialog('All Matchup Summaries',S.games.map(g=>plain(versus(g),getSummary(g,S.f.window||'Season'))).join(''),true);return true;}
   if(act==='history'){dialog('Historical Data',nightly(75),true);return true;}
   return false;

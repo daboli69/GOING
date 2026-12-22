@@ -1,5 +1,5 @@
 // GOING LONG Suggested Parlays: the shared parlay page (parlay-ui.mjs) with the NFL engine and filters.
-import {current as S,slate,tools,btn,esc,box,local,keep,playCheck,table,round,teamName,today,dialog,select} from './ui.mjs';
+import {current as S,slate,tools,btn,esc,box,local,playCheck,table,round,teamName,today,dialog,select,store} from './ui.mjs';
 import {href} from './config.mjs';
 import {nflInjuryContext} from './nfl-availability.mjs';
 import {nflOut} from './nfl-workload.mjs';
@@ -173,7 +173,7 @@ const nfl=createParlays({
 let pageData=null;
 export const nflParlayPage=data=>{pageData=data;return nfl.page(data);};
 export function nflParlayAction(act,value,data,target){
-  if(act==='parlayNflBuilderRange'&&Object.hasOwn(builderRanges,value)){keep(builderKey,value);return true;}
+  if(act==='parlayNflBuilderRange'&&Object.hasOwn(builderRanges,value)){store(builderKey,value);return true;}
   if(act==='parlayNflWhy'){
     const leg=shown.get(value);
     if(leg)dialog(leg.name+' · '+nflLegText(leg),fairLine(leg)+whyPanel(leg,findRow(data,JSON.parse(value)),data),true);

@@ -1,5 +1,5 @@
 // GOING YARD bet journal: My Bets and CLV. Bets are stored in this browser under hr-board's own key (gy_bets) in
-// hr-board's format, so the journal is shared with hr-board's page on daboli69.github.io. Stats and CLV use
+// hr-board's format, so a backup from either page restores on the other. The two sites do not share browser storage. Stats and CLV use
 // hr-board's functions (site/yard-engine.mjs); this module adds the layout and box-score grading.
 import {current as S,esc,box,grid,metric,table,cell,tools,btn,select,search,empty,badge,dateKey,toast} from './ui.mjs';
 import {signed} from './math.mjs';
@@ -7,6 +7,7 @@ import {href} from './config.mjs';
 import * as E from './yard-engine.mjs';
 import {board,heatCell,pageHead} from './yard.mjs';
 
+const saved=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))??fallback;}catch{return fallback;}};
 let draft={type:E.BET_TYPES[0],stake:'',odds:'',close:'',legs:[]};
 const pp=v=>(v>=0?'+':'')+v.toFixed(1)+' pts';
 const sorted=()=>E.loadBets().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.id-a.id);
@@ -79,7 +80,7 @@ export function myBets(){
     `<label class="field">Odds <input data-field="betOdds" placeholder="+450" value="${esc(draft.odds)}" aria-label="Odds"></label>`+
     `<label class="field">Closing odds (optional) <input data-field="betClose" placeholder="+400" value="${esc(draft.close)}" aria-label="Closing odds"></label></div>`+
     tools(btn('Log bet','betSave','','primary')));
-  return pageHead('My Bets','Your bet journal. Log bets to track your own record, profit and closing line value, and to see which badges and Heat tiers actually homer for you. It is stored only in this browser, shared with hr-board’s page on this site, so back it up now and then.')+tabs()+
+  return pageHead('My Bets','Your bet journal. Log bets to track your own record, profit and closing line value, and to see which badges and Heat tiers actually homer for you. It is stored only in this browser, so back it up now and then.')+tabs()+
     tools(btn('Download backup','betExport','')+`<label class="pill" style="cursor:pointer">Restore from backup<input type="file" accept=".json,application/json" data-bet-import hidden></label>`+'<span class="subtle">Same backup format as hr-board</span>')+
     form+stats(bets)+list(bets);
 }
@@ -160,7 +161,7 @@ export function betAction(act,v){
   if(act==='betResult'){const [id,r]=v.split(':'),b=find(id);if(b){b.result=r;if(r!=='win')b.payout='';E.saveBets(bets);}return true;}
   if(act==='betDelete'){if(!confirm('Delete this bet?'))return true;E.saveBets(bets.filter(x=>String(x.id)!==v));return true;}
   if(act==='betExport'){
-    const payload={v:1,exported:new Date().toISOString(),bets,list:JSON.parse(localStorage.getItem('gy_list')||'[]'),prefs:JSON.parse(localStorage.getItem('gy_prefs')||'{}')};
+    const payload={v:1,exported:new Date().toISOString(),bets,list:saved('gy_list',[]),prefs:saved('gy_prefs',{})};
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,1)],{type:'application/json'}));
     a.download='going-yard-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return 'Backup downloaded';
   }

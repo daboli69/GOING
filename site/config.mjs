@@ -3,6 +3,8 @@ export const BASE=new URL('./',import.meta.url).pathname;
 export const NBA_MAIN_LINES_FEED='https://raw.githubusercontent.com/daboli69/GOING/refs/heads/nba-live-lines/';
 export const NBA_MAIN_LINES_CONTENTS='https://api.github.com/repos/daboli69/GOING/contents/';
 export const christmasLadder={path:'christmas-ladder/',start:'2026-12-01',end:'2026-12-25',shortestPrice:-400};
+// The menu, home page and tool list show the Christmas Ladder only while it runs. Its address keeps working for saved logs.
+export const christmasOpen=day=>day>=christmasLadder.start&&day<=christmasLadder.end;
 export const sections={
   nba:{name:'GOING UP',word:'UP',sport:'Basketball',league:'NBA',home:'up/'},
   nfl:{name:'GOING LONG',word:'LONG',sport:'Football',league:'NFL',home:'long/'},
@@ -96,12 +98,12 @@ export const mlbTeams={AZ:['Arizona Diamondbacks',109,'a71930'],ATL:['Atlanta Br
 // Pages that were merged or retired: old address -> where it goes now. scripts/build.mjs writes a redirect at each one, so
 // saved links keep working.
 export const moved={
-  'long/fanduel-td-sweepstakes.html':'long/td-board.html'
+  'long/fanduel-td-sweepstakes.html':'long/td-board.html',
+  'gta6-special.html':'updates.html'
 };
 export const routes=[
   {group:'',title:'GOING',path:'',id:'home',sport:'going'},
   ...Object.entries(menus).flatMap(([sport,groups])=>Object.entries(groups).flatMap(([group,entries])=>entries.map(([title,path,id])=>({group,title,path,id,sport})))),
-  {group:'',title:'GTA 6 Special',path:'gta6-special.html',id:'gta-special',sport:'going'},
   {group:'',title:'Christmas Ladder',path:christmasLadder.path,id:'christmas-ladder',sport:'going'},
   {group:'',title:'GOING Ladders',path:'ladders/',id:'going-ladders',sport:'going'},
   {group:'',title:'Best Bets',path:'best-bets.html',id:'best-bets',sport:'going'},
@@ -129,7 +131,6 @@ export const viewDefaults={
   zones:{zoneMarket:'Threes',zoneView:'Best & Worst Spots',minimum:'0'},types:{view:'The 12 Types',typeFilter:'All',typeDefense:'Points'},
   'nba-props':{position:'All',pricing:'Every Player',allGames:true,gameFilter:'All games'},court:{trend:'Pregame Rank'},
   'nhl-props':{allGames:true,side:'Best side',skater:'All skaters',status:'All games',edge:'0',pricing:'All players',zoneMatch:'Everyone'},
-  'gta-special':{gtaSport:'',gtaMarket:'',gtaClass:'',gtaScope:'Player',gtaMove:'3'},
   myplays:{when:'Everything',playType:'Every Type',grade:'All'},
   tracker:{sport:'',kind:'',market:'',side:'',provider:'',priceBand:'',tool:'',rating:'',window:'All recorded',lean:true,
     trackerFrom:'',trackerTo:'',trackerGroup:'sport',trackerSplit:'market',trackerOrder:'Decisions',trackerMin:'0',

@@ -8,6 +8,7 @@ import {current as S,dateKey} from '../site/ui.mjs';
 import {routes} from '../site/config.mjs';
 import {firstBasketBoard} from '../site/nba.mjs';
 import {loadNbaFinals} from './nba-finals.mjs';
+import {seasonFor} from '../site/season.mjs';
 
 const data=fileURLToPath(new URL('../site/data/',import.meta.url)), out=join(data,'tracker');
 const now=Date.parse(process.env.TRACK_NOW||'')||Date.now(), today=dateKey(new Date(now));
@@ -17,7 +18,7 @@ const store=new Map(), changed=new Set(), month=x=>x.date.slice(0,7);
 for(const file of await readdir(out))if(/^first-basket-\d{4}-\d\d\.json$/.test(file))
   for(const x of JSON.parse(await readFile(join(out,file),'utf8')))store.set(x.game,x);
 
-const year=+today.slice(0,4)+(today.slice(5,7)>='10');
+const year=seasonFor('nba',today);
 const [archive,shots,games,odds,injuries]=await Promise.all([read(`nba-${year}.json`),read(`nba-shots-${year}.json`),
   read(`live/slate-nba-${today}.json`),read(`live/odds-nba-${today}.json`),read('live/injuries-nba.json')]);
 let saved=0;
