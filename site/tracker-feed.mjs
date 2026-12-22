@@ -11,10 +11,10 @@ export function trackerFeed(prefix,indexName=prefix+'-index',read=get){
     const valid=!!files&&Number.isInteger(count)&&count>=0&&Number.isFinite(Date.parse(index.updated));
     const groups=[];
     if(valid)for(let i=0;i<files.length;i+=6){
-      groups.push(...await Promise.all(files.slice(i,i+6).map(async ({key,version,path})=>{
+      groups.push(...await Promise.all(files.slice(i,i+6).map(async ({key,version,file})=>{
         const saved=parsed.get(key);
         if(version&&saved?.version===version)return saved.rows;
-        const rows=await read(dataURL('tracker/'+path+'.json'),null);
+        const rows=await read(dataURL('tracker/'+file),null);
         if(version&&Array.isArray(rows))parsed.set(key,{version,rows});
         return rows;
       })));

@@ -6,18 +6,19 @@ import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {picksFromCsv,sourceReport} from '../site/source-tracker-core.mjs';
 import {trackerFiles} from '../site/tracker-layout.mjs';
+import {fetchData} from './read-data.mjs';
 
 const root=join(dirname(fileURLToPath(import.meta.url)),'..'), out=join(root,'site','data','tracker','sources.json');
-const LIVE='https://daboli69.github.io/GOING/data/tracker/';
+const LIVE='https://goingplaybook.com/data/tracker/';
 const url=process.env.SOURCE_SHEET_CSV||'';
 
 async function json(path){
   try{return JSON.parse(await readFile(join(root,'site','data','tracker',path),'utf8'));}
-  catch{const r=await fetch(LIVE+path).catch(()=>null);return r?.ok?r.json():null;}
+  catch{return fetchData(LIVE+path).catch(()=>null);}
 }
 async function legRecords(){
   const index=await json('parlay-legs-index.json'), files=trackerFiles(index,'parlay-legs')||[];
-  return (await Promise.all(files.map(f=>json(f.path+'.json')))).filter(Array.isArray).flat();
+  return (await Promise.all(files.map(f=>json(f.file)))).filter(Array.isArray).flat();
 }
 
 await mkdir(dirname(out),{recursive:true});

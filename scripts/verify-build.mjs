@@ -3,7 +3,8 @@ import {join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {routes} from '../site/config.mjs';
 import {readPublicJson} from './watch-delivery.mjs';
-import {historyVersion} from './tracker-history.mjs';
+import {historyVersion,liteFile} from './tracker-history.mjs';
+import {parseData} from './read-data.mjs';
 import {trackerFiles} from '../site/tracker-layout.mjs';
 
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
@@ -74,16 +75,23 @@ export async function verifyArtifact(dir,{previous,priorModels,now=Date.now()}={
       continue;
     }
     let rows=0;
-    for(const {stem,version,part,path:location} of files){
-      const file='data/tracker/'+(part?location:stem)+'.json', records=await json(file);
+    for(const {stem,key,version,part,file:location} of files){
+      const file='data/tracker/'+location;
+      let records=null;
+      try{
+        const bytes=await readFile(join(dir,file));
+        records=parseData(bytes,file);
+        // The name carries the hash of the original records, whatever form they are published in.
+        const original=version?JSON.stringify(records):null;
+        if(version&&historyVersion(original)!==version&&(part||historyVersion(await readFile(join(dir,'data/tracker',stem+'.json')))!==version))
+          errors.push('Tracker history mismatch in '+file);
+      }catch{errors.push('Missing or damaged '+file);}
       if(!Array.isArray(records))errors.push('Invalid tracker records in '+file);
       else rows+=records.length;
-      if(version){
-        const publishedPath='data/tracker/'+location+'.json';
-        const published=await read(publishedPath);
-        const original=part?published:await read(file);
-        if(published!=null&&(published!==original||historyVersion(published)!==version))errors.push('Tracker history mismatch in '+publishedPath);
-      }
+      if(info.lite)try{
+        const lite=parseData(await readFile(join(dir,'data/tracker',liteFile(prefix,key,info.lite[key]))),'.gz');
+        if(lite.n!==records?.length)errors.push('Leg summary mismatch for '+file);
+      }catch{errors.push('Missing leg summary for '+file);}
     }
     if(rows!==count)errors.push('Tracker count mismatch in '+path);
   }

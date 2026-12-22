@@ -10,14 +10,14 @@ import {captureLegs,reconcileNbaParlayLeg,observeLeg} from '../site/nba-parlay-t
 import {confirmedBacklog} from './health.mjs';
 import {defaults,nbaLegEstimate,nbaTicketRank} from '../site/nba-parlay-engine.mjs';
 import {appendRevision,menuRevision} from '../site/decision-archive.mjs';
-import {readNbaTracker,saveNbaTracker} from './nba-tracker-storage.mjs';
+import {readLegTracker,saveLegTracker} from './leg-tracker-storage.mjs';
 import {applyNbaInactiveBackfill,correctNbaInactiveProvenance} from './nba-inactive-backfill.mjs';
 
 const data=fileURLToPath(new URL('../site/data/',import.meta.url)), out=join(data,'tracker');
 const now=Date.parse(process.env.TRACK_NOW||'')||Date.now(), today=dateKey(new Date(now));
 const read=name=>readFile(join(data,name),'utf8').then(JSON.parse).catch(()=>null);
 await mkdir(out,{recursive:true});
-const state=await readNbaTracker(out);
+const state=await readLegTracker(out);
 const {store,changed,previous}=state;
 
 const archives=new Map(), coverage={};
@@ -99,7 +99,7 @@ const inactiveGrades=applyNbaInactiveBackfill(state,now);
 const provenanceFixes=correctNbaInactiveProvenance(state,now);
 const gradingBacklog=confirmedBacklog([...store.values()],leg=>!leg.result&&checks[leg.game]?.confirmed,now);
 
-await saveNbaTracker(out,state,{updated:new Date(now).toISOString(),coverage,filters:defaults,finalChecks:checks,gradingBacklog});
+await saveLegTracker(out,state,{updated:new Date(now).toISOString(),coverage,filters:defaults,finalChecks:checks,gradingBacklog});
 console.log(`NBA parlay tracker: ${store.size} distinct legs, ${games.length} final box scores checked, ${marketGrades} legs graded from finalized Kalshi contracts.`);
 if(provenanceFixes)console.log(`NBA parlay tracker: ${provenanceFixes} inactive-void check times corrected (see each leg's corrections).`);
 if(inactiveGrades)console.log(`NBA parlay tracker: ${inactiveGrades} DraftKings legs voided from verified NBA inactive reports.`);

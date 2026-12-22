@@ -325,3 +325,10 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Deploy: `quote-book` and `auto-tickets` run in "Build evidence boards", after the NBA leg tracker.
 - Evidence: market chance is calibrated (Kalshi mid slope 1.04); season, last-10, venue, average-vs-line, defense-vs-position, pace and the old engine's reads add nothing beyond it (|t| under 1.3). The data check is set before its forward test and scored by verdict in the builder's record box.
 - Open: NFL props have no Fanatics or DraftKings feed (Kalshi only); Fanatics lines between Kalshi strikes have no fair chance; an independent minutes-times-rate model for the data side.
+
+## 2026-12-22 | Claude (audit follow-up, step 2)
+
+- Pick record storage: `scripts/tracker-store.sh` restores and saves `site/data/tracker`. Each deploy stores a working copy on the draft release `tracker-working` (latest three kept). The `tracker` branch gets a commit after 4 AM, noon and 6 PM Eastern, or when the working copy cannot be uploaded. Between those times the branch is behind the site. If a newer working copy exists and cannot be read, the run publishes but does not save.
+- Both leg trackers use daily files of at most 16 MB (`scripts/leg-tracker-storage.mjs`). `nfl-parlay-legs-YYYY-MM.json` is replaced by `nfl-parlay-legs-YYYY-MM-DD-NNN.json`.
+- Published history is gzip. Read it with `scripts/read-data.mjs` (Node) or `get` in `site/ui.mjs` (browser), using `trackerFiles(...).file`. Tracker picks are stored as columns (`site/columns.mjs`), without loss. Measured on the December 22 record: 415.6 MB before, 138.9 MB after, of which 65 MB is the old NFL monthly files that the next save retires.
+- The leg tracker pages read small daily summaries (`*-lite-*`) and fetch a day's full records only when a leg is opened (`site/leg-feed.mjs`).

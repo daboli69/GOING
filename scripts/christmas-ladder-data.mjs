@@ -5,6 +5,7 @@ import {christmasLadder,routes} from '../site/config.mjs';
 import {ladderLegBookAllowed,ladderNbaAlternateQuotes,ladderNbaMainLegs,ladderSuggestionProps,propEvidence,screenedLadderProps} from '../site/christmas-ladder-alts.mjs';
 import {legKey} from '../site/parlay-core.mjs';
 import {trackerFiles} from '../site/tracker-layout.mjs';
+import {readData} from './read-data.mjs';
 import {ladderStart,ladderEnd} from '../site/christmas-ladder-core.mjs';
 import {parlayData} from '../site/nba.mjs';
 import {nflSuggestedData} from '../site/nfl.mjs';
@@ -78,7 +79,7 @@ async function trackerHistory(dir,read,sport,day,now){
   for(const file of files){
     const christmasMonth=file.month>=day.slice(0,4)+'-11';
     if(!christmasMonth&&file.month<minDay.slice(0,7))continue;
-    for(const row of await read('tracker/'+file.path+'.json')??[]){
+    for(const row of await readData(join(dir,'tracker',file.file)).catch(()=>null)??[]){
       if(!row.result||!(Date.parse(row.graded)<=now))continue;
       if(christmasMonth&&sport==='nfl'&&row.date>=ladderStart&&row.date<=ladderEnd&&row.k)
         settlements[row.k]={result:row.result,value:row.value,graded:row.graded,resultSource:row.resultSource};

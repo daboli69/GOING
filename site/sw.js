@@ -77,7 +77,7 @@ self.addEventListener('fetch',e=>{
   const path=url.pathname.slice(scope.pathname.length);
   const version=url.searchParams.get('v');
   if(req.mode==='navigate')respond(e,defer=>networkFirst(req,PAGES,defer,new URL('./',scope).href));
-  else if(/^data\/tracker\/history\/[\w-]+-[a-f0-9]{16}\.json$/.test(path))respond(e,defer=>cacheFirst(req,DATA,defer));
+  else if(/^data\/tracker\/history\/[\w-]+-[a-f0-9]{16}(\.cols)?\.json(\.gz)?$/.test(path))respond(e,defer=>cacheFirst(req,DATA,defer));
   else if(/^[a-f0-9]{10}$/.test(version)&&/^[\w.-]+\.(mjs|css)$/.test(path)){
     if(version===VERSION)respond(e,defer=>cacheFirst(req,CODE,defer));
     else e.respondWith(caches.match(req,{cacheName:'going-code-'+version}).catch(()=>undefined).then(hit=>hit||fetch(req)));
