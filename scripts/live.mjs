@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { ESPN,sportPath,scoreboard,nhlSlate,compactInjuries } from '../site/feeds.mjs';
 import { lineupUrl,parseLineups } from './lineups.mjs';
 import { publicQuotes } from './market-data.mjs';
-import { readDraftKingsMainLines,readDraftKingsMilestones } from '../site/nba-main-lines.mjs';
+import { readDraftKingsLines } from './nba-book-lines.mjs';
 import { recentLines } from './lines-data.mjs';
 import { pruneShiftCache,shiftReader } from './nhl-shifts.mjs';
 import { kickoffHour,nflWeather } from './weather.mjs';
@@ -117,7 +117,7 @@ const upcoming=g=>['FUT','PRE'].includes(g.status);
 const priceDays=[today,add(today,1)];
 const pricedGames=(s,d)=>(slates[s][d]||[]).filter(g=>upcoming(g)&&Date.parse(g.iso)>Date.now()).map(g=>({...g,date:d}));
 const nbaGames=priceDays.flatMap(d=>pricedGames('nba',d));
-const draftKings=Promise.all([readDraftKingsMainLines(nbaGames),readDraftKingsMilestones(nbaGames)]);
+const draftKings=readDraftKingsLines(nbaGames);
 for(const s of ['nba','nhl']){
  const board=await readOdds(s,priceDays.flatMap(d=>pricedGames(s,d)));
  for(const d of priceDays){
@@ -130,7 +130,7 @@ for(const s of ['nba','nhl']){
   await fileOdds(board,pricedGames(s,d),file,alternate,d);
  }
 }
-const [main,milestones]=await draftKings;
+const {main,milestones}=await draftKings;
 for(const [board,prefix,label] of [[main,'nba-main-lines-','main lines'],[milestones,'nba-dk-alternate-lines-','alternate milestones']]){
   const labelText='DraftKings NBA '+label;
   if(board.failed.length)note.push(labelText+' ('+board.failed.map(x=>x.market).join(', ')+')');

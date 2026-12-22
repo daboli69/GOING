@@ -1,48 +1,63 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {draftKingsMainLines,draftKingsMilestones,missingNbaPropMarkets,nbaMainLineBoard,nbaPropMarketKey} from '../site/nba-main-lines.mjs';
+import {readFile,readdir} from 'node:fs/promises';
+import {draftKingsLines,joinGames,readDraftKingsLines} from '../scripts/nba-book-lines.mjs';
+import {missingNbaPropMarkets,nbaMainLineBoard,nbaPropMarketKey} from '../site/nba-main-lines.mjs';
 import {buildNbaTicket,defaults,inTicketWindow,legKey,nbaEstimateSource,nbaLegEstimate,nbaTicketValue,noVigChance} from '../site/nba-parlay-engine.mjs';
 import {marketChance,marketMargin} from '../site/market-chance.mjs';
 
 const now=Date.parse('2026-11-17T23:15Z');
 const game={id:'401910006',a:'UTAH',h:'LAC',iso:'2026-11-18T03:30Z',date:'2026-11-17',status:'FUT'};
-const event={id:'35028657',leagueId:'42648',startEventDate:'2026-11-18T03:40Z',status:'NOT_STARTED',
-  participants:[{venueRole:'Away',metadata:{shortName:'UTA'}},{venueRole:'Home',metadata:{shortName:'LAC'}}]};
-const market={id:'389949000',eventId:event.id,subcategoryId:'12488',marketType:{name:'Points O/U'}};
-const quote=(outcomeType,points,american,tags=['MainPointLine'])=>({marketId:market.id,outcomeType,points,displayOdds:{american},tags,
-  participants:[{id:'32966',name:'Kris Dunn',type:'Player',venueRole:'HomePlayer'}]});
-const offers=[quote('Over',5.5,'−102'),quote('Under',5.5,'−125'),quote('Over',4.5,'-156',['AlternatePointLine'])];
-const payload={events:[event],markets:[market],selections:offers};
+const provider={id:77,datetime:'2026-11-18T03:40:00.000Z',status_state:'pre',visitor_team:{abbreviation:'UTA'},home_team:{abbreviation:'LAC'}};
+const player={id:5,first_name:'Kris',last_name:'Dunn',team:{abbreviation:'LAC'}};
+const updated_at=new Date(now-60000).toISOString();
+const offer=(prop_type,line_value,market,extra={})=>({game_id:77,player_id:5,vendor:'draftkings',prop_type,line_value,market,updated_at,...extra});
+const pair=(line,extra)=>offer('points',line,{type:'over_under',over_odds:-102,under_odds:-125},extra);
+const matched=joinGames([game],[provider],now,{tolerance:30*60000});
+const mainLine={player:'Kris Dunn',team:'LAC',market:'Points',line:5.5,date:game.date,a:'UTAH',h:'LAC',
+  over:'-102',under:'-125',provider:'DraftKings',capturedAt:updated_at};
 
-test('DraftKings capture uses its marked main threshold and exact scheduled matchup',()=>{
-  assert.deepEqual(draftKingsMainLines(payload,'Points',[game],now),[{
-    player:'Kris Dunn',team:'LAC',market:'Points',line:5.5,date:game.date,a:'UTAH',h:'LAC',
-    over:'-102',under:'-125',provider:'DraftKings',capturedAt:new Date(now).toISOString()
-  }]);
-  assert.deepEqual(draftKingsMainLines(payload,'Points',[{...game,iso:'2026-11-19T03:30Z'}],now),[]);
-  assert.deepEqual(draftKingsMainLines(payload,'Points',[{...game,status:'LIVE'}],now),[]);
-  assert.deepEqual(draftKingsMainLines({...payload,selections:[offers[0],{...offers[1],points:6.5}]},'Points',[game],now),[]);
-  assert.deepEqual(draftKingsMainLines({...payload,selections:offers.slice(2)},'Points',[game],now),[]);
-  assert.equal(draftKingsMainLines(payload,'Threes',[game],now),null);
+test('DraftKings lines come from the odds provider and need the exact scheduled matchup',()=>{
+  const lines=(offers,m=matched)=>draftKingsLines(m,[player],offers,now).quotes;
+  assert.deepEqual(lines([pair('5.5')]),[mainLine]);
+  assert.equal(joinGames([{...game,iso:'2026-11-19T03:30Z'}],[provider],now,{tolerance:30*60000}).size,0);
+  assert.equal(joinGames([{...game,status:'LIVE'}],[provider],now,{tolerance:30*60000}).size,0);
+  assert.deepEqual(lines([pair('5.5'),pair('6.5')]),[],'two different main lines are ambiguous');
+  assert.deepEqual(lines([pair('5.5',{vendor:'fanduel'})]),[]);
+  assert.deepEqual(lines([pair('5.5',{updated_at:new Date(now-7*3600000).toISOString()})]),[],'a stale row is dropped');
+  assert.deepEqual(lines([offer('points','5.5',{type:'over_under',over_odds:-102,under_odds:null})]),[]);
+  assert.deepEqual(draftKingsLines(matched,[{...player,team:{abbreviation:'BOS'}}],[pair('5.5')],now).quotes,[],'not on either team');
 });
 
-test('DraftKings captures quoted pregame milestones as exact alternate Overs',()=>{
-  const alt={...market,subcategoryId:'16477',marketType:{name:'Points Milestones'},tags:['SGP']};
-  const offer={marketId:market.id,label:'4+',milestoneValue:4,tags:['SGP'],
-    displayOdds:{american:'−240'},participants:offers[0].participants};
-  const data={events:[event],markets:[alt],selections:[offer,{...offer,milestoneValue:6},
-    {...offer,label:'8+',milestoneValue:8,displayOdds:{american:'+180'}},
-    {...offer,label:'7+',milestoneValue:7,isSuspended:true},{...offer,label:'9+',milestoneValue:9,tags:[]},
-    {...offer,label:'10+',milestoneValue:10,displayOdds:{american:'+90'}}]};
-  assert.deepEqual(draftKingsMilestones(data,'Points',[game],now),[{
-    player:'Kris Dunn',team:'LAC',market:'Points',line:3.5,milestone:4,date:game.date,a:'UTAH',h:'LAC',
-    over:'-240',provider:'DraftKings',capturedAt:new Date(now).toISOString()
-  },{
-    player:'Kris Dunn',team:'LAC',market:'Points',line:7.5,milestone:8,date:game.date,a:'UTAH',h:'LAC',
-    over:'+180',provider:'DraftKings',capturedAt:new Date(now).toISOString()
-  }]);
-  assert.deepEqual(draftKingsMilestones(data,'Points',[{...game,status:'LIVE'}],now),[]);
-  assert.equal(draftKingsMainLines(data,'Points',[game],now),null);
+test('DraftKings milestones become exact alternate Overs',()=>{
+  const mile=(line,odds)=>offer('points',line,{type:'milestone',odds});
+  assert.deepEqual(draftKingsLines(matched,[player],[mile('4',-240),mile('8',180),mile('10',90),mile('4.5',-200)],now).alternates
+    .map(q=>[q.line,q.milestone,q.over,q.under]),[[3.5,4,'-240',undefined],[7.5,8,'+180',undefined]]);
+});
+
+test('a game that cannot be read fails the whole board instead of publishing part of a slate',async()=>{
+  const second={...game,id:'2',a:'BOS',h:'MIA'}, games=[game,second];
+  const listed=[provider,{...provider,id:78,visitor_team:{abbreviation:'BOS'},home_team:{abbreviation:'MIA'}}];
+  let tries=0;
+  const read=failures=>async(path,params)=>{
+    if(path==='/nba/v1/games')return {data:listed};
+    if(path==='/nba/v1/players')return {data:[player]};
+    if(params.game_id===78&&tries++<failures)throw new Error('503');
+    return {data:params.game_id===77?[pair('5.5')]:[]};
+  };
+  const ok=await readDraftKingsLines(games,{read:read(1),now:()=>now});
+  assert.deepEqual([ok.main.quotes,ok.main.failed],[[mainLine],[]],'one retry is enough');
+  tries=0;
+  const bad=await readDraftKingsLines(games,{read:read(2),now:()=>now});
+  assert.deepEqual([bad.main.quotes.length,bad.main.failed.length,bad.milestones.failed.length],[0,4,4]);
+  const missing=await readDraftKingsLines(games,{key:''});
+  assert.equal(missing.main.failed.length,4);
+  assert.deepEqual((await readDraftKingsLines([],{key:''})).main,{quotes:[],failed:[]});
+});
+
+test('the site never contacts the sportsbook itself',async()=>{
+  for(const dir of ['site','scripts'])for(const f of await readdir(new URL('../'+dir+'/',import.meta.url)))
+    if(f.endsWith('.mjs'))assert.doesNotMatch(await readFile(new URL('../'+dir+'/'+f,import.meta.url),'utf8'),/sportsbook[\w-]*\.draftkings/,f);
 });
 
 test('NBA prop fallback is scoped to open game markets without a recent exchange quote',()=>{
@@ -62,7 +77,7 @@ test('NBA prop fallback is scoped to open game markets without a recent exchange
 });
 
 test('the mirror keeps milestone snapshots separate and only retains failed alternate categories',async()=>{
-  const [main]=draftKingsMainLines(payload,'Points',[game],now);
+  const main={...mainLine,capturedAt:new Date(now).toISOString()};
   const standby={...main,line:3.5,milestone:4,capturedAt:new Date(now-60000).toISOString()};
   delete standby.under;
   const snapshot={date:game.date,checkedAt:main.capturedAt,quotes:[main],failed:[],alternates:[],alternateFailed:[]};
@@ -82,7 +97,7 @@ test('the mirror keeps milestone snapshots separate and only retains failed alte
 test('the parlay board gets today’s main lines from the separate feed after an overnight publication gap',async()=>{
   const overnight=Date.parse('2026-11-18T06:00:00Z'), date='2026-11-18';
   const next={...game,date,iso:'2026-11-19T02:00Z'};
-  const [line]=draftKingsMainLines(payload,'Points',[game],now);
+  const line={...mainLine,capturedAt:new Date(now).toISOString()};
   const previousQuote={...line,date,capturedAt:new Date(overnight-115*60000).toISOString()};
   const refreshed={...previousQuote,line:6.5,capturedAt:new Date(overnight).toISOString()};
   let calls=0;
@@ -108,7 +123,7 @@ test('the parlay board gets today’s main lines from the separate feed after an
 });
 
 test('successful empty markets remove saved lines while failed markets can reuse recent verified lines',async()=>{
-  const [line]=draftKingsMainLines(payload,'Points',[game],now);
+  const line={...mainLine,capturedAt:new Date(now).toISOString()};
   const rebounds={...line,market:'Rebounds'};
   const timedOut={...rebounds,capturedAt:new Date(now-121*60000).toISOString()};
   const snapshot=failed=>({date:game.date,checkedAt:line.capturedAt,quotes:[],failed});
@@ -128,7 +143,7 @@ test('successful empty markets remove saved lines while failed markets can reuse
 });
 
 test('an expired branch response is replaced using the current repository contents',async()=>{
-  const [line]=draftKingsMainLines(payload,'Points',[game],now);
+  const line={...mainLine,capturedAt:new Date(now).toISOString()};
   const old={...line,capturedAt:new Date(now-125*60000).toISOString()};
   const snapshot=quote=>({date:game.date,checkedAt:quote.capturedAt,quotes:[quote],failed:[]});
   const current=await nbaMainLineBoard(game.date,[game],[old],{now,read:async()=>snapshot(old),

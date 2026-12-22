@@ -1,28 +1,14 @@
 import {mkdir,writeFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {setTimeout as wait} from 'node:timers/promises';
 import {ESPN,scoreboard,sportPath} from '../site/feeds.mjs';
 import {teamCode} from '../site/market-watch-data.mjs';
 import {ladderPropQuoteRecent} from '../site/christmas-ladder-alts.mjs';
 import {dateKey} from '../site/ui.mjs';
+import {bdlReader,joinGames} from './nba-book-lines.mjs';
 
 const teams=t=>teamCode('nba',t);
 const american=value=>Number.isSafeInteger(value)&&Math.abs(value)>=100?value:null;
-
-function joinGames(slate,providerGames,now){
-  const matched=new Map();
-  for(const game of providerGames){
-    const tip=Date.parse(game.datetime);
-    if(!Number.isSafeInteger(game.id)||game.postponed||['live','final'].includes(game.status_state)||!(tip>now))continue;
-    const a=teams(game.visitor_team?.abbreviation),h=teams(game.home_team?.abbreviation);
-    if(!a||!h)continue;
-    const matches=slate.filter(g=>g.status==='FUT'&&Date.parse(g.iso)>now&&Math.abs(Date.parse(g.iso)-tip)<=5*60000&&
-      teams(g.a)===a&&teams(g.h)===h);
-    if(matches.length===1)matched.set(game.id,matches[0]);
-  }
-  return matched;
-}
 
 export function fanaticsMoneylines(slate,providerGames,prices,now=Date.now()){
   const matched=joinGames(slate,providerGames,now);
@@ -67,24 +53,6 @@ export function fanaticsPlayerProps(slate,providerGames,players,offers,now=Date.
   }
   return [...props.values()].filter(q=>Object.keys(q.prices).length)
     .sort((a,b)=>a.iso.localeCompare(b.iso)||a.player.localeCompare(b.player)||a.market.localeCompare(b.market)||a.line-b.line);
-}
-
-function bdlReader(key){
-  const spacing=process.env.BDL_GOAT_PAID==='true'?250:12500;
-  let next=0;
-  return async (path,params)=>{
-    const url=new URL(path,'https://api.balldontlie.io');
-    for(const [k,v] of Object.entries(params))for(const value of Array.isArray(v)?v:[v])url.searchParams.append(k,value);
-    const slot=Math.max(next,Date.now());
-    next=slot+spacing;
-    await wait(Math.max(0,slot-Date.now()));
-    const response=await fetch(url,{headers:{Authorization:key,Accept:'application/json'},redirect:'error',
-      signal:AbortSignal.timeout(15000)});
-    if(!response.ok)throw new Error('NBA odds provider returned '+response.status);
-    const {data,meta}=await response.json();
-    if(!Array.isArray(data))throw new Error('NBA odds provider response was unexpected');
-    return {data,more:meta?.next_cursor??null};
-  };
 }
 
 async function capture(out){
