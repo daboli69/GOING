@@ -68,3 +68,11 @@ test('feed health warns about close games with no forecast, after the morning NB
   assert.deepEqual(keys({...empty,nfl:{games:[{game_id:'2026_16_HOU_PHI',forecast:{champion:{p_home:.4}}}]}},'2026-12-24T14:00Z'),[]);
   assert.deepEqual(forecastProblems({},at('2026-12-24T14:00Z')),[],'unreadable schedules stay quiet');
 });
+
+test('the lab server prop capture is reported when it stops or complains, and ignored until it is installed',()=>{
+  const at=Date.parse('2026-12-22T20:00:00Z'), keys=capture=>healthProblems({capture},at).filter(p=>/capture/i.test(p.key)).map(p=>p.key);
+  assert.deepEqual(keys(null),[]);
+  assert.deepEqual(keys({written:'2026-12-22T19:40:00+00:00',problems:[]}),[]);
+  assert.deepEqual(keys({written:'2026-12-22T17:00:00+00:00',problems:[]}),['Lab server prop capture']);
+  assert.deepEqual(keys({written:'2026-12-22T19:40:00+00:00',problems:['NBA: 2 of 9 boards failed']}),['capture:NBA: # of # boards failed']);
+});

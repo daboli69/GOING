@@ -1,5 +1,5 @@
 // Outside sources as market signals (research/source-signals): anonymized scorecards from data/source-scorecards.json,
-// which the lab server publishes daily (research/source-signals/scorecards.py). Summary statistics only, never a pick.
+// which the lab server publishes daily (going-labs server/source-signals/scorecards.py). Summary statistics only, never a pick.
 import {box,card,table,cell,esc,grid,metric,badge,tools,toggles} from './ui.mjs';
 
 const cents=x=>x==null?'—':(x>=0?'+':'')+(100*x).toFixed(1)+'¢';

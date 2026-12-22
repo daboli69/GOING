@@ -26,8 +26,9 @@ application server. Nothing the refresh collects is committed to `main`.
 | Season archives (nflverse, hoopR, NHL) | `scripts/refresh.mjs`, twice a day | Actions cache |
 | NBA and NFL forecasts | the private going-labs repository: NBA in its GitHub workflow, NFL on the lab server | `model-feeds` branch |
 | Pick record and grades | `scripts/track.mjs` | `tracker` branch, with a working copy on the draft release `tracker-working` |
-| Outside sources as signals | `research/source-signals`, run on the lab server | `source-ledger` branch |
+| Outside sources as signals | Rules in `research/source-signals/PREREG.md`; code in the private going-labs repository, run on the lab server | `source-ledger` branch |
 | NBA main lines | `.github/workflows/nba-main-lines.yml` | `nba-live-lines` branch |
+| Prop board capture | going-labs `server/market-first/capture_props.py`, every 5 minutes on the lab server | `prop-archive` branch (health and closing prices; raw boards stay on the server) |
 
 Operating it, and what to do when something stops: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 

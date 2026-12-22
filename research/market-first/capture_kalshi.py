@@ -1,13 +1,18 @@
-"""Kalshi NBA player prop ladders: every strike's 1-minute bid/ask candles from tip - 6 hours to tip + 5 minutes, raw
-API responses kept unchanged (gzip) with the fetch time. Append-only: an event already stored is skipped.
+"""Kalshi NBA and NFL player prop ladders: every strike's 1-minute bid/ask candles from start - 6 hours to start + 4
+hours (through the game), raw API responses kept unchanged (gzip) with the fetch time. Append-only: an event already stored is skipped.
 Usage: python3 capture_kalshi.py STORE TIPS.json START_DATE END_DATE
+       python3 capture_kalshi.py STORE --nfl START_DATE END_DATE   (kickoffs from GOING's published NFL schedule)
+NBA files go to STORE/kalshi, NFL files to STORE/kalshi-nfl, because the NBA studies read everything in STORE/kalshi.
 TIPS.json: {"YYYY-MM-DD|TEAM|TEAM": "tip ISO UTC"} with Kalshi team codes (built by tips.py), or --from-reports to read
-tip times from the stored official injury reports (forward capture). Only games whose tip + 10 minutes has passed are
+tip times from the stored official injury reports (forward capture). Only games whose window ended 10 minutes ago are
 stored, so a stored window is always complete."""
 import sys, os, gzip, json, time, urllib.request, urllib.error, re
 from datetime import datetime, timedelta, timezone, date
 API = 'https://api.elections.kalshi.com/trade-api/v2'
 SERIES = ('KXNBAPTS', 'KXNBAREB', 'KXNBAAST', 'KXNBA3PT')
+NFL_SERIES = ('KXNFLRECYDS', 'KXNFLRSHYDS', 'KXNFLPASSYDS', 'KXNFLREC', 'KXNFLRSHATT', 'KXNFLPASSATT', 'KXNFLPASSCOMP', 'KXNFLTD', 'KXNFLFIRSTTD')
+BEFORE, AFTER = timedelta(hours=6), timedelta(hours=4)
+BATCH = 10000 // (int((BEFORE + AFTER).total_seconds() // 60) + 1)   # the API caps a call at 10,000 requested candles
 MONTHS = {m: i for i, m in enumerate(('JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'), 1)}
 
 def get(path, **q):
@@ -65,28 +70,44 @@ def tips_from_reports(store, days=None):
             out[f"{t.date().isoformat()}|{a}|{h}"] = t.isoformat()
     return out
 
+NFL_TO_KALSHI = {'LA': 'LAR', 'JAX': 'JAC'}
+
+def kickoffs(games):
+    """GOING's nfl-schedule.json (Eastern date and time) -> tips keyed the way tip_for reads them."""
+    from zoneinfo import ZoneInfo
+    out = {}
+    for g in games:
+        try: t = datetime.strptime(g['date'] + ' ' + g['time'], '%Y-%m-%d %H:%M').replace(tzinfo=ZoneInfo('America/New_York'))
+        except (KeyError, TypeError, ValueError): continue
+        a, h = (NFL_TO_KALSHI.get(x, x) for x in (g['a'], g['h']))
+        out[f"{g['date']}|{a}|{h}"] = t.isoformat()
+    return out
+
 if __name__ == '__main__':
     store = sys.argv[1]
+    nfl = sys.argv[2] == '--nfl'
     start, end = date.fromisoformat(sys.argv[3]), date.fromisoformat(sys.argv[4])
     window = {(start + timedelta(n)).isoformat() for n in range((end - start).days + 1)}
-    tips = tips_from_reports(store, window) if sys.argv[2] == '--from-reports' else json.load(open(sys.argv[2]))
+    if nfl:
+        with urllib.request.urlopen(urllib.request.Request('https://goingplaybook.com/data/nfl-schedule.json', headers={'User-Agent': 'GOING research'}), timeout=60) as r: tips = kickoffs(json.load(r))
+    else: tips = tips_from_reports(store, window) if sys.argv[2] == '--from-reports' else json.load(open(sys.argv[2]))
     n = {'new': 0, 'stored': 0, 'no_tip': 0}
-    for series in SERIES:
+    for series in NFL_SERIES if nfl else SERIES:
         for day, teams, ev in events(series, start, end):
-            path = os.path.join(store, 'kalshi', day.isoformat(), ev + '.json.gz')
+            path = os.path.join(store, 'kalshi-nfl' if nfl else 'kalshi', day.isoformat(), ev + '.json.gz')
             if os.path.exists(path): n['stored'] += 1; continue
             tip = tip_for(tips, day, teams)
             if not tip: n['no_tip'] += 1; print('no tip for', ev, flush=True); continue
-            if tip + timedelta(minutes=10) > datetime.now(timezone.utc): n.setdefault('not_finished', 0); n['not_finished'] += 1; continue
+            if tip + AFTER + timedelta(minutes=10) > datetime.now(timezone.utc): n.setdefault('not_finished', 0); n['not_finished'] += 1; continue
             markets, cursor = [], None
             while True:
                 d = get('/markets', event_ticker=ev, limit=200, cursor=cursor); markets += d.get('markets', []); cursor = d.get('cursor')
                 if not cursor: break
-            a, b = int((tip - timedelta(hours=6)).timestamp()), int((tip + timedelta(minutes=5)).timestamp())
+            a, b = int((tip - BEFORE).timestamp()), int((tip + AFTER).timestamp())
             candles = []
             tickers = [m['ticker'] for m in markets]
-            for i in range(0, len(tickers), 25):   # the API caps a call at 10,000 requested candles (25 x 365 minutes)
-                candles += get('/markets/candlesticks', market_tickers=','.join(tickers[i:i + 25]), start_ts=a, end_ts=b, period_interval=1).get('markets', [])
+            for i in range(0, len(tickers), BATCH):
+                candles += get('/markets/candlesticks', market_tickers=','.join(tickers[i:i + BATCH]), start_ts=a, end_ts=b, period_interval=1).get('markets', [])
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with gzip.open(path, 'wt') as f:
                 json.dump({'event': ev, 'series': series, 'tip': tip.isoformat(), 'fetched_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),

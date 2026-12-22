@@ -68,7 +68,7 @@ Picks are entered by hand or from a source's own published lists. GOING does not
 
 ## Sources as market signals
 
-Rows with a `post_url` also feed the study in `research/source-signals` (pre-registered in its PREREG.md): every post
+Rows with a `post_url` also feed the source-signals study (rules in `research/source-signals/PREREG.md`, code in going-labs): every post
 is measured against Kalshi's minute-by-minute prices from 5 minutes before it through the close, at the delays a
 follower would face (1, 5 and 15 minutes), and each source is labeled worth following, worth fading, useful only as a
 filter, noise, or not decidable yet. The report is `REPORT.md` on the `source-ledger` branch, updated daily, with anonymized scorecards on the Source Tracker page, next to the dated ledger of every captured post. Paste the

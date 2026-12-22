@@ -1,5 +1,7 @@
 # Outside sources as market signals: pre-registration
 
+Edited 2026-12-22: source names were replaced with descriptions. No rule, measure or date changed.
+
 Written 2026-12-15, before any post was captured or graded. Sources are judged by information the market did not
 have yet, measured at Kalshi, never by their own records. Machinery reused from research/market-first (S2).
 
@@ -77,9 +79,8 @@ changed.
 
 ## Amendment 2 (2026-12-16, before any post was captured or graded)
 
-Reading the five accounts' own sites showed most of their plays are not in the original player-prop scope (see
-SOURCES.md): NHL player props, NHL moneylines and college basketball spreads (sushibet), NHL anytime goals and NBA
-threes (SportsPredict and The Sports King). Scope is widened to every Kalshi market that matches a pick exactly:
+Reading the five accounts' own sites showed most of their plays are not in the original player-prop scope: NHL player
+props, NHL moneylines and college basketball spreads (one source), NHL anytime goals and NBA threes (two others). Scope is widened to every Kalshi market that matches a pick exactly:
 - NHL player points, goals and assists ladders (KXNHLPTS, KXNHLGOAL, KXNHLAST), half-point lines as before;
   "anytime goal" = KXNHLGOAL 1+ Yes.
 - Full-game moneylines (KXNBAGAME, KXNHLGAME, KXNFLGAME, KXNCAAMBGAME): the team's "wins" contract, Yes.
@@ -93,7 +94,7 @@ which remains the classifying measure). Every other rule is unchanged.
 
 ## Amendment 3 (2026-12-16, before any post was captured or graded)
 
-A second public-page audit of the sources' sites found SportsPredict's NFL anytime-touchdown probabilities, and
+A second public-page audit of the sources' sites found one source's NFL anytime-touchdown probabilities, and
 Kalshi's touchdown ladder (KXNFLTD) has a 1+ strike. NFL "anytime TD" = KXNFLTD 1+ Yes, graded like the other
 1+ markets. Nothing else changed.
 
