@@ -402,7 +402,7 @@ jobs:
         run: node --max-old-space-size=6144 scripts/jackpot-record.mjs || echo "::warning::Jackpot record failed; the previous record is still published."
 
       # Outside sources as market signals: anonymized scorecards the lab server grades daily onto the source-ledger
-      # branch (research/source-signals/scorecards.py). Summary statistics only; no picks.
+      # branch (going-labs server/source-signals/scorecards.py). Summary statistics only; no picks.
       - name: Add source scorecards
         run: |
           if git fetch -q --depth 1 origin source-ledger 2>/dev/null && git show FETCH_HEAD:scorecards.json > site/data/source-scorecards.json.tmp 2>/dev/null; then

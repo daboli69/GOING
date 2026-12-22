@@ -385,3 +385,11 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - The deploy and `nba-main-lines.yml` pass the key to those steps. Without the key, local runs show no DraftKings lines.
 - The deploy for #220 failed on a rewritten test that only runs with real data: it read the pass defender column instead of the receiver. Nothing was published. Run the suite against a real `site/data` before shipping a change to a data test.
 - GitHub: 100 merged branches deleted (each is restorable from its pull request) and five old workflows disabled: jp-probe, NBA player prop research pilot, Audit NBA sportsbook coverage, Capture NBA winner audit source records, Deploy GOING NBA main-line Worker. Branches that were never merged were kept.
+
+## 2026-12-22 | Claude (audit follow-up, step 8: lab server capture, source names, ESPN lines)
+
+- ESPN now answers 400 to a scoreboard request with a range of dates. NFL and MLB lines for GOING Ladders had stopped updating; `scripts/live.mjs` asks for one day at a time. A test stops new range requests.
+- Going-labs has a prop capture job for the server (`server/market-first/capture_props.py`): raw NBA and NFL boards every 5 minutes, closing prices, and a health file on the `prop-archive` branch. `scripts/health.mjs` raises an alert when that file is over 90 minutes old. It starts after the owner runs the "Lab server" workflow with task `install`. No live request to the provider has been made from it yet.
+- Kalshi: NFL ladders added (stored in `kalshi-nfl`), and both leagues now run to 4 hours after the start.
+- Source names: `SOURCES.md` removed here and names taken out of the pre-registration. The code moved to going-labs `server/source-signals`. Four files in `research/source-signals/network` still name sources here, because the server runs this copy until `install` is run. Delete everything in `research/source-signals` except `PREREG.md` after that. Names also remain in git history.
+- The YARD guide no longer describes half-Kelly staking. `scripts/build-yard-engine.mjs` drops those sentences and fails if hr-board adds new ones.

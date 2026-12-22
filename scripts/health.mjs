@@ -47,7 +47,7 @@ export const watched=[
   ['models/nba.json','generated_at','NBA model feed',36,inSeason('10-22','06-20')],['models/nfl.json','generated_at','NFL model feed',36,inSeason('09-05','02-10')]];
 
 // An advancing tracker timestamp does not prove that finished games are being graded.
-export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,saved},now=Date.now()){
+export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,saved,capture},now=Date.now()){
   const h=iso=>{
     const elapsed=now-Date.parse(iso);
     return Number.isFinite(elapsed)&&elapsed>=-120000?Math.max(0,elapsed)/3600000:Infinity;
@@ -70,6 +70,11 @@ export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParl
   }
   if(forecasts)problems.push(...forecastProblems(forecasts,now));
   for(const [file,field,name,limit,applies] of feeds?watched:[])if(!applies||applies(now))stale(name,typeof field==='function'?field(feeds[file]):feeds[file]?.[field],limit);
+  // The lab server's prop capture reports to the prop-archive branch every 30 minutes. No report yet means it is not installed.
+  if(capture){
+    stale('Lab server prop capture',capture.written,1.5);
+    for(const text of capture.problems||[])problems.push({key:'capture:'+text.replace(/[\d.]+/g,'#'),text:'Lab server prop capture: '+text});
+  }
   if(saved&&saved!=='success')problems.push({key:'tracker:save',text:'The pick record was not saved this run. The site still shows it, but the next run starts from the last saved copy'});
   return problems;
 }
@@ -87,7 +92,8 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const [nba,nfl,nflSchedule,...slates]=await Promise.all(['models/nba.json','models/nfl.json','nfl-schedule.json',...days.map(d=>'live/slate-nba-'+d+'.json')].map(read));
   const forecasts={nba,nfl,nflSchedule,nbaSlates:Object.fromEntries(days.map((d,i)=>[d,slates[i]]))};
   const feeds=Object.fromEntries(await Promise.all(watched.map(async ([file])=>[file,await read(file)])));
-  const problems=healthProblems({live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,saved:process.env.TRACKER_SAVE});
+  const capture=await fetch('https://raw.githubusercontent.com/daboli69/GOING/prop-archive/health.json',{signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const problems=healthProblems({live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,capture,saved:process.env.TRACKER_SAVE});
   const previous=await fetch('https://goingplaybook.com/data/health.json?t='+Date.now(),{signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
   await writeFile(join(data,'health.json'),JSON.stringify({checked:new Date().toISOString(),problems:problems.map(p=>p.text),keys:problems.map(p=>p.key),items:withStart(problems,previous)}));
   console.log(problems.length?'Feed problems:\n- '+problems.map(p=>p.text).join('\n- '):'All feeds are fresh.');
