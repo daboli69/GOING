@@ -18,6 +18,9 @@ async function json(url){
   }
   return null;
 }
+// hr-board unreachable: reuse what goingplaybook.com already serves. Writing an empty file would erase the season record.
+const live=name=>json('https://goingplaybook.com/data/yard/'+name);
+const nonEmpty=(value,name)=>{if(value&&Object.keys(value).length)return value;throw new Error('GOING YARD: '+name+' is unavailable and there is no earlier copy; nothing was written.');};
 const has=b=>Array.isArray(b?.players)&&b.players.length>0;
 await mkdir(out,{recursive:true});
 
@@ -72,10 +75,13 @@ await writeFile(join(out,'board.json'),JSON.stringify(slim));
 await writeFile(join(out,'board-full.json'),JSON.stringify(has(board)?{...board,fallback}:{games:[],players:[],slate_date:board?.slate_date||null,fallback}));
 
 // 3. Prices hr-board captured, and the season record.
-const odds=process.env.YARD_ODDS?JSON.parse(await readFile(process.env.YARD_ODDS,'utf8')):await json(source+'odds.json');
-await writeFile(join(out,'odds.json'),JSON.stringify(odds||{}));
-const [history,backtest]=await Promise.all([process.env.YARD_HISTORY?readFile(process.env.YARD_HISTORY,'utf8').then(JSON.parse):json(source+'history.json'),json(source+'backtest.json')]);
-await writeFile(join(out,'history.json'),JSON.stringify(history||{days:[]}));
+const odds=process.env.YARD_ODDS?JSON.parse(await readFile(process.env.YARD_ODDS,'utf8')):await json(source+'odds.json')||await live('odds.json');
+if(odds)await writeFile(join(out,'odds.json'),JSON.stringify(odds));
+else console.warn('::warning::GOING YARD prices are unavailable.');
+const either=async name=>await json(source+name)||await live(name);
+const [history,backtest]=await Promise.all([process.env.YARD_HISTORY?readFile(process.env.YARD_HISTORY,'utf8').then(JSON.parse):either('history.json'),either('backtest.json')]);
+if(!history?.days?.length)nonEmpty(null,'the season record');
+await writeFile(join(out,'history.json'),JSON.stringify(history));
 await writeFile(join(out,'backtest.json'),JSON.stringify(backtest||{}));
 const sum=(target,src)=>{for(const [k,v] of Object.entries(src||{})){const t=(target[k]??={n:0,hr:0});t.n+=v.n||0;t.hr+=v.hr||0;}return target;};
 const season={days:0,total_hr:0,sp_hr:0,bp_hr:0,by_tier:{},by_form:{},by_park:{},by_trend:{},by_spot:{},ranks:{},hit1:{},daily:[]};

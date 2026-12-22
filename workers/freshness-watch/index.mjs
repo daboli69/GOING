@@ -54,8 +54,14 @@ export default {
     ctx.waitUntil(job.then(r=>console.log(JSON.stringify(r)),e=>console.error('freshness-watch: '+e.message)));
   },
   // Read-only status for a person or an outside uptime monitor. Never dispatches, never shows the token.
-  async fetch(request,env){
+  // One answer is reused for a minute, so visits to this address cannot use up the token's GitHub allowance.
+  async fetch(request,env,ctx){
+    const store=globalThis.caches?.default, key=new Request(new URL('/status',request.url));
+    const kept=await store?.match(key);
+    if(kept)return kept;
     const r=await check({...env,ENABLED:'false'}).catch(e=>({error:e.message}));
-    return new Response(JSON.stringify(r,null,1),{headers:{'content-type':'application/json','cache-control':'no-store'}});
+    const answer=new Response(JSON.stringify(r,null,1),{headers:{'content-type':'application/json','cache-control':'public, max-age=60'}});
+    if(store)ctx?.waitUntil(store.put(key,answer.clone()));
+    return answer;
   }
 };

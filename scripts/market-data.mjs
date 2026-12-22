@@ -37,29 +37,41 @@ export function chooseQuotes(rows,byLine=false){
   }
   return [...top.values()].map(({volume,yes,no,...x})=>x);
 }
-export async function readListing(u,read,key='markets'){
-  for(let i=0;i<2;i++){
+// Kalshi sends its budget with every answer: a listing costs 100 of 600 points, refilled in about three seconds.
+// Wait for the refill when the next request would not fit, instead of collecting 429s.
+let nextRequest=0;
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+export function budgetDelay(headers){
+  const n=k=>{const v=headers?.get('x-ratelimit-'+k);return v==null?NaN:Number(v);};
+  const cost=n('cost'),remaining=n('remaining'),reset=n('reset');
+  return remaining<cost&&reset>0?Math.min(5000,reset*1000+100):0;
+}
+export async function readListing(u,read,key='markets',tries=4){
+  for(let i=0;i<tries;i++){
     let delay=400;
     try{
+      if(nextRequest>Date.now())await wait(nextRequest-Date.now());
       const r=await read(u,{signal:AbortSignal.timeout(4500)});
+      const pause=budgetDelay(r.headers);
+      if(pause)nextRequest=Math.max(nextRequest,Date.now()+pause);
       if(r.ok){
         const data=await r.json();
         if(Array.isArray(data?.[key]))return data;
       }else if(r.status!==429&&r.status<500){
         return null;
       }else{
-        delay=1000*(Number(r.headers.get('retry-after'))||.7);
-        if(delay>2500)return null;
+        delay=pause||1000*(Number(r.headers?.get('retry-after'))||.7);
+        if(delay>5100||i>1&&r.status!==429)return null;
       }
-    }catch{}
-    if(i===0)await new Promise(resolve=>setTimeout(resolve,delay));
+    }catch{if(i>0)return null;}
+    if(i<tries-1)await wait(delay);
   }
   return null;
 }
 
-export async function readInParallel(items,run){
+export async function readInParallel(items,run,lanes=3){
   let i=0;
-  await Promise.all(Array.from({length:Math.min(3,items.length)},async()=>{
+  await Promise.all(Array.from({length:Math.min(lanes,items.length)},async()=>{
     while(i<items.length)await run(items[i++]);
   }));
 }
@@ -104,7 +116,7 @@ export async function publicQuotes(s,games,{onAlternates,onFailure,read=fetch}={
   }else{
     const starts=games.map(g=>g.date).sort();
     const after=Math.floor(Date.parse(starts[0]+'T00:00:00Z')/1000)-8*86400;
-    await Promise.all(markets.map(async ([market,ticker])=>{
+    await readInParallel(markets,async ([market,ticker])=>{
       let cursor='';
       for(let page=0;page<3;page++){
         const u=new URL('markets',host);
@@ -119,7 +131,7 @@ export async function publicQuotes(s,games,{onAlternates,onFailure,read=fetch}={
         if(!cursor)return;
       }
       failed.push({market});
-    }));
+    },2);
   }
   if(failed.length)onFailure?.(failed);
   const quotes=chooseQuotes(rows);

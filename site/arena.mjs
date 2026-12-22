@@ -53,7 +53,7 @@ function face(g){
   const {a,h,sport:s,start}=g;
   const crest=t=>{
     const src=logoURL(t,s);
-    return `<img alt="" src="${esc(src)}" ${s==='nhl'?'':`srcset="${esc(src.replace('w=96&h=96','w=360&h=360'))} 1x"`} onerror="if(this.srcset)this.removeAttribute('srcset');else this.remove()">`;
+    return `<img alt="" src="${esc(src)}" ${s==='nhl'?'':`srcset="${esc(src.replace('w=96&h=96','w=360&h=360'))} 1x"`} data-fail>`;
   };
   const club=t=>`<div class="arena-club">${crest(t)}<b>${esc(teamName(t,s))}</b></div>`;
   const url=href(paths[s])+'?game='+encodeURIComponent(g.id);

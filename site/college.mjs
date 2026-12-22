@@ -10,7 +10,7 @@ export const collegeLoad=(s,id)=>id==='cbb-ensemble'?cbbEnsembleLoad():id==='fbs
 const fmt=(v,d=1)=>v==null?'—':round(v,d);
 const percent=v=>v==null?'—':pct(v,1);
 const signed=v=>v==null?'—':(v>0?'+':'')+v;
-const team=t=>/^\d+$/.test(t.id)?`<span class="team-inline"><img class="team-mark" src="${espnLogo('ncaa/500/'+t.id+'.png')}" alt="" loading="lazy" decoding="async" onerror="this.remove()"> ${esc(t.name)}</span>`:esc(t.name);
+const team=t=>/^\d+$/.test(t.id)?`<span class="team-inline"><img class="team-mark" src="${espnLogo('ncaa/500/'+t.id+'.png')}" alt="" loading="lazy" decoding="async" data-fail> ${esc(t.name)}</span>`:esc(t.name);
 const matchup=g=>team(g.away)+` <span class="muted">${g.neutral?'vs':'at'}</span> `+team(g.home);
 const stamp=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 const record=t=>t?`${t.wins}–${t.losses}`:'—';

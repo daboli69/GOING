@@ -60,12 +60,18 @@ async function writeOdds(name,rows,failed,games,byLine=false){
   }
   await save(name,rows,priceStatus(rows,failed,now));
 }
-async function saveOdds(s,games,file,alternateFile){
+// Read each sport's listings once, then file them. A listing covers every open game, so one read per day doubled the
+// requests and used up Kalshi's budget.
+async function readOdds(s,games){
   let failed=[], alternate=[];
   const quotes=await publicQuotes(s,games,{onFailure:markets=>{failed=markets;},onAlternates:rows=>{alternate=rows;}});
   if(failed.length)note.push('prices '+s+' ('+[...new Set(failed.map(x=>x.market))].sort().join(', ')+')');
-  await writeOdds(file,quotes,failed,games);
-  if(alternateFile)await writeOdds(alternateFile,alternate,failed,games,true);
+  return {quotes,alternate,failed};
+}
+async function fileOdds({quotes,alternate,failed},games,file,alternateFile,day){
+  const on=rows=>day?rows.filter(q=>q.date===day):rows;
+  await writeOdds(file,on(quotes),failed,games);
+  if(alternateFile)await writeOdds(alternateFile,on(alternate),failed,games,true);
 }
 
 await rm(tmp,{recursive:true,force:true});await mkdir(tmp,{recursive:true});
@@ -85,11 +91,13 @@ await Promise.all(days.map(async d=>{
 }));
 
 // Capture the paired prices the standard NFL and MLB schedule feeds omit.
-const ladderGameLines={};
+// A league whose request fails keeps its last copy, with that copy's own time.
+const previousLadderLines=await read('live/ladder-game-lines.json'), ladderGameLines={};
 await Promise.all(Object.entries({nfl:sportPath.nfl,mlb:'baseball/mlb'}).map(async ([sport,path])=>{
   const range=[today,add(today,sport==='nfl'?7:2)].map(d=>d.replaceAll('-','')).join('-');
   const board=await json(`${ESPN}/${path}/scoreboard?dates=${range}&limit=100`,5000);
   if(Array.isArray(board?.events))ladderGameLines[sport]={checked:new Date().toISOString(),games:scoreboard(board,sport)};
+  else{note.push('game lines '+sport);if(previousLadderLines?.[sport])ladderGameLines[sport]=previousLadderLines[sport];}
 }));
 await save('ladder-game-lines.json',ladderGameLines);
 
@@ -109,15 +117,17 @@ const priceDays=[today,add(today,1)];
 const pricedGames=(s,d)=>(slates[s][d]||[]).filter(g=>upcoming(g)&&Date.parse(g.iso)>Date.now()).map(g=>({...g,date:d}));
 const nbaGames=priceDays.flatMap(d=>pricedGames('nba',d));
 const draftKings=Promise.all([readDraftKingsMainLines(nbaGames),readDraftKingsMilestones(nbaGames)]);
-for(const s of ['nba','nhl'])for(const d of priceDays){
+for(const s of ['nba','nhl']){
+ const board=await readOdds(s,priceDays.flatMap(d=>pricedGames(s,d)));
+ for(const d of priceDays){
   const file='odds-'+s+'-'+d+'.json', alternate=s==='nba'?'nba-alternate-lines-'+d+'.json':null;
   if(!slates[s][d]){
     await backup(file,'prices '+s+' '+d);
     if(alternate)await backup(alternate,'alt prices '+s+' '+d);
     continue;
   }
-  const games=pricedGames(s,d);
-  await saveOdds(s,games,file,alternate);
+  await fileOdds(board,pricedGames(s,d),file,alternate,d);
+ }
 }
 const [main,milestones]=await draftKings;
 for(const [board,prefix,label] of [[main,'nba-main-lines-','main lines'],[milestones,'nba-dk-alternate-lines-','alternate milestones']]){
@@ -145,7 +155,7 @@ const nflGames=nextWeek?nflUpcoming.filter(g=>g.week===nextWeek.week&&g.id.slice
   .map(g=>({...g,iso:kickoff(g.date,g.time)})):[];
 const previousWeather=await read('live/weather-nfl.json');
 const weatherJob=nflWeather(nflGames,{previous:previousWeather}).catch(e=>{console.warn(e.message);return {};});
-await saveOdds('nfl',nflGames,'odds-nfl.json','nfl-alternate-lines.json');
+await fileOdds(await readOdds('nfl',nflGames),nflGames,'odds-nfl.json','nfl-alternate-lines.json');
 
 // NHL projected lineups and how each projected line has done together over the last five games.
 const html=await fetch(lineupUrl,{signal:AbortSignal.timeout(15000)}).then(r=>r.ok?r.text():'').catch(()=>'');
@@ -210,7 +220,8 @@ if(needsWeather.length){
 await save('weather-nfl.json',weather);
 await save('manifest.json',{updated:new Date().toISOString(),archive_updated:archiveStamp?.updated||null,
   nba:{date:nbaDay,games:slates.nba[nbaDay]?.length??null},
-  nhl:{date:nhlDay,games:slates.nhl[nhlDay]?.length??null,lineups:nhlDay===today?Object.keys(lineups).length:null},
+  nhl:{date:nhlDay,games:slates.nhl[nhlDay]?.length??null,lineups:nhlDay===today?Object.keys(lineups).length:null,
+    firstStart:(slates.nhl[today]||[]).map(g=>g.iso).filter(Boolean).sort()[0]||null},
   nfl:{week:nextWeek?.week??null,games:nflWeek.length||null},missing:note,feeds});
 
 await rm(out,{recursive:true,force:true});await rename(tmp,out);

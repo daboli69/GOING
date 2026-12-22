@@ -941,6 +941,13 @@ document.addEventListener('click',e=>{
   if(M[S.route.sport]?.action?.(act,v,t)&&(act.startsWith('parlay')||act.startsWith('fb')||act.startsWith('td')||act.startsWith('nbaProp')))
     render({keepPosition:act.startsWith('parlayTarget')||act==='parlayNflBuilderRange'});
 });
+// Image events do not bubble, so one capturing listener replaces inline handlers, which the page's content policy blocks.
+document.addEventListener('error',e=>{
+  const img=e.target;
+  if(!img.matches?.('img[data-fail]'))return;
+  if(img.srcset)img.removeAttribute('srcset');else img.remove();
+},true);
+document.addEventListener('load',e=>{if(e.target.matches?.('img[data-show]'))e.target.removeAttribute('data-show');},true);
 document.addEventListener('submit',e=>{
   if(S.route.id==='going-ladders'&&e.target.matches('[data-going-ladder]')){
     e.preventDefault();

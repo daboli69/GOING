@@ -14,6 +14,7 @@ export const targets=[
   [/^nhl-lineups-/, 25, 'NHL lineups'],
 ];
 export const publicationTarget=25;   // the manifest itself
+export const lineupLead=180*minute;
 const eastern=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 export const easternDate=now=>eastern.format(new Date(now));
 export const activeStates=new Set(['queued','in_progress','waiting','pending','requested']);
@@ -35,7 +36,11 @@ export function assessFreshness(manifest,now){
     if(!rule||info?.expected===false||day&&day<today)continue;   // earlier slates are history, not live feeds
     // A later day's prices that were never posted (source returned no slate or no markets yet) are not stale: books and
     // Kalshi post them on the day. Treating them as stale made the scheduler start a recovery run every 15 minutes all night.
-    if(day&&day>today&&(info?.status==='missing'||info?.retrievedAt==null&&info?.status!=='kept'))continue;
+    // An empty file whose one market failed is saved as 'kept' with no retrieval time; that is also "never posted".
+    if(day&&day>today&&info?.retrievedAt==null)continue;
+    // NHL lineups go up on game day. Until three hours before the first puck drop, none posted yet is normal.
+    const first=Date.parse(manifest?.nhl?.firstStart);
+    if(file.startsWith('nhl-lineups-')&&info?.status==='missing'&&Number.isFinite(first)&&first-now>lineupLead)continue;
     const a=age(info?.retrievedAt);
     if(a==null)stale.push({feed:file,label:rule[2],age:null,target:rule[1],reason:info?.status==='missing'?'source failed and no earlier copy':'never retrieved successfully'});
     else if(a>rule[1])stale.push({feed:file,label:rule[2],age:a,target:rule[1],reason:info.status==='kept'?'source failed; previous data kept':'old'});
@@ -56,8 +61,10 @@ export function refreshDecision(freshness,runs,now,{marker='GOING freshness reco
   if(recoveries.some(run=>Date.parse(run.created_at)>now-cooldown))return {action:'cooldown'};
   const recent=recoveries.slice(0,attempts);
   const sinceSuccess=Date.parse(recent.at(-1)?.updated_at);
+  // Every stale item is one the recoveries did not touch: still without a time, or older than the first of them.
+  const untouched=s=>s.age==null?s.feed!=='manifest':s.age*minute>now-sinceSuccess;
   if(recent.length===attempts&&recent.every(run=>run.conclusion==='success')&&now-sinceSuccess<3*60*minute&&
-    freshness.published!=null&&freshness.published*minute>now-sinceSuccess)return {action:'escalate'};
+    freshness.stale.every(untouched))return {action:'escalate'};
   return {action:'recover'};
 }
 

@@ -14,7 +14,7 @@ import {expectedQuarterback} from './nfl-quarterbacks.mjs';
 const stamp=iso=>Number.isFinite(Date.parse(iso))?new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' ET':'time unavailable';
 const number=(title,value)=>`<div><small>${esc(title)}</small><b>${esc(value)}</b></div>`;
 const choices=(key,items,active)=>`<div class="film-switch">${items.map(([v,label])=>btn(label,'set',key+':'+v,active===v?'on':'')).join('')}</div>`;
-const photo=p=>p.img?.startsWith('https://')?`<img class="film-face" style="visibility:hidden" onload="this.style.visibility='visible'" alt="" src="${esc(headshot(p.img))}" onerror="this.remove()">`:'';
+const photo=p=>p.img?.startsWith('https://')?`<img class="film-face" data-show alt="" src="${esc(headshot(p.img))}" data-fail>`:'';
 const bar=(label,value,width,tone='')=>`<div class="film-bar ${tone}"><span>${esc(label)}</span><i><b style="width:${Math.min(100,Math.max(0,width||0))}%"></b></i><strong>${esc(value)}</strong></div>`;
 const splitTitle={all:'All snaps',ahead:'Favored in game',close:'Competitive',behind:'Trailing outlook'};
 export function scriptSplit(games,state){

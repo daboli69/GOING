@@ -46,16 +46,16 @@ jobs:
     outputs:
       artifact: ${{ steps.snapshot.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: WalrusQuant/sports-leader-mcp
           ref: 19c34bf530b1334fdbd67a9acc624d17b3c5bf76 # v0.9.0
           path: .cache/sports-leader-mcp
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           package-manager-cache: false
@@ -70,7 +70,7 @@ jobs:
           SPORTS_LEADER_MCP: .cache/sports-leader-mcp
       - name: Stage market snapshots
         id: snapshot
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: market-watch
           path: site/data/market-watch/*.json
@@ -86,20 +86,20 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           package-manager-cache: false
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
 
       - name: Restore season archives
         id: archive
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             .cache
@@ -113,28 +113,28 @@ jobs:
       - name: Choose mode
         id: mode
         run: |
-          mode="${{ inputs.mode || 'live' }}"
+          mode="${{ inputs.mode || 'live' }}"; groups=""
           # Rebuild the archives on the first run of any kind after 7am Eastern and after 17:00 UTC. Comparing against
           # the last rebuild time (not the clock hour) means a late or skipped scheduled run cannot miss it.
-          now=$(date +%s)
-          last=$(node -e "try{console.log(Math.floor(Date.parse(require('./site/data/archive.json').updated)/1000)||0)}catch{console.log(0)}")
-          for due in $(TZ=America/New_York date -d 'today 07:00' +%s) $(date -u -d 'today 17:00' +%s); do
-            if [ "$now" -ge "$due" ] && [ "$last" -lt "$due" ]; then mode=full; fi
-          done
+          # NFL and NBA (main) and NHL have their own dates; a group that failed is tried again after an hour.
+          groups=$(node scripts/archive-plan.mjs $(TZ=America/New_York date -d 'today 07:00' +%s) $(date -u -d 'today 17:00' +%s))
+          if [ "$mode" = full ]; then groups=main,nhl; fi
           deep=""
-          if [ -z "${{ steps.archive.outputs.cache-matched-key }}" ]; then mode=full; deep="--deep"; fi
+          if [ -z "${{ steps.archive.outputs.cache-matched-key }}" ]; then groups=main,nhl; deep="--deep"; fi
           # Backfill the prior-season QB splits on the first deploy after their introduction.
           nfl_year=$(TZ=America/New_York date +%Y)
           if [ "$(TZ=America/New_York date +%m)" -lt 9 ]; then nfl_year=$((nfl_year-1)); fi
-          if [ "${{ github.event_name }}" = push ] && [ ! -s "site/data/nfl-qb-history-v2-$((nfl_year-1)).json" ]; then mode=full; fi
-          if [ "${{ github.event_name }}" = push ] && [ ! -s "site/data/nfl-teammate-history-$((nfl_year-1)).json" ]; then mode=full; fi
+          if [ "${{ github.event_name }}" = push ] && [ ! -s "site/data/nfl-qb-history-v2-$((nfl_year-1)).json" ]; then groups=main,nhl; fi
+          if [ "${{ github.event_name }}" = push ] && [ ! -s "site/data/nfl-teammate-history-$((nfl_year-1)).json" ]; then groups=main,nhl; fi
+          if [ -n "$groups" ]; then mode=full; fi
+          echo "groups=$groups" >> "$GITHUB_OUTPUT"
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "deep=$deep" >> "$GITHUB_OUTPUT"
-          echo "Mode: $mode $deep"
+          echo "Mode: $mode $groups $deep"
 
       - name: Rebuild season archives
         if: steps.mode.outputs.mode == 'full'
-        run: node scripts/refresh.mjs ${{ steps.mode.outputs.deep }} || echo "::warning::Archive refresh had errors; deploying the data that did load."
+        run: node scripts/refresh.mjs --only=${{ steps.mode.outputs.groups }} ${{ steps.mode.outputs.deep }} || echo "::warning::Archive refresh had errors; deploying the data that did load."
 
       # GOING LONG Trends: every NFL game since 1999 from nflverse's free games.csv. Graded weeks are reused from the
       # last saved file, so a normal run only re-mines the current week.
@@ -147,15 +147,18 @@ jobs:
         timeout-minutes: 15
         run: node scripts/nhl-model-data.mjs || echo "::warning::GOING GOAL model state could not refresh; the page keeps the last state or the earlier formula."
 
+      # Pull requests run the same suite (verify-pr.yml). Data refreshes change no code, so they skip it.
       - name: Install test tools
+        if: github.event_name == 'push'
         run: npm ci --ignore-scripts --no-audit --no-fund || echo "::warning::Test tools did not install; the static call check will be skipped."
 
       - name: Run tests
+        if: github.event_name == 'push'
         run: npm test
 
       - name: Save season archives
         if: steps.mode.outputs.mode == 'full'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             .cache
@@ -168,7 +171,7 @@ jobs:
       - name: Add Market Watch snapshots
         if: needs.market-watch.outputs.artifact != ''
         continue-on-error: true
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: market-watch
           path: site/data/market-watch
@@ -185,14 +188,14 @@ jobs:
         run: node scripts/capture-ladder-fanatics.mjs
 
       - name: Restore live snapshots
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: site/data/live
           key: live-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: live-v1-
 
       - name: Restore NHL shift reports
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .live-cache/nhl-shifts
           key: nhl-shifts-v1-${{ github.run_id }}-${{ github.run_attempt }}
@@ -205,20 +208,20 @@ jobs:
 
       - name: Save live snapshots
         if: steps.live.outcome == 'success'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: site/data/live
           key: live-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save NHL shift reports
         if: steps.live.outcome == 'success' && hashFiles('.live-cache/nhl-shifts/*.json') != ''
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .live-cache/nhl-shifts
           key: nhl-shifts-v1-${{ hashFiles('.live-cache/nhl-shifts/*.json') }}
 
       - name: Restore college feeds
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             .cache/college
@@ -248,10 +251,10 @@ jobs:
         run: |
           f=site/data/college/fbs-v2.json
           if [ -s "$f" ] && [ $(( $(date +%s) - $(stat -c %Y "$f") )) -lt 10800 ]; then echo "FBS v2 is fresh"; exit 0; fi
-          pip install -q pandas pyarrow numpy && python3 scripts/fbs-v2.py || echo "::warning::FBS v2 forecasts could not refresh; keeping the last ones."
+          pip install -q pandas==3.1.2 pyarrow==27.0.0 numpy==2.5.5 && python3 scripts/fbs-v2.py || echo "::warning::FBS v2 forecasts could not refresh; keeping the last ones."
 
       - name: Save college feeds
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             .cache/college
@@ -288,7 +291,7 @@ jobs:
         run: node scripts/archive-fanatics-nba.mjs || echo "::warning::Fanatics NBA archive failed; the board was not kept this run."
 
       - name: Restore UFC feeds
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             .cache/fights
@@ -300,7 +303,7 @@ jobs:
         run: node scripts/fights.mjs || echo "::warning::UFC refresh failed. Keeping the last available snapshot."
 
       - name: Save UFC feeds
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             .cache/fights
@@ -408,7 +411,11 @@ jobs:
           SOURCE_SHEET_CSV: ${{ vars.SOURCE_SHEET_CSV }}
         run: node scripts/source-tracker.mjs || echo "::warning::Source tracker failed; the previous report is still published."
 
+      # A failed save must not hold back prices and forecasts (on November 29 it froze the site for hours). The health
+      # report below raises it instead.
       - name: Save pick record
+        id: save
+        continue-on-error: true
         run: |
           set -e
           dir=$(mktemp -d)
@@ -418,15 +425,22 @@ jobs:
             git worktree add --detach "$dir" && (cd "$dir" && git checkout --orphan tracker && git rm -rfq .)
           fi
           cp site/data/tracker/*.json "$dir"/ 2>/dev/null || exit 0
+          # GitHub refuses the whole push when one file passes 100 MB. Leave such a file at its last saved size and report it.
+          big=0
+          for file in $(find "$dir" -maxdepth 1 -name '*.json' -size +90M); do
+            echo "::error::${file##*/} is over 90 MB and was not saved."; big=1
+            git -C "$dir" checkout -q -- "${file##*/}" 2>/dev/null || rm -- "$file"
+          done
           # Retire only files replaced by the NBA tracker migration. They remain in Git history.
           for file in "$dir"/parlay-legs-*.json; do
             [ ! -f "$file" ] || [ -f "site/data/tracker/${file##*/}" ] || rm -- "$file"
           done
           cd "$dir"
           git add -A
-          if git diff --cached --quiet; then echo "Pick record unchanged."; exit 0; fi
+          if git diff --cached --quiet; then echo "Pick record unchanged."; exit "$big"; fi
           git -c user.name="GOING tracker" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Pick record $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q origin HEAD:refs/heads/tracker
+          exit "$big"
 
       - name: Check GTA 6 special outcomes
         id: gta-evaluation
@@ -437,18 +451,23 @@ jobs:
 
       - name: Preserve encrypted GTA 6 evaluation
         if: hashFiles('site/data/gta-special-status.json') != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: gta6-encrypted-evaluation
           path: ${{ runner.temp }}/going-gta6-evaluation.enc
           retention-days: 90
           if-no-files-found: ignore
 
+      - name: Keep the last copy of any board that failed
+        run: node scripts/keep-last.mjs
+
       - name: Check feed health
+        env:
+          TRACKER_SAVE: ${{ steps.save.outcome }}
         run: node scripts/health.mjs
 
       - id: pages
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
       - name: Build
         run: node scripts/build.mjs
@@ -459,12 +478,12 @@ jobs:
       - name: Verify the Pages artifact
         run: node scripts/verify-build.mjs
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: dist
 
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
         continue-on-error: true
 
       - name: Wait for Pages artifact metadata
@@ -474,26 +493,12 @@ jobs:
       - name: Retry Pages deployment
         id: deployment-retry
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
-      # One open issue named "GOING feed health" lists stale feeds. GitHub emails the repo owner when it opens or changes.
+      # One open issue named "GOING feed health" lists stale feeds (scripts/report-health.mjs decides when to comment).
       - name: Report feed health
         if: always() && hashFiles('site/data/health.json') != ''
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          title="GOING feed health"
-          keys=$(node -p "require('./site/data/health.json').keys.join(', ')")
-          list=$(node -p "require('./site/data/health.json').problems.map(p=>'- '+p).join('\\n')")
-          num=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "map(select(.title==\"$title\"))[0].number // empty")
-          marker="<!-- feeds: $keys -->"
-          if [ -n "$keys" ]; then
-            body=$(printf 'These feeds are stale or failing as of %s (run %s):\n\n%s\n\nThe site keeps showing the last good data for them. This issue closes itself once every feed is fresh again.\n\n%s' "$(date -u '+%Y-%m-%d %H:%M UTC')" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$list" "$marker")
-            if [ -z "$num" ]; then gh issue create --title "$title" --body "$body"
-            else
-              last=$(gh issue view "$num" --json body,comments --jq '(.comments | last | .body) // .body')
-              case "$last" in *"$marker"*) echo "Same feeds still stale; issue #$num unchanged." ;; *) gh issue comment "$num" --body "$body" ;; esac
-            fi
-          elif [ -n "$num" ]; then
-            gh issue close "$num" --comment "Every feed is fresh again as of $(date -u '+%Y-%m-%d %H:%M UTC')."
-          else echo "All feeds are fresh."; fi
+        run: node scripts/report-health.mjs

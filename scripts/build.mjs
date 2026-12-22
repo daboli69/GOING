@@ -101,6 +101,10 @@ const describe=r=>{
     'GOING: models and matchup dashboards for the NBA, NFL, NHL, MLB, UFC and college basketball and football.';
 };
 const shell=(await readFile(join(site,'index.html'),'utf8')).replace('src="app.mjs"',`src="app.mjs?v=${v}"`).replace('href="style.css"',`href="style.css?v=${v}"`).replace('href="edition.css"',`href="edition.css?v=${v}"`);
+// Content policy: only GOING's own scripts run, plus the one inline theme script, allowed by its hash. Pages cannot send
+// headers, so it is a meta tag. Data and images still come from the public feeds each page names.
+const inline=[...shell.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'");
+const policy=`<meta http-equiv="Content-Security-Policy" content="script-src 'self' ${inline.join(' ')}; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' mailto:">`;
 const page=r=>{
   const sec=sections[r.sport];
   const title=r.id==='home'?'GOING':(sec?sec.name:'GOING')+' · '+r.title;
@@ -108,7 +112,7 @@ const page=r=>{
   const meta=[['og:type','website'],['og:site_name','GOING'],['og:title',title],['og:description',describe(r)],url&&['og:url',url],
     origin&&['og:image',origin+base+'brand/going-og.png'],origin&&['og:image:width','1200'],origin&&['og:image:height','630']].filter(Boolean)
     .map(([k,x])=>`<meta property="${k}" content="${esc(x)}">`).join('\n')+`\n<meta name="twitter:card" content="summary_large_image">`;
-  return shell.replace('<base href="/">',`<base href="${esc(base)}">`).replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${esc(describe(r))}">`)
+  return shell.replace('<meta charset="utf-8">','<meta charset="utf-8">\n'+policy).replace('<base href="/">',`<base href="${esc(base)}">`).replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${esc(describe(r))}">`)
     .replace('</head>',meta+'\n'+preload(r)+'\n</head>').replace('data-sport="going"',`data-sport="${r.sport}"`).replace('<title>GOING</title>',`<title>${esc(title)}</title>`);
 };
 const written=new Set();

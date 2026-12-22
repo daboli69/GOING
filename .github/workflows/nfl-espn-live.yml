@@ -32,10 +32,13 @@ jobs:
         env:
           KEY: ${{ secrets.SERVER_SSH_KEY }}
           HOST: ${{ secrets.SERVER_HOST }}
+          HOST_KEY: ${{ secrets.SERVER_HOST_KEY }}
         run: |
           install -d -m 700 ~/.ssh
           printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/server && chmod 600 ~/.ssh/server
-          ssh-keyscan -T 15 "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # SERVER_HOST_KEY is the server's own public host key line. With it a stand-in for the server is refused.
+          if [ -n "$HOST_KEY" ]; then printf '%s\n' "$HOST_KEY" | tr -d '\r' > ~/.ssh/known_hosts
+          else echo "::warning::Set the SERVER_HOST_KEY secret; until then the server's identity is not checked."; ssh-keyscan -T 15 "$HOST" >> ~/.ssh/known_hosts 2>/dev/null; fi
           printf 'Host lab\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/server\n  ServerAliveInterval 30\n  LogLevel ERROR\n' "$HOST" > ~/.ssh/config
           pip install -q --disable-pip-version-check pandas numpy pyarrow
       - name: Fetch every few minutes
