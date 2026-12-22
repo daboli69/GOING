@@ -99,7 +99,7 @@ const describe=r=>{
   if(r.id==='nfl-weather')return 'GOING LONG Weather Plays: each game’s lines and kickoff forecast, the weather total play, player prop leans and fantasy calls, with a forward record.';
   if(r.id==='nfl-weather-research')return 'GOING LONG Weather Research: what rain, wind, snow, cold and domes do to NFL scoring, fantasy points and totals, checked on GOING’s data.';
   if(r.id==='best-bets')return 'GOING Best Bets by Evidence: the plays GOING can back with a record, across sports, best evidence first.';
-  if(r.id==='payout-builder')return 'GOING Parlay Builder: the parlay most likely to hit at the odds you want, built only from live book prices checked against Kalshi and the player’s season data.';
+  if(r.id==='payout-builder')return 'GOING Payout Builder: the parlay most likely to hit at the odds you want, built only from live book prices checked against Kalshi and the player’s season data.';
   if(r.id==='nfl-teasers')return 'GOING LONG Teaser Finder: NFL 6-point teaser legs with how often each spot has covered since 2010.';
   if(r.id==='nfl-prop-pattern')return 'GOING LONG Prop Pattern: NFL rush-attempt Unders and passing-yard Overs, priced against GOING\u2019s calibrated chances.';
   if(r.id==='fbs-ensemble')return 'GOING FBS: ensemble forecasts for every college football game (Elo, power ratings, offense and defense), with kickoff weather.';

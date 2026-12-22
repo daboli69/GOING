@@ -1,7 +1,7 @@
-// Parlay Builder: tickets built in the browser from the validated quote book (scripts/quote-book.mjs), so every price on the page is
+// Payout Builder: tickets built in the browser from the validated quote book (scripts/quote-book.mjs), so every price on the page is
 // one a book was offering within the last half hour at build time, passed the gates in quote-core.mjs, and carries Kalshi's fair chance
 // and the data check (season-wide record, matchup, role) beside it.
-import {current as S,esc,tools,select,table,box,empty,pct,cell} from './ui.mjs';
+import {current as S,esc,tools,select,table,box,empty,pct,cell,copyTicket} from './ui.mjs';
 import {eligibleLegs,buildTickets,needDecimal,decimalToAmerican as toAmerican} from './ticket-core.mjs';
 import {imp} from './quote-core.mjs';
 import {checkNotes} from './data-check.mjs';
@@ -24,11 +24,11 @@ function nflLegs(pattern,book){
 }
 
 export function parlayBuilderPage(d){
-  const head='<h1>Parlay Builder</h1>';
+  const head='<h1>Payout Builder</h1>';
   const qb=d?.quotes;
-  if(!qb?.quotes?.length)return head+box('',empty('The price board has not been published yet. It builds every 15 minutes from live book prices.'));
+  if(!qb?.quotes?.length)return head+box('',empty(qb?.updated?'No book has usable player prices posted right now (checked '+stamp(qb.updated)+'). NBA prices usually appear the day of the games, and this board is rebuilt every 15 minutes.':'The price board could not be loaded. It is rebuilt every 15 minutes from live book prices, so try again shortly.'));
   const book=fv('bkBook','Fanatics'), fan=fv('bkFan','FanCash (winnings only)')!=='Cash', stake=Math.max(1,Number(fv('bkStake',75))||75);
-  const preset=fv('bkPreset','Custom (stake and target)'), target=Math.max(stake,Number(fv('bkTarget',500))||500), maxLegs=Number(fv('bkMax',5))||5;
+  const preset=fv('bkPreset','Steady (about +250)'), target=Math.max(stake,Number(fv('bkTarget',500))||500), maxLegs=Number(fv('bkMax',5))||5;
   const needData=fv('bkData','Hide legs where the data disagrees')!=='Show all', withNfl=fv('bkNfl','No')==='Yes';
   const minDecimal=PRESETS[preset]??null, need=minDecimal??needDecimal({stake,target,fanCash:fan});
   const age=agoMin(qb.updated), now=Date.now();
@@ -43,7 +43,13 @@ export function parlayBuilderPage(d){
     select('Stake type','bkFan',['FanCash (winnings only)','Cash'])+select('Max legs','bkMax',[2,3,4,5,6])+
     select('Data check','bkData',['Hide legs where the data disagrees','Show all'])+select('NFL pattern legs','bkNfl',['No','Yes']));
   const stale=age!=null&&age>45?`<p class="callout bad"><strong>The price board is ${age} minutes old.</strong> The 15-minute refresh has not run. Treat every price as unconfirmed.</p>`:'';
-  const cards=tickets.length?tickets.map((t,i)=>box(`#${i+1} · ${t.legCount} legs · ${t.american} · ${pct(t.chance,1)} to hit`,
+  // Nothing reaches the payout asked for: show the ticket that comes nearest instead of an empty page.
+  let nearest=[];
+  if(!tickets.length&&pool.length)for(let part=.9;part>1e-4&&!nearest.length;part*=.85){
+    const d=1+(need-1)*part;
+    if(d>1.05)nearest=buildTickets(pool,{stake,target,fanCash:fan,maxLegs,top:1,minDecimal:d,groupOf:q=>q.matchup});
+  }
+  const drawn=list=>list.map((t,i)=>box(`#${i+1} · ${t.legCount} legs · ${t.american} · ${pct(t.chance,1)} to hit`,
     table(['Leg','Price','Must pay at least','Market chance','Price gap','Data check'],t.legs.map(l=>{
       const q=pool.find(x=>x.player===l.player&&x.market===l.market&&x.line===l.line&&x.side===l.side)||{};
       const notes=q.check?.verdict==='Pattern'?['NFL prop pattern: rush-attempt Unders and passing-yard Overs. Price is from Kalshi; confirm the line and price at your book.']:checkNotes(q.check,l);
@@ -52,8 +58,10 @@ export function parlayBuilderPage(d){
         cell((l.gap>=0?'+':'')+(l.gap*100).toFixed(1),l.gap>=.02?'good heat':l.gap<-.03?'bad heat':''),
         cell(`<details><summary>${esc(q.check?.verdict||'No data')}</summary><ul class="tiny">${notes.map(n=>'<li>'+esc(n)+'</li>').join('')}</ul></details>`,tone[q.check?.verdict]||'')];
     }),{cls:'compact'})+
-    `<p class="subtle">${fan?'Pays about $'+t.payout.toFixed(0)+' in winnings':'Returns about $'+t.payout.toFixed(0)} on $${stake}. With every price 3 cents worse it still pays ${esc(t.cushionAmerican)}. Fair odds for these legs together are ${esc(t.fairOdds)}. “Must pay at least” is the worst price each leg can drift to before the ticket falls under your target.</p>`)).join(''):
-    box('No ticket reaches that payout',empty(pool.length?`No set of at most ${maxLegs} legs from different games pays ${toAmerican(need)} or better from the ${pool.length} verified legs. Raise the leg count, lower the target${needData?', or turn off the data filter':''}.`:'No verified legs match these settings right now.'));
+    `<p class="subtle">${fan?'Pays about $'+t.payout.toFixed(0)+' in winnings':'Returns about $'+t.payout.toFixed(0)} on $${stake}. With every price 3 cents worse it still pays ${esc(t.cushionAmerican)}. Fair odds for these legs together are ${esc(t.fairOdds)}. “Must pay at least” is the worst price each leg can drift to before the ticket falls under your target.</p>`+
+    copyTicket('GOING ticket, '+book+' '+t.american,t.legs.map(l=>l.label+', '+odds(l.american))))).join('');
+  const cards=tickets.length?drawn(tickets):
+    box('No ticket reaches that payout',pool.length?`<p class="subtle">No set of at most ${maxLegs} legs from different games pays ${toAmerican(need)} or better from the ${pool.length} verified legs. Raise the leg count, lower the target${needData?', or turn off the data filter':''}.${nearest.length?' The closest ticket is below, and it pays less than you asked for.':''}</p>`:empty('No verified legs match these settings right now.'))+drawn(nearest);
   const h=qb.health||{}, hb=h[book]||{};
   const drops=Object.entries(hb.dropped||{}).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([w,n])=>`<li>${n.toLocaleString('en-US')} · ${esc(w.replace(/\bN\b/g,'…'))}</li>`).join('');
   const health=box('Price board health',`<p class="subtle">Built ${esc(stamp(qb.updated))}${age!=null?' ('+age+' min ago)':''}. ${esc(book)} board checked ${hb.checkedAgoMin??'?'} min before that. ${(hb.ok??0).toLocaleString('en-US')} of ${(hb.rows??0).toLocaleString('en-US')} ${esc(book)} lines passed every gate; ${pool.length.toLocaleString('en-US')} are in this search.</p>`+

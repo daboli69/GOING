@@ -5,7 +5,13 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,keep} from './ui.mjs';
 
 export const UPDATES=[
-  {version:'2026.12.22',date:'2026-12-22',title:'Teaser rule fixed, evidence labels corrected',items:[
+  {version:'2026.12.22',date:'2026-12-22',title:'New menus, faster pages, corrected evidence labels',items:[
+    ['Site','Every sport now has the same menu order: Forecasts, Matchups, Props, Parlays, Promos, Record. Best Bets, Tools, Tracker and My Plays are at the top of every page. Related pages share one entry with tabs, and every old link still works.','best-bets.html'],
+    ['Site','Filters are saved in the page address, so a reload or a shared link shows the same view. Going back returns you to where you were on the page, and closes an open pop-up first.','up/all-props.html'],
+    ['Site','Prop tables start higher on the page. On phones the filters open in a sheet and the player’s name stays in view while you scroll sideways.','up/all-props.html'],
+    ['Site','The parlay builder is now called Payout Builder. It opens on a setting that usually finds a ticket, and shows the closest one when nothing reaches your payout. Parlay pages have a Copy ticket button.','payout-builder.html'],
+    ['Fix','On the NFL forecast board, Model minus market now refers to the team GOING picked. It used to show a gain when the model liked that team less than the market did.','long/'],
+    ['Fix','Pages open on the next game instead of a finished one, and the colored blocks beside team tables are gone.','long/player-props.html'],
     ['GOING LONG','Teaser Finder now lists only the two spots that have covered about 75% of the time, and checks them at the price your book offers. The old Strong ratings are gone: in a week-by-week test they covered less than a two-team ticket needs.','long/teasers.html'],
     ['Site','“Proven” is now “Being tested”, in the NFL menu and on the home page, because no GOING tool has beaten the market by more than luck could explain. Each angle shows its evidence level, and Book Lag moves from level 3 to level 2.','best-bets.html'],
     ['GOING FBS','Bowl games are off Best Bets. The backtest behind those plays covers whole seasons, not bowls.','best-bets.html'],
@@ -111,8 +117,10 @@ export function whatsNew(){
 const seenKey='going-updates-seen';
 export function showUpdatesOnce(routeId){
   if(routeId==='updates'||typeof document==='undefined')return;
-  if(local(seenKey,null)===latest.version)return;
+  const seen=local(seenKey,null);
+  if(seen===latest.version)return;
   keep(seenKey,latest.version);
+  if(seen===null)return;   // a first visit: nothing is new to someone who has not been here
   dialog('What’s new on GOING','<p class="tiny subtle">Version '+esc(latest.version)+' · '+esc(dateText(latest.date))+'</p><p><strong>'+esc(latest.title)+'</strong></p>'+
     // The pop-up shows the first few changes; a phone screen is small, so the rest sit behind the full list.
     '<ul class="updates-list">'+latest.items.slice(0,3).map(itemHtml).join('')+'</ul>'+

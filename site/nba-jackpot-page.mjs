@@ -1,4 +1,4 @@
-import {current as S,box,empty,esc,grid,metric,slate,tools,btn,local,keep,toast,table} from './ui.mjs';
+import {current as S,copyTicket,box,empty,esc,grid,metric,slate,tools,btn,local,keep,toast,table} from './ui.mjs';
 import {american,pct} from './math.mjs';
 import {timeLabel} from './parlay-ui.mjs';
 import {legEvidenceButton} from './nba-evidence-view.mjs';
@@ -254,6 +254,7 @@ function ticketCard(ticket){
     references?references+' reference '+(references===1?'leg needs':'legs need')+' Fanatics verification':'Fanatics leg prices'),
     metric('Chance this parlay hits',pct(bookChance(ticket),1),'about 1 in '+Math.round(1/bookChance(ticket))+' by the book’s prices · GOING '+pct(ticket.chance,1)),
     metric('Ticket',ticket.legs.length+' legs',format+(builders?' · '+builders+' builder':''))])+notes+
+    copyTicket('GOING NBA Jackpot ticket',ticket.legs.map(leg=>label(leg)+', '+matchup(leg)+', '+oddsText(leg.price)+' '+leg.provider))+
     '<ol class="parlay-pool">'+ticket.legs.map(leg=>'<li><div class="parlay-pool-row"><div><strong>'+esc(label(leg))+'</strong>'+(leg.b2b?' '+b2bTag:'')+
       '<div>'+(leg.stud?'<span class="badge g">Stud</span> ':'')+esc(matchup(leg)+' · '+oddsText(leg.price)+' '+leg.provider+
         (isBuilder(leg)?' · Builder milestone':isAlternate(leg)?' · Plus-money alternate':'')+

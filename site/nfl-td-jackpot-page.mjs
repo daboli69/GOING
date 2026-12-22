@@ -1,4 +1,4 @@
-import {current as S,box,btn,cell,dateLabel,dialog,empty,esc,grid,keep,local,person,select,slate,table,team,toast,tools} from './ui.mjs';
+import {current as S,copyTicket,box,btn,cell,dateLabel,dialog,empty,esc,grid,keep,local,person,select,slate,table,team,toast,tools} from './ui.mjs';
 import {american,pct,round,signed} from './math.mjs';
 import {impliedChance} from './nfl-td.mjs';
 import {nflTeams} from './config.mjs';
@@ -221,7 +221,8 @@ function tickets(rows,source,profile,prefs){
       (thursday?' Kalshi':'')+' · '+esc(row.team+' vs '+row.opp)+
       '<br><small>'+esc([pct(chance,1)+' TD chance '+basisText(basis),'TD model '+pct(row.anytime,1),priceEdge(chance,price),...reasons(row,profile)].join(' · '))+'</small>'+
       tools(nextAction('Swap '+esc(row.p.name),'tdJackpotSwap',[source,cardKey(ticket),jackpotKey(row)])+
-        btn('Block '+esc(row.p.name),'tdJackpotBlock',String(row.id),'outline'),'tight')+'</li>').join('')+'</ul></div>')));
+        btn('Block '+esc(row.p.name),'tdJackpotBlock',String(row.id),'outline'),'tight')+'</li>').join('')+'</ul>'+
+    copyTicket('GOING TD Jackpot ticket',ticket.legs.map(({row,price})=>row.p.name+' anytime TD, '+row.team+' vs '+row.opp+', '+odds(price)))+'</div>')));
 }
 
 export function tdJackpotPage(data){

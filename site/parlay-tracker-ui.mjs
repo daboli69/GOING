@@ -182,10 +182,10 @@ function page(){
     select('Failed rule','legRule',['All',...rules])+
     `<input type="search" data-field="search" aria-label="Search player or team" placeholder="Search player or team" value="${esc(S.f.search||'')}">`);
   return head+coverage+filters+(opts.estimateHelp?`<p class="subtle">${esc(opts.estimateHelp)}</p>`:'')+
-    grid(4,[metric('Decided legs',s.won+s.lost,s.won+' hits · '+s.lost+' misses'),
+    grid(4,[metric('Decided legs',(s.won+s.lost).toLocaleString('en-US'),s.won.toLocaleString('en-US')+' hits · '+s.lost.toLocaleString('en-US')+' misses'),
       metric('Hit rate',pct(rate(s),1),'Break-even '+pct(breakeven(s),1)),
       metric('Flat-stake ROI',roi(s)==null?'—':signed(roi(s)*100,1)+'%',s.stake?signed(s.units,1)+' hypothetical units':''),
-      metric('Pending',s.pending,s.push+' pushes · '+s.void+' voids')])+
+      metric('Pending',s.pending.toLocaleString('en-US'),s.push+' pushes · '+s.void+' voids')])+
     box('Selection results',tableGroups('Decision',groups(rows,l=>[l.alternate?'Alternate · '+l.decision:l.decision]),'parlay-decisions'),
       'These are leg-level results at captured quotes before fees. Multiple lines on the same player are related observations. Use sample counts and future slates to check any apparent improvement.')+
     byRule(rows,rules)+breakdown(rows)+calibration(rows)+box('Leg history',legTable(rows))+savedResults();

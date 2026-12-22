@@ -34,7 +34,7 @@ export const color=(t,s=current.route.sport)=>{
   return '#'+(/^[\da-f]{6}$/i.test(c||'')?c:'657795');
 };
 export function logoURL(t,s=current.route.sport){
-  if(s==='nhl')return 'https://assets.nhle.com/logos/nhl/svg/'+t+'_dark.svg';
+  if(s==='nhl')return 'https://assets.nhle.com/logos/nhl/svg/'+t+(typeof document!=='undefined'&&document.documentElement?.dataset?.theme==='light'?'_light.svg':'_dark.svg');
   if(s==='mlb')return 'https://www.mlbstatic.com/team-logos/team-cap-on-dark/'+(mlbTeams[t]?.[1]??0)+'.svg';
   const code=s==='nfl'?nflTeams[t]?.[2]||t:({WSH:'wsh',UTAH:'utah'}[t]||t);
   return espnLogo(s+'/500/'+(code||'').toLowerCase()+'.png');
@@ -57,8 +57,10 @@ export const box=(name,body,help='',cls='')=>`<section class="panel ${cls}">${na
 export const plain=(name,body,help='')=>`<section class="flat"><h2>${name}${help?info(help):''}</h2>${body}</section>`;
 export const empty=(str)=>`<p class="empty">${esc(str)}</p>`;
 export const card=(name,body,cls='')=>`<div class="card ${cls}">${name?`<h3>${name}</h3>`:''}${body}</div>`;
-export const grid=(n,body,cl='')=>`<div class="grid ${['','one','two','three','four','five'][n]} ${cl}">${Array.isArray(body)?body.join(''):body}</div>`;
+// A team banner and what follows it are one item: left loose, each would take its own grid cell and the banner would stretch.
+export const grid=(n,body,cl='')=>`<div class="grid ${['','one','two','three','four','five'][n]} ${cl}">${Array.isArray(body)?body.map(x=>typeof x==='string'&&x.startsWith('<div class="team-banner"')?`<div class="team-block">${x}</div>`:x).join(''):body}</div>`;
 export const metric=(n,v,sub='',cl='')=>`<div class="metric ${cl}"><small>${n}</small><strong>${v}</strong>${sub?`<span class="tiny">${sub}</span>`:''}</div>`;
+export const copyTicket=(title,legs)=>tools(btn('Copy ticket','copyTicket',[title,...legs.map((x,i)=>(i+1)+'. '+x)].join('\n'),'outline'));
 export const badge=(s,cls='')=>`<span class="badge ${cls}">${esc(s)}</span>`;
 export const cell=(html,cls='',title='')=>({html,cls,title});
 export const group=(t,span)=>({t,span});
@@ -168,14 +170,20 @@ export function footer(){
 export function dialog(title,body,wide=false){
   const d=$('#dialog');
   d.className=wide?'dialog-wide':'';
-  d.innerHTML=`<button class="sq close" aria-label="Close" ${action('close','')}>×</button><h2>${esc(title)}</h2>${body}`;
+  d.innerHTML=`<button class="sq close" aria-label="Close" ${action('close','')}>×</button><h2 id="dialog-title">${esc(title)}</h2>${body}`;
+  d.setAttribute('aria-labelledby','dialog-title');
   if(!d.open)d.showModal();
 }
 let toastTimer;
-export function toast(text){
+export function toast(text,action){
   const note=$('#toast');
   note.textContent=text;
-  if(document.documentElement.dataset.motion==='on')note.animate?.([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:210});clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',2800);}
+  if(action){
+    const button=document.createElement('button');
+    button.type='button';button.className='pill';button.textContent=action.label;button.onclick=action.run;
+    note.append(' ',button);
+  }
+  if(document.documentElement.dataset.motion==='on')note.animate?.([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:210});clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',action?7000:2800);}
 export function saveImage(title,selector='main'){
   const el=$(selector)||$('main'), computed=getComputedStyle(document.documentElement);
   const nodes=[...el.querySelectorAll('h1,h2,h3,table')].filter(x=>x.getClientRects().length);

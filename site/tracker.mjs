@@ -199,7 +199,7 @@ export function trackerPage(){
   const options=trackerScope(memberships,{sport:f.sport,kind:f.kind},range);
   const scoped=trackerScope(options,f);
   const picks=uniqueTrackerPicks(scoped), all=trackerStats(picks), even=breakeven(all);
-  const metrics=grid(5,[
+  const metrics=grid(3,[
     metric('Decided picks',(all.won+all.lost).toLocaleString('en-US'),record(all)),
     metric('Hit rate',pct(rate(all),1),even==null?'':'Captured break-even '+pct(even,1)),
     metric('Net units',unitsText(all.stake?all.units:null),all.stake+' priced decisions'),

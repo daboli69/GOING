@@ -1,5 +1,5 @@
 import {directory,dressPage,mobileNav} from './platform.mjs';
-import {menus,routes,sections,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,inSeason} from './config.mjs';
+import {menus,menuEntries,routes,sections,christmasLadder,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,inSeason} from './config.mjs';
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,keep,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {switchGame} from './arena.mjs';
@@ -77,23 +77,15 @@ function header(){
   const s=S.route.sport, sec=sections[s];
   const menuHTML=(k,items)=>{
     const id='nav-'+k.toLowerCase().replace(/[^a-z0-9]+/g,'-');
-    return `<div class="navitem"><button type="button" class="navbutton ${k!=='Sports'&&items.some(([,p])=>p===S.route.path)?'active':''}" aria-expanded="${menu===k}" aria-controls="${id}" ${action('menu',k)}>${esc(k)} <small aria-hidden="true">▾</small></button><div id="${id}" class="navmenu" ${menu===k?'':'hidden'}>${items.map(([t,p])=>p?`<a href="${href(p)}" ${S.route.path===p?'aria-current="page"':''}>${esc(t)}</a>`:`<span class="nav-label">${esc(t)}</span>`).join('')}</div></div>`;
+    return `<div class="navitem"><button type="button" class="navbutton ${k!=='Sports'&&items.some(([,p,all])=>(all||[p]).includes(S.route.path))?'active':''}" aria-expanded="${menu===k}" aria-controls="${id}" ${action('menu',k)}>${esc(k)} <small aria-hidden="true">▾</small></button><div id="${id}" class="navmenu" ${menu===k?'':'hidden'}>${items.map(([t,p,all])=>p?`<a href="${href(p)}" ${(all||[p]).includes(S.route.path)?'aria-current="page"':''}>${esc(t)}</a>`:`<span class="nav-label">${esc(t)}</span>`).join('')}</div></div>`;
   };
-  const sportMenu=Object.entries(sections).filter(([k,x])=>inSeason(x)||s===k).map(([k,x])=>x.home?['GOING '+x.word+' · '+x.league,x.home]:null).filter(Boolean)
-    .concat([['Best Bets by Evidence','best-bets.html'],['Parlay Builder','payout-builder.html']]);
-  // Promo tools that live on one page (three NHL entries) show as one menu item.
-  const dedupe=(k,items)=>{
-    if(k!=='Promos')return items;
-    const seen=new Map();
-    for(const it of items){const base=it[1].split('#')[0];if(!seen.has(base))seen.set(base,it);}
-    return [...seen.values()].map(it=>items.filter(x=>x[1].split('#')[0]===it[1].split('#')[0]).length>1?['Promo Tools',it[1].split('#')[0],it[2]]:it);
-  };
-  const nav=sec&&menus[s]?Object.entries(menus[s]).map(([k,items])=>{
-    // The parlay pages share one menu (they were four separate nav links).
-    return menuHTML(k,dedupe(k,items));
-  }).join('')+menuHTML('Sports',sportMenu):
+  const sportMenu=Object.entries(sections).filter(([k,x])=>inSeason(x)||s===k).map(([k,x])=>x.home?['GOING '+x.word+' · '+x.league,x.home]:null).filter(Boolean);
+  const day=dateKey(),toolMenu=[['Payout Builder','payout-builder.html'],['GOING Ladders','ladders/'],
+    ...(day>=christmasLadder.start&&day<=christmasLadder.end?[['Christmas Ladder',christmasLadder.path]]:[])];
+  const bestBets=`<a class="navbutton ${S.route.id==='best-bets'?'active':''}" href="${href('best-bets.html')}" ${S.route.id==='best-bets'?'aria-current="page"':''}>Best Bets</a>`;
+  const nav=(sec&&menus[s]?Object.entries(menus[s]).map(([k,items])=>menuHTML(k,menuEntries(items))).join('')+menuHTML('Sports',sportMenu):
     Object.entries(sections).filter(([k,x])=>x.home&&!isCollege(k)&&inSeason(x)).map(([,x])=>`<a class="navbutton" href="${href(x.home)}">${x.league}</a>`).join('')+
-    menuHTML('College',Object.entries(sections).filter(([k])=>isCollege(k)).map(([,x])=>[x.name+' · '+x.sport,x.home]));
+    menuHTML('College',Object.entries(sections).filter(([k])=>isCollege(k)).map(([,x])=>[x.name+' · '+x.sport,x.home])))+bestBets+menuHTML('Tools',toolMenu);
   $('#site-header').innerHTML=`<a class="brand" href="${href('')}" aria-label="${sec?`${esc(sec.name)} | `:''}GOING home"><svg aria-hidden="true" class="brand-glyph" viewBox="0 0 40 36" fill="currentColor"><path d="M0 31L12 5H20L8 31ZM13 31L25 5H40L34 19L31 14L21 31Z"/></svg>${sec?`<span class="brand-chip">${sec.league}</span>`:''}${sec?sportWordmark(sec,''):`<img class="going-wordmark brand-main" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="">`}</a><nav id="tools-nav" class="nav" aria-label="${sec?esc(sec.name)+' tools':'Sports'}">${nav}<a class="navbutton ${S.route.id==='tracker'?'active':''}" href="${href('tracker.html')}">Tracker</a><a class="navbutton ${S.route.id==='myplays'?'active':''}" href="${href('plays.html')}">My Plays</a></nav><div class="head-actions"><button class="explore" type="button" aria-label="Explore all GOING tools and display settings" ${action('explore','')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Explore<kbd>${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button type="button" class="icon" aria-label="Switch light/dark theme" title="Switch light/dark theme" ${action('theme','')}>${document.documentElement.dataset.theme==='light'?'☾':'☼'}</button>
     <button class="nav-toggle" type="button" aria-label="Navigation" aria-controls="tools-nav" aria-expanded="${navExpanded}" data-act="navToggle">
       <svg viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${navExpanded?'M5 5L19 19M19 5L5 19':'M2 6H22M2 12H22M2 18H22'}"/></svg></button></div>`;
@@ -129,17 +121,29 @@ function render(options={}){
   const field=main.contains(active)?['field','parlay','pool'].find(key=>active.dataset[key]):null;
   const focus=field?{selector:`[data-${field}="${CSS.escape(active.dataset[field])}"]`,
     selection:field==='pool'||['search','christmasSearch','nflTargetInput'].includes(active.dataset.field)?[active.selectionStart,active.selectionEnd]:null,value:active.value}:null;
+  // Sideways scroll of each table, opened details (on live refreshes) and the focused button survive a redraw.
+  const same=S.loaded&&document.documentElement.dataset.view===S.route.id;
+  const sideways=same?[...main.querySelectorAll('.tablewrap')].map(x=>x.scrollLeft):[];
+  const panels=same&&options.keepPosition?[...main.querySelectorAll('details')].map(x=>[x.querySelector('summary')?.textContent,x.open]):[];
+  const pressed=same&&!focus&&main.contains(active)&&active.dataset.act?`[data-act="${CSS.escape(active.dataset.act)}"]`+(active.dataset.v!=null?`[data-v="${CSS.escape(active.dataset.v)}"]`:''):null;
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':trackerOf(S.route.id)?'Loading every tracked leg (well over 100,000 of them). This takes a few seconds the first time.':'Loading the slate…'));
   else{
     try{main.innerHTML=S.route.id==='home'?homePage():S.route.id==='updates'?updatesPage():S.route.id==='gta-special'?M.gta.gtaPage(S.gta):S.route.id==='going-ladders'?M.goingLadders.goingLaddersPage(S.goingLadders):S.route.id==='nfl-trends'?M.nflTrends.trendsPage(S.nflTrends):S.route.id==='best-bets'?M.boards.bestBetsPage(S.boards):S.route.id==='nfl-teasers'?M.boards.teaserPage(S.boards):S.route.id==='nfl-prop-pattern'?M.boards.propPatternPage(S.boards):S.route.id==='payout-builder'?M.boards.payoutPage(S.boards):S.route.id==='fbs-trends'?M.nflTrends.trendsPage(S.fbsTrends,'fbs'):S.route.id==='nfl-weather'?M.nflWeather.weatherPage(S.nflWeatherPage,weatherRows()):S.route.id==='nfl-weather-research'?M.nflWeather.weatherResearchPage(S.nflWeatherPage):S.route.id==='nba-book-lag'?M.bookLag.bookLagPage(S.bookLag):S.route.id==='nba-trends'?M.nbaTrends.nbaTrendsPage(S.nbaTrends):S.route.id==='christmas-ladder'?M.christmasLadder.ladderPage(S.christmasLadder):S.route.id==='myplays'?myPlays():S.route.id==='tracker'?M.tracker.trackerPage():S.route.id==='sources'?M.sources.sourcesPage():trackerOf(S.route.id)?M[trackerOf(S.route.id)].parlayTrackerPage():S.route.id==='market-watch'?M.marketWatch.marketPage(S.markets,S.marketModels):isCollege(S.route.sport)?M.college.collegePage():isModel(S.route.id)?M.models.modelPage():M[S.route.sport].page();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
+  if(panels.length){
+    const next=[...main.querySelectorAll('details')];
+    if(next.length===panels.length)next.forEach((x,i)=>{if(x.querySelector('summary')?.textContent===panels[i][0])x.open=panels[i][1];});
+  }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
+  if(sideways.some(Boolean)){const next=main.querySelectorAll('.tablewrap');if(next.length===sideways.length)next.forEach((x,i)=>{x.scrollLeft=sideways[i];});}
+  if(pressed)main.querySelector(pressed)?.focus({preventScroll:true});
   // Evidence level under the title of every pick tool (data/evidence.json, built from the Pick Tracker at deploy time).
   if(S.loaded&&!S.error){
-    loadEvidence().then(()=>{if(S.loaded&&!S.error)placeEvidence($('main'),S.route,S.evidence);});
+    if(!S.evidence)loadEvidence().then(()=>{if(S.loaded&&!S.error)placeEvidence($('main'),S.route,S.evidence);});
     if(S.evidence)placeEvidence(main,S.route,S.evidence);
+    placeFreshness(main);
   }
   // Site updates: the newest version's notes pop up once per visitor (site/updates.mjs).
   if(S.loaded&&!S.error)showUpdatesOnce(S.route.id);
@@ -172,9 +176,76 @@ function render(options={}){
   }
   footer();
   if(options.keepPosition&&window.scrollY!==top)window.scrollTo(0,top);
+  if(S.loaded)settlePage(main);
 }
+// ---- Filters, scroll position and dialogs in the browser's history ----
+// A filter you change goes into the address as f.<name>=<value>, so reload, Back and a shared link show the same view.
+// Values from an address are limited to plain characters because views draw some of them into the page.
+const plainValue=/^[\w .,:+&’()\/|%@*=#~−–-]{0,80}$/;
+const packFilter=v=>typeof v==='boolean'?'!'+Number(v):typeof v==='number'?'#'+v:Array.isArray(v)?'~'+v.join('~'):v;
+const unpackFilter=v=>/^![01]$/.test(v)?v==='!1':/^#-?[\d.]+$/.test(v)?Number(v.slice(1)):v.startsWith('~')?v.slice(1).split('~').filter(Boolean):v;
+const filterState=()=>Object.fromEntries(Object.entries(S.f||{}).filter(([k,v])=>['string','number','boolean'].includes(typeof v)||Array.isArray(v)&&v.every(x=>typeof x==='string')).map(([k,v])=>[k,packFilter(v)]));
+function linkedFilters(){
+  const out={};
+  for(const [k,v] of new URLSearchParams(location.search))if(/^f\.\w{1,40}$/.test(k)&&plainValue.test(v))out[k.slice(2)]=unpackFilter(v);
+  if(out.pricing)out.touchedPricing=true;
+  return out;
+}
+// Runs a filter control and records what it changed.
+function trackFilters(run){
+  const state=S.f,route=S.route,before=filterState();
+  run();
+  if(S.f!==state||S.route!==route)return;
+  const url=new URL(location.href),after=filterState();
+  let changed=false;
+  for(const k of new Set([...Object.keys(before),...Object.keys(after)])){
+    if(before[k]===after[k]||/^(rows:|touched)|Next$|Limit$|Checked$|^(search|away|home|christmasSearch|gameFilter|notes)$|^film/.test(k)||!/^\w{1,40}$/.test(k))continue;
+    const start=viewSetup(S.route,location.hash)[k];
+    if(after[k]===undefined||(start===undefined?after[k]==='!0':packFilter(start)===after[k]))url.searchParams.delete('f.'+k);
+    else if(plainValue.test(after[k]))url.searchParams.set('f.'+k,after[k]);
+    changed=true;
+  }
+  if(changed&&url.href!==location.href)history.replaceState(history.state,'',url);
+}
+let returnTo=history.state?.y||null,arrived=false,scrollTimer;
+history.scrollRestoration='manual';
+const saveScroll=()=>{
+  clearTimeout(scrollTimer);
+  if(!S.loaded||returnTo!=null||$('#dialog').open)return;
+  if((history.state?.y||0)!==Math.round(window.scrollY))history.replaceState({...history.state,y:Math.round(window.scrollY)},'');
+};
+window.addEventListener('scroll',()=>{clearTimeout(scrollTimer);scrollTimer=setTimeout(saveScroll,250);},{passive:true});
+function settlePage(main){
+  if(returnTo!=null){const y=returnTo;returnTo=null;arrived=false;window.scrollTo(0,y);requestAnimationFrame(()=>{if(Math.abs(window.scrollY-y)>2)window.scrollTo(0,y);});return;}
+  // After following a link, move focus to the new title so screen readers announce the page.
+  if(arrived){
+    arrived=false;
+    const title=main.querySelector('h1');
+    if(title&&!$('#dialog').open){title.tabIndex=-1;title.focus({preventScroll:true});}
+  }
+}
+// An open dialog gets its own history step, so Back closes it and leaves the page alone.
+let steppingBack=false,dialogPage='';
+new MutationObserver(()=>{
+  if($('#dialog').open){
+    if(history.state?.dialog)return;
+    dialogPage=location.href;history.pushState({...history.state,dialog:true},'');
+  }else{
+    lastDialog=null;
+    if(history.state?.dialog){steppingBack=true;history.back();}
+  }
+}).observe($('#dialog'),{attributes:true,attributeFilter:['open']});
+$('#dialog').addEventListener('click',e=>{
+  if(e.target!==$('#dialog'))return;
+  const r=$('#dialog').getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('#dialog').close();
+});
+if(history.state?.dialog)history.replaceState({...history.state,dialog:undefined},'');
 function routeTo(p,replace=false){
-  if(p!==location.pathname+location.search+location.hash){history[replace?'replaceState':'pushState'](null,'',p);}
+  saveScroll();
+  if(p!==location.pathname+location.search+location.hash)history[replace||history.state?.dialog?'replaceState':'pushState'](null,'',p);
+  else if(history.state?.dialog)history.replaceState(null,'');
+  returnTo=null;arrived=true;
   dateHash=location.hash;menu=null;$('#dialog').close();lastDialog=null;
   start();
   window.scrollTo(0,0);
@@ -290,7 +361,7 @@ async function nbaPropPrices(d,games,published,previous){
 const savedGames={};
 function start(){
   navExpanded=false;S.route=route();S.sort=null;S.error=null;
-  S.f=viewSetup(S.route,location.hash);S.game=null;S.games=[];
+  S.f={...viewSetup(S.route,location.hash),...linkedFilters()};S.game=null;S.games=[];
   // Pages priced from today's live lines (the Jackpot, Suggested Parlays, the Same-Game Pricer) open on today, even
   // after an earlier day was picked on another page.
   if(nbaDraftPricing(S.route.id)&&!(S.day>=dateKey()))S.day=dateKey();
@@ -316,6 +387,26 @@ function start(){
 // Offline, a page fails only when this device has never opened it (its code or data was never saved), so say that.
 const failed=msg=>navigator.onLine?msg:'You are offline, and this page has not been opened on this device before. It loads once you are back online.';
 // Requested with the page's data, not after the first draw, so the strip rarely arrives late and pushes the page down.
+// One line under the title on every NBA, NFL and NHL page: when prices were last read, and when the model last ran.
+let freshness,freshAt=0;
+function placeFreshness(main){
+  const sport=S.route.sport;
+  if(!['nba','nfl','nhl'].includes(sport))return;
+  const put=x=>{
+    if(!x||S.route.sport!==sport||main.querySelector('.freshness'))return;
+    const at=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',...(dateKey(new Date(t))===dateKey()?{}:{month:'short',day:'numeric'})});
+    const prices=Object.entries(x.live?.feeds||{}).filter(([k,f])=>k.startsWith('odds-'+sport)&&f.retrievedAt).map(([,f])=>f.retrievedAt).sort().at(-1);
+    const model=x.models?.[sport]?.generated_at;
+    const parts=[prices&&'Prices '+at(prices),model&&'Model '+at(model)].filter(Boolean);
+    const place=main.querySelector('.evidence-badge')||main.querySelector('.page-tabs')||main.querySelector('.masthead')||main.querySelector('h1');
+    if(parts.length&&place)place.insertAdjacentHTML('afterend',`<p class="freshness tiny">${parts.join(' · ')} ET</p>`);
+  };
+  if(!freshness||Date.now()-freshAt>5*60000){
+    freshAt=Date.now();
+    freshness=Promise.all([get(dataURL('live/manifest.json'),null),get(dataURL('models/summary.json'),null)]).then(([live,models])=>(freshness.value={live,models}));
+  }
+  if(freshness.value)put(freshness.value);else freshness.then(put,()=>{});
+}
 let evidence;
 const loadEvidence=()=>evidence??=readSnapshot('evidence.json',8000).then(x=>{S.evidence=x||{};},()=>{S.evidence={};});
 async function load(){
@@ -562,7 +653,7 @@ async function load(){
     S.f.requestedNflGame=null;
     const future=id==='nfl-sgp'||id==='nfl-preview'?upcomingNflGames(S.games,Date.now()):[];
     const upcoming=id==='nfl-sgp'?future.find(g=>odds.some(q=>q.date===g.date&&q.a===g.a&&q.h===g.h)):future[0];
-    S.game=preferred||upcoming||(s==='nba'&&['keys','basket'].includes(id)?S.games.at(-1):S.games[0])||null;
+    S.game=preferred||upcoming||S.games.find(g=>!final(g))||(s==='nba'&&['keys','basket'].includes(id)?S.games.at(-1):S.games[0])||null;
     rememberSgpGame();
     if(S.game){S.f.away=S.game.a;S.f.home=S.game.h;}
     if(id==='shotcharts'&&S.game){S.f.offense=S.game.a;S.f.defense=S.game.h;}
@@ -576,7 +667,7 @@ async function load(){
     if(id==='nba-props'&&!S.f.touchedPricing&&odds.length&&odds.some(x=>S.route.title==='All Props'||x.market===(S.route.title==='Assist Spots'?'Assists':S.route.title)))S.f.pricing='With A Line';
     S.loaded=true;
     S.f.proFailures=0;
-    render();
+    render({scrollGame:true});
     if(id==='nfl-preview'&&S.f.view==='Matchup Map'&&preferred) $('.duel')?.scrollIntoView({block:'start'});
     if(jumpToField)$('.film')?.scrollIntoView({block:'start'});
     loadLineStats();
@@ -709,7 +800,7 @@ const showLine=p=>{
 function savePlay(p,on){
   const list=local('plays',[]),i=list.findIndex(x=>playKey(x)===playKey(p));
   if(on&&i<0){list.push({...p,saved:Date.now()});keep('plays',list);toast('Saved to My Plays');}
-  if(!on&&i>=0){list.splice(i,1);keep('plays',list);toast('Removed from My Plays');}
+  if(!on&&i>=0){const [gone]=list.splice(i,1);keep('plays',list);toast('Removed from My Plays',{label:'Undo',run:()=>{const now=local('plays',[]);now.splice(Math.min(i,now.length),0,gone);keep('plays',now);document.querySelectorAll('[data-play]').forEach(x=>{if(playKey(JSON.parse(x.dataset.play))===playKey(gone))x.checked=true;});if(S.route.id==='myplays'||document.querySelector('.notes'))render();toast('Back in My Plays');}});}
   document.querySelectorAll('[data-play]').forEach(x=>{if(playKey(JSON.parse(x.dataset.play))===playKey(p))x.checked=on;});
   if(S.route.id==='myplays'||document.querySelector('.notes'))render();
 }
@@ -827,9 +918,10 @@ document.addEventListener('click',e=>{
   }
   if(act==='menu'){menu=menu===v?null:v;header();focusNavMenu(v);return;}
   if(act==='arena'){switchGame(v);return;}
-  if(act==='explore'){if(menu){menu=null;header();}directory(v==='props'?'props':'');return;}
-  if(act==='theme'){const theme=document.documentElement.dataset.theme==='light'?'dark':'light';keep('theme',theme);document.documentElement.dataset.theme=theme;header();window.dispatchEvent(new Event('going:palette'));return;}
-  if(act==='close'){$('#dialog').close();lastDialog=null;return;}
+  if(act==='explore'){if(menu){menu=null;header();}directory(v==='props'?'props':'',S.route.sport);return;}
+  if(act==='theme'){const theme=document.documentElement.dataset.theme==='light'?'dark':'light';keep('theme',theme);document.documentElement.dataset.theme=theme;header();if(S.route.sport==='nhl'||S.route.id==='home')render({keepPosition:true});window.dispatchEvent(new Event('going:palette'));return;}
+  if(act==='copyTicket'){navigator.clipboard?.writeText(v).then(()=>toast('Ticket copied'),()=>toast('This browser blocked copying.'))??toast('This browser blocked copying.');return;}
+  if(act==='close'){$('#dialog').close();return;}
   if(act==='info'){dialog('How to read this','<p class="subtle">'+esc(v)+'</p>');return;}
   if(act==='compareBout'){
     S.f.fightBout=v;render();
@@ -882,7 +974,7 @@ document.addEventListener('click',e=>{
   if(act==='set'){
     const i=v.indexOf(':'),k=v.slice(0,i);let val=v.slice(i+1);
     if(k==='plays')val=val==='1';
-    updateField(k,val);return;
+    trackFilters(()=>updateField(k,val));return;
   }
   if(act==='sort'){
     const i=v.lastIndexOf(':'),key=v.slice(0,i),col=Number(v.slice(i+1));
@@ -893,7 +985,7 @@ document.addEventListener('click',e=>{
     if(button){button.closest('.tablewrap').scrollLeft=scroll;button.focus({preventScroll:true});}
     return;
   }
-  if(act==='flip'){S.f[v]=!S.f[v];render();return;}
+  if(act==='flip'){trackFilters(()=>{S.f[v]=!S.f[v];render();});return;}
   if(act==='moreRows'){const i=v.lastIndexOf(':');S.f['rows:'+v.slice(0,i)]=Number(v.slice(i+1));render();return;}
   if(act==='player'){M[S.route.sport]?.player(v);return;}
   if(act==='line'){showLine(JSON.parse(v));return;}
@@ -904,7 +996,7 @@ document.addEventListener('click',e=>{
   if(act==='marketFilter'){
     const list=new Set(S.f.markets|| (S.route.sport==='nba'?['Points','Threes','Assists','Rebounds']:['Shots on Goal','Anytime Goals','Points','Saves']));
     if(list.has(v))list.delete(v);else list.add(v);
-    S.f.markets=[...list];render();return;
+    trackFilters(()=>{S.f.markets=[...list];render();});return;
   }
   if(act==='multi'||act==='allmulti'||act==='clearmulti'||act==='multiTime'){
     const list=new Set(S.f.multi||[]);
@@ -1067,7 +1159,7 @@ document.addEventListener('change',e=>{
   }
   if(S.route.sport==='mlb'&&k&&M.mlb?.field(k,t.value)){render();return;}
   if(isModel(S.route.id)&&k&&M.models?.modelAction('field',k+':'+t.value)){clearForecastLink();render();return;}
-  if(k&&!['notes','search'].includes(k))updateField(k,t.value);
+  if(k&&!['notes','search'].includes(k))trackFilters(()=>updateField(k,t.value));
 });
 // Pages that change after an async fetch (box-score grading, backup restore) ask for a redraw.
 document.addEventListener('going:render',()=>render());
@@ -1080,7 +1172,13 @@ document.addEventListener('keydown',e=>{
     navExpanded=false;header();$('.nav-toggle').focus({preventScroll:true});
   }
 });
-window.addEventListener('popstate',()=>{dateHash=location.hash;start();});
+window.addEventListener('popstate',()=>{
+  clearTimeout(scrollTimer);
+  if(steppingBack){steppingBack=false;return;}   // our own step over a dialog that was just closed
+  if($('#dialog').open){$('#dialog').close();if(location.href===dialogPage)return;}
+  else if(history.state?.dialog&&location.href===dialogPage){history.replaceState({...history.state,dialog:undefined},'');return;}
+  dateHash=location.hash;returnTo=history.state?.y??0;start();
+});
 window.addEventListener('hashchange',()=>{if(dateHash!==location.hash){dateHash=location.hash;start();}});
 const isEditing=()=>{
   const input=document.activeElement;
