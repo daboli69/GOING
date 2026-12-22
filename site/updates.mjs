@@ -29,6 +29,8 @@ export const UPDATES=[
     ['Fix','NBA, NFL and NHL prop boards should stop losing whole markets: GOING was asking Kalshi for prices faster than its limit allows.','goal/saves.html'],
     ['Fix','My Plays shows Over or Under next to each saved line.','plays.html'],
     ['Fix','Buttons inside tables no longer print one letter per line on phones, which had made Role Changes many screens long.','up/role-changes.html'],
+    ['Fix','NFL and MLB game lines in GOING Ladders update again.','ladders/'],
+    ['GOING YARD','The guide no longer suggests how much to bet.','yard/guide.html'],
     ['Site','My Plays backups now include your MLB bets, and restoring a file adds them to the ones already saved.','plays.html'],
     ['Fix','GOING keeps working when a browser blocks or loses saved data, and says so once.',null],
     ['Fix','An NHL page that cannot load its season file now says so and lets you try again. It used to look like a day without games.','goal/'],

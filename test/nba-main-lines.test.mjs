@@ -216,3 +216,8 @@ test('a two-sided quote gives Over and Under estimates that sum to 1; one-sided 
   assert.equal(noVigChance(-130,'bad'),null);
   assert.deepEqual([nbaEstimateSource({price:-130,pairedPrice:110}),nbaEstimateSource({price:-130}),nbaEstimateSource({price:null,form:{season:{hits:1,n:2}}})],['no-vig','price-less-margin','hit-rate']);
 });
+
+test('no request asks ESPN for a range of days',async()=>{
+  for(const f of await readdir(new URL('../scripts/',import.meta.url)))if(f.endsWith('.mjs'))
+    assert.doesNotMatch(await readFile(new URL('../scripts/'+f,import.meta.url),'utf8'),/dates=\$\{range\}/,f);
+});
