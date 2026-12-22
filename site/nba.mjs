@@ -4,28 +4,21 @@ import {nbaPropTabs,href} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone,american} from './math.mjs';
 import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,keep,et,dateKey,dateAdd} from './ui.mjs';
 import {courtDefense,courtField,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
-import {parlayPage,parlayAction} from './nba-parlays.mjs';
-import {nbaJackpotAction,nbaJackpotPage} from './nba-jackpot-page.mjs';
-import {spotsPage} from './nba-spots-page.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
 import {propQuotes} from './ui.mjs';
 import {nbaFairChain,verdictText} from './fair-price.mjs';
 import {nbaFairEvidence} from './nba-fair-evidence.mjs';
-import {fairPricePage} from './nba-fair-page.mjs';
 import {allowedRanks,markets} from './nba-parlay-engine.mjs';
 import {rotationTeammates,teammateSplits} from './nba-lineup-splits.mjs';
-import {priceDesk,sgpAction,sgpPage} from './nba-sgp.mjs';
-import {labPage} from './nba-lab.mjs';
 import {pricingTable} from './lab-core.mjs';
 import {typeLetters as letters,minimumTypeShots,shotMixLabels,eligibleShot,shotMix,playerProfile,assistLabels,assistArchive,assistMatchup} from './nba-research.mjs';
 
 import {currentStint,evidenceGroups,exactRecord,firstBasketHistory,propStats,propValue,roleTrend,sharedAvailability,teamStrength} from './nba-role-data.mjs';
-import {roleBoard} from './nba-role-view.mjs';
 import {playerTracking} from './nba-tracking-stats.mjs';
+import {pageCode} from './page-code.mjs';
 import {showRotations,verifyStarters} from './nba-rotation-view.mjs';
 import {evidenceBody,exactQuoteComparison,formatQuoteTime,legEvidenceButton} from './nba-evidence-view.mjs';
 
-export {nbaJackpotQuotes} from './nba-jackpot-engine.mjs';
 
 const nbaKeys=propStats;
 const positions=['All','PG','SG','SF','PF','C','G','F'];
@@ -415,7 +408,7 @@ function propTable(){
     (ast?'':fairNote())+
     `<p class="callout"><strong>Reading this board:</strong> GOING’s graded NBA prop picks have been about 2 points behind the price over 11,000+ picks (t −4.7), roughly the bookmaker’s margin. The hit rates and fair prices here are research, not an edge. The angle with the best early results is <a href="${href('up/book-lag.html')}">Book Lag</a>, lines a book prices below Kalshi, and it is still being tested.</p>`+
     `<p class="tiny">${list.length} ${priced?'priced markets':'player and market rows'}${!S.odds.length?' · No player price feed connected. Season averages are available under Every Player.':''}</p>`+
-    table(columns,rows,{cls:'wide',wrap:'box',sort:'nba-props',empty:priced?'No prices match these filters. Choose Every Player to see the public game logs.':'No players match these filters.',
+    table(columns,rows,{cls:'wide',wrap:'box',sort:'nba-props',limit:50,empty:priced?'No prices match these filters. Choose Every Player to see the public game logs.':'No players match these filters.',
       groups:ast?[group('',6),group('Hit Rate – Over Tonight’s Line',2),group('Reads',4),group('Tonight’s Game',2)]:[group('',all?6:5),group('Fair Price',4),group('',all?1:3),group('Hit Rate – Over Tonight’s Line',5),group('Reads',5),group('Tonight’s Game',5)]});
 }
 const cardCats=['All','Points','Threes','Paint & Mid-Range','Rebounds','Turnovers','Free Throws','Pace & Total'];
@@ -447,8 +440,21 @@ function standouts(){
     (S.f.sortGame?S.games.map(g=>box(matchupMark(g),board(list.filter(x=>x.g===g)))).join(''):
     box('▲ Biggest Standouts Tonight',board(list.filter(x=>x.strength>0).slice(0,18)))+box('▼ Tough Spots Tonight',board(list.filter(x=>x.strength<0).slice(0,18))));
 }
+// Attempts and makes in every zone, counted once per shot list. The page asks for each zone of each player and team.
+const zoneCounts=new WeakMap();
 function shotZoneReport(list,zone){
-  const l=list.filter(r=>distanceZone(r)===zone);return {n:l.length,fg:l.filter(x=>x[7]).length,p:rate(l,x=>x[7]),s:div(l.length,list.length)};
+  let counts=zoneCounts.get(list);
+  if(counts?.size!==list.length){
+    counts={size:list.length,zones:new Map()};
+    for(const shot of list){
+      const key=distanceZone(shot),c=counts.zones.get(key)||{n:0,fg:0};
+      c.n++;if(shot[7])c.fg++;
+      counts.zones.set(key,c);
+    }
+    zoneCounts.set(list,counts);
+  }
+  const {n,fg}=counts.zones.get(zone)||{n:0,fg:0};
+  return {n,fg,p:div(fg,n),s:div(n,list.length)};
 }
 function zoneTargets(){
   const source=shots(),m=S.f.zoneMarket||'Points',mv=S.f.zoneView||'Best & Worst Spots', minimum=+(S.f.minimum||0);
@@ -639,7 +645,7 @@ function playerRolePanel({p,logs,absences,without}){
 function sgpDesk(){
   const memo=reset(), board=S.f.nbaPriceBoard;
   if(memo.sgp?.board===board&&memo.sgp?.games===S.games)return memo.sgp.desk;
-  const desk=priceDesk(board,S.games,scheduled());
+  const desk=pageCode['nba-sgp'].priceDesk(board,S.games,scheduled());
   memo.sgp={board,games:S.games,desk};
   return desk;
 }
@@ -1111,9 +1117,9 @@ export function nbaAction(act,v,target){
   }
   if(act==='nbaRoleRotations'&&source().tg?.[v]){showRotations(v,played(source().tg[v]),source().players||{});return false;}
   if(act==='nbaRoleVerify'){const game=S.games.find(g=>String(g.id)===v);if(game)verifyStarters(game,source().players||{});return false;}
-  if(S.route.id==='nba-parlays'&&act.startsWith('parlay'))return parlayAction(act,v,parlayData(),target);
-  if(S.route.id==='nba-jackpot'&&act.startsWith('nbaJackpot'))return nbaJackpotAction(act,v);
-  if(S.route.id==='nba-sgp'&&act.startsWith('sgp'))return sgpAction(act,v,sgpDesk());
+  if(S.route.id==='nba-parlays'&&act.startsWith('parlay'))return pageCode['nba-parlays'].parlayAction(act,v,parlayData(),target);
+  if(S.route.id==='nba-jackpot'&&act.startsWith('nbaJackpot'))return pageCode['nba-jackpot'].nbaJackpotAction(act,v);
+  if(S.route.id==='nba-sgp'&&act.startsWith('sgp'))return pageCode['nba-sgp'].sgpAction(act,v,sgpDesk());
   if(act==='nbaPropBound'){
     const [name,key]=v.split('|');
     const bounds=S.f.propBounds??={};
@@ -1151,17 +1157,17 @@ export function nbaAction(act,v,target){
   return false;
 }
 export function nbaPage(){
-  return ({'nba-props':propTable,'nba-roles':()=>roleBoard({...roleData(),tracking:playerTracking(S.f.nbaTrackingStats,S.day),trackingThrough:S.f.nbaTrackingStats?.through}),
-    'nba-jackpot':()=>nbaJackpotPage({rows:S.f.nbaJackpotQuotes?.length?parlayData(S.f.nbaJackpotQuotes).rows:[],
+  return ({'nba-props':propTable,'nba-roles':()=>pageCode['nba-roles'].roleBoard({...roleData(),tracking:playerTracking(S.f.nbaTrackingStats,S.day),trackingThrough:S.f.nbaTrackingStats?.through}),
+    'nba-jackpot':()=>pageCode['nba-jackpot'].nbaJackpotPage({rows:S.f.nbaJackpotQuotes?.length?parlayData(S.f.nbaJackpotQuotes).rows:[],
       referenceRows:parlayData().rows,
       alternates:S.f.nbaPriceBoard?.builderQuotes?.length?parlayData(S.f.nbaPriceBoard.builderQuotes).rows:[],
       logs:source().pg||{}}),
-    'nba-parlays':()=>parlayPage({...parlayData(),trendSample,compareQuotes:row=>propQuotes(row.player,row.stat,S.f.nbaPriceBoard?.comparisonQuotes||[]),
+    'nba-parlays':()=>pageCode['nba-parlays'].parlayPage({...parlayData(),trendSample,compareQuotes:row=>propQuotes(row.player,row.stat,S.f.nbaPriceBoard?.comparisonQuotes||[]),
     alternates:S.f.nbaPriceBoard?.builderQuotes?.length?parlayData(S.f.nbaPriceBoard.builderQuotes).rows:[]}),
-    'nba-sgp':()=>sgpPage({desk:sgpDesk(),games:S.games,table:pricingTable(S.lab?.correlations)}),
-    'nba-lab':()=>labPage(S.lab),
-    'nba-fair':()=>fairPricePage(),
-    'nba-spots':()=>spotsPage({games:S.games,logs:source().pg||{},history:S.nbaGames||[]}),
+    'nba-sgp':()=>pageCode['nba-sgp'].sgpPage({desk:sgpDesk(),games:S.games,table:pricingTable(S.lab?.correlations)}),
+    'nba-lab':()=>pageCode['nba-lab'].labPage(S.lab),
+    'nba-fair':()=>pageCode['nba-fair'].fairPricePage(),
+    'nba-spots':()=>pageCode['nba-spots'].spotsPage({games:S.games,logs:source().pg||{},history:S.nbaGames||[]}),
     league,keys,standouts,zones:zoneTargets,types:typePage,shotcharts:shotCharts,basket,court:kotc})[S.route.id]();
 }
 export function nbaResult(p){

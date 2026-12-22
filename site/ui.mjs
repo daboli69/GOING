@@ -7,12 +7,17 @@ export function sportWordmark(section,alt=section.name){
   const word=section.word.toLowerCase();
   return `<img class="going-wordmark sport-wordmark" src="${BASE}brand/going-${word}.svg" width="912" height="100" alt="${esc(alt)}">`;
 }
-export const dateKey=(d=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+// Building a formatter costs far more than using one, and long tables format hundreds of dates.
+const dayFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+const easternTime=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
+const plainTime=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',hour:'numeric',minute:'2-digit'});
+const labelFormat=[false,true].map(short=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:short?'short':'long',month:short?'short':'long',day:'numeric'}));
+export const dateKey=(d=new Date())=>dayFormat.format(d);
 export const today=dateKey();
 export const dateAdd=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
-export const dateLabel=(d,short=false)=>!d?'':new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:short?'short':'long',month:short?'short':'long',day:'numeric'}).format(new Date(d+'T12:00:00Z'));
+export const dateLabel=(d,short=false)=>!d?'':labelFormat[+!!short].format(new Date(d+'T12:00:00Z'));
 export const gameDay=g=>g?.date|| (g?.iso?dateKey(new Date(g.iso)):today);
-export const et=(g)=>g?.iso?new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(new Date(g.iso)):g?.time?new Intl.DateTimeFormat('en-US',{timeZone:'UTC',hour:'numeric',minute:'2-digit'}).format(new Date('2000-01-01T'+g.time+':00Z')):'TBD';
+export const et=(g)=>g?.iso?easternTime.format(new Date(g.iso)):g?.time?plainTime.format(new Date('2000-01-01T'+g.time+':00Z')):'TBD';
 export const final=g=>g&&(['OFF','FINAL'].includes(g.status)||(!g.status&&g.sa!=null&&g.sh!=null));
 export const liveGame=g=>['LIVE','CRIT'].includes(g?.status);
 export const current={
@@ -138,11 +143,17 @@ export const playKey=p=>[p.sport,p.date,p.game,p.id,p.market,p.side,p.line].join
 export const playCheck=p=>`<input type="checkbox" aria-label="Save ${esc(p.title)}" title="Save to My Plays" data-play="${esc(JSON.stringify(p))}" ${local('plays',[]).some(x=>playKey(x)===playKey(p))?'checked':''}>`;
 export const market=(label,p)=>`<span class="market"><button class="line" ${action('line',JSON.stringify(p))}>${esc(label)}${p.provider&&p.odds!=null?` <small class="muted" title="${esc(p.provider)}">${esc(p.provider==='Kalshi'?'K':p.provider)}</small>`:''}</button>${playCheck(p)}</span>`;
 export const basePlay=(p,m,g=gamesFor(p.team),od={})=>({id:p.id,title:p.name+' · '+m,market:m,sport:current.route.sport,date:current.route.sport==='nfl'?gameDay(g):current.day,game:g?.id,team:p.team,provider:propOdds(p,m)?.provider,...od});
+// Letters and digits only, for matching a quote to a player. Each name is worked out once.
+const plainNames=new Map();
+function plainName(s){
+  let name=plainNames.get(s);
+  if(name===undefined)plainNames.set(s,name=String(s||'').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase());
+  return name;
+}
 function propMatches(p,m){
   const alias={'Points':'points','Threes':'threes','Assists':'assists','Rebounds':'rebounds','Shots on Goal':'shots','Anytime Goals':'goals','Saves':'saves','Receiving':'receiving','Rushing':'rushing','Passing':'passing','Anytime TD':'td','First TD':'firsttd'};
-  const norm=s=>String(s||'').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
-  const g=gamesFor(p.team);
-  return o=>(String(o.id)===String(p.id)||norm(o.player)===norm(p.name))&&[m.toLowerCase(),alias[m]].includes(o.market?.toLowerCase())
+  const g=gamesFor(p.team),names=[m.toLowerCase(),alias[m]],id=String(p.id),name=plainName(p.name);
+  return o=>names.includes(o.market?.toLowerCase())&&(String(o.id)===id||plainName(o.player)===name)
     &&(!o.team||o.team===p.team)&&(!o.date||o.date===(current.route.sport==='nfl'?gameDay(g):current.day))&&(!o.a||o.a===g?.a)&&(!o.h||o.h===g?.h);
 }
 export const propQuotes=(p,m,quotes)=>quotes.filter(propMatches(p,m));
@@ -204,7 +215,16 @@ export function saveImage(title,selector='main'){
   }
   canvas.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),4000);},'image/png');
 }
-export const dataURL=p=>BASE+'data/'+p;
+// Season archives change about twice a day, but GitHub stamps every file as new on each deploy, so browsers downloaded
+// them again. The build lists a content version for each archive in the page, and the service worker (sw.js) keeps a file
+// until its version changes. A tab left open longer than 20 minutes asks for the plain address, which is always current.
+let versions;
+const archiveVersion=p=>{
+  if(typeof document==='undefined'||performance.now()>20*60000)return null;
+  if(!versions)try{versions=JSON.parse(document.getElementById('archive-versions')?.textContent||'{}');}catch{versions={};}
+  return versions[p];
+};
+export const dataURL=p=>{const v=archiveVersion(p);return BASE+'data/'+p+(v?'?v='+v:'');};
 export async function get(url,fallback){
   try{
     const r=await fetch(url);

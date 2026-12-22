@@ -232,7 +232,7 @@ function fanaticsPropBoard(props){
     esc(gameTime(q.checked))]);
   return box('Fanatics NBA player props',
     '<p class="subtle">Pregame quotes reported by BALLDONTLIE. Ladder picks require a matching GOING suggestion and an eligible current price.</p>'+
-    (rows.length?table(['Game','Player','Market','Line','Fanatics odds','Quote updated'],rows,{wrap:'box',sort:'christmas-fanatics-props'}):
+    (rows.length?table(['Game','Player','Market','Line','Fanatics odds','Quote updated'],rows,{wrap:'box',sort:'christmas-fanatics-props',limit:50}):
       '<p class="subtle">No current Fanatics NBA player props at −400 or longer.</p>'));
 }
 
@@ -247,7 +247,7 @@ function alternatePropBoard(props,onlyAlternates){
   }
   const boards=[...games].map(([game,rows],i)=>
     '<details '+(onlyAlternates&&i===0?'open':'')+'><summary>'+esc(game)+' · '+rows.length+' quotes</summary>'+
-    table(['Player','Market','Milestone','Source','Odds','Quote updated'],rows,{wrap:'box',sort:'christmas-nba-alts-'+i})+'</details>').join('');
+    table(['Player','Market','Milestone','Source','Odds','Quote updated'],rows,{wrap:'box',sort:'christmas-nba-alts-'+i,limit:50})+'</details>').join('');
   return box('NBA alternate player props',
     '<p class="subtle">Fanatics when available. DraftKings and Kalshi fill gaps at the same milestone. Kalshi prices are exchange quotes before fees.</p>'+
     (boards||'<p class="subtle">No current NBA alternate props at −400 or longer.</p>'));

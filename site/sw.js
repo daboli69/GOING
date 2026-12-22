@@ -3,7 +3,7 @@
 // Versioned code and tracker history use the cache first. Tracker history shares the 80-file data cache.
 const VERSION='__VERSION__';
 const CORE=__CORE__;
-const CODE='going-code-'+VERSION, PAGES='going-pages', DATA='going-data', STATIC='going-static';
+const CODE='going-code-'+VERSION, PAGES='going-pages', DATA='going-data', STATIC='going-static', ARCHIVE='going-archive';
 const DATA_LIMIT=80;
 const scope=new URL(self.registration.scope);
 
@@ -71,6 +71,26 @@ async function cacheFirst(req,name,defer){
   return res;
 }
 
+// Archives carry a hash of their contents (?v=). Keep one copy per file, and only when the download matches the hash:
+// right after a deploy a server can still send the previous file.
+async function archiveFirst(req,url,version,defer){
+  const hit=await cached(ARCHIVE,req);
+  if(hit)return hit;
+  const store=await caches.open(ARCHIVE);
+  const older=async()=>store.match(req,{ignoreSearch:true,ignoreVary:true});
+  let res;
+  try{res=await fetch(req);}catch(err){const prior=await older();if(prior)return prior;throw err;}
+  if(!res.ok)return res.status===429||res.status>=500?await older()||res:res;
+  const copy=res.clone();
+  defer((async()=>{
+    const bytes=await copy.arrayBuffer(),digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+    if([...digest.slice(0,8)].map(b=>b.toString(16).padStart(2,'0')).join('')!==version)return;
+    for(const key of await store.keys())if(new URL(key.url).pathname===url.pathname)await store.delete(key);
+    await store.put(req,new Response(bytes,{headers:{'content-type':'application/json'}}));
+  })());
+  return res;
+}
+
 self.addEventListener('fetch',e=>{
   const req=e.request,url=new URL(req.url);
   if(req.method!=='GET'||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
@@ -82,6 +102,7 @@ self.addEventListener('fetch',e=>{
     if(version===VERSION)respond(e,defer=>cacheFirst(req,CODE,defer));
     else e.respondWith(caches.match(req,{cacheName:'going-code-'+version}).catch(()=>undefined).then(hit=>hit||fetch(req)));
   }
+  else if(path.startsWith('data/')&&/^[a-f0-9]{16}$/.test(version))respond(e,defer=>archiveFirst(req,url,version,defer));
   else if(path.startsWith('data/'))respond(e,defer=>networkFirst(req,DATA,defer));
   else if(/^(fonts|brand)\//.test(path))respond(e,defer=>staleWhileRevalidate(req,STATIC,defer));
 });

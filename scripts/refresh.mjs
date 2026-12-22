@@ -9,6 +9,7 @@ import { lineupUrl,parseLineups } from './lineups.mjs';
 import { quarterbackHistory } from '../site/nfl-quarterbacks.mjs';
 import { nflTeammateArchive } from './nfl-teammate-archive.mjs';
 import { normalizeArchive,oldest } from './archive-plan.mjs';
+import {nhlPhotos} from './nhl-photos.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const cache=join(root,'.cache'), out=join(root,'site','data');
@@ -228,7 +229,8 @@ async function hockeyArchive(){
   for(const x of logDays.flat())(logs[x.playerId]??=[]).push([String(x.gameId),x.gameDate,x.teamAbbrev,x.opponentTeamAbbrev,x.homeRoad==='H'?'home':'away',
     x.timeOnIce||x.timeOnIcePerGame||0,x.goals,x.assists,x.shots||0,x.saves??null,x.shotsAgainst??null,x.gamesStarted||0,0]);
   const teamRows=Object.fromEntries((stand.standings||[]).map(s=>[s.teamAbbrev.default,teams.data.find(x=>x.teamFullName===s.teamName.default)||s]));
-  const output=()=>save('nhl-'+hockey,{teams:keyNhl,teamRows,skaters,goalies,logs,opening,schedule:seasonGames,boxGames:unique.length});
+  const photos=await nhlPhotos([...skaters,...goalies],previous?.photos,json);
+  const output=()=>save('nhl-'+hockey,{teams:keyNhl,photos,teamRows,skaters,goalies,logs,opening,schedule:seasonGames,boxGames:unique.length});
   await output();
   const budget=process.argv.includes('--deep')?unique.length:12;
   const warm=(await pool(unique,10,async g=>await exists(join(cache,'nhl-'+g.id+'.json'))?g:null));

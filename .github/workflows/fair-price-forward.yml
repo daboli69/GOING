@@ -1,6 +1,6 @@
 # Weekly forward tests for NBA prop fair prices (research/fair-price/PREREG.md). Rebuilds the player-game table from
 # public box scores, scores DraftKings two-sided lines from 2026-12-15 on with the frozen model and recalibration map,
-# and commits research/fair-price/forward_results.json when it changes.
+# and commits fair-price/forward_results.json to the forward-results branch when it changes.
 name: NBA fair price forward test
 on:
   workflow_dispatch:
@@ -39,8 +39,13 @@ jobs:
         run: python3 -I research/fair-price/forward.py "$RUNNER_TEMP/pg.pkl" "$RUNNER_TEMP/legs" research/fair-price/forward_results.json
       - name: Commit results
         run: |
-          git config user.name "GOING forward test"; git config user.email "actions@users.noreply.github.com"
-          git add research/fair-price/forward_results.json
+          cp research/fair-price/forward_results.json "$RUNNER_TEMP/results.json"
+          # main only takes tested pull requests, so results live on their own branch.
+          if git fetch -q --depth 1 origin forward-results; then git checkout -q -f -B forward-results FETCH_HEAD
+          else git checkout -q --orphan forward-results; git rm -rfq .; fi
+          mkdir -p fair-price; cp "$RUNNER_TEMP/results.json" fair-price/forward_results.json
+          git add fair-price/forward_results.json
           git diff --cached --quiet && { echo "No change"; exit 0; }
+          git config user.name "GOING forward test"; git config user.email "actions@users.noreply.github.com"
           git commit -qm "NBA fair price forward test: weekly results"
-          git pull -q --rebase origin main && git push -q origin HEAD:main
+          git push -q origin HEAD:refs/heads/forward-results

@@ -252,7 +252,7 @@ function searchNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=null,count=
   const inRange=leg=>!legRange||leg.decimal>=legRange.min-1e-9&&leg.decimal<=legRange.max+1e-9;
   const candidates=[...new Map(pool.filter(leg=>leg.kind==='prop'&&leg.chance>0&&leg.chance<1&&Number.isFinite(leg.decimal)&&leg.decimal>1&&inRange(leg))
     .map(leg=>[leg.key,leg])).values()]
-    .map(leg=>({leg,weight:Math.log(leg.decimal),loss:-Math.log(leg.chance)}))
+    .map(leg=>{const weight=Math.log(leg.decimal),loss=-Math.log(leg.chance);return {leg,weight,loss,rate:loss/weight,player:playerKey(leg)};})
     .sort((a,b)=>b.weight/b.loss-a.weight/a.loss||b.leg.chance-a.leg.chance).slice(0,maxCandidates);
   const n=candidates.length, suffix=Array(n+1).fill(0), target=Math.log(minimum), evidence=groupEvidence(logs);
   for(let i=n-1;i>=0;i--)suffix[i]=suffix[i+1]+candidates[i].weight;
@@ -260,6 +260,8 @@ function searchNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=null,count=
   const tickets=[];
   let examined=0, limited=false;
   const cutoff=()=>tickets.length===count?tickets[count-1]:null;
+  // The largest total loss (-log chance) that can still beat the worst kept ticket.
+  let maxLoss=Infinity;
   function walk(start,weight,loss,price,chance,anchorIndex=-1){
     const worst=cutoff();
     if(selected.length>=jackpotMinLegs&&price>=minimum-1e-10&&(!long||longCount(selected)>=long.min)&&mixedTeams(selected)&&
@@ -267,15 +269,15 @@ function searchNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=null,count=
       tickets.push({legs:[...selected],chance,decimal:price,groups:[...groups.values()].map(g=>g.estimated)});
       tickets.sort(compareTickets);
       if(tickets.length>count)tickets.pop();
+      if(tickets.length===count)maxLoss=-Math.log(tickets[count-1].chance-1e-12);
     }
     for(let i=start;i<n&&n-i+selected.length>=jackpotMinLegs;i++){
-      const {leg,weight:addedWeight,loss:addedLoss}=candidates[i];
+      const {leg,weight:addedWeight,loss:addedLoss,rate,player}=candidates[i];
       const remaining=Math.max(0,target-weight);
       if(suffix[i]+1e-12<remaining)break;
-      const bound=cutoff()?.chance??0;
       // Even a fractional use of the remaining legs at their best efficiency cannot beat this bound.
-      if(Math.exp(-loss-remaining*addedLoss/addedWeight)<bound-1e-12)break;
-      if(i<anchorIndex&&leg.provider===requiredBook||used.has(leg.marketKey)||used.has(playerKey(leg))||Math.exp(-loss-addedLoss)<bound-1e-12)continue;
+      if(loss+remaining*rate>maxLoss)break;
+      if(i<anchorIndex&&leg.provider===requiredBook||loss+addedLoss>maxLoss||used.has(leg.marketKey)||used.has(player))continue;
       if(long&&leg.decimal>long.above&&longCount(selected)>=long.max)continue;
       if(!sameGame&&groups.has(leg.game))continue;
       if(examined>=limit){limited=true;return;}
@@ -285,11 +287,11 @@ function searchNbaJackpot(pool,{logs={},minimum=jackpotMinimum,limit=null,count=
       const estimated=pricedGroup(legs,support);
       groups.set(leg.game,{legs,estimated});
       selected.push(leg);
-      used.add(leg.marketKey);used.add(playerKey(leg));
+      used.add(leg.marketKey);used.add(player);
       walk(i+1,weight+addedWeight,loss+addedLoss,
         price*estimated.decimal/(old?.estimated.decimal??1),chance*estimated.chance/(old?.estimated.chance??1),
         anchorIndex);
-      used.delete(leg.marketKey);used.delete(playerKey(leg));selected.pop();
+      used.delete(leg.marketKey);used.delete(player);selected.pop();
       if(old)groups.set(leg.game,old);else groups.delete(leg.game);
       if(limited)return;
     }

@@ -15,7 +15,12 @@ export function kickoff(date,time){
   const local=Date.UTC(+parts.year,+parts.month-1,+parts.day,+parts.hour%24,+parts.minute);
   return instant(guess-(local-guess));
 }
-export const nflName=x=>String(x||'').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase().replace(/(jr|sr|ii|iii|iv|v)$/,'');
+const nflNames=new Map();
+export function nflName(x){
+  let name=nflNames.get(x);
+  if(name===undefined)nflNames.set(x,name=String(x||'').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase().replace(/(jr|sr|ii|iii|iv|v)$/,''));
+  return name;
+}
 export const upcomingNflGames=(games,now)=>games.filter(g=>{
   if(g.sa!=null||g.sh!=null||['FINAL','OFF','LIVE','CRIT'].includes(g.status))return false;
   const start=Date.parse(kickoff(g.date,g.time));

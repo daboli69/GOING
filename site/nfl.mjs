@@ -4,16 +4,9 @@ import {current as S,dateKey,esc,box,grid,card,metric,logo,color,team,teamName,t
 import {allowedRanks,clamp,format as fmt} from './parlay-core.mjs';
 import {markets as parlayMarkets,tdMarkets,badWeather} from './nfl-parlay-engine.mjs';
 import {bucket,isRush,offenseTd,bucketRates,impliedPoints,impliedTds,rushShare,anytime,firstTdChance,shrink,log5,tdRegression,tdSettings} from './nfl-td.mjs';
-import {tdBoardPage,tdBoardAction} from './nfl-td-board.mjs';
-import {tdJackpotPage,tdJackpotAction} from './nfl-td-jackpot-page.mjs';
-import {nflParlayPage,nflParlayAction} from './nfl-parlays.mjs';
-import {nflTargetPage,nflTargetAction} from './nfl-target-odds-page.mjs';
 import {targetQuotes} from './nfl-target-odds.mjs';
-import {nflSgpPage,nflSgpAction} from './nfl-sgp.mjs';
 import {defenseProfiles,similarDefenseGames} from './nfl-sgp-engine.mjs';
 import {playerRole} from './nfl-defense-targets.mjs';
-import {fieldRoom} from './nfl-field.mjs';
-import {matchupMap} from './nfl-matchup-map.mjs';
 import {previewDefense,defenseTargetsPanel} from './nfl-defense-targets-ui.mjs';
 import {kickoff,nflInjuryContext,nflName} from './nfl-availability.mjs';
 import {nflOut as outNow,nflReplacementGames,nflTeammateGames,nflTeammateSplit,nflWorkload} from './nfl-workload.mjs';
@@ -22,6 +15,7 @@ import {neutralEarlyDowns,rainCarryBudget,rainRushingProjection,rushingProp} fro
 import {weatherEffect,teamTotalShift} from './nfl-weather.mjs';
 import {edgeTest,edgeText} from './edge-test.mjs';
 import {whoGetsWork,targetMix} from './nfl-usage.mjs';
+import {pageCode} from './page-code.mjs';
 export {kickoff} from './nfl-availability.mjs';
 export {playerRole} from './nfl-defense-targets.mjs';
 
@@ -216,7 +210,7 @@ function nflPreview(){
   const targets=()=>defenseTargetsPanel(S.data,g,S.f.nflDefenseGroup);
   const teamCode=S.f.filmSide==='home'?h:a;
   const pregame=Date.parse(kickoff(g.date,g.time))>Date.now()&&g.sa==null&&g.sh==null;
-  const map=()=>matchupMap(previewDefense(S.data,g),g,pregame?gameInjuries(g,teamCode):[]);
+  const map=()=>pageCode['nfl-preview'].matchupMap(previewDefense(S.data,g),g,pregame?gameInjuries(g,teamCode):[]);
   if(v==='Matchup Map')return top+header+map();
   if(v==='Defense Targets')return top+header+targets();
   const o=gameLines(g),weights=local('nfl-model',{Offense:35,Defense:35,'Recent form':20,'Home field':10});
@@ -228,7 +222,7 @@ function nflPreview(){
     return top+header+box('Build Your Model',`<p class="subtle">Set the weights used for this matchup. The projection uses season scoring, points allowed, recent margin, and home field.</p>`+grid(2,Object.entries(weights).map(([k,val])=>card(esc(k),`<label class="field"><input type="range" min="0" max="100" value="${val}" data-weight="${esc(k)}" aria-label="${esc(k)}"> <output>${val}</output></label>`)))+`<p>${metric('Projected home margin',signed(score,1),teamName(h))}</p>`)+statsBox+picks+notes();
   }
   if(v==='Summary')return top+header+box('Game Summary',tools(btn('Save image','export','NFL Game Preview','primary'))+grid(3,[metric('Spread',esc(o.spread)),metric('Total',esc(o.total)),metric('Moneyline',esc(o.ml))]))+statsBox+notes();
-  const film=pregame?fieldRoom(g,{roster:footballPlayers(teamCode),games:logs(teamCode),
+  const film=pregame?pageCode['nfl-preview'].fieldRoom(g,{roster:footballPlayers(teamCode),games:logs(teamCode),
     angles:previewDefense(S.data,g).teams.get(teamCode===a?h:a)?.angles||[],
     data:nflSuggestedData(),board:tdBoardData().games.find(x=>x.g.id===g.id)}):'';
   return top+header+film+map()+box('Injuries','<p class="subtle">Latest ESPN injury report and reported game-day inactives.</p>'+
@@ -832,17 +826,17 @@ export function nflAction(act,v,target){
   if(act==='driveDetail'){
     const [a,h]=matchup();dialog(v,grid(2,[a,h].map(t=>card(team(t),table(['Week','Opponent','Results','Plays','Yards'],opening(t,false,S.f.window,S.f.view).map(x=>[x.g.week,team(x.o),esc(x.drives.join(', ')),x.plays,x.yards]))))),true);return true;
   }
-  if(S.route.id==='nfl-parlays'&&act.startsWith('parlay'))return nflParlayAction(act,v,nflSuggestedData(),target);
-  if(S.route.id==='nfl-target-odds'&&act.startsWith('parlayTarget'))return nflTargetAction(act,v,targetParlayData());
-  if(S.route.id==='nfl-sgp'&&(act.startsWith('parlay')||act==='similarDefenses'))return nflSgpAction(act,v,nflSameGameData(),target);
-  if(S.route.id==='nfl-td-jackpot'&&act.startsWith('tdJackpot'))return tdJackpotAction(act,v,tdBoardData());
-  if(S.route.id==='nfl-tdboard'&&act.startsWith('td'))return tdBoardAction(act,v,tdBoardData());
+  if(S.route.id==='nfl-parlays'&&act.startsWith('parlay'))return pageCode['nfl-parlays'].nflParlayAction(act,v,nflSuggestedData(),target);
+  if(S.route.id==='nfl-target-odds'&&act.startsWith('parlayTarget'))return pageCode['nfl-target-odds'].nflTargetAction(act,v,targetParlayData());
+  if(S.route.id==='nfl-sgp'&&(act.startsWith('parlay')||act==='similarDefenses'))return pageCode['nfl-sgp'].nflSgpAction(act,v,nflSameGameData(),target);
+  if(S.route.id==='nfl-td-jackpot'&&act.startsWith('tdJackpot'))return pageCode['nfl-td-jackpot'].tdJackpotAction(act,v,tdBoardData());
+  if(S.route.id==='nfl-tdboard'&&act.startsWith('td'))return pageCode['nfl-tdboard'].tdBoardAction(act,v,tdBoardData());
   if(act==='pickplayers'){const [a,h]=matchup();dialog('Pick players',grid(2,[tdPlayers(a),tdPlayers(h)]),true);return true;}
   return false;
 }
-export function nflPage(){return ({'nfl-tdboard':()=>tdBoardPage(tdBoardData()),'nfl-td-jackpot':()=>tdJackpotPage(tdBoardData()),
-  'nfl-parlays':()=>nflParlayPage(nflSuggestedData()),
-  'nfl-target-odds':()=>nflTargetPage(targetParlayData()),'nfl-sgp':()=>nflSgpPage(nflSameGameData()),td:tdPage,drives:drivesPage,'nfl-preview':nflPreview,'nfl-props':nflProps,'nfl-best':bestNfl,endzone})[S.route.id]();}
+export function nflPage(){return ({'nfl-tdboard':()=>pageCode['nfl-tdboard'].tdBoardPage(tdBoardData()),'nfl-td-jackpot':()=>pageCode['nfl-td-jackpot'].tdJackpotPage(tdBoardData()),
+  'nfl-parlays':()=>pageCode['nfl-parlays'].nflParlayPage(nflSuggestedData()),
+  'nfl-target-odds':()=>pageCode['nfl-target-odds'].nflTargetPage(targetParlayData()),'nfl-sgp':()=>pageCode['nfl-sgp'].nflSgpPage(nflSameGameData()),td:tdPage,drives:drivesPage,'nfl-preview':nflPreview,'nfl-props':nflProps,'nfl-best':bestNfl,endzone})[S.route.id]();}
 export function nflResult(p){
   const g=allGames().find(x=>x.id===p.game);
   if(!g||!final(g))return null;

@@ -25,7 +25,8 @@ function reliabilityChart(series){
 }
 
 // Forward tests (research/fair-price/PREREG.md), committed weekly by .github/workflows/fair-price-forward.yml.
-const FORWARD='https://raw.githubusercontent.com/daboli69/GOING/main/research/fair-price/forward_results.json';
+// They go to their own branch; the copy on main is from before that branch existed.
+const FORWARD=['forward-results/fair-price','main/research/fair-price'].map(p=>'https://raw.githubusercontent.com/daboli69/GOING/'+p+'/forward_results.json');
 let forward=null,asked=false;
 function forwardHtml(){
   if(!forward)return '<p class="tiny">Loading the forward test… If this does not clear, the test has not produced results yet (see below).</p>';
@@ -40,7 +41,8 @@ function forwardHtml(){
 }
 function loadForward(){
   if(asked)return;asked=true;
-  fetch(FORWARD,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{forward=x||{start:'2026-12-15',lines:0};
+  const read=url=>fetch(url,{cache:'no-store'}).then(r=>r.ok?r.json():null);
+  read(FORWARD[0]).then(x=>x||read(FORWARD[1])).then(x=>{forward=x||{start:'2026-12-15',lines:0};
     const el=document.getElementById('fair-forward');if(el)el.innerHTML=forwardHtml();}).catch(()=>{});
 }
 

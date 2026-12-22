@@ -13,11 +13,11 @@ function worker({network,write}){
   let onFetch;
   const cache=new Map();
   const key=req=>req.url||req;
-  const storage={match:req=>Promise.resolve(cache.get(key(req))?.clone()),
+  const storage={match:(req,o)=>Promise.resolve((o?.ignoreSearch?[...cache].find(([k])=>k.split('?')[0]===key(req).split('?')[0])?.[1]:cache.get(key(req)))?.clone()),
     put:async (req,res)=>{await write?.();cache.set(key(req),res);},
-    keys:async()=>[...cache.keys()],delete:async req=>cache.delete(key(req))};
-  runInNewContext(sw,{URL,fetch:network,caches:{open:async()=>storage},
-    self:{registration:{scope:origin},addEventListener:(type,fn)=>{if(type==='fetch')onFetch=fn;}}});
+    keys:async()=>[...cache.keys()].map(url=>({url})),delete:async req=>cache.delete(key(req))};
+  runInNewContext(sw,{URL,Response,fetch:network,caches:{open:async()=>storage},
+    crypto,self:{registration:{scope:origin},addEventListener:(type,fn)=>{if(type==='fetch')onFetch=fn;}}});
   return path=>{
     let response,background;
     onFetch({request:new Request(origin+path),respondWith:p=>{response=p;},waitUntil:p=>{background=p;}});
@@ -89,4 +89,21 @@ test('tracker feeds reuse parsed revisions and disclose incomplete files and sav
   assert.match((await load()()).notice,/Loaded 1 of 2/);
   next=null;
   assert.match((await load()()).notice,/index could not load/);
+});
+
+test('an archive is downloaded once per version, saved only when its contents match, and replaced by the next version',async()=>{
+  const version=async text=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))).slice(0,8)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  let body='{"season":1}',fetches=0,online=true;
+  const load=worker({network:async()=>{fetches++;if(!online)throw new Error('Offline');return new Response(body);}});
+  const read=async v=>{const r=load('data/nfl-2026.json?v='+v);const text=await (await r.response).text();await r.background;return text;};
+  const one=await version(body),two=await version('{"season":2}');
+  assert.equal(await read(one),body);assert.equal(await read(one),body);
+  assert.equal(fetches,1);
+  assert.equal(await read(two),'{"season":1}');   // the server still sends the old file
+  assert.equal(fetches,2);
+  body='{"season":2}';
+  assert.equal(await read(two),body);assert.equal(await read(two),body);
+  assert.equal(fetches,3);
+  online=false;
+  assert.equal(await read('0123456789abcdef'),body);   // offline: the last saved copy
 });

@@ -15,7 +15,8 @@ const currentTeam=x=>(x.teamAbbrevs||'').split(',').at(-1);
 function toPerson(x){
   const id=String(x.playerId),l=gameLogs(id),name=x.skaterFullName||x.goalieFullName,team=currentTeam(x)||l.at(-1)?.[2];
   const goal=!!x.goalieFullName,past=l.length&&(S.day<S.today||l.length>=x.gamesPlayed-2);
-  return {id,name,pos:x.positionCode||'G',team,img:'https://assets.nhle.com/mugs/nhl/'+S.ice+(S.ice+1)+'/'+team+'/'+id+'.png',
+  return {id,name,pos:x.positionCode||'G',team,img:archive().photos?.[id]?'https://a.espncdn.com/i/headshots/nhl/players/full/'+archive().photos[id]+'.png':
+      'https://assets.nhle.com/mugs/nhl/'+S.ice+(S.ice+1)+'/'+team+'/'+id+'.png',
     logs:l,gp:past?l.length:x.gamesPlayed,goal,stats:x,min:past?div(mean(l,r=>r[5]),60):div(x.timeOnIcePerGame??div(x.timeOnIce,x.gamesPlayed),60),
     g:past?mean(l,r=>r[6]):div(x.goals,x.gamesPlayed),a:past?mean(l,r=>r[7]):div(x.assists,x.gamesPlayed),
     pts:past?mean(l,r=>r[6]+r[7]):div(x.points,x.gamesPlayed),sog:past?mean(l,r=>r[8]):div(x.shots,x.gamesPlayed),

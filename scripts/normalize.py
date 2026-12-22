@@ -22,6 +22,10 @@ def num(x, default=None):
     except (ValueError, TypeError):
         return default
 
+def rounded(x):
+    n = num(x)
+    return n if n is None else round(n, 4)
+
 def write(name, obj):
     path = public / f"{name}.json"
     temp = path.with_suffix(".tmp")
@@ -70,10 +74,10 @@ def nfl(y, quarterback_archive=False):
             num(r["fixed_drive"]), r["fixed_drive_result"], r["td_team"] if istd else "",
             player("td") if istd else "", player("passer"), player("receiver"), player("rusher"),
             num(r["air_yards"]), num(r["yards_after_catch"]), num(r["complete_pass"],0),
-            num(r["success"]), num(r["epa"]), r["pass_location"], r["run_location"],
+            num(r["success"]), rounded(r["epa"]), r["pass_location"], r["run_location"],
             int(fga), r["field_goal_result"], int(r["return_touchdown"]=="1"),
             r["desc"] if istd else "", num(r.get("down")), num(r.get("ydstogo")),
-            num(r.get("xpass")), num(r.get("wp")), int(r.get("sack")=="1"),
+            rounded(r.get("xpass")), rounded(r.get("wp")), int(r.get("sack")=="1"),
         ])
     data = dict(players=used, events=events)
     if quarterback_archive:

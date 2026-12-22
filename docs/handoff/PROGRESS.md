@@ -332,3 +332,14 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Both leg trackers use daily files of at most 16 MB (`scripts/leg-tracker-storage.mjs`). `nfl-parlay-legs-YYYY-MM.json` is replaced by `nfl-parlay-legs-YYYY-MM-DD-NNN.json`.
 - Published history is gzip. Read it with `scripts/read-data.mjs` (Node) or `get` in `site/ui.mjs` (browser), using `trackerFiles(...).file`. Tracker picks are stored as columns (`site/columns.mjs`), without loss. Measured on the December 22 record: 415.6 MB before, 138.9 MB after, of which 65 MB is the old NFL monthly files that the next save retires.
 - The leg tracker pages read small daily summaries (`*-lite-*`) and fetch a day's full records only when a leg is opened (`site/leg-feed.mjs`).
+
+## 2026-12-22 | Claude (audit follow-up, step 3: speed)
+
+- Season archives: `scripts/build.mjs` writes a content hash for each file over 50 KB into every page (`#archive-versions`). `dataURL` in `site/ui.mjs` adds it as `?v=`, and `site/sw.js` keeps the file until the hash changes. It saves a copy only when the bytes match the hash. Tabs open longer than 20 minutes, and outside readers, use the plain address. Boards and forecasts that open pages poll are left out.
+- Page-only code: `site/page-code.mjs` lists the modules one NBA or NFL page uses. `app.mjs` loads them with the page's data and the build preloads them. Call them as `pageCode[id].fn` after the page has loaded.
+- Photos: `scripts/nhl-photos.mjs` matches NHL players to ESPN ids by name (806 of 916 on December 21). Players without a match, or who share a name, keep the NHL photo.
+- `scripts/normalize.py` rounds EPA, expected pass rate and win probability to four places. The NFL 2026 archive goes from 1.45 MB to 0.85 MB compressed.
+- The jackpot search gave the same tickets as before on 98 random slates, in 453 ms against 2,156 ms.
+- Live NFL checks wait until the published injury report is ten minutes old, except within two hours of a kickoff.
+- `fair-price-forward.yml` saves its weekly result to the `forward-results` branch, because `main` will take only tested pull requests.
+- Not done: a price-only refresh every five minutes with an hourly full deploy. It needs a job on the lab server.

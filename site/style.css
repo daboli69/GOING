@@ -467,3 +467,5 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .evidence-steps i{width:14px;height:6px;border-radius:2px;background:var(--line,#333)}
 .evidence-steps i.on{background:var(--accent,#3c9)}
 .film-face[data-show]{visibility:hidden}
+/* Keeps the footer below the fold while a page loads, so it does not jump when the content arrives. */
+#main{min-height:100vh}

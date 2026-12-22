@@ -6,6 +6,7 @@ import {jackpotRecordBox} from './jackpot-record-view.mjs';
 import {accuracyNote,goingAccuracy,studIds} from './nba-jackpot-players.mjs';
 import {setChance,fanaticsQuoteRecent,findNbaJackpot,jackpotEntryPlan,jackpotLegRange,jackpotLongshot,jackpotMinLegs,jackpotProps,jackpotRules,matchupPool,matchupReads,nbaJackpotTicketKey,preferMatchups,ticketMatchup,ticketPreference} from './nba-jackpot-engine.mjs';
 import {spotText} from './nba-schedule-spots.mjs';
+export {nbaJackpotQuotes} from './nba-jackpot-engine.mjs';
 
 const oddsText=price=>Number(price)>0?'+'+Number(price):String(price);
 const label=leg=>leg.name+' '+leg.side+' '+leg.line+' '+leg.stat;
@@ -282,6 +283,20 @@ function search(pool,logs,skip,requiredBook,legRange,long=null){
   }
   return searchFrom(pool,logs,skip,requiredBook,legRange,long,false);
 }
+// The page draws again whenever live data arrives, often with nothing new for this search. Keep the results for one set
+// of legs and history; any change to either starts over.
+const searches=new Map(),pools=new WeakMap();
+function findTickets(pool,{logs,skip,...rest}){
+  let legs=pools.get(pool);
+  if(legs===undefined)pools.set(pool,legs=JSON.stringify(pool));
+  const key=legs.length+'|'+JSON.stringify(rest)+'|'+[...(skip||[])].sort().join('~');
+  const saved=searches.get(key);
+  if(saved?.legs===legs&&saved.logs===logs)return saved.result;
+  if(searches.size>40)searches.clear();
+  const result=findNbaJackpot(pool,{logs,skip,...rest});
+  searches.set(key,{legs,logs,result});
+  return result;
+}
 function searchFrom(pool,logs,skip,requiredBook,legRange,long,bothTeams){
   const first=searchTop(pool,logs,skip,requiredBook,legRange,long,1,bothTeams);
   const tickets=[...first.tickets], uses=new Map();
@@ -291,7 +306,7 @@ function searchFrom(pool,logs,skip,requiredBook,legRange,long,bothTeams){
   while(tickets.length&&tickets.length<3){
     const open=pool.filter(leg=>(uses.get(String(leg.player))||0)<2);
     const shown=new Set([...skip,...tickets.map(ticket=>nbaJackpotTicketKey(ticket.legs))]);
-    const next=findNbaJackpot(open,{logs,count:1,requiredBook,legRange,long,bothTeams,skip:shown});
+    const next=findTickets(open,{logs,count:1,requiredBook,legRange,long,bothTeams,skip:shown});
     limited||=next.limited;
     if(!next.tickets.length)break;
     tickets.push(next.tickets[0]);count(next.tickets[0]);
@@ -301,10 +316,10 @@ function searchFrom(pool,logs,skip,requiredBook,legRange,long,bothTeams){
 function searchTop(pool,logs,skip,requiredBook,legRange,long,count,bothTeams){
   const options={logs,count,requiredBook,legRange,long,bothTeams};
   // Near-ties go to the stronger matchups: search a few top tickets, then let preferMatchups pick within 2%.
-  const top=findNbaJackpot(pool,{...options,skip,count:Math.max(count,matchupPool)});
+  const top=findTickets(pool,{...options,skip,count:Math.max(count,matchupPool)});
   const result={...top,tickets:preferMatchups(top.tickets).slice(0,count)};
   if(!skip.size||result.tickets.length||result.limited)return result;
-  const first=findNbaJackpot(pool,options);
+  const first=findTickets(pool,options);
   if(first.tickets.length){skip.clear();return {...first,cycled:true};}
   return first;
 }
