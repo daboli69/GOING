@@ -393,3 +393,6 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Kalshi: NFL ladders added (stored in `kalshi-nfl`), and both leagues now run to 4 hours after the start.
 - Source names: `SOURCES.md` removed here and names taken out of the pre-registration. The code moved to going-labs `server/source-signals`. Four files in `research/source-signals/network` still name sources here, because the server runs this copy until `install` is run. Delete everything in `research/source-signals` except `PREREG.md` after that. Names also remain in git history.
 - The YARD guide no longer describes half-Kelly staking. `scripts/build-yard-engine.mjs` drops those sentences and fails if hr-board adds new ones.
+- Stale pages: right after a code deploy a browser could hold the old page and get new modules, so two builds ran at once and a page could fail to draw (seen live on the YARD guide). `reloadStalePage` in `site/ui.mjs` compares the two versions and reloads once.
+- `main` now requires the `check` job from `verify-pr.yml` on pull requests. Administrators can still push directly.
+- 248 NBA parlay legs from December 15 to 20 are ungraded: 16 players who appear not to have played. `scripts/nba-inactive-backfill.mjs` needs their official inactive reports.

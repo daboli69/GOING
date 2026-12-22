@@ -2,6 +2,20 @@ import { footers,nflTeams,nhlColors,mlbTeams,sections,BASE } from './config.mjs'
 import {round,pct} from './math.mjs';
 import {unpackRows} from './columns.mjs';
 import {seasonFor} from './season.mjs';
+// For ten minutes after a code deploy a browser can hold the old page while the server sends new modules. Two builds then
+// load side by side, each with its own state, and a page can fail to draw. The page names its build in the app.mjs
+// address and every module knows its own, so a difference means the page is old: fetch it again, once per new build.
+export function reloadStalePage(own=import.meta.url,doc=globalThis.document,storage=()=>sessionStorage,reload=()=>location.reload()){
+  const version=url=>/[?&]v=(\w+)/.exec(url||'')?.[1], mine=version(own), page=version(doc?.querySelector?.('script[src*="app.mjs"]')?.src);
+  if(!mine||!page||mine===page)return false;
+  try{
+    if(storage().getItem('going-reloaded')===mine)return false;
+    storage().setItem('going-reloaded',mine);
+  }catch{return false;}   // without storage a reload could repeat forever
+  reload();
+  return true;
+}
+reloadStalePage();
 export const esc=(v='')=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const $=q=>document.querySelector(q);
 export function sportWordmark(section,alt=section.name){
