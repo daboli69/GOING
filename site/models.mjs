@@ -77,9 +77,10 @@ export function modelAction(act,v){
 }
 export const modelPage=()=>S.route.sport==='nfl'?nflPage():nbaPage();
 
+// Forecast pages keep their own period in S.mday and S.mweek. S.day and S.week belong to every other page: writing them
+// here once sent All Props to an old forecast day.
 /* ---------- GOING LONG ---------- */
 function nflGames(){
-  S.week=S.mweek%100;
   S.games=S.model.games.filter(g=>g.season*100+g.week===S.mweek).sort((a,b)=>a.kickoff_utc.localeCompare(b.kickoff_utc)).map(g=>({
     id:g.game_id,a:g.away_team,h:g.home_team,iso:g.kickoff_utc,date:dateKey(new Date(g.kickoff_utc)),
     status:g.status==='final'?'FINAL':g.status==='scheduled'?'FUT':'LIVE',sa:g.final_score?.away??null,sh:g.final_score?.home??null,raw:g}));
@@ -104,7 +105,7 @@ function nflPage(){
       edge==null?'—':cell(signed(edge*100,1)+' pts',heat(Math.abs(edge),.05,.05)),
       g.final_score?esc(`${x.a} ${g.final_score.away}, ${x.h} ${g.final_score.home}`):'—',verdict(c.predicted_winner,winner)]};
   });
-  const board=box('Week '+S.week+' board',table(['Game','Kickoff','Champion pick','Projected margin','Vote','Market (no-vig)','Model − market','Final','Pick'],rows,{wrap:'box'}),
+  const board=box('Week '+S.mweek%100+' board',table(['Game','Kickoff','Champion pick','Projected margin','Vote','Market (no-vig)','Model − market','Final','Pick'],rows,{wrap:'box'}),
     'Click a row for the full forecast. Market is the no-vig price at the forecast’s data refresh; a difference from the market is not a proven edge.');
   return head+slate()+board+nflAccuracyPanel(S.nflModelAccuracy||nflModelAccuracy(f))+(S.game?nflDetail(S.game)+nflRecord(f):'');
 }
@@ -183,7 +184,6 @@ function nflRecord(f){
 
 /* ---------- GOING UP ---------- */
 function nbaGames(){
-  S.day=S.mday;
   const list=S.model.days?.[S.mday]||[];
   // Team names and colours for hero/banners come from the feed itself.
   S.data={teams:Object.fromEntries(Object.values(S.model.games||{}).flatMap(d=>[[d.away,[d.away_name,null,(d.away_color||'').slice(1)]],[d.home,[d.home_name,null,(d.home_color||'').slice(1)]]]))};
