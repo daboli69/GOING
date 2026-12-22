@@ -1,6 +1,6 @@
 // Best Bets by Evidence: one board across sports, written to site/data/best-bets.json, plus the leg pool for the payout builder.
-//   Tier A  evidence level 3 or better (Book Lag: priced below Kalshi, closing value proven)
-//   Tier B  backtested or pattern evidence, not yet proven forward (FBS v2 early lines, NFL prop pattern, NFL teaser legs)
+//   Tier A  evidence level 3 or better. Nothing qualifies today.
+//   Tier B  evidence still being tested (Book Lag, FBS v2 early lines, NFL prop pattern, classic NFL teaser legs)
 // Plays are only listed when their own rules say so; nothing here is rated by raw model edge.
 import {readFile,writeFile,rename} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -9,12 +9,14 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url)),data=join(root,'site','data');
 const read=n=>readFile(join(data,n),'utf8').then(JSON.parse).catch(()=>null);
 const impliedChance=a=>{const n=Number(a);return !Number.isFinite(n)?null:n<0?-n/(-n+100):100/(n+100);};
+// The FBS backtest covers whole seasons, not bowls, and its bowl totals all lean Over: one opinion repeated, not many plays.
+export const isBowl=date=>/-(12-(1[4-9]|2\d|3\d)|01-\d\d)$/.test(date||'');
 const day=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d);
 
 export function fbsEarly(feed,now=Date.now()){
   const out=[];
   for(const g of feed?.games||[]){
-    if(g.model!=='v2'||!g.forecast||!g.market)continue;
+    if(g.model!=='v2'||!g.forecast||!g.market||isBowl(g.date))continue;
     const start=Date.parse(g.start),first=g.first;
     if(!first||start-now<=86400000)continue;
     const early=k=>first[k]!=null&&g.market[k]===first[k]&&start-Date.parse(first.at)>=3*86400000;
@@ -36,8 +38,8 @@ export function build({bookLag,fbs,teasers,pattern},now=new Date()){
   for(const f of bookLag?.open||[]){
     if(!f.takeable)continue;
     const label=`${f.name} ${f.side} ${f.line} ${f.stat.toLowerCase()}`;
-    A.push({sport:'NBA',kind:'Book Lag',game:f.game,date:f.date,start:f.tip,label,detail:`${f.book} ${f.american>0?'+':''}${f.american} is ${(f.gap*100).toFixed(1)} points below Kalshi's fair ${(f.kalshiMid*100).toFixed(0)}%`,price:f.american,chance:f.kalshiMid,book:f.book});
-    legs.push({id:'bl:'+f.id,label:`${label} (${f.book})`,game:'nba:'+f.game,price:f.american,chance:Math.min(.99,f.kalshiMid+.01),tier:'A',source:'Book Lag'});
+    B.push({sport:'NBA',kind:'Book Lag',game:f.game,date:f.date,start:f.tip,label,detail:`${f.book} ${f.american>0?'+':''}${f.american} is ${(f.gap*100).toFixed(1)} points below Kalshi's fair ${(f.kalshiMid*100).toFixed(0)}%`,price:f.american,chance:f.kalshiMid,book:f.book});
+    legs.push({id:'bl:'+f.id,label:`${label} (${f.book})`,game:'nba:'+f.game,price:f.american,chance:f.kalshiMid,tier:'B',source:'Book Lag'});
   }
   for(const e of fbsEarly(fbs,now.getTime())){
     B.push(e);
@@ -48,11 +50,11 @@ export function build({bookLag,fbs,teasers,pattern},now=new Date()){
     B.push({sport:'NFL',kind:'Prop pattern',game:g,date:p.date,label:`${p.player} ${p.side} ${p.line} ${p.market.toLowerCase()}`,detail:`Kalshi ${p.price}; no-vig ${(p.fair*100).toFixed(0)}%, calibrated ${(p.chance*100).toFixed(0)}%`,price:p.price,chance:p.chance});
     legs.push({id:'pp:'+g+p.player+p.key,label:`${p.player} ${p.side} ${p.line} ${p.market.toLowerCase()} (${g})`,game:'nfl:'+g,price:Number(String(p.price).replace('+','')),chance:p.chance,tier:'B',source:'NFL prop pattern'});
   }
-  const strong=(teasers?.legs||[]).filter(l=>l.tier==='Strong');
-  for(const l of strong)B.push({sport:'NFL',kind:'Teaser leg',game:l.game,date:l.date,label:`${l.text} → ${l.teased}`,detail:`Covered ${(l.record.y2018.rate*100).toFixed(0)}% since 2018 (${l.record.y2018.n} games), ${l.record.y2022.rate==null?'—':(l.record.y2022.rate*100).toFixed(0)+'% since 2022'}`,price:null,chance:l.shrunk});
-  return {updated:now.toISOString(),today:day(now),tierA:A,tierB:B,legs,counts:{a:A.length,b:B.length,teaser:strong.length},
-    notes:{A:'Evidence level 3: priced below Kalshi and the closing line has moved the bettor’s way in a pre-registered test.',
-      B:'Backtested or pattern evidence that has not yet passed a forward test. Treat as leans: the edge is a few points at most.'}};
+  const classic=(teasers?.legs||[]).filter(l=>l.classic),rate=teasers?.classic?.y2018?.rate;
+  if(rate)for(const l of classic)B.push({sport:'NFL',kind:'Teaser leg',game:l.game,date:l.date,label:`${l.text} → ${l.teased}`,detail:`Classic spots covered ${(rate*100).toFixed(0)}% since 2018. Worth it only at the right price: check the Teaser Finder`,price:null,chance:rate});
+  return {updated:now.toISOString(),today:day(now),tierA:A,tierB:B,legs,counts:{a:A.length,b:B.length,bookLag:B.filter(x=>x.kind==='Book Lag').length,teaser:rate?classic.length:0},
+    notes:{A:'Evidence level 3 or better: results have beaten the price paid by more than luck explains.',
+      B:'Still being tested. Results so far could be luck, so treat these as leans.'}};
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const [bookLag,fbs,teasers,pattern]=await Promise.all([read('book-lag.json'),read('college/fbs-ensemble.json'),read('nfl-teasers.json'),read('nfl-prop-pattern.json')]);

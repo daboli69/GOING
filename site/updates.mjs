@@ -5,6 +5,15 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,keep} from './ui.mjs';
 
 export const UPDATES=[
+  {version:'2026.12.22',date:'2026-12-22',title:'Teaser rule fixed, evidence labels corrected',items:[
+    ['GOING LONG','Teaser Finder now lists only the two spots that have covered about 75% of the time, and checks them at the price your book offers. The old Strong ratings are gone: in a week-by-week test they covered less than a two-team ticket needs.','long/teasers.html'],
+    ['Site','“Proven” is now “Being tested”, in the NFL menu and on the home page, because no GOING tool has beaten the market by more than luck could explain. Each angle shows its evidence level, and Book Lag moves from level 3 to level 2.','best-bets.html'],
+    ['GOING FBS','Bowl games are off Best Bets. The backtest behind those plays covers whole seasons, not bowls.','best-bets.html'],
+    ['GOING LONG','NFL accuracy covers all 88 graded games again. Since December 18 the home page had been using only the latest 15.','long/'],
+    ['Fix','My Plays shows Over or Under next to each saved line.','plays.html'],
+    ['Fix','Buttons inside tables no longer print one letter per line on phones, which had made Role Changes many screens long.','up/role-changes.html'],
+    ['GOING LONG','The FanDuel TD Sweepstakes page is gone, since that offer ended on November 26.','long/td-board.html']
+  ]},
   {version:'2026.12.21',date:'2026-12-21',title:'Parlay Builder, Best Bets by Evidence, Teaser Finder, Prop Pattern',items:[
     ['Site','The NBA and NFL forecast pages now say when today’s games or the next NFL week have no forecast yet, and which day or week you are looking at. The top line also names the newest forecast day or week.','up/'],
     ['Fix','The day and week switcher on the NBA and NFL forecast pages shows the date of the games listed under it again.','up/'],

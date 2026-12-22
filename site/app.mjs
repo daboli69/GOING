@@ -1,5 +1,5 @@
 import {directory,dressPage,mobileNav} from './platform.mjs';
-import {menus,routes,sections,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,nflTdSweepstakesGame,inSeason} from './config.mjs';
+import {menus,routes,sections,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,inSeason} from './config.mjs';
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,keep,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {switchGame} from './arena.mjs';
@@ -226,7 +226,7 @@ const basketInputs=()=>Promise.all([nbaInjuryReport(),
 const weatherRows=()=>{try{return S.data&&M.nfl?.suggested?M.nfl.suggested().rows:[];}catch(e){console.warn(e);return [];}};
 const nflDraftViews=new Set(['nfl-parlays','nfl-sgp']);
 const nflParlayViews=new Set([...nflDraftViews,'nfl-target-odds','nfl-weather']);
-const nflTdViews=new Set(['nfl-tdboard','nfl-td-jackpot','nfl-td-sweepstakes']);
+const nflTdViews=new Set(['nfl-tdboard','nfl-td-jackpot']);
 const nflLiveViews=new Set([...nflParlayViews,...nflTdViews,'nfl-props','nfl-best','nfl-preview']);
 const nflProjectionViews=new Set([...nflParlayViews,'nfl-props','nfl-preview']);
 const nflModelViews=new Set([...nflParlayViews,...nflTdViews,'nfl-preview']);
@@ -237,7 +237,7 @@ const nflParlayInputs=(year,id)=>Promise.all([nflModelViews.has(id)?readSnapshot
   // TD Board calibration: the saved pregame boards and the backtest.
   nflTdViews.has(id)?Promise.all([get(dataURL('tracker/td-board-index.json'),{}).then(i=>{
     const months=i.months||[];
-    const selected=id==='nfl-td-sweepstakes'?['2026-11']:id==='nfl-td-jackpot'?months.slice(-3):months;
+    const selected=id==='nfl-td-jackpot'?months.slice(-3):months;
     return Promise.all(selected.map(m=>get(dataURL('tracker/td-board-'+m+'.json'),[])));
   }).then(x=>x.flat()).catch(()=>[]),
     id==='nfl-tdboard'?get(dataURL('tracker/td-board-backtest.json'),null).then(x=>x?.games||[]):[]])
@@ -300,7 +300,6 @@ function start(){
   }
   if(S.route.id==='nfl-sgp'||S.route.id==='nfl-preview')S.f.requestedNflGame=new URLSearchParams(location.search).get('game');
   if(S.route.id==='nfl-preview'&&new URLSearchParams(location.search).get('view')==='map')S.f.view='Matchup Map';
-  if(S.route.id==='nfl-td-sweepstakes')S.f.requestedNflGame=nflTdSweepstakesGame;
   if(S.route.id==='tracker'){
     const league=new URLSearchParams(location.search).get('sport')?.toLowerCase();
     if(league&&Object.hasOwn(sections,league))S.f.sport=league.toUpperCase();
@@ -497,7 +496,7 @@ async function load(){
   }
   try{
     const d=S.day,year=s==='nfl'?S.year:seasonFor(s,d);
-    const [,data,dayGames,injuries,publishedOdds,lineups,models,fanatics,jackpotRecord,lab]=await Promise.all([need(s),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)||id==='nfl-td-sweepstakes'}),
+    const [,data,dayGames,injuries,publishedOdds,lineups,models,fanatics,jackpotRecord,lab]=await Promise.all([need(s),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)}),
       s==='nfl'?null:slateFor(s,d).catch(()=>null),
       id==='court'&&d===dateKey()?nbaInjuryReport().then(x=>x??injuriesFor(s)):injuriesFor(s),oddsFor(s,d,id),
       s==='nhl'?get(dataURL('live/nhl-lineups-'+d+'.json'),{}):{},
@@ -738,7 +737,7 @@ function myPlays(){
       select('Type','playType',['Every Type',...new Set(all.map(p=>p.market))])+btn('Clear filters','clearPlaysView',''),'play-filters')+
     tools(exports+backupTools,'play-actions')+
     box('',show.length?table(['Play','League','Date','Line','Price','Result','Status',''],show.map(({p,r})=>[
-      esc(p.title),esc(p.sport.toUpperCase()),esc(p.date),esc(p.line??'—'),
+      esc(p.title),esc(p.sport.toUpperCase()),esc(p.date),esc(p.line==null?p.side||'—':(p.side||'Over')+' '+p.line),
       cell(esc(p.odds??'—')+' '+esc(p.provider||'')+' '+btn('Edit','editPlayPrice',playKey(p),'outline')),
       esc(r.value??'—'),cell(r.label,r.label==='Won'?'good heat':r.label==='Lost'?'bad heat':''),btn('Remove','remove',playKey(p))]),
       {sort:'myplays',wrap:'box',cls:'standard record-list saved-plays'}):
@@ -1164,14 +1163,13 @@ async function refreshNflInputs(force,quiet){
   const remaining=games.map(g=>g.id).join('|'),kickoffChanged=state.nflParlayRemaining!==remaining;
   const since=state.nflParlayChecked??now;
   const jackpot=id==='nfl-td-jackpot';
-  const sweepstakes=id==='nfl-td-sweepstakes';
   const deadlineChanged=(nflParlayViews.has(id)||jackpot||id==='nfl-preview')&&(nflDeadlineChanged(S.odds,games,since,now)||
     builder&&nflDeadlineChanged(S.nflAlternates||[],games,since,now));
   state.nflParlayChecked=now;
   state.nflParlayRemaining=remaining;
   if(!force&&(!games.length||state.nflParlayNext>now)){
     if(draft&&(kickoffChanged||deadlineChanged)){M.nfl.action('parlayRefreshDraft','');render({keepPosition:true});}
-    if((jackpot||sweepstakes||target||id==='nfl-preview')&&(kickoffChanged||deadlineChanged))render({keepPosition:true});
+    if((jackpot||target||id==='nfl-preview')&&(kickoffChanged||deadlineChanged))render({keepPosition:true});
     return;
   }
   const nearKickoff=target&&games.some(g=>Date.parse(kickoff(g.date,g.time))-now<=110*60000);
@@ -1205,7 +1203,7 @@ async function refreshNflInputs(force,quiet){
     if(Array.isArray(fanaticsTd)&&JSON.stringify(fanaticsTd)!==JSON.stringify(S.fanaticsTd)){S.fanaticsTd=fanaticsTd;changed=true;}
     if(Array.isArray(alternates)&&different(alternates,S.nflAlternates)){S.nflAlternates=alternates;changed=true;}
     if(availability){
-      if((jackpot||sweepstakes||target||id==='nfl-preview')&&availability.reportAt!==S.nflAvailability?.reportAt)changed=true;
+      if((jackpot||target||id==='nfl-preview')&&availability.reportAt!==S.nflAvailability?.reportAt)changed=true;
       if(JSON.stringify(availability.teams)===JSON.stringify(S.injuries))availability.teams=S.injuries;
       else{S.injuries=availability.teams;changed=true;}
       if(JSON.stringify(availability.games||{})===JSON.stringify(S.nflAvailability?.games||{}))availability.games=S.nflAvailability?.games;

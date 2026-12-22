@@ -4,11 +4,11 @@ import {readFileSync,existsSync} from 'node:fs';
 import {round,american,implied,poissonTail,distanceZone,leaderShares} from '../site/math.mjs';
 import {parseLineups} from '../scripts/lineups.mjs';
 import {eventSuffixes,quote,chooseQuotes} from '../scripts/market-data.mjs';
-import {routes} from '../site/config.mjs';
+import {moved,routes} from '../site/config.mjs';
 import {together,lineStats} from '../scripts/lines-data.mjs';
 
 test('every tool has one unique path inside its sport section',()=>{
-  assert.equal(routes.length,119);
+  assert.equal(routes.length,118);
   assert.ok(routes.some(r=>r.id==='nba-trends'&&r.path==='up/trends.html'));
   assert.ok(routes.some(r=>r.id==='nba-spots'&&r.group==='Matchups'&&r.path==='up/schedule-spots.html'));
   assert.ok(routes.some(r=>r.id==='nba-fair'&&r.group==='Research'&&r.path==='up/fair-prices.html'));
@@ -30,10 +30,10 @@ test('every tool has one unique path inside its sport section',()=>{
   assert.ok(routes.some(r=>r.id==='nfl-target-odds'&&r.group==='Parlays'&&r.path==='long/target-odds.html'));
   assert.ok(routes.some(r=>r.id==='nfl-sgp'&&r.path==='long/same-game-parlays.html'));
   assert.ok(routes.some(r=>r.id==='nfl-td-jackpot'&&r.group==='Promos'&&r.path==='long/fanatics-td-jackpot.html'));
-  assert.ok(routes.some(r=>r.id==='nfl-td-sweepstakes'&&r.group==='Promos'&&r.path==='long/fanduel-td-sweepstakes.html'));
+  for(const [from,to] of Object.entries(moved))assert.ok(!routes.some(r=>r.path===from)&&routes.some(r=>r.path===to),from);
   assert.ok(routes.some(r=>r.id==='nba-jackpot'&&r.group==='Promos'&&r.path==='up/fanatics-nba-jackpot.html'));
   assert.equal(new Set(routes.map(r=>r.path)).size,routes.length);
-  assert.equal(routes.filter(r=>r.group==='Promos').length,8);
+  assert.equal(routes.filter(r=>r.group==='Promos').length,7);
   const home={nfl:'long/',nba:'up/',nhl:'goal/',mlb:'yard/',cbb:'cbb/',cwb:'cwb/',fbs:'fbs/',ufc:'fights/'};
   for(const r of routes)if(home[r.sport])assert.ok(r.path.startsWith(home[r.sport]),r.path);
 });

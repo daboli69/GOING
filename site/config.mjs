@@ -2,7 +2,6 @@
 export const BASE=new URL('./',import.meta.url).pathname;
 export const NBA_MAIN_LINES_FEED='https://raw.githubusercontent.com/daboli69/GOING/refs/heads/nba-live-lines/';
 export const NBA_MAIN_LINES_CONTENTS='https://api.github.com/repos/daboli69/GOING/contents/';
-export const nflTdSweepstakesGame='2026_12_KC_BUF';
 export const christmasLadder={path:'christmas-ladder/',start:'2026-12-01',end:'2026-12-25',shortestPrice:-400};
 export const sections={
   nba:{name:'GOING UP',word:'UP',sport:'Basketball',league:'NBA',home:'up/'},
@@ -25,13 +24,12 @@ export const menus={
   nfl:{
     Models:[['Ensemble Forecasts','long/','nfl-models']],
     Previews:[['Game Previews','long/game-previews.html','nfl-preview'],['Market Watch','long/market-watch.html','market-watch'],['TD Data','long/td-data.html','td'],['Opening Drive Tool','long/opening-drives.html','drives'],['Trends','long/trends.html','nfl-trends']],
-    Proven:[['Teaser Finder','long/teasers.html','nfl-teasers'],['Prop Pattern','long/prop-pattern.html','nfl-prop-pattern']],
+    'Being tested':[['Teaser Finder','long/teasers.html','nfl-teasers'],['Prop Pattern','long/prop-pattern.html','nfl-prop-pattern']],
     Weather:[['Weather Plays','long/weather.html','nfl-weather'],['Weather Research','long/weather-research.html','nfl-weather-research']],
     Props:[['Best Plays','long/best-plays.html','nfl-best'],['Receiving','long/player-props.html#receiving','nfl-props'],['Rushing','long/player-props.html#rushing','nfl-props'],['Passing','long/player-props.html#passing','nfl-props'],['TD Board','long/td-board.html','nfl-tdboard']],
     Parlays:[['Suggested Parlays','long/suggested-parlays.html','nfl-parlays'],['Target Odds Parlay','long/target-odds.html','nfl-target-odds'],
       ['Same-Game Parlays','long/same-game-parlays.html','nfl-sgp'],['NFL Leg Tracker','long/parlay-tracker.html','nfl-parlay-tracker']],
-    Promos:[['King of the Endzone','long/promo-tools.html','endzone'],['Fanatics TD Jackpot','long/fanatics-td-jackpot.html','nfl-td-jackpot'],
-      ['FanDuel TD Sweepstakes','long/fanduel-td-sweepstakes.html','nfl-td-sweepstakes']]
+    Promos:[['King of the Endzone','long/promo-tools.html','endzone'],['Fanatics TD Jackpot','long/fanatics-td-jackpot.html','nfl-td-jackpot']]
   },
   nba:{
     Models:[['Ensemble Forecasts','up/','nba-models']],
@@ -57,6 +55,11 @@ export const menus={
 };
 // MLB: [name, MLB team id (logos), colour]. Codes match the hr-board feed.
 export const mlbTeams={AZ:['Arizona Diamondbacks',109,'a71930'],ATL:['Atlanta Braves',144,'ce1141'],BAL:['Baltimore Orioles',110,'df4601'],BOS:['Boston Red Sox',111,'bd3039'],CHC:['Chicago Cubs',112,'0e3386'],CWS:['Chicago White Sox',145,'27251f'],CIN:['Cincinnati Reds',113,'c6011f'],CLE:['Cleveland Guardians',114,'0c2340'],COL:['Colorado Rockies',115,'33006f'],DET:['Detroit Tigers',116,'0c2340'],HOU:['Houston Astros',117,'eb6e1f'],KC:['Kansas City Royals',118,'004687'],LAA:['Los Angeles Angels',108,'ba0021'],LAD:['Los Angeles Dodgers',119,'005a9c'],MIA:['Miami Marlins',146,'00a3e0'],MIL:['Milwaukee Brewers',158,'12284b'],MIN:['Minnesota Twins',142,'002b5c'],NYM:['New York Mets',121,'ff5910'],NYY:['New York Yankees',147,'0c2340'],ATH:['Athletics',133,'003831'],OAK:['Athletics',133,'003831'],PHI:['Philadelphia Phillies',143,'e81828'],PIT:['Pittsburgh Pirates',134,'fdb827'],SD:['San Diego Padres',135,'2f241d'],SF:['San Francisco Giants',137,'fd5a1e'],SEA:['Seattle Mariners',136,'005c5c'],STL:['St. Louis Cardinals',138,'c41e3a'],TB:['Tampa Bay Rays',139,'092c5c'],TEX:['Texas Rangers',140,'003278'],TOR:['Toronto Blue Jays',141,'134a8e'],WSH:['Washington Nationals',120,'ab0003'],ARI:['Arizona Diamondbacks',109,'a71930']};
+// Pages that were merged or retired: old address -> where it goes now. scripts/build.mjs writes a redirect at each one, so
+// saved links keep working.
+export const moved={
+  'long/fanduel-td-sweepstakes.html':'long/td-board.html'
+};
 export const routes=[
   {group:'',title:'GOING',path:'',id:'home',sport:'going'},
   ...Object.entries(menus).flatMap(([sport,groups])=>Object.entries(groups).flatMap(([group,entries])=>entries.map(([title,path,id])=>({group,title,path,id,sport})))),
@@ -79,7 +82,6 @@ export const viewDefaults={
   'nba-parlays':{nbaMilestoneStat:'Points',nbaFullContext:'All eligible',nbaFullSample:'3'},
   'nba-roles':{nbaRoleView:'Workload',nbaRoleWindow:'5',nbaRoleGame:'all',nbaInjuryFilter:'All',nbaRoleStat:'PRA'},
   'nfl-td-jackpot':{jackpotDay:'Sunday',jackpotDefense:'rush',jackpotOpp:'',jackpotMinChance:'0',jackpotQuestionable:'No',jackpotExposure:'2'},
-  'nfl-td-sweepstakes':{sweepstakesRank:'either'},
   'nfl-trends':{trendsView:'This Week',trendsFrom:'1999',trendIds:''},
   'fbs-trends':{trendsView:'This Week',trendsFrom:'',trendIds:''},
   'payout-builder':{bkBook:'Fanatics',bkPreset:'Custom (stake and target)',bkStake:75,bkTarget:500,bkFan:'FanCash (winnings only)',bkMax:5,bkData:'Hide legs where the data disagrees',bkNfl:'No'},

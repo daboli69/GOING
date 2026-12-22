@@ -22,7 +22,7 @@ export const ROUTE_TOOLS={
 // Pick tools that keep their own record on the page instead of in the Pick Tracker: not on the scale yet.
 export const OWN_BADGE=new Set(['nba:nba-book-lag','nfl:nfl-teasers','nfl:nfl-prop-pattern']);
 export const OWN_RECORD=new Set(['nba:nba-parlays','nba:nba-sgp','nba:court','nba:basket','nba:nba-jackpot','nba:nba-trends','nba:nba-fair',
-  'nfl:nfl-tdboard','nfl:nfl-parlays','nfl:nfl-target-odds','nfl:nfl-sgp','nfl:endzone','nfl:nfl-td-jackpot','nfl:nfl-td-sweepstakes',
+  'nfl:nfl-tdboard','nfl:nfl-parlays','nfl:nfl-target-odds','nfl:nfl-sgp','nfl:endzone','nfl:nfl-td-jackpot',
   'nfl:nfl-trends','nfl:nfl-weather','nhl:nhl-ensemble','nhl:crease','nhl:ice','nhl:hat','cbb:cbb-ensemble','fbs:fbs-ensemble','fbs:fbs-trends']);
 
 // The level from a record's numbers: graded picks, priced picks, games, edge over price, its t, and closing value.

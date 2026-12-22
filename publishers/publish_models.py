@@ -54,28 +54,40 @@ def export(script: str, lab: Path) -> dict | None:
 
 
 def published() -> dict:
-    """The files currently on origin/model-feeds, or {} before the first publication."""
-    try:
-        git("fetch", "--quiet", "origin", f"+refs/heads/{BRANCH}:refs/remotes/origin/{BRANCH}")
-    except RuntimeError:
+    """The files currently on origin/model-feeds, or {} before the first publication.
+
+    Raises when the branch exists but cannot be read. Treating that as "nothing published yet" skips the history
+    merge, which is how the NFL feed dropped from 74 games to 17 on December 18, 2026.
+    """
+    if not git("ls-remote", "--heads", "origin", BRANCH):
         return {}
-    files = {}
-    for name in ("nfl", "nba", "summary"):
-        try:
-            files[name] = json.loads(git("show", f"refs/remotes/origin/{BRANCH}:models/{name}.json"))
-        except (RuntimeError, json.JSONDecodeError):
-            pass
-    return files
+    git("fetch", "--quiet", "origin", f"+refs/heads/{BRANCH}:refs/remotes/origin/{BRANCH}")
+    ref = f"refs/remotes/origin/{BRANCH}"
+    names = git("ls-tree", "--name-only", ref, "models/").splitlines()
+    return {name: json.loads(git("show", f"{ref}:models/{name}.json"))
+            for name in ("nfl", "nba", "summary") if f"models/{name}.json" in names}
 
 
 def merge_nfl(new: dict, old: dict | None) -> dict:
     """The lab feed covers about two weeks; keep earlier games of the same season so past weeks stay browsable."""
     if not old:
         return new
+    if not new["games"]:
+        return {**new, "games": old.get("games", [])}
     seasons = {g["season"] for g in new["games"]}
     keep = {g["game_id"]: g for g in old.get("games", []) if g.get("season") in seasons}
     keep.update({g["game_id"]: g for g in new["games"]})
     return {**new, "games": sorted(keep.values(), key=lambda g: g["kickoff_utc"])}
+
+
+def lost_finals(new: dict | None, old: dict | None) -> list[str]:
+    """Finished games of the current season that the published feed has and the new one lacks."""
+    if not new or not old:
+        return []
+    have = {g["game_id"] for g in new["games"]}
+    season = max((g["season"] for g in new["games"]), default=None)
+    return [g["game_id"] for g in old.get("games", [])
+            if g.get("status") == "final" and g["game_id"] not in have and (season is None or g.get("season") == season)]
 
 
 def top_pick(rows):
@@ -143,11 +155,19 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--push", action="store_true", help="publish to origin/model-feeds and start a deploy")
     args = ap.parse_args()
-    old = published()
+    try:
+        old = published()
+    except (RuntimeError, subprocess.TimeoutExpired, json.JSONDecodeError) as error:
+        print(f"Could not read the published feeds, so nothing was published: {error}")
+        return 1
     nfl = export("export_nfl.py", NFL_LAB)
     nba = export("export_nba.py", NBA_LAB)
     nfl = merge_nfl(nfl, old.get("nfl")) if nfl else old.get("nfl")
     nba = nba or old.get("nba")
+    lost = lost_finals(nfl, old.get("nfl"))
+    if lost:
+        print(f"Refused: the new NFL feed is missing {len(lost)} finished games ({', '.join(lost[:5])}).")
+        return 1
     if not nfl and not nba:
         print("Nothing to publish.")
         return 1

@@ -6,7 +6,6 @@ import {markets as parlayMarkets,tdMarkets,badWeather} from './nfl-parlay-engine
 import {bucket,isRush,offenseTd,bucketRates,impliedPoints,impliedTds,rushShare,anytime,firstTdChance,shrink,log5,tdRegression,tdSettings} from './nfl-td.mjs';
 import {tdBoardPage,tdBoardAction} from './nfl-td-board.mjs';
 import {tdJackpotPage,tdJackpotAction} from './nfl-td-jackpot-page.mjs';
-import {tdSweepstakesPage} from './nfl-td-sweepstakes-page.mjs';
 import {nflParlayPage,nflParlayAction} from './nfl-parlays.mjs';
 import {nflTargetPage,nflTargetAction} from './nfl-target-odds-page.mjs';
 import {targetQuotes} from './nfl-target-odds.mjs';
@@ -842,7 +841,7 @@ export function nflAction(act,v,target){
   return false;
 }
 export function nflPage(){return ({'nfl-tdboard':()=>tdBoardPage(tdBoardData()),'nfl-td-jackpot':()=>tdJackpotPage(tdBoardData()),
-  'nfl-td-sweepstakes':()=>tdSweepstakesPage(tdBoardData()),'nfl-parlays':()=>nflParlayPage(nflSuggestedData()),
+  'nfl-parlays':()=>nflParlayPage(nflSuggestedData()),
   'nfl-target-odds':()=>nflTargetPage(targetParlayData()),'nfl-sgp':()=>nflSgpPage(nflSameGameData()),td:tdPage,drives:drivesPage,'nfl-preview':nflPreview,'nfl-props':nflProps,'nfl-best':bestNfl,endzone})[S.route.id]();}
 export function nflResult(p){
   const g=allGames().find(x=>x.id===p.game);
