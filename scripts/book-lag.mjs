@@ -2,7 +2,7 @@
 // midpoint for the same strike and side, 60+ minutes before tip, with Kalshi's spread 4 cents or less. In the
 // pre-registered test these closed +4 points toward Kalshi (t 7.4 on takeable prices, Dec 10-18; holdout t 8.1).
 // Each deploy replays the tracked price histories (tracker parlay-legs-*, fanatics-nba-props-*) from Dec 19 on: the
-// first flag per leg, whether the price was still posted 15 minutes later, its close and its result.
+// first flag per leg, whether the line was seen again at the same price 15 or more minutes later, its close and its result.
 //   node scripts/book-lag.mjs [--now ISO]
 import {readFile,writeFile,readdir,rename} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -44,7 +44,9 @@ export function kalshiClose(pair,side,tip){
 }
 
 // The first flag for one book price history against its Kalshi pair.
-export function firstFlag(pair,side,bookPath,tip,{index=1,from=-Infinity,until=Infinity}={}){
+// `seen` is the last minute the book was observed showing the line. The archives record price changes, so without a later
+// sighting an unchanged price can mean the line was taken down.
+export function firstFlag(pair,side,bookPath,tip,{index=1,from=-Infinity,until=Infinity,seen=null}={}){
   if(!pair?.Over||!pair?.Under||tip==null)return null;
   const times=[...new Set([...(bookPath||[]),...pair.Over.path,...pair.Under.path].map(p=>p[0]))].sort((a,b)=>a-b);
   for(const t of times){
@@ -52,8 +54,8 @@ export function firstFlag(pair,side,bookPath,tip,{index=1,from=-Infinity,until=I
     if(t>tip-LEAD||t>until)break;
     const s=kalshiState(pair,side,t), b=implied(at(bookPath,t,index));
     if(!s||b==null||s.spread>SPREAD||b>s.mid-GAP)continue;
-    const later=implied(at(bookPath,t+15,index));
-    return {t,price:b,american:at(bookPath,t,index),mid:s.mid,gap:s.mid-b,takeable:later!=null&&Math.abs(later-b)<1e-9};
+    const later=implied(at(bookPath,t+15,index)), last=Math.max(seen??-Infinity,bookPath.at(-1)?.[0]??-Infinity);
+    return {t,price:b,american:at(bookPath,t,index),mid:s.mid,gap:s.mid-b,takeable:last>=t+15&&later!=null&&Math.abs(later-b)<1e-9};
   }
   return null;
 }
@@ -74,9 +76,9 @@ export function bookLagFlags(legs,fanatics,{from,now=Infinity}={}){
   const touch=(g,path)=>{const t=path?.at(-1)?.[0];if(t!=null&&t>(newest.get(g)??-Infinity))newest.set(g,t);};
   for(const {leg} of dk)touch(groupOf('DraftKings',leg.game,leg.name,leg.stat),leg.path);
   for(const o of fanatics){const st=MARKET[String(o.market).toLowerCase()];if(st)touch(groupOf('Fanatics',o.game,o.player,st),o.path);}
-  const add=(key,side,book,path,index,base)=>{
+  const add=(key,side,book,path,index,base,seen)=>{
     const pair=pairs.get(key), tip=minute(base.tip);
-    const f=firstFlag(pair,side,path,tip,{index,from,until:now});
+    const f=firstFlag(pair,side,path,tip,{index,from,until:now,seen});
     if(!f)return;
     const close=kalshiClose(pair,side,tip), result=pair[side]?.result;
     // Where the price stands now: a flag only stays open while the book is still below Kalshi's current midpoint.
@@ -88,13 +90,13 @@ export function bookLagFlags(legs,fanatics,{from,now=Infinity}={}){
       close:close?.mid??null,clv:close?close.mid-f.price:null,result:result==='won'?1:result==='lost'?0:null,
       live,now:live?{american:at(path,nowT,index),price:bn,kalshiMid:ks.mid,gap:ks.mid-bn}:null});
   };
-  for(const {key,leg} of dk)add(key,leg.side,'DraftKings',leg.path,1,{date:leg.date,game:leg.game,tip:leg.tip,name:leg.name,stat:leg.stat,line:Number(leg.line)});
+  for(const {key,leg} of dk)add(key,leg.side,'DraftKings',leg.path,1,{date:leg.date,game:leg.game,tip:leg.tip,name:leg.name,stat:leg.stat,line:Number(leg.line)},minute(leg.observedAt));
   for(const o of fanatics){
     const stat=MARKET[String(o.market).toLowerCase()], player=ids.get(o.game+'|'+o.player);
     if(!stat||!player||!o.path?.length)continue;
     const line=o.kind==='milestone'?o.line-.5:o.line, key=[o.game,player,stat,line].join('|');
     for(const [side,index] of [['Over',1],['Under',2]])
-      add(key,side,'Fanatics',o.path,index,{date:o.date,game:o.game,tip:o.iso,name:o.player,stat,line});
+      add(key,side,'Fanatics',o.path,index,{date:o.date,game:o.game,tip:o.iso,name:o.player,stat,line},o.seen);
   }
   return flags;
 }
@@ -140,7 +142,7 @@ async function main(){
       if(!verifiable(f.book))return {...f,firstAmerican:f.american,firstGap:f.gap,american:f.now.american,price:f.now.price,kalshiMid:f.now.kalshiMid,gap:f.now.gap,onBoard:null};
       if(board_===undefined)return null;                                  // the book is not offering it any more
       const p=imp(board_), gap=f.now.kalshiMid-p;
-      return gap>=GAP?{...f,firstAmerican:f.american,firstGap:f.gap,american:board_,price:p,kalshiMid:f.now.kalshiMid,gap,onBoard:true}:null;
+      return gap>=GAP?{...f,takeable:true,firstAmerican:f.american,firstGap:f.gap,american:board_,price:p,kalshiMid:f.now.kalshiMid,gap,onBoard:true}:null;
     }).filter(Boolean).sort((a,b)=>b.gap-a.gap);
   const out={updated:new Date(now*60000).toISOString(),since:FIRST,rule:{gap:GAP,spread:SPREAD,leadMinutes:LEAD},
     backtest:{draftkings:{flags:138,games:47,clv:.0396,t:7.38},fanatics:{flags:49,games:14,clv:.0299,t:2.78},

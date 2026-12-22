@@ -63,6 +63,13 @@ export function fightPick(card,bout,forecast=bout.forecast){
     provider:odds!=null?market.provider:null,version:forecast.version,tools:{[tool]:{prob,edge:implied==null?null:prob-implied,lean:true}}};
 }
 
+// A bout missing from a card whose other bouts are all settled did not take place.
+export const boutScratched=(p,fightResults,picks)=>{
+  if(fightResults.has(p.game))return false;
+  const card=[...picks].filter(x=>x.sport==='ufc'&&x.date===p.date&&x.game!==p.game);
+  const others=new Set(card.map(x=>x.game));
+  return others.size>=3&&[...others].filter(id=>['final','canceled'].includes(fightResults.get(id)?.status)).length>=Math.max(3,others.size*.6);
+};
 export function fightSettlement(p,bout){
   if(!bout)return null;
   if(!bout.fighters.some(f=>f.id===p.a)||!bout.fighters.some(f=>f.id===p.h))return {result:'void',value:'Opponent changed'};

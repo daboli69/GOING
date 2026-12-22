@@ -18,6 +18,7 @@
 // 10 Price: hit rates shrink toward 50% harder than GOING UP (8 wins and 8 losses added; touchdown props shrink toward
 //    their price instead, since a fair TD chance is rarely near 50%), and touchdown legs are limited.
 import {implied,mean} from './math.mjs';
+import {legFair,marketCap} from './market-chance.mjs';
 import {buildMixedTicket,clamp,favorable,format,isAnytimeTdNo,legKey,percent,record,signed} from './parlay-core.mjs';
 
 export const yardMarkets=new Set(['Receiving','Rushing','Passing']);
@@ -266,7 +267,7 @@ export function assess(row,side,cfg,context){
   leg.form={season,last8,venue,last5:record(form.last5,leg.line,side),home:record(form.home,leg.line,side),away:record(form.away,leg.line,side)};
   leg.avg=qbSplit||priorStarts||useComparable||injuryForm?mean(form.season):row.avg;
   leg.recentAvg=qbSplit||priorStarts||useComparable||injuryForm?mean(form.last5):row.recentAvg;
-  leg.projection=row.projection;leg.edge=edge;leg.chance=chance;
+  leg.projection=row.projection;leg.edge=edge;leg.chance=chance;leg.fair=legFair({price,other:quote[over?'under':'over'],provider:quote.provider,sport:'nfl'});
   leg.checks=checks;
   leg.evidence=evidenceSummary({ev,leg,row,side,d,season,last8,venue,form,qbSplit,qb,priorStarts,injuryForm,useComparable,limitedRole,
     chance,prob,gap,impact,td,direction});
@@ -363,8 +364,10 @@ export const ticketRules=cfg=>({
   allow:(leg,ticket)=>!isAnytimeTdNo(leg.stat,leg.side)&&
     (!tdMarkets.has(leg.stat)||ticket.filter(x=>tdMarkets.has(x.stat)).length<cfg.tdMax)
 });
+// Tickets use the hit-rate chance only up to what the price supports.
+export const ticketChance=leg=>marketCap(leg.chance,leg.fair);
 export const buildNflTicket=(legs,cfg,options={})=>buildMixedTicket(legs,cfg,
-  {...options,rules:{...ticketRules(cfg),...options.rules,rank:leg=>leg.chance}});
+  {...options,rules:{...ticketRules(cfg),...options.rules,rank:ticketChance}});
 export function warnings(ticket){
   const out=[];
   for(let i=0;i<ticket.length;i++)for(let j=i+1;j<ticket.length;j++){

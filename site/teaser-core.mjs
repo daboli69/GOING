@@ -72,7 +72,7 @@ export function teaserLegs(rows,slate,{today,now}={}){
       const rec=legRecord(rows,{home,q,total:g.total});
       legs.push({game:g.away+'@'+g.home,date:g.date,time:g.time||null,team,opp:home?g.away:g.home,home,line,total:g.total,
         text:`${team} ${fmt(line)}`,teased:`${team} ${fmt(teasedLine)}`,teasedLine,record:rec,classic:classicSpot(line),
-        crosses:{three:line<3&&teasedLine>3,seven:line<7&&teasedLine>7}});
+        crosses:Object.fromEntries([['three',3],['seven',7]].map(([name,n])=>[name,[-n,n].some(m=>line<m&&teasedLine>m)]))});
     }
   }
   return legs;

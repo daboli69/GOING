@@ -2,6 +2,17 @@
 // (Kalshi and DraftKings NBA props; Kalshi Anytime TD) and checked on later ones.
 import {implied} from './math.mjs';
 
+// What the price itself says a leg's chance is: no-vig when both sides are quoted, otherwise the quoted side less the
+// measured margin. A hit-rate estimate above this has scored worse than the price (audit, December 2026: legs rated 20 or
+// more points above their price claimed 52% and hit 19%), so ticket chances are capped here.
+export function legFair({price,other=null,provider,sport='nba'}){
+  const p=implied(price), q=implied(other);
+  if(!(p>0&&p<1))return null;
+  if(q>0&&q<1&&p+q>=.98)return p/(p+q);
+  return (sport==='nba'?bookChance(price,provider):null)??marketChance(price,marketMargin[sport]??marketMargin.nfl);
+}
+export const marketCap=(chance,fair)=>chance==null||fair==null?chance:Math.min(chance,fair);
+
 export const marketMargin={nba:.05,nfl:.10};
 const logit=p=>Math.log(p/(1-p)), sigmoid=x=>1/(1+Math.exp(-x));
 export function marketChance(price,margin){

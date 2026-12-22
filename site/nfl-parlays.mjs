@@ -3,7 +3,7 @@ import {current as S,slate,tools,btn,esc,box,local,keep,playCheck,table,round,te
 import {href} from './config.mjs';
 import {nflInjuryContext} from './nfl-availability.mjs';
 import {nflOut} from './nfl-workload.mjs';
-import {buildNflTicket,defaults,evaluate,nflBuilderLegs,markets,weights,ticketRules,warnings,PRIOR} from './nfl-parlay-engine.mjs';
+import {buildNflTicket,defaults,evaluate,nflBuilderLegs,markets,weights,ticketRules,warnings,PRIOR,ticketChance} from './nfl-parlay-engine.mjs';
 import {createParlays,parlayPool,parlayPoolSummary} from './parlay-ui.mjs';
 import {legKey} from './parlay-core.mjs';
 import {nflFairChain} from './nfl-opportunity.mjs';
@@ -32,7 +32,7 @@ const fairLine=leg=>{
 };
 const fullList=(data,report,ticket)=>parlayPool(report,ticket,{data,
   why:leg=>scorecard(leg,data)+fairLine(leg),actions:why,
-  chance:leg=>leg.chance,legText,tag:leg=>leg.context.role,
+  chance:ticketChance,legText,tag:leg=>leg.context.role,
   form:({form:{season,last8},context})=>`${context.formSource==='same-quarterback'?'Same QB':context.formSource==='qb-starts'?'Prior starts':context.formSource==='comparable-role'?'Comparable role':context.formSource==='teammate-out'?'Teammate out':'Season'} ${season.hits}/${season.n} · Last 8 ${last8.hits}/${last8.n}`,
   note:'Every qualifying leg appears here, including legs left off the ticket. Small samples are adjusted toward 50%, or toward the quoted chance for touchdown legs.'+
     ' ✓ backs the leg, ✕ works against it, • is neutral.'
@@ -46,7 +46,7 @@ function builderPool(data,cfg,taken){
   const controls=tools(Object.entries(builderRanges).map(([key,[min,max]])=>
     btn(min+' to '+max,'parlayNflBuilderRange',key,key===range?'on':'')).join(''));
   return '<div id="nfl-builder-legs" tabindex="-1">'+parlayPool(report,[],{data,
-    title:'Builder Legs',chance:leg=>leg.chance,legText,tag:leg=>'Reference '+leg.referenceLine,why:leg=>scorecard(leg,data),
+    title:'Builder Legs',chance:ticketChance,legText,tag:leg=>'Reference '+leg.referenceLine,why:leg=>scorecard(leg,data),
     form:leg=>'Current role '+leg.form.season.hits+'/'+leg.form.season.n+' · Last 8 '+leg.form.last8.hits+'/'+leg.form.last8.n,
     note:'Estimated probabilities reflect the exact alternate threshold. Kalshi prices are exchange quotes.',
     intro:'<p class="subtle">Alternate overs only. Every leg uses the same matchup, lineup and weather checks and clears the '+
@@ -137,7 +137,7 @@ const nfl=createParlays({
     {key:'spread',label:'Max. spread',min:0,max:30,step:.5},{key:'total',label:'Min. total',min:0,max:70,step:.5},
     {key:'tdMax',label:'Max. TD legs',min:0,max:3,integer:true}],
   checks:[{key:'stacks',label:'Allow correlated same-game stacks (QB with his receiver)'},{key:'weather',label:'Cut passing-game Overs in 15+ mph wind or rain'}],
-  rules:ticketRules,warnings,prior:PRIOR,chance:leg=>leg.chance,
+  rules:ticketRules,warnings,prior:PRIOR,chance:ticketChance,
   chanceNote:'Applicable hit rates shrunk toward 50%, or toward the quoted chance for TD legs',
   summary:f=>[f.hit+'% min. last-8 hit rate',f.sample+'+ games played',f.spread+' max spread',f.total+' min. total',
     (f.tdMax??1)+' max TD legs',f.stacks?'correlated stacks allowed':'',f.weather===false?'weather cut off':''].filter(Boolean),

@@ -88,6 +88,6 @@ export function safest(legs,{n=3,groupOf=q=>q.matchup||q.game}={}){
 export function grade(ticket,results){
   let pending=false,lost=false;
   for(const l of ticket.legs){const r=results[l.id];if(r===undefined||r===null)pending=true;else if(r===false)lost=true;}
-  return lost?'lost':pending?'pending':'won';
+  return lost?'lost':pending?'pending':ticket.legs.every(l=>results[l.id]==='void')?'void':'won';
 }
 export {imp};

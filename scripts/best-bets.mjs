@@ -45,7 +45,8 @@ export function build({bookLag,fbs,teasers,pattern},now=new Date()){
     B.push(e);
     legs.push({id:'fbs:'+e.game+e.kind,label:`${e.label} (${e.game})`,game:'fbs:'+e.game,price:e.price,chance:e.chance,tier:'B',source:'FBS early line'});
   }
-  for(const p of pattern?.picks||[]){
+  // A pattern pick is a bet only when its chance still beats the price with Kalshi's fee added.
+  for(const p of (pattern?.picks||[]).filter(p=>p.after==null||p.after>0)){
     const g=p.game;
     B.push({sport:'NFL',kind:'Prop pattern',game:g,date:p.date,label:`${p.player} ${p.side} ${p.line} ${p.market.toLowerCase()}`,detail:`Kalshi ${p.price}; no-vig ${(p.fair*100).toFixed(0)}%, calibrated ${(p.chance*100).toFixed(0)}%`,price:p.price,chance:p.chance});
     legs.push({id:'pp:'+g+p.player+p.key,label:`${p.player} ${p.side} ${p.line} ${p.market.toLowerCase()} (${g})`,game:'nfl:'+g,price:Number(String(p.price).replace('+','')),chance:p.chance,tier:'B',source:'NFL prop pattern'});

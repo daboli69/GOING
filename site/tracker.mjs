@@ -6,7 +6,7 @@ import {heat,signed} from './math.mjs';
 import {toolLabel,isModelTool,rate,roi,grossRoi,roiRange,familyZ,breakeven,brier,units,edgeOverPrice,edgeT,picksNeeded} from './track-core.mjs';
 import {isCollege,collegePickLabel} from './college-core.mjs';
 import {trackerFeed} from './tracker-feed.mjs';
-import {trackerDimensions,filterDimensions,trackerLabel,trackerRows,trackerScope,trackerStats,trackerGroups,uniqueTrackerPicks} from './tracker-explore.mjs';
+import {trackerDimensions,filterDimensions,trackerLabel,trackerRows,trackerScope,trackerStats,trackerGroups,uniqueTrackerPicks,headlineRows,splitPriced} from './tracker-explore.mjs';
 
 const feed=trackerFeed('picks','index');
 const savedView='tracker-view';
@@ -74,8 +74,9 @@ const unitsText=x=>x==null?'—':signed(x,1)+'u';
 const captureTime=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 const brierCell=s=>brier(s)==null?'—':round(brier(s),3);
 const hitCell=s=>{
-  const hit=rate(s), even=breakeven(s);
-  return hit==null?cell('—','none'):cell(pct(hit,1),even==null?'':heat(hit-even,0,.03));
+  // Colored by the edge over the price; a mix of priced and unpriced picks has no single break-even to compare with.
+  const hit=rate(s), edge=edgeOverPrice(s), allPriced=s.exN===s.won+s.lost;
+  return hit==null?cell('—','none'):cell(pct(hit,1),edge==null||!allPriced?'':heat(edge,0,.03));
 };
 
 function dimensionOptions(rows,key,selected){
@@ -198,14 +199,18 @@ export function trackerPage(){
   if(!memberships.length)return head+(notice?'':box('',empty('No picks recorded yet.')));
   const options=trackerScope(memberships,{sport:f.sport,kind:f.kind},range);
   const scoped=trackerScope(options,f);
-  const picks=uniqueTrackerPicks(scoped), all=trackerStats(picks), even=breakeven(all);
+  const picks=uniqueTrackerPicks(headlineRows(scoped,f.tool)), all=trackerStats(picks), groups=splitPriced(picks);
+  // A hit rate means something only beside the price it had to beat, so picks without a price are counted apart.
+  const priced=trackerStats(groups.priced), unpriced=trackerStats(groups.unpriced), even=breakeven(priced);
   const metrics=grid(3,[
     metric('Decided picks',(all.won+all.lost).toLocaleString('en-US'),record(all)),
-    metric('Hit rate',pct(rate(all),1),even==null?'':'Captured break-even '+pct(even,1)),
+    metric('Hit rate, priced picks',pct(rate(priced),1),even==null?'No priced results yet':'Needed '+pct(even,1)+' to break even'),
+    metric('Hit rate, no price',pct(rate(unpriced),1),unpriced.won+unpriced.lost?(unpriced.won+unpriced.lost).toLocaleString('en-US')+' picks, mostly favorites to win':'Every pick here has a price'),
     metric('Net units',unitsText(all.stake?all.units:null),all.stake+' priced decisions'),
     metric('ROI after fees',roi(all)==null?'—':signed(roi(all)*100,1)+'%',all.stake?roiNote(all):'Awaiting priced results'),
     metric('Edge over price',edgeOverPrice(all)==null?'—':signed(edgeOverPrice(all)*100,1)+' pts',edgeT(all)==null?'Awaiting priced results':'t '+round(edgeT(all),1)+' · '+
       (picksNeeded(all)==null?'no edge over the price yet':picksNeeded(all)===0?'past t = 2':picksNeeded(all).toLocaleString('en-US')+' more picks for t = 2')),
+    metric('Closing line',all.clvN?signed(all.clv/all.clvN*100,1)+' pts':'—',all.clvN?all.clvN.toLocaleString('en-US')+' picks on an unchanged line · '+pct(all.clvUp/all.clvN,0)+' moved our way':'Needs picks whose line did not move'),
     metric('Pending',all.pending.toLocaleString('en-US'),'Awaiting results')
   ]);
   const controls=filters(f,options);

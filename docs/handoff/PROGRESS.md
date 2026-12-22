@@ -352,3 +352,18 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Phone filters: put `data-sheet="<number of changed filters>"` on a filter panel and `dressPage` turns it into a sheet.
 - `placeFreshness` adds one "Prices, Model" line to NBA, NFL and NHL pages. Other sports have no shared price feed, so they keep their own times.
 - Checked: all 118 pages at 1440, 820 and 375 px for errors, one title and sideways overflow.
+
+## 2026-12-22 | Claude (audit follow-up, step 5: models, tools, tracker)
+
+- NBA: the forecast page leads with the no-vig market chance from `market-watch/nba.json`. Calibration groups games by Eastern date.
+- NBA challengers registered today, before any graded game: `nba-model:Average of six (challenger)` (plain mean of the six saved chances) and `nba-model:Injury report (challenger)` (the feed's official injury report research copy). Rule: compare each with the published combination on log loss, same games, once at 300 graded games. Replace the combination only if the challenger is better and the 95% range of the paired difference excludes zero.
+- CBB: `withEnsemble` in `site/college.mjs` puts the ensemble forecast on Winner Forecasts. `cbb-baseline` is retired from capture; its open picks are still graded.
+- NFL Prop Pattern: frozen December 22, one log row per play in `tracker/nfl-prop-pattern-log.json`, verdict at 300 graded plays.
+- Jackpot test restarted December 22. A night counts only when the slate was frozen before its first tip and every leg is graded.
+- Auto tickets: the first set per day, book and level is frozen. Tickets whose legs are all void are void.
+- Book Lag: a flag counts as takeable only if the price was still seen 15 minutes later. Fanatics rows now carry `seen`.
+- Ticket chances: `legFair` and `marketCap` in `site/market-chance.mjs` hold a ticket at or below the market's no-vig chance.
+- Tracker: `clv` compares the closing price with the first price at the same line. Ensemble members are left out of headline totals. Grades stored before today are unchanged, so NFL players who did not play and were graded lost stay lost.
+- NHL archive: `scripts/archive-guard.mjs` refuses a season that shrank. Power-play results come from the game summary, 60 games a run until the backlog is done.
+- Ratings on NHL props, NFL Best Plays and First Basket are hidden. The tracker still records them.
+- Not done: rerun the YARD backtest before April (its page now shows the warning).

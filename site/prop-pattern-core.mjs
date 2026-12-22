@@ -1,7 +1,9 @@
 // NFL prop pattern: in GOING's graded Kalshi legs (Nov to Dec 2026), rush-attempt Overs hit less often than their prices implied
 // and passing-yard Overs hit more often, and Kalshi's prices were underconfident near 50%. Calibration fitted on earlier weeks
 // and tested on later ones held up (research notes in docs/handoff/PROGRESS.md; tier B: one season, not pre-registered).
+// The rule is frozen from December 22, 2026 for a forward test (scripts/nfl-prop-pattern.mjs); changing any number here restarts it.
 // Pure functions, shared by scripts/nfl-prop-pattern.mjs and the tests.
+import {kalshiFee} from './track-core.mjs';
 export const PATTERN={slope:1.45,shrink:.75,offsets:{'Rush Attempts':-.38,'Passing':.37},minEdge:.04,minPrice:-200,maxPrice:150,
   evidence:{
     'Rush Attempts':{note:'Overs hit 39% against 48% priced (217 lines); bets on the recalibrated side with 6+ points of edge hit 60.9% against 52.3% expected (169 bets, later weeks only).'},
@@ -35,8 +37,9 @@ export function patternPicks(rows,cfg=PATTERN){
     const edge=chance-fair,p=implied(price);
     if(edge<cfg.minEdge||p==null)continue;
     const n=Number(String(price).replace('+',''));if(n<cfg.minPrice||n>cfg.maxPrice)continue;
-    picks.push({player:r.player,market:r.market==='Passing'?'Passing yards':'Rush attempts',key:r.market,line:r.line,side,price:String(price),game:r.a+'@'+r.h,date:r.date,
-      fair,chance,edge,breakeven:p,capturedAt:r.capturedAt||null});
+    const paid=p+kalshiFee(p);
+    picks.push({player:r.player,team:r.team??null,market:r.market==='Passing'?'Passing yards':'Rush attempts',key:r.market,line:r.line,side,price:String(price),game:r.a+'@'+r.h,date:r.date,
+      fair,chance,edge,breakeven:p,paid,after:chance-paid,capturedAt:r.capturedAt||null});
   }
-  return picks.sort((a,b)=>b.edge-a.edge);
+  return picks.sort((a,b)=>b.after-a.after);
 }

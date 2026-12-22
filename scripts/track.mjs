@@ -15,7 +15,7 @@ import { nhlPage, nhlResult, nhlPromoSnapshot, nhlEnsembleRows } from '../site/n
 import { outcome, leanOf, impliedProb, mlbStat } from '../site/track-core.mjs';
 import { collegeSports, isCollege, collegePicks, collegeCaptureKey, collegeScheduleChange, collegeSettlement, isRetiredCollegePick } from '../site/college-core.mjs';
 import { collegeResultRow, fetchCollegeResults } from './college-feeds.mjs';
-import { fightPick, fightSettlement } from '../site/fights-core.mjs';
+import { boutScratched, fightPick, fightSettlement } from '../site/fights-core.mjs';
 import { kickoff } from '../site/nfl-availability.mjs';
 import { loadNflFinals,nflBoxGrade } from './nfl-finals.mjs';
 import { loadNbaFinals } from './nba-finals.mjs';
@@ -68,7 +68,7 @@ function upsert(rec){
   seen.add(rec.k);
   // Keep the first price and chance seen, so closing-line value can be measured against the last pregame capture.
   const first=old?.first??(old?{odds:old.odds??null,prob:Object.values(old.tools||{})[0]?.prob??null,at:old.at}:
-    {odds:rec.odds??null,prob:Object.values(rec.tools||{})[0]?.prob??null,at:nowIso});
+    {odds:rec.odds??null,line:rec.line??null,prob:Object.values(rec.tools||{})[0]?.prob??null,at:nowIso});
   store.set(rec.k,{...rec,at:nowIso,first});
 }
 function render(sport,id,title,f={},hash=''){
@@ -166,6 +166,10 @@ const nbaFeed=await read('models/nba.json');
 // NBA model picks carry DraftKings' moneylines from the live slate (away 'am', home 'hm'), so they can be judged against the price.
 // Only today and the next few days have a slate file; a pick keeps the first price it was seen with.
 const nbaMoney=new Map();
+for(const g of (await read('market-watch/nba.json'))?.games||[]){
+  const b=g.books?.find(b=>/draft\s*kings/i.test(b.name)&&b.away&&b.home)??g.books?.find(b=>b.away&&b.home);
+  if(b)nbaMoney.set(String(g.id),{away:b.away,home:b.home});
+}
 for(const d of Object.keys(nbaFeed?.days||{})){
   for(const g of await read('live/slate-nba-'+d+'.json')||[]){
     const am=Number(g.odds?.am),hm=Number(g.odds?.hm);
@@ -177,6 +181,11 @@ for(const [d,rows] of Object.entries(nbaFeed?.days||{}))for(const r of rows){
   const det=nbaFeed.games?.[r.gid],base={game:r.gid,date:d,a:r.away,h:r.home,start:r.tipoff_utc,odds};
   modelPick('nba','nba-model','combined',{...base,pHome:r.p_home});
   for(const x of det?.models||[])modelPick('nba','nba-model:'+x.name,x.name,{...base,pHome:x.p_home});
+  // Two challengers registered December 22, 2026 (docs/handoff/PROGRESS.md): logged and graded, never shown as the forecast.
+  const six=(det?.models||[]).map(x=>x.p_home).filter(Number.isFinite);
+  if(six.length===6)modelPick('nba','nba-model:Average of six (challenger)','challenger-average',{...base,pHome:six.reduce((a,b)=>a+b,0)/6});
+  const injury=(det?.sources||[]).find(x=>/injury report/i.test(x.name));
+  if(injury)modelPick('nba','nba-model:Injury report (challenger)','challenger-injury',{...base,pHome:injury.p_home});
 }
 
 /* ---------- GOING YARD (hr-board) ---------- */
@@ -243,12 +252,16 @@ for(const [k,p] of store){
     store.delete(k);dropped++;
   }
 }
+// Older unresolved games are retried once an hour, a different batch each time, so a stuck game cannot use up every lookup.
+const oldCollege=new Date(now).getUTCMinutes()<15;
 const missingCollege=[...store.values()].filter(p=>{
   const age=now-Date.parse(p.start);
-  return !p.result&&isCollege(p.sport)&&age>=2*3600_000&&age<7*86400_000&&
+  return !p.result&&isCollege(p.sport)&&age>=2*3600_000&&(age<7*86400_000||oldCollege)&&
     !collegeSettlement(p,collegeResults.get(p.sport+'|'+p.game));
 });
-const officialCollege=fetchCollegeResults(missingCollege);
+const recentCollege=missingCollege.filter(p=>now-Date.parse(p.start)<7*86400_000),staleCollege=missingCollege.filter(p=>now-Date.parse(p.start)>=7*86400_000);
+const turn=staleCollege.length?Math.floor(now/3600_000)*16%staleCollege.length:0;
+const officialCollege=fetchCollegeResults([...recentCollege,...staleCollege.slice(turn),...staleCollege.slice(0,turn)]);
 
 /* ---------- UFC capture and grading ---------- */
 const fightBoard=await read('fights/board.json');
@@ -305,7 +318,7 @@ for(const p of store.values()){
   if(p.result||Date.parse(p.start)>now-(p.sport==='ufc'?0:2*3600_000)&&!collegeScheduleChange(p,collegeFinal))continue;
   let value=null;
   if(p.sport==='ufc'){
-    const result=fightSettlement(p,fightResults.get(p.game));
+    const result=fightSettlement(p,fightResults.get(p.game))??(now-Date.parse(p.start)>24*3600_000&&boutScratched(p,fightResults,store.values())?{result:'void',value:'Bout did not take place'}:null);
     if(result)Object.assign(p,result);
   }else if(isCollege(p.sport)){
     const result=collegeSettlement(p,collegeFinal);
@@ -326,6 +339,11 @@ for(const p of store.values()){
       if(result.result){
         Object.assign(p,{value:result.value,result:result.result,graded:result.graded,resultSource:result.resultSource});
         graded++;continue;
+      }
+      // A complete final box score lists everyone who dressed, so a player missing from it a day later did not play.
+      const box=nbaBoxes.get(p.game)?.players;
+      if(box?.size>=16&&!box.has(String(p.id))&&Date.parse(p.start)<now-24*3600_000){
+        Object.assign(p,{value:null,result:'void',graded:nowIso,resultSource:'Not in the final box score'});graded++;continue;
       }
     }
     const arch=await archive(p.sport,seasonFor(p.sport,p.date));

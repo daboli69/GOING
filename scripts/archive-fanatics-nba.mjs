@@ -1,6 +1,7 @@
 // Daily archive of Fanatics' NBA player-prop board (tracker/fanatics-nba-props-YYYY-MM-DD.json), because the odds
 // API keeps finished games' props for about a day and then only their in-game prices. One row per game, player,
-// stat, line and kind, with every price change: [minute, Over or Yes odds, Under odds]. The Jackpot forward test
+// stat, line and kind, with every price change: [minute, Over or Yes odds, Under odds], and `seen`, the last minute the
+// board still showed the line (a price that did not change is otherwise the same as a line that was taken down). The Jackpot forward test
 // (site/jackpot-forward.mjs) and the promo-construction study read it against Kalshi's tracked prices at the same minute.
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -22,6 +23,7 @@ export function archiveNbaProps(rows,props){
       row.path.push([minute,over??null,under]);
       if(row.path.length>pathLimit)row.path.splice(1,1);
     }
+    row.seen=Math.max(row.seen??0,minute);
     byKey.set(key,row);
   }
   return [...byKey.values()];

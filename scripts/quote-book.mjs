@@ -29,7 +29,8 @@ export async function build({now=new Date().toISOString()}={}){
   const pick=prefix=>files.filter(f=>f.startsWith(prefix)&&dates.some(d=>f===prefix+d+'.json'));
   const [dkMain,dkAlt,kalshi,fanatics,injuries,legs]=await Promise.all([cat(pick('nba-main-lines-'),live),cat(pick('nba-dk-alternate-lines-'),live),
     cat(pick('nba-alternate-lines-'),live),readJson(join(data,'market-watch','ladder-fanatics-nba.json')),readJson(join(live,'injuries-nba.json')),recentLegs(dates)]);
-  const qb=buildQuoteBook({now,fanatics,dkMain,dkAlt,kalshi,injuries});
+  const slate=(await Promise.all(dates.map(async date=>((await readJson(join(live,`slate-nba-${date}.json`)))||[]).map(g=>({...g,date}))))).flat();
+  const qb=buildQuoteBook({now,fanatics,dkMain,dkAlt,kalshi,injuries,slate});
   const ok=withChecks(qb.quotes.filter(q=>q.status==='ok'),indexRows(legs));
   return {updated:now,manifestUpdated:manifest?.updated??null,health:qb.health,quotes:ok.map(q=>({status:'ok',sport:q.sport,book:q.book,game:q.game??null,matchup:q.matchup,tip:q.tip??null,player:q.player,market:q.market,line:q.line,side:q.side,
     american:q.american,fair:+q.fair.toFixed(4),gap:+q.gap.toFixed(4),fairSrc:q.fairSrc,ageMin:q.ageMin,flags:q.flags,check:q.check}))};

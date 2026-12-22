@@ -1,6 +1,8 @@
 // Fanatics NBA Jackpot forward test (research/jackpot-v2/PREREG.md, part F). Each deploy, before the pick record is
 // saved: open the published Jackpot page in headless Chrome, read the five entries it shows (and the book-only entries
-// built from the same legs at the same minute), and keep the last capture before the night's first tip. Then grade every
+// built from the same legs at the same minute), and keep the last capture before the slate's first tip. The page drops games
+// that have started, so the first tip comes from the day's schedule, not from the entries. The four nights before RESTART were
+// saved after their first tip and are left out of the record. Then grade every
 // earlier night against GOING's tracked Kalshi and DraftKings legs: results, and each leg's closing value
 // (log of the closing fair chance over the chance at the freeze).
 //   node scripts/nba-jackpot-freeze.mjs [--html dump.html] [--now ISO]
@@ -11,6 +13,7 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {bookChance} from '../site/market-chance.mjs';
 
+export const RESTART='2026-12-22';
 const root=fileURLToPath(new URL('../',import.meta.url)), tracker=join(root,'site','data','tracker');
 const SITE=process.env.SITE_URL||'https://goingplaybook.com/';
 const arg=k=>{const i=process.argv.indexOf(k);return i>0?process.argv[i+1]:null;};
@@ -32,9 +35,9 @@ export function readEntries(html){
 const firstTip=data=>Math.min(...(data?.entries?.entries||[]).flatMap(e=>e.legs.map(l=>Date.parse(l.tip))).filter(Number.isFinite));
 
 // Keep the latest capture before the first tip; later captures (games under way) never replace it.
-export function freeze(file,data,now){
+export function freeze(file,data,now,slate=[]){
   if(!data?.entries)return file;
-  const tip=firstTip(data);
+  const tip=Math.min(firstTip(data),...slate.map(g=>Date.parse(g.iso)).filter(Number.isFinite));
   if(Number.isFinite(tip)&&now>=tip)return file;
   return {date:data.date,captures:(file?.captures||0)+1,frozenAt:new Date(now).toISOString(),frozen:data,graded:null};
 }
@@ -72,7 +75,7 @@ export function grade(file,legs){
 
 // Running record and the pre-registered verdict (30 promo nights).
 export function summary(files){
-  const nights=files.filter(f=>f.graded?.page);
+  const nights=files.filter(f=>f.graded?.page&&f.graded.complete&&f.date>=RESTART);
   const legs=nights.flatMap(f=>f.graded.page.entries.flatMap(e=>e.legs)).filter(l=>l.hit!=null);
   const clv=nights.map(f=>f.graded.page.entries.flatMap(e=>e.legs).map(l=>l.clv).filter(Number.isFinite));
   const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
@@ -112,7 +115,8 @@ async function main(){
   const data=readEntries(html);
   if(data?.date){
     const path=join(tracker,`jackpot-entries-${data.date}.json`);
-    const next=freeze(await readJson(path),data,now);
+    const slate=await readJson(join(root,'site','data','live',`slate-nba-${data.date}.json`));
+    const next=Array.isArray(slate)&&slate.length?freeze(await readJson(path),data,now,slate):await readJson(path);
     if(next)await save(path,next);
     console.log(`Jackpot freeze: ${data.date}, ${data.entries?.entries?.length||0} entries, `+
       (next?.frozenAt===new Date(now).toISOString()?'captured':'kept the pregame capture'));
@@ -134,9 +138,9 @@ async function main(){
     }
     files.push(f);
   }
-  const record=summary(files);
+  const record={...summary(files),since:RESTART};
   await save(join(tracker,'jackpot-forward.json'),{updated:new Date(now).toISOString(),...record,
-    nightsList:files.map(f=>({date:f.date,frozenAt:f.frozenAt,anyHit:f.graded?.page?.anyHit??null,anyBook:f.frozen.entries?.anyBook??null,
+    nightsList:files.filter(f=>f.date>=RESTART).map(f=>({date:f.date,frozenAt:f.frozenAt,anyHit:f.graded?.page?.anyHit??null,anyBook:f.frozen.entries?.anyBook??null,
       baselineAnyHit:f.graded?.baseline?.anyHit??null}))});
   console.log('Jackpot forward:',JSON.stringify(record));
 }

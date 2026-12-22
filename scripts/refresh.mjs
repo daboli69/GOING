@@ -10,6 +10,8 @@ import { quarterbackHistory } from '../site/nfl-quarterbacks.mjs';
 import { nflTeammateArchive } from './nfl-teammate-archive.mjs';
 import { normalizeArchive,oldest } from './archive-plan.mjs';
 import {nhlPhotos} from './nhl-photos.mjs';
+import {archiveLoss} from './archive-guard.mjs';
+import {mergeTraded,specialTeams} from './nhl-archive-core.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const cache=join(root,'.cache'), out=join(root,'site','data');
@@ -206,10 +208,10 @@ async function hockeyArchive(){
     return [t,j.games.filter(g=>g.gameType===2).map(g=>toNhlGame(g))];
   })));
   const unique=[...new Map(Object.values(seasonGames).flat().filter(g=>['FINAL','OFF'].includes(g.status)).map(g=>[g.id,g])).values()].sort((a,b)=>b.date.localeCompare(a.date));
-  const logs={}, events={}, opening={};
+  const logs={}, events={}, opening={}, special={};
   const previous=await readFile(join(out,'nhl-'+hockey+'.json'),'utf8').then(JSON.parse).catch(()=>null);
   const previousShots=await readFile(join(out,'nhl-shots-'+hockey+'.json'),'utf8').then(JSON.parse).catch(()=>({}));
-  Object.assign(opening,previous?.opening);Object.assign(events,previousShots);
+  Object.assign(opening,previous?.opening);Object.assign(special,previous?.special);Object.assign(events,previousShots);
   const dayList=[...new Set(unique.map(g=>g.date))];
   const logDays=await pool(dayList,4,async date=>{
     const p=join(cache,'nhl-logs-'+date+'.json');
@@ -230,7 +232,14 @@ async function hockeyArchive(){
     x.timeOnIce||x.timeOnIcePerGame||0,x.goals,x.assists,x.shots||0,x.saves??null,x.shotsAgainst??null,x.gamesStarted||0,0]);
   const teamRows=Object.fromEntries((stand.standings||[]).map(s=>[s.teamAbbrev.default,teams.data.find(x=>x.teamFullName===s.teamName.default)||s]));
   const photos=await nhlPhotos([...skaters,...goalies],previous?.photos,json);
-  const output=()=>save('nhl-'+hockey,{teams:keyNhl,photos,teamRows,skaters,goalies,logs,opening,schedule:seasonGames,boxGames:unique.length});
+  skaters=mergeTraded(skaters,logs);goalies=mergeTraded(goalies,logs);
+  const output=()=>{
+    const next={teams:keyNhl,photos,teamRows,skaters,goalies,logs,opening,special,schedule:seasonGames,boxGames:unique.length};
+    // After the regular season the standings feed goes empty. Keep the finished season instead of saving nothing over it.
+    const loss=archiveLoss({...previous,finals:Array(previous?.boxGames||0)},{...next,finals:unique},{keys:['teams','logs','opening','finals']});
+    if(loss)throw new Error('NHL archive not saved: '+loss+'. The previous archive stays published.');
+    return save('nhl-'+hockey,next);
+  };
   await output();
   const budget=process.argv.includes('--deep')?unique.length:12;
   const warm=(await pool(unique,10,async g=>await exists(join(cache,'nhl-'+g.id+'.json'))?g:null));
@@ -269,6 +278,11 @@ async function hockeyArchive(){
     opening[g.id]=[g.date,g.a,g.h,goals];
   }
   for(const list of Object.values(logs))list.sort((a,b)=>a[1].localeCompare(b[1]));
+  // Power-play goals and chances per game. Finished games never change, so each is read once; the backlog fills in over a few runs.
+  await pool(unique.filter(g=>!special[g.id]).slice(0,process.argv.includes('--deep')?unique.length:60),4,async g=>{
+    try{const s=specialTeams(await json(`${nhlBase}/gamecenter/${g.id}/right-rail`));if(s)special[g.id]=s;}
+    catch(e){console.warn('No special-teams line for NHL game '+g.id+': '+e.message);}
+  });
   await Promise.all([output(),save('nhl-shots-'+hockey,events)]);
   console.log(`NHL archive refreshed: ${Object.keys(logs).length} player logs and ${games.length} play-by-play games.`);
 }

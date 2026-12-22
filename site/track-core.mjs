@@ -82,6 +82,11 @@ export function blank(){return {n:0,won:0,lost:0,push:0,pending:0,void:0,units:0
 export function add(s,p,prob){
   if(!p.result){s.pending++;return s;}
   if(p.result==='void'){s.void++;return s;}
+  if(p.first?.line!=null&&p.first.line===p.line||p.line==null&&p.first?.odds!=null){
+    const open=impliedProb(p.first.odds),close=impliedProb(p.odds);
+    // First price seen against the last one before the start, on the same line only.
+    if(open!=null&&close!=null){s.clv=(s.clv??0)+close-open;s.clvN=(s.clvN??0)+1;s.clvUp=(s.clvUp??0)+Number(close>open);}
+  }
   s.n++;s[p.result]++;
   const u=units(p.result,p.odds,p.provider);
   if(u!=null&&americanNumber(p.odds)!=null){

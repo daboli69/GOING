@@ -1,4 +1,4 @@
-import {collegeSports,collegeStatus,number} from '../site/college-core.mjs';
+import {collegeSports,collegeStatus,number,collegeOrient} from '../site/college-core.mjs';
 import {americanNumber} from '../site/track-core.mjs';
 import {ESPN} from '../site/feeds.mjs';
 
@@ -58,7 +58,8 @@ export async function fetchCollegeResults(records,read=fetch){
         const url=`${ESPN}/${collegeSports[p.sport].path}/summary?event=${p.game}`;
         const response=await read(url,{signal:AbortSignal.timeout(4500)});
         const result=response.ok?collegeSummaryResult(await response.json(),p.game):null;
-        if(result?.a===p.a&&result.h===p.h)results.set(key,result);
+        const oriented=collegeOrient(p,result);
+        if(oriented)results.set(key,oriented);
       }catch{}
     }
   }));

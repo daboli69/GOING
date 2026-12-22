@@ -73,6 +73,14 @@ function gameCard(g,withGames=true){
     <p class="tiny">${lines} · ${g.screened.toLocaleString()} condition sets screened</p>${body}</article>`;
 }
 
+// The whole out-of-sample record, so one good or bad week is never the first number on the page.
+function fullRecord(data){
+  const weeks=[...(data?.weeks||[])];
+  if(data?.slate?.games.some(g=>g.trends.some(x=>x.result!=null)))weeks.push(data.slate);
+  const t=tally(weeks.flatMap(w=>w.games));
+  const share=x=>rec(x.w,x.l)+' ('+(100*x.w/((x.w+x.l)||1)).toFixed(1)+'%)';
+  return t.ats.w+t.ats.l?`<p class="callout"><strong>All graded weeks: ${share(t.ats)} against the spread, ${share(t.ou)} on totals.</strong> A −110 price needs 52.4%, so these trends have not shown an edge.</p>`:'';
+}
 function weekPage(week,{graded}){
   if(!week)return box('',empty(graded?'No finished week yet.':'The next week’s lines are not posted yet. Trends appear once the games are listed with a spread.'));
   const t=tally(week.games);
@@ -167,8 +175,8 @@ export function trendsPage(state,league=state?.league||'nfl'){
     Each game shows the strongest condition sets that need at least 25–30 past games and a 60%+ spread or total record, or a straight-up record 10+ points away from what the market expected.
     Searching thousands of combinations finds strong-looking records by chance, so check the Track Record before betting on them.</p>`;
   let body;
-  if(view==='This Week')body=(d.slate?`<h2 class="nfl-trend-week">${esc(d.slate.season+' '+d.slate.label)}</h2>`:'')+weekPage(d.slate,{graded:false});
-  else if(view==='Last Week')body=(d.last?`<h2 class="nfl-trend-week">${esc(d.last.season+' '+d.last.label)} · graded</h2>`:'')+weekPage(d.last,{graded:true});
+  if(view==='This Week')body=(d.slate?`<h2 class="nfl-trend-week">${esc(d.slate.season+' '+d.slate.label)}</h2>`:'')+fullRecord(d)+weekPage(d.slate,{graded:false});
+  else if(view==='Last Week')body=(d.last?`<h2 class="nfl-trend-week">${esc(d.last.season+' '+d.last.label)} · graded</h2>`:'')+fullRecord(d)+weekPage(d.last,{graded:true});
   else if(view==='Track Record')body=recordPage(d);
   else body=builderPage(state);
   const html=head+note+tabs+body;

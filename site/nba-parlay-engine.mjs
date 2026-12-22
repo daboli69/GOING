@@ -30,8 +30,8 @@ export const nbaLegEstimate=leg=>noVigChance(leg.price,leg.pairedPrice)??marketC
 // (one side only; an estimate, not an exact no-vig chance) or 'hit-rate' (no usable price).
 export const nbaEstimateSource=leg=>noVigChance(leg.price,leg.pairedPrice)!=null?'no-vig':
   marketChance(leg.price,marketMargin.nba)!=null?'price-less-margin':'hit-rate';
-// Qualifying legs priced from -700 to -190 (66% to 87.5% implied) have done best against their prices: about
-// break-even in the first half of the sample and +1.3% a bet in the second. That is not a proven edge. Tickets fill
+// Legs priced from -700 to -190 (66% to 87.5% implied) lose about the bookmaker's margin like the rest: -4.5% over 7,139
+// graded DraftKings legs (95% range -6.1% to -2.8%). They are used because they hit more often, not for an edge. Tickets fill
 // from that window first, most likely to hit first, and reach outside it only when needed.
 export const nbaTicketWindow={min:.655,max:.875};
 export const inTicketWindow=leg=>{

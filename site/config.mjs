@@ -68,6 +68,7 @@ export const menus={
 // ownTabs: the page already draws its tabs, so only the menu entry is shared.
 export const tabGroups=[
   {label:'Player Props',paths:['long/player-props.html#receiving','long/player-props.html#rushing','long/player-props.html#passing'],ownTabs:true},
+  {label:'Suggested Parlays',paths:['long/suggested-parlays.html','long/target-odds.html']},
   {label:'Weather',paths:['long/weather.html','long/weather-research.html']},
   {label:'Player Props',paths:['up/all-props.html','up/points.html','up/threes.html','up/rebounds.html','up/assists.html','up/assist-spots.html'],ownTabs:true},
   {label:'Shot Matchups',paths:['up/zones.html','up/types.html','up/shot-charts.html']},
@@ -112,7 +113,7 @@ export const routes=[
 ];
 // Filters each view opens with. The tracker (scripts/track.mjs) renders views with these same settings.
 export const viewDefaults={
-  td:{view:'Season TDs'},'nfl-preview':{view:'Full Preview',scheme:'Raw Stats',nflDefenseGroup:'top'},drives:{view:'Opening Drive',window:'Season'},'nfl-best':{view:'Receiving',rating:'All Ratings',gameFilter:'All games'},
+  td:{view:'Season TDs'},'nfl-preview':{view:'Full Preview',scheme:'Raw Stats',nflDefenseGroup:'top'},drives:{view:'Opening Drive',window:'Season'},'nfl-best':{view:'Receiving',gameFilter:'All games'},
   keys:{view:'Summary',window:'Season'},standouts:{cat:'All',window:'Season'},league:{window:'Season'},
   'nba-models':{nbaAccuracyWindow:'all',nbaMarketView:'All games'},
   'nfl-models':{nflAccuracyWindow:'all'},

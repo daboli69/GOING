@@ -1,6 +1,7 @@
 // Evidence boards: Best Bets by Evidence (all sports), NFL Teaser Finder, NFL Prop Pattern and the Payout-Target Builder.
 // Data is built at deploy time by scripts/best-bets.mjs, scripts/nfl-teasers.mjs and scripts/nfl-prop-pattern.mjs.
-import {current as S,esc,get,dataURL,tools,select,table,box,empty,pct,cell,grid,metric,badge} from './ui.mjs';
+import {current as S,esc,get,dataURL,tools,select,table,box,empty,pct,cell,grid,metric,badge,dateLabel} from './ui.mjs';
+import {signed} from './math.mjs';
 import {parlayBuilderPage} from './parlay-builder.mjs';
 import {TEASER_PRICES,teaserTicket} from './teaser-core.mjs';
 
@@ -61,11 +62,13 @@ export function propPatternPage(d){
   const head='<h1>NFL Prop Pattern</h1>';
   const p=d?.pattern;
   if(!p)return head+box('',empty('The prop board has not been published yet.'));
-  const rows=p.picks.map(x=>[cell(esc(x.player),'left'),esc(x.market),esc(x.side+' '+x.line),esc(x.game),esc(x.price),pct(x.fair,1),pct(x.chance,1),cell('+'+(x.edge*100).toFixed(1),x.edge>=.06?'good heat':'')]);
+  const after=x=>x.after??x.chance-x.breakeven,rows=p.picks.map(x=>[cell(esc(x.player),'left'),esc(x.market),esc(x.side+' '+x.line),esc(x.game),esc(x.price),pct(x.fair,1),pct(x.chance,1),cell(signed(after(x)*100,1),after(x)>0?'good heat':'')]);
+  const r=p.record,record=r?box('Forward test',`<p>${r.n?`<strong>${r.won} of ${r.n}</strong> graded plays hit (${pct(r.hit,1)}), against ${pct(r.paid,1)} paid with the fee: ${signed(r.edge*100,1)} points${r.low==null?'':`, 95% range ${signed(r.low*100,1)} to ${signed(r.high*100,1)}`}.`:'No play has been graded yet.'} ${r.pending} waiting on results.</p>
+    <p class="subtle">The rule was frozen on ${esc(dateLabel(r.since,true))}. Each play is logged once, at the first price that qualified, and ${r.n>=r.decision?`at ${r.decision} graded plays the rule ${esc(r.verdict)}.`:`the verdict comes at ${r.decision} graded plays.`}</p>`):'';
   const notes=Object.entries(p.evidence).map(([k,v])=>`<li><strong>${esc(k==='Passing'?'Passing yards':'Rush attempts')}:</strong> ${esc(v.note)}</li>`).join('');
   return head+`<p class="subtle">Kalshi prices captured ${esc(stamp(p.capturedAt))}. In GOING’s graded NFL prop legs, two kinds of line have been mispriced by a few points, and the pattern held on weeks it was not fitted to. This board lists the main line of each player’s rush attempts and passing yards, with the market’s no-vig chance, GOING’s calibrated chance (the market’s chance moved by the pattern, then shrunk 25% back toward the market as a safety margin) and the gap.</p>`+
     `<p class="callout"><strong>Tier B evidence.</strong> About five weeks of data, one season, and the pattern was found by looking, not pre-registered. Real edges are probably half what the table shows. Use Kalshi’s price as a reference and bet only where DraftKings or Fanatics offer the same price or better. Check the player is active and in his usual role first: a backup running back or a quarterback on a short leash breaks the pattern.</p>`+
-    box('Plays',rows.length?table(['Player','Market','Bet','Game','Kalshi price','Market chance','GOING chance','Edge (pts)'],rows,{cls:'compact'}):empty('No plays: the prop board has no rush-attempt or passing-yard lines that clear a 4-point gap right now. Kalshi posts NFL props on game morning.'),'Only lines priced between −200 and +150 with a gap of at least 4 points are shown.')+
+    box('Plays',rows.length?table(['Player','Market','Bet','Game','Kalshi price','Market chance','GOING chance','After price and fee (pts)'],rows,{cls:'compact'}):empty('No plays: the prop board has no rush-attempt or passing-yard lines that clear a 4-point gap right now. Kalshi posts NFL props on game morning.'),'Only lines priced between −200 and +150 with a gap of at least 4 points between the two chances are shown. The last column subtracts what you pay: the price plus Kalshi’s fee.')+record+
     box('What the record shows',`<ul>${notes}</ul><p class="tiny">Recalibration: logit(chance) = 1.45 × logit(market) ${Object.entries(p.offsets).map(([k,v])=>`${v>0?'+':'−'} ${Math.abs(v)} for ${k==='Passing'?'passing-yard':'rush-attempt'} Overs`).join(', ')}.</p>`);
 }
 
