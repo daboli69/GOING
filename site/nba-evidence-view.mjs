@@ -1,6 +1,6 @@
 import {badge,box,btn,cell,empty,esc,table,tools} from './ui.mjs';
 import {implied,mean,pct,round,signed} from './math.mjs';
-import {exactRecord,propValue,roleTrend} from './nba-role-data.mjs';
+import {exactRecord,propValue,roleTrend,rankTier} from './nba-role-data.mjs';
 
 const odds=price=>price>0?'+'+price:String(price);
 const timestamp=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',
@@ -33,20 +33,41 @@ export const propEvidenceTable=(groups,stat,line,side)=>table(['Sample','Record'
       round(mean(sample.map(x=>propValue(x,stat)).filter(Number.isFinite))),round(mean(sample,x=>x[5]))];
   }),{cls:'compact',wrap:'box'});
 
-const playerGameChart=(logs,stat,line,side)=>{
+const ordinal=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+const outcomeOf=(value,line,side)=>value===line?'Push':(side==='Over'?value>line:value<line)?'Hit':'Miss';
+const positions={PG:'point guards',SG:'shooting guards',SF:'small forwards',PF:'power forwards',C:'centers',G:'guards',F:'forwards'};
+const playerGameChart=(logs,stat,line,side,ranks=null)=>{
   const items=logs.slice(-20).filter(r=>Number.isFinite(propValue(r,stat)));
   if(!items.length)return empty('No eligible player games.');
   const scale=Math.max(1,line,...items.map(r=>propValue(r,stat)));
   const width=n=>100*n/scale+'%';
-  return '<ol class="nba-evidence-chart" style="--line:'+width(line)+'">'+items.map(r=>{
-    const value=propValue(r,stat), outcome=value===line?'Push':(side==='Over'?value>line:value<line)?'Hit':'Miss';
+  // Green when the defense was a good matchup for the side shown, red when it was a hard one.
+  const chip=r=>{
+    const rank=ranks(r[3],r[1]), tier=rankTier(rank);
+    if(!rank)return '<span class="nba-rank" title="Too few games before this one to rank">—</span>';
+    const helps=tier==='most'?side==='Over':tier==='least'?side==='Under':null;
+    return `<span class="nba-rank${helps==null?'':helps?' good':' bad'}" title="${esc(`${ordinal(rank.rank)} of ${rank.total} before this game, allowing ${rank.average.toFixed(1)} a game over ${rank.games} games`)}">${ordinal(rank.rank)}</span>`;
+  };
+  return `<ol class="nba-evidence-chart${ranks?' ranked':''}" style="--line:${width(line)}">`+(ranks?'<li class="nba-chart-head" aria-hidden="true"><span>Game</span><span>Rank</span></li>':'')+items.map(r=>{
+    const value=propValue(r,stat), outcome=outcomeOf(value,line,side);
     const label=r[1].slice(5)+' '+r[3];
-    return '<li><span>'+esc(label)+'</span><span class="nba-evidence-bar" style="--value:'+width(value)+'" aria-hidden="true"><i></i></span>'+
+    return '<li><span>'+esc(label)+'</span>'+(ranks?chip(r):'')+'<span class="nba-evidence-bar" style="--value:'+width(value)+'" aria-hidden="true"><i></i></span>'+
       '<strong>'+esc(value)+'</strong>'+badge(outcome,outcome==='Hit'?'g':outcome==='Miss'?'r':'')+'</li>';
   }).join('')+'</ol>';
 };
+// The season's games by how the defense ranked at the time, beside where tonight's opponent stands.
+function rankSummary(logs,stat,line,side,ranks,tonight,opponent,position){
+  const who=positions[position]||position, tiers={least:[],middle:[],most:[]};
+  for(const r of logs){const v=propValue(r,stat), t=rankTier(ranks(r[3],r[1]));if(v!=null&&t)tiers[t].push(v);}
+  const cells=[['least','Allow least'],['middle','Middle'],['most','Allow most']].map(([k,name])=>{
+    const v=tiers[k], hits=v.filter(x=>outcomeOf(x,line,side)==='Hit').length;
+    return `<div class="card${rankTier(tonight)===k?' on':''}"><small>${name}</small><strong>${v.length?hits+' of '+v.length:'—'}</strong><small>${v.length?'hit · avg '+(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):'no games'}</small>${rankTier(tonight)===k?'<small>Tonight</small>':''}</div>`;
+  }).join('');
+  return `<p class="subtle">Rank: where that team stood in ${esc(stat==='PRA'?'points, rebounds and assists':stat.toLowerCase())} allowed to ${esc(who)} going into the game. 1st allows least.`+
+    (tonight?` Tonight ${esc(opponent)} is <strong>${ordinal(tonight.rank)} of ${tonight.total}</strong>.`:'')+`</p><div class="nba-rank-tiers" role="group" aria-label="${esc(side+' '+line)} hits by defense">${cells}</div>`;
+}
 
-export function evidenceBody({player,detail,groups,role,quotes,matchup,assists,rolePanel}){
+export function evidenceBody({player,detail,groups,role,quotes,matchup,assists,rolePanel,ranks=null,day=null}){
   const {stat,line,side,opponent}=detail;
   const season=groups.find(row=>row.label==='Season').sample;
   const other=side==='Over'?'Under':'Over';
@@ -57,7 +78,8 @@ export function evidenceBody({player,detail,groups,role,quotes,matchup,assists,r
     esc(q.provider+(q.provider==='Kalshi'?' exchange':'')),esc(odds(q.price)),pct(implied(q.price),1),esc(formatQuoteTime(q.capturedAt))]),
     {cls:'compact',wrap:'box'}):empty('No recent verified prices match this line and side.');
   return tools(badge(esc(side+' '+line+' '+stat+' vs '+opponent))+toggled)+
-    box('Game-by-Game Results',playerGameChart(season,stat,line,side),'The thin vertical mark is the selected line. Games are ordered oldest to newest.')+
+    box('Game-by-Game Results',(ranks?rankSummary(season,stat,line,side,ranks,ranks(opponent,day),opponent,player.pos):'')+playerGameChart(season,stat,line,side,ranks),
+      'The thin vertical mark is the selected line. Games are ordered oldest to newest.'+(ranks?' Each rank uses only games played before that date. A few games in each group is a small sample, and matchup ranks have not predicted results better than the betting price.':''))+
     box('Exact-Line Records',propEvidenceTable(groups,stat,line,side),
       'Pushes are shown separately. Recent, venue and opponent samples can overlap.')+
     box('Role Changes',(shift?'<p>'+esc(shift)+'</p>':'')+rolePanel)+

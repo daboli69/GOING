@@ -254,6 +254,9 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .nba-evidence-chart{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-variant-numeric:tabular-nums}
 .nba-evidence-chart li{display:grid;grid-template-columns:5.7rem minmax(3rem,1fr) 2.1rem 2.6rem;align-items:center;gap:6px}
 .nba-evidence-chart li>strong{text-align:right}
+.nba-evidence-chart.ranked li{grid-template-columns:5.7rem 2.5rem minmax(3rem,1fr) 2.1rem 2.6rem}.nba-evidence-chart li>span:first-child{white-space:nowrap}
+.nba-chart-head{color:var(--sub);font-size:12px}.nba-rank{color:var(--sub);font-size:13px;font-weight:700;text-align:center}.nba-rank.good{color:var(--green)}.nba-rank.bad{color:var(--red)}[data-theme=light] .nba-rank.good{color:#126337}
+.nba-rank-tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 12px}.nba-rank-tiers .card{display:grid;align-content:start;padding:8px;text-align:center}.nba-rank-tiers small{color:var(--sub);font-size:12px}.nba-rank-tiers strong{font-size:17px}.nba-rank-tiers .on{border-color:var(--accent-text)}
 .nba-evidence-chart .badge{text-align:center;margin:0}
 .nba-evidence-bar{position:relative;display:block;height:.7rem;border-radius:4px;background:var(--high)}
 .nba-evidence-bar::after{content:"";position:absolute;inset-block:-2px;inset-inline-start:var(--line);border-inline-start:1px solid var(--fg)}
@@ -266,7 +269,8 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid var(--edge);bord
 .nba-rotation-strip span:nth-child(12n):not(:last-child){border-inline-end:1px solid var(--fg)}
 @media(max-width:520px){
   .nba-rotation-chart-row{grid-template-columns:1fr;gap:3px}
-  .nba-evidence-chart li{grid-template-columns:4.7rem minmax(2rem,1fr) 2rem 2.6rem}
+  .nba-evidence-chart li{grid-template-columns:5.2rem minmax(2rem,1fr) 2rem 2.6rem}
+  .nba-evidence-chart.ranked li{grid-template-columns:5.2rem 2.2rem minmax(2rem,1fr) 1.6rem 2.6rem}
 }
 
 /* Christmas Ladder */
