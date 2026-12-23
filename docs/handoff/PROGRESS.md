@@ -405,3 +405,8 @@ Newest checkpoint last. Template fields follow the owner's brief.
 
 - Alerts moved out of the deploy into `.github/workflows/book-lag-alerts.yml` and `scripts/book-lag-alerts.mjs`: a two-minute loop during NBA hours, started by each finished deploy, one at a time. Announced plays carry over between runs in the Actions cache. Off until `DISCORD_WEBHOOK_URL` or `NTFY_TOPIC` is set. The deploy step that ran `scripts/notify-book-lag.mjs` was removed so nothing is sent twice.
 - Not yet run against the live odds provider: its key exists only in GitHub Actions. Setup and limits: `docs/book-lag-alerts.md`.
+
+## 2026-12-23 | Claude (cloud session): Fanatics NBA Jackpot v3
+
+- `research/jackpot-v3`: replay on seven nights of real Fanatics prices. Tickets aim for +2200 (`jackpotTarget`), Fanatics prices expire after 90 minutes (was 6 hours), `nightPlan` prefers legs another book prices. Legs only Fanatics posts are graded from the player's actual stat (`actuals` in `scripts/nba-jackpot-freeze.mjs`). Forward test restarts Dec 24.
+- Tested and not adopted: Kalshi midpoint as the chance, underpriced-leg picks, price-only tickets (still the comparison arm).

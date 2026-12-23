@@ -1,8 +1,8 @@
 // Fanatics NBA Jackpot forward test (research/jackpot-v2/PREREG.md, part F). Each deploy, before the pick record is
 // saved: open the published Jackpot page in headless Chrome, read the five entries it shows (and the book-only entries
 // built from the same legs at the same minute), and keep the last capture before the slate's first tip. The page drops games
-// that have started, so the first tip comes from the day's schedule, not from the entries. The four nights before RESTART were
-// saved after their first tip and are left out of the record. Then grade every
+// that have started, so the first tip comes from the day's schedule, not from the entries. Nights before RESTART are left
+// out: the first four were saved after their first tip, and Dec 22 and 23 used the selection before research/jackpot-v3. Then grade every
 // earlier night against GOING's tracked Kalshi and DraftKings legs: results, and each leg's closing value
 // (log of the closing fair chance over the chance at the freeze).
 //   node scripts/nba-jackpot-freeze.mjs [--html dump.html] [--now ISO]
@@ -13,7 +13,7 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {bookChance} from '../site/market-chance.mjs';
 
-export const RESTART='2026-12-22';
+export const RESTART='2026-12-24';
 const root=fileURLToPath(new URL('../',import.meta.url)), tracker=join(root,'site','data','tracker');
 const SITE=process.env.SITE_URL||'https://goingplaybook.com/';
 const arg=k=>{const i=process.argv.indexOf(k);return i>0?process.argv[i+1]:null;};
@@ -54,23 +54,40 @@ export function tracked(rows){
   }
   return out;
 }
-function gradeSet(set,legs){
+// Each player's actual stat, from any tracked line of his: Fanatics posts lines no other book has, and those were never graded.
+// 'void' means every tracked line was voided (he did not play), which disqualifies a Jackpot entry.
+const statId=l=>[l.game,l.player,l.stat].join('|');
+export function actuals(rows){
+  const out=new Map();
+  for(const r of rows){
+    const id=statId(r);
+    if(['won','lost'].includes(r.result)&&Number.isFinite(r.value))out.set(id,r.value);
+    else if(r.result==='void'&&!out.has(id))out.set(id,'void');
+  }
+  return out;
+}
+function gradeSet(set,legs,actual){
   if(!set)return null;
   const entries=set.entries.map(e=>{
     const graded=e.legs.map(l=>{
       const t=legs.get(legId(l));
-      if(!t)return {name:l.name,stat:l.stat,side:l.side,line:l.line,hit:null,clv:null};
+      if(!t){
+        const value=actual.get(statId(l)), leg={name:l.name,stat:l.stat,side:l.side,line:l.line,clv:null};
+        if(value==='void')return {...leg,hit:null,void:true};
+        if(!Number.isFinite(value))return {...leg,hit:null};
+        return {...leg,hit:l.side==='Under'?value<l.line:value>l.line,stated:l.bookChance};
+      }
       const close=bookChance(t.price,t.provider);
       return {name:l.name,stat:l.stat,side:l.side,line:l.line,hit:t.result==='won',stated:l.bookChance,
         clv:close&&l.bookChance?Math.log(close/l.bookChance):null};
     });
-    const lost=graded.some(g=>g.hit===false), all=graded.every(g=>g.hit===true);
+    const lost=graded.some(g=>g.hit===false||g.void), all=graded.every(g=>g.hit===true);
     return {won:all?true:lost?false:null,bookChance:e.bookChance,goingChance:e.goingChance,legs:graded};
   });
   return {entries,anyHit:entries.some(e=>e.won===true),anyBook:set.anyBook,anyGoing:set.anyGoing};
 }
-export function grade(file,legs){
-  return {page:gradeSet(file.frozen.entries,legs),baseline:gradeSet(file.frozen.baseline,legs)};
+export function grade(file,legs,actual=new Map()){
+  return {page:gradeSet(file.frozen.entries,legs,actual),baseline:gradeSet(file.frozen.baseline,legs,actual)};
 }
 
 // Running record and the pre-registered verdict (30 promo nights).
@@ -131,7 +148,7 @@ async function main(){
     const legFiles=names.filter(n=>n.startsWith(`parlay-legs-${date}`));
     if(legFiles.length&&!f.graded?.complete){
       const rows=(await Promise.all(legFiles.map(n=>readJson(join(tracker,n))))).flat().filter(Boolean);
-      const g=grade(f,tracked(rows));
+      const g=grade(f,tracked(rows),actuals(rows));
       const pending=[g.page,g.baseline].filter(Boolean).some(s=>s.entries.some(e=>e.won==null));
       f.graded={...g,complete:!pending&&now-Date.parse(f.frozenAt)>36*3600000};
       await save(path,f);

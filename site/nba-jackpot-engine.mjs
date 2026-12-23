@@ -13,9 +13,13 @@ const fanatics='Fanatics', draftKings='DraftKings', kalshi='Kalshi';
 const product=values=>values.reduce((value,p)=>value*p,1);
 const fanaticsMarkets=new Map(defaults.stats.map(stat=>[stat.toLowerCase(),stat]));
 const price=value=>Number.isSafeInteger(value)&&Math.abs(value)>=100?value:null;
-// Scheduled refreshes run every 15 minutes, but GitHub often skips them for hours. Fanatics prop prices move
-// slowly, so a quote stays usable for 6 hours; the page shows each quote's age and the betslip has the final price.
-export const fanaticsQuoteMaxAge=6*60*60000;
+// Tickets aim above the promo minimum, because prices move between this page and the betslip. On seven nights of real Fanatics prices
+// (research/jackpot-v3), 24 of 35 tickets built at exactly +2000 from hour-old prices paid less than +2000 by then, against 8 of 35
+// built for +2200, for about a tenth less chance per ticket.
+export const jackpotTarget=23;
+// A Fanatics price older than this is not used. The provider's updates are 30 to 60 minutes apart and the page adds up to 20 more.
+// At four hours, 30 of 35 tickets fell under +2000.
+export const fanaticsQuoteMaxAge=90*60000;
 const jackpotScreening={...defaults,spread:14.5,skipTickets:false,minOdds:1,maxOdds:Number.MAX_VALUE,quoteAge:{[fanatics]:fanaticsQuoteMaxAge}};
 export const fanaticsQuoteRecent=(stamp,now)=>{
   const age=now-Date.parse(stamp);
@@ -153,7 +157,7 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
     const teamDays=(schedules?.get(leg.team)||[]).map(g=>[null,g.date]);
     const spot=situations?situation(leg,situations,[...(logs[leg.player]||[]),...teamDays]):null;
     if(spot?.text)leg={...leg,reasons:[spot.text,...leg.reasons]};
-    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,situation:spot,b2b:spot?.kind==='b2b'||playedYesterday(leg,situations,logs[leg.player]||[])||!!modeled?.spot&&modeled.spot.rest===1,
+    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,outside:basis!==fanatics,situation:spot,b2b:spot?.kind==='b2b'||playedYesterday(leg,situations,logs[leg.player]||[])||!!modeled?.spot&&modeled.spot.rest===1,
       priceChance:clamp(priceChance,.001,.999),signals,modeled,stud:studs.has(String(leg.player)),
       modelChance:clamp(nbaLegChance(leg,prior)+change,.001,.999),
       bookDecimal:1/impliedChance,decimal:Math.min(1/impliedChance,fanaticsDecimal),reasons:[...leg.reasons,minutesNote,
@@ -355,19 +359,19 @@ export const statMix=tickets=>{
 // least one entry hits, with league-wide night effects included, so the set spreads across stats (and Unders) instead
 // of stacking five tickets that all need a big rebounding night. Candidates: the likeliest tickets from the players
 // left, plus the likeliest without the stat the set already leans on most.
-export function jackpotEntryPlan(pool,{logs={},requiredBook=null,legRange=null,long=null,entries=jackpotRules.entries}={}){
+export function jackpotEntryPlan(pool,{logs={},requiredBook=null,legRange=null,long=null,minimum=jackpotMinimum,entries=jackpotRules.entries}={}){
   const used=new Set(), tickets=[];
   let limited=false;
   const miss=draws.map(()=>1);
   while(tickets.length<entries){
     const open=pool.filter(leg=>!used.has(String(leg.player)));
-    const found=findNbaJackpot(open,{logs,count:matchupPool,requiredBook,legRange,long});
+    const found=findNbaJackpot(open,{logs,count:matchupPool,requiredBook,legRange,long,minimum});
     limited||=found.limited;
     if(!found.ticket)break;
     const candidates=[...preferMatchups(found.tickets)];
     const mix=statMix(tickets), heavy=Object.entries(mix).sort((a,b)=>b[1]-a[1])[0]?.[0];
     if(heavy){
-      const other=findNbaJackpot(open.filter(leg=>(leg.side==='Under'?'Under ':'')+leg.stat!==heavy),{logs,count:3,requiredBook,legRange,long});
+      const other=findNbaJackpot(open.filter(leg=>(leg.side==='Under'?'Under ':'')+leg.stat!==heavy),{logs,count:3,requiredBook,legRange,long,minimum});
       limited||=other.limited;candidates.push(...other.tickets);
     }
     let best=null,bestValue=-1;
@@ -383,6 +387,18 @@ export function jackpotEntryPlan(pool,{logs={},requiredBook=null,legRange=null,l
   }
   const independent=1-product(tickets.map(t=>1-t.chance));
   return {tickets,limited,anyHit:setChance(tickets),independent,mix:statMix(tickets),expectedWins:tickets.reduce((a,t)=>a+t.chance,0)};
+}
+
+// The night's plan: prefer legs another book also prices (their chance is checked, and they can be scored against the closing price),
+// legs from -400 to +400, and the target odds. Each preference is given up only when it leaves the night short of five entries.
+export function nightPlan(pool,options={}){
+  const checked=pool.filter(leg=>leg.outside!==false);let best=null;
+  for(const [legs,legRange,minimum] of [[checked,jackpotLegRange,jackpotTarget],[pool,jackpotLegRange,jackpotTarget],[pool,jackpotLegRange,jackpotMinimum],[pool,null,jackpotMinimum]]){
+    const plan=jackpotEntryPlan(legs,{...options,legRange,minimum});
+    if(!best||plan.tickets.length>best.tickets.length)best=plan;
+    if(best.tickets.length>=jackpotRules.entries)break;
+  }
+  return best;
 }
 
 // What one minimum-stake entry is worth. The parlay pays stake × odds in cash; the jackpot pays pool ÷ winning
