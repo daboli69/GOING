@@ -840,25 +840,30 @@ function firstBasketView(){
   if(!board.rows.length)return box('First Basket Board · Whole Slate',empty('No games on this slate.'));
   const shown=f.fbShow==='All starters'?rows:rows.slice(0,30);
   const regBadge=g=>g?.kind==='positive'?' '+badge('↑ Positive regression','g'):g?.kind==='negative'?' '+badge('↓ Negative regression','r'):'';
-  const nameCell=r=>cell(person(r.p).html+(r.status?' '+badge(r.status,'r'):'')+(!r.lastStarted?' '+badge('Fill-in starter'):'')+regBadge(r.regression),'player-cell');
-  const board1=table(['#','Player','Game','Team 1st','Share if team 1st','First basket','Fair odds','Price','No-vig','Edge','Signals',''],shown.map(({r,v,score,tier},i)=>[
-    i+1,nameCell(r),esc(r.game.a+' @ '+r.game.h+' · '+et(r.game)),pct(r.teamFirst,1),pct(r.given,1),cell(pct(r.prob,1),heat(r.prob,.08,.04)),
-    esc(americanFrom(r.prob)),`<input class="fb-price" type="text" inputmode="numeric" placeholder="+600" aria-label="Price for ${esc(r.p.name)}" data-fb-price="${esc(r.p.id)}" value="${esc(priceOf(r))}">`,
-    v?pct(v.fair,1):'—',v?cell((v.edge>=0?'+':'')+pct(v.edge,1),heat(v.edge,0,.03)):'—',
-    cell((score>0?'+':'')+score,score>=4?'good heat':score<=0?'bad heat':''),
-    btn('Why','fbWhy',r.p.id,'outline')+btn('Scratch','fbOut',r.p.id,'outline')]),{wrap:'box',cls:'compact'});
+  const marks=r=>(r.status?' '+badge(r.status,'r'):'')+(!r.lastStarted?' '+badge('Fill-in starter'):'')+regBadge(r.regression);
+  const nameCell=r=>cell(person(r.p).html+marks(r),'player-cell');
+  // Rows, not a table: on a phone the chance, price and buttons sit under the name instead of off the side of the screen.
+  const board1=`<div class="fb-board"><div class="fb-row fb-head" aria-hidden="true"><span>#</span><span>Player</span><span>Scores first</span><span>How it adds up</span><span>Your price</span><span>Edge</span><span>Signals</span><span></span></div><ol>`+
+    shown.map(({r,v,score},i)=>`<li class="fb-row"><span class="fb-rank">${i+1}</span>`+
+      `<div class="fb-who">${person(r.p).html}<small>${esc(r.game.a+' @ '+r.game.h)} · ${esc(et(r.game))}</small>${marks(r)}</div>`+
+      `<div class="fb-chance"><strong>${pct(r.prob,1)}</strong><small>fair ${esc(americanFrom(r.prob))}</small></div>`+
+      `<small class="fb-path">${esc(r.team)} scores first ${pct(r.teamFirst,0)} × his share ${pct(r.given,0)}</small>`+
+      `<label class="fb-ask"><span>Your price</span><input class="fb-price" type="text" inputmode="text" placeholder="+600" aria-label="Price for ${esc(r.p.name)}" data-fb-price="${esc(r.p.id)}" value="${esc(priceOf(r))}"></label>`+
+      `<div class="fb-edge${v?v.edge>=.03?' good':v.edge<0?' bad':'':''}"><span>Edge</span>${v?`<strong>${(v.edge>=0?'+':'')+(v.edge*100).toFixed(1)} pts</strong><small>book ${pct(v.fair,1)}</small>`:'<strong aria-label="No price yet">—</strong>'}</div>`+
+      `<div class="fb-signals${score>=4?' good':score<0?' bad':''}"><span>Signals</span><strong>${score>0?'+':''}${score}</strong></div>`+
+      `<div class="fb-actions">${btn('Why','fbWhy',r.p.id,'outline')}${btn('Scratch','fbOut',r.p.id,'outline')}</div></li>`).join('')+'</ol></div>';
   const out=board.games.flatMap(x=>Object.values(x.side).flatMap(s=>s.out));
   const scratchedList=fbScratched();
-  const scratched=out.map(o=>btn(esc(o.p.name+' · '+(o.status||'out'))+(scratchedList.includes(o.p.id)?' ×':''),scratchedList.includes(o.p.id)?'fbOut':'noop',o.p.id,'outline')).join('');
+  const scratched=out.map(o=>scratchedList.includes(o.p.id)?btn(esc(o.p.name)+' · undo scratch','fbOut',o.p.id,'outline'):badge(o.p.name+' · '+(o.status||'out'))).join('');
   // Suggestions: every starter whose signals line up, several per game allowed.
   const picks=rows.filter(x=>x.tier).sort((a,b)=>(b.v?.edge??-1)-(a.v?.edge??-1)||b.score-a.score||b.r.prob-a.r.prob);
   const byGame=new Map();for(const x of picks){const l=byGame.get(x.r.game.id)||[];l.push(x);byGame.set(x.r.game.id,l);}
-  const suggestions=picks.length?grid(1,picks.map(x=>{
+  const suggestions=picks.length?`<div class="fb-picks">${picks.map(x=>{
     const mates=(byGame.get(x.r.game.id)||[]).filter(y=>y!==x).map(y=>y.r.p.name);
-    return card(`${esc(x.r.p.name)} · ${esc(x.r.team)} <span class="subtle">${pct(x.r.prob,1)} · fair ${americanFrom(x.r.prob)}${x.v?' · priced '+esc(x.v.price)+' · edge '+pct(x.v.edge,1):' · add a price to confirm'}</span>`,
+    return `<details class="mb-row" data-screen="fb-${esc(x.r.p.id)}"><summary><strong>${esc(x.r.p.name)}</strong> <span class="subtle">${esc(x.r.team)} · ${esc(et(x.r.game))}</span><span class="fb-pick-read">${pct(x.r.prob,1)} · fair ${esc(americanFrom(x.r.prob))}${x.v?` · edge ${(x.v.edge*100).toFixed(1)} pts`:''}</span></summary>`+
       fbReasonList(x.reasons.filter(y=>y.w!==0||y.text.startsWith(x.r.team+' scores first')))+
-      (mates.length?`<p class="subtle">Also suggested from this game: ${esc(mates.join(', '))}. Only one player can score first, so take them as separate singles; they never belong on the same round-robin ticket.</p>`:''));
-  })):empty('No starter has enough signals lined up yet. Enter prices to test the edge, or check back after lineups post.');
+      (mates.length?`<p class="subtle">Also here from this game: ${esc(mates.join(', '))}. Only one player can score first, so never put them on the same ticket.</p>`:'')+'</details>';
+  }).join('')}</div>`:empty('No starter has enough signals lined up yet. Enter prices to test the edge, or check back after lineups post.');
   const watch=rows.filter(x=>x.r.regression?.kind).sort((a,b)=>a.r.regression.diff-b.r.regression.diff);
   const regression=watch.length?table(['Player','Game','Starts','First shots','Scored team-first','Expected from volume','Difference','Read'],watch.map(({r})=>[
     nameCell(r),esc(r.game.a+' @ '+r.game.h),r.games,r.firstShots,r.regression.actual,round(r.regression.expected,1),(r.regression.diff>0?'+':'')+round(r.regression.diff,1),
@@ -877,22 +882,27 @@ function firstBasketView(){
       esc(g.a+' '+pct(tf.pos[g.a].p,0)+' · '+g.h+' '+pct(tf.pos[g.h].p,0)),esc(g.a+' '+pct(tf.first[g.a],1)+' · '+g.h+' '+pct(tf.first[g.h],1)),
       cell(pct(x.sum,1),ok?'good heat':'bad heat'),ok?'':badge('Check model','r')];
   }),{wrap:'box',cls:'compact'});
+  const more=(id,title,body)=>`<details class="details fb-more" data-screen="fb-${id}"><summary>${title}</summary>${body}</details>`;
   return box('First Basket Board · Whole Slate',
-    `<p class="subtle">P(first basket) = P(team scores first) × P(he scores | team scores first). Team: tip rate shrunk toward 50%, then alternating possessions scored at each team's opening-possession rate against what the opponent allows (league ${pct(board.league,0)}). Player: share of the team's attempts in its first 8 possessions, blended with first-shot share and shrunk toward usage, times a ${pct(board.early,0)} early make rate adjusted only for a real shot-type edge, plus free throws. Free throws count as the first basket. The Signals column adds the points for a player (▲) and subtracts those against (▼); tap Why on any row for the full reasoning.</p>`+
-    tools(select('Show','fbShow',['Top 30','All starters'])+`<label class="field">Min. edge (pts) <input type="number" min="0" max="20" step=".5" data-field="fbMinEdge" value="${esc(f.fbMinEdge)}"></label>`+
+    `<p class="callout"><strong>Use these as small side bets.</strong> Over 248 graded games the top pick scored first 13.3% of the time, not the 16.3% the tool stated.</p>`+
+    tools(select('Show','fbShow',['Top 30','All starters']))+
+    (scratched?`<div class="fb-out"><span class="subtle">Out:</span>${scratched}</div>`:'')+board1+
+    more('settings','Price settings',tools(`<label class="field">Min. edge (pts) <input type="number" min="0" max="20" step=".5" data-field="fbMinEdge" value="${esc(f.fbMinEdge)}"></label>`+
       `<label class="field">Min. ratio <input type="number" min="1" max="3" step=".05" data-field="fbRatio" value="${esc(f.fbRatio)}"></label>`+
       `<label class="field">Hold for partial boards % <input type="number" min="0" max="80" step="1" data-field="fbHold" value="${esc(f.fbHold)}"></label>`)+
-    (scratched?tools('<span class="subtle">Out or scratched:</span>'+scratched):'')+board1+
-    `<p class="subtle">Type your sportsbook price for any player (Kalshi prices fill in when Kalshi lists this market). No-vig: a full board is normalized to 100%; a partial board is divided by the hold above. Starters are projected from the last game and the injury report; scratch anyone ruled out when lineups post and the board re-runs.</p>`,
-    'Your prices are saved in this browser for this date. First basket is a hard market: even good picks hit single digits to low double digits per leg, so size it as a small side bet.')+
-  box('Where the signals line up',`<p class="callout"><strong>This tool overstates its top picks.</strong> Across 248 graded games its top pick scored first 13.3% of the time against the 16.3% it stated, and its log loss is no better than giving every starter an equal share. Treat these as small side bets and prefer the lower end of the chance shown.</p><p class="subtle">Starters with a signal count of +3 or more and a priced edge (+4 before a price is entered), and at least an 8% model chance. This is research: no rating is shown because none has held up.</p>`+suggestions)+
-  box('Regression Watch',`<p class="subtle">Scored his team's first points well below what his share of early attempts predicts (due for positive regression), or well above it (negative regression, a fade candidate). Flags need a gap of at least 1.5 scores and one standard deviation.</p>`+(watch.length?series('Team-first scores above or below expected · largest gaps',watch.slice().sort((a,b)=>Math.abs(b.r.regression.diff)-Math.abs(a.r.regression.diff)).slice(0,10).map(({r})=>({
+      '<p class="subtle">These decide which priced players count as plays in Round Robin and the signals list. With every starter priced, the book’s margin is removed exactly. With only some priced, the hold above is used.</p>')+
+    more('method','How the chance is worked out',`<p class="subtle">Chance of scoring first = chance his team scores first × chance he scores those points. The team part uses tip-off wins (pulled toward 50%) and how often each team scores on opening possessions against this opponent (league ${pct(board.league,0)}). The player part uses his share of the team’s shots in its first 8 possessions, a ${pct(board.early,0)} early make rate adjusted for matchup, and free throws, which count. Signals adds points for a player and subtracts points against. Tap Why for the full list.</p>`+
+      '<p class="subtle">Starters are projected from the last game and the injury report. Scratch anyone ruled out when lineups post and the board re-runs.</p>'),
+    'Type your sportsbook’s price for any player. Kalshi’s price fills in when Kalshi lists this market. Your prices are saved in this browser for this date.')+
+  box('Where the signals line up',`<p class="subtle">At least an 8% chance with several signals in his favor. Tap a name for the reasons. This is research: no rating is shown because none has held up.</p>`+suggestions)+
+  box('Round Robin',tools(`<label class="field">Plays <input type="number" min="2" max="8" data-field="fbRR" value="${esc(f.fbRR)}"></label>`+select('By','fbBy',[['2','2s'],['3','3s'],['4','4s']]))+rrBody)+
+  box('Behind the board',
+    more('regression','Regression Watch',`<p class="subtle">Players who scored their team’s first points far less often than their early shots predict (positive regression, due for more) or far more often (negative regression, a fade). Flags need a gap of at least 1.5 scores and one standard deviation.</p>`+(watch.length?series('Team-first scores above or below expected · largest gaps',watch.slice().sort((a,b)=>Math.abs(b.r.regression.diff)-Math.abs(a.r.regression.diff)).slice(0,10).map(({r})=>({
     value:r.regression.actual-r.regression.expected,tone:r.regression.actual>r.regression.expected?'hit':'miss',
     label:r.p.name+' · '+round(r.regression.expected,1)+' expected · '+r.regression.actual+' actual'
   }))):'')+regression)+
-  box('Round Robin',tools(`<label class="field">Plays <input type="number" min="2" max="8" data-field="fbRR" value="${esc(f.fbRR)}"></label>`+select('By','fbBy',[['2','2s'],['3','3s'],['4','4s']]))+rrBody)+
-  box('Model Check',checks+'<p class="subtle">Across a game\'s ten starters the first-basket chances should total about 95–100% (the bench takes the rest). A total outside 90–100% means a starter is missing or a share is off.</p>')+
-  fbCalibration();
+    more('check','Model Check',checks+'<p class="subtle">A game’s ten starters should total about 95–100% (the bench takes the rest). A total outside 90–100% means a starter is missing or a share is off.</p>')+
+    more('calibration','Calibration Log',fbCalibration()));
 }
 function fbCalibration(){
   const summary=(list,label)=>{
@@ -906,9 +916,9 @@ function fbCalibration(){
       table(['Model chance','Starters','Average model','Scored first'],bins,{wrap:'box',cls:'compact'}));
   };
   const log=S.fbLog||{live:[],backtest:[]}, nights=new Set((log.live||[]).filter(x=>x.actual!=null).map(x=>x.date)).size;
-  return box('Calibration Log',`<p class="subtle">${nights<100?'Under 100 live game-nights: treat the numbers as rough.':'Use this to adjust the shrinkage and weights.'} The backtest replays each past night with only the data available before it and starters projected from the previous game, without injury reports, so most of its misses are lineup changes.</p>`+
-    grid(2,[summary(log.live||[],'Live: saved before tip'),summary(log.backtest||[],'Backtest: this season')]),
-    'Each hourly run saves the board before tip; the archive\'s first scorer (free throws count) grades it the next morning.');
+  return `<p class="subtle">${nights<100?'Under 100 live game-nights: treat the numbers as rough.':'Use this to adjust the shrinkage and weights.'} The backtest replays each past night with only the data available before it and starters projected from the previous game, without injury reports, so most of its misses are lineup changes.</p>`+
+    grid(2,[summary(log.live||[],'Live: saved before tip'),summary(log.backtest||[],'Backtest: this season')])+
+    '<p class="subtle">Each hourly run saves the board before tip. The first scorer (free throws count) grades it the next morning.</p>';
 }
 function basket(){
   const g=S.game,title='<h1>1st Basket</h1>';if(!g)return title+slate()+firstBasketView();

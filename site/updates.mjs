@@ -5,6 +5,9 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
+  {version:'2026.12.23',date:'2026-12-23',title:'First Basket, rebuilt for phones',items:[
+    ['GOING UP','First Basket now shows each player’s chance, fair odds, your price and the edge together, on phones too. Before, a phone showed only the names. The method, price settings and accuracy tables open when you tap them, and the tool’s real record is at the top.','up/first-basket.html'],
+  ]},
   {version:'2026.12.22',date:'2026-12-22',title:'New menus, faster pages, corrected evidence labels',items:[
     ['Site','Every sport now has the same menu order: Forecasts, Matchups, Props, Parlays, Promos, Record. Best Bets, Tools, Tracker and My Plays are at the top of every page. Related pages share one entry with tabs, and every old link still works.','best-bets.html'],
     ['Site','Filters are saved in the page address, so a reload or a shared link shows the same view. Going back returns you to where you were on the page, and closes an open pop-up first.','up/all-props.html'],

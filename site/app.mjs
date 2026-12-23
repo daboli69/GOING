@@ -77,7 +77,7 @@ function render(options={}){
   const traces=new Set([...main.querySelectorAll('details[data-trace][open]')].map(el=>el.dataset.trace));
   const nbaDetails='details[data-parlay-ticket],details[data-parlay-weights],details[data-screen]';
   const detailKey=x=>x.dataset.parlayTicket??x.dataset.screen??'';
-  const opened=S.loaded&&S.route.id==='nba-parlays'?
+  const opened=S.loaded&&['nba-parlays','basket'].includes(S.route.id)?
     new Set([...main.querySelectorAll(nbaDetails)].filter(x=>x.open).map(detailKey)):null;
   const cbbDetails=S.route.sport==='cbb'&&S.route.id==='college-slate'?
     new Set([...main.querySelectorAll('details[data-cbb-forecast][open]')].map(x=>x.dataset.cbbForecast)):null;
