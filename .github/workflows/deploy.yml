@@ -395,6 +395,13 @@ jobs:
           node scripts/quote-book.mjs || echo "::warning::Quote book could not refresh; keeping the last board."
           node scripts/auto-tickets.mjs || echo "::warning::Auto tickets could not refresh; keeping the last board."
 
+      # Tell the owner about new Book Lag plays (Discord and/or an ntfy push). Does nothing until a secret is set, and never fails the deploy.
+      - name: Notify new Book Lag plays
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: node scripts/notify-book-lag.mjs || echo "::warning::Book Lag notification failed."
+
       - name: Build evidence levels
         run: node scripts/evidence.mjs || echo "::warning::Evidence levels could not refresh; the previous levels stay published."
 

@@ -396,3 +396,7 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Stale pages: right after a code deploy a browser could hold the old page and get new modules, so two builds ran at once and a page could fail to draw (seen live on the YARD guide). `reloadStalePage` in `site/ui.mjs` compares the two versions and reloads once.
 - `main` now requires the `check` job from `verify-pr.yml` on pull requests. Administrators can still push directly.
 - 248 NBA parlay legs from December 15 to 20 are ungraded: 16 players who appear not to have played. `scripts/nba-inactive-backfill.mjs` needs their official inactive reports.
+
+## 2026-12-23 | Claude (cloud session): Book Lag alerts
+
+- `scripts/notify-book-lag.mjs` runs in the deploy right after the quote book: posts new, verified Book Lag plays to a Discord webhook (`DISCORD_WEBHOOK_URL`) and optionally an ntfy push (`NTFY_TOPIC`). No secret set = dry run, never fails the deploy. State in `site/data/tracker/book-lag-notified.json` (tracker branch). Setup and rules: `docs/book-lag-alerts.md`. Tests: `test/notify-book-lag.test.mjs`.
