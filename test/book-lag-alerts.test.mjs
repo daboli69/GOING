@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {openPlays,newPlays,remember,messages,active,sender,watch,kalshiLines,playKey,RULES} from '../scripts/book-lag-alerts.mjs';
+import {board,openPlays,newPlays,remember,messages,active,sender,watch,kalshiLines,playKey,RULES} from '../scripts/book-lag-alerts.mjs';
 
 const now=Date.parse('2026-12-23T22:00:00Z'), minute=60000;
 const q=(o={})=>({status:'ok',player:'A Player',market:'Points',line:19.5,side:'Over',book:'Fanatics',american:105,fair:.56,gap:.045,tip:'2026-12-24T00:30:00Z',flags:[],...o});
@@ -67,7 +67,7 @@ test('five failed passes send one warning, and recovery sends one note',async()=
   assert.equal(r.sent.length,2);assert.match(r.sent[0],/missing plays/);assert.match(r.sent[1],/working again/);
 });
 test('the workflow is read-only and the deploy does not send a second copy',async()=>{
-  const read=f=>readFile(new URL('../.github/workflows/'+f,import.meta.url),'utf8');
+  const read=f=>readFile(new URL('../.github/workflows/'+f,import.meta.url),'utf8').then(s=>s.replaceAll('\r\n','\n'));
   const [alerts,deploy]=await Promise.all([read('book-lag-alerts.yml'),read('deploy.yml')]);
   assert.match(alerts,/permissions:\n  contents: read\n\n/);
   assert.match(alerts,/cancel-in-progress: false/);
@@ -83,4 +83,32 @@ test('Kalshi markets that did not come back are read again, and only those',asyn
 test('with one stat unreadable the other plays are still sent, then one warning names it',async()=>{
   const r=await run({quotes:()=>[q()],unread:()=>['Threes']});
   assert.equal(r.sent.length,2);assert.match(r.sent[0],/A Player/);assert.match(r.sent[1],/Threes/);
+});
+
+test('both vendors survive every page and repeated cursors fail closed',async()=>{
+  const read=async(path,p)=>{
+    assert.deepEqual(p['vendors[]'],['fanatics','draftkings']);
+    return p.cursor==='12'?{data:[2],more:null}:{data:[1],more:12};
+  };
+  assert.deepEqual(await board(read,3),{data:[1,2],pages:2});
+  await assert.rejects(board(async()=>({data:[],more:1}),3),/pagination/);
+});
+test('a refused or deferred re-alert stays eligible after a 45 minute gap',()=>{
+  const plays=[q()], before=remember({},plays,plays,now);
+  const later=now+46*minute;
+  assert.deepEqual(newPlays(plays,remember(before,plays,[],later),later+2*minute),plays);
+});
+test('phone success cannot mask Discord rejection',async()=>{
+  const send=sender({DISCORD_WEBHOOK_URL:'https://discord.test/hook',NTFY_TOPIC:'test'},async url=>new Response(null,{status:url.includes('discord.test')?403:204}));
+  assert.equal(await send('test'),false);
+});
+
+test('a runner handoff preserves the warning and recovery state',async()=>{
+  let saved={},t=now;const messages=[];
+  for(const down of [true,true,false]){
+    await watch({source:{slate:async()=>[{iso:'2026-12-24T00:30:00Z'}],quotes:async()=>{if(down)throw Error('down');return {quotes:[],unread:[]};},verdicts:()=>new Map()},
+      send:async text=>{messages.push(text);return true;},load:async()=>saved,save:async s=>{saved=s;},minutes:12,now:()=>t,sleep:async ms=>{t+=ms;},log:()=>{}});
+  }
+  assert.equal(messages.length,2);
+  assert.match(messages[1],/working again/);
 });

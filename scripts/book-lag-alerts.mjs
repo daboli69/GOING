@@ -37,7 +37,7 @@ export const newPlays=(open,state,now,rules=RULES)=>open.filter(q=>{const seen=D
 // Announced plays that are still open stay "seen"; old entries drop out.
 export function remember(state,open,sent,now,rules=RULES){
   const stamp=new Date(now).toISOString(), next=Object.fromEntries(Object.entries(state).filter(([,t])=>now-Date.parse(t)<rules.keepDays*864e5));
-  for(const q of open)if(next[playId(q)])next[playId(q)]=stamp;
+  for(const q of open)if(now-Date.parse(next[playId(q)])<rules.renotifyAfterMin*minute)next[playId(q)]=stamp;
   for(const q of sent)next[playId(q)]=stamp;
   return next;
 }
@@ -75,7 +75,7 @@ export function sender(env=process.env,post=fetch){
     const done=await Promise.all([
       webhook&&to('Discord',webhook,{headers:{'content-type':'application/json'},body:JSON.stringify({content:text,allowed_mentions:{parse:[]}})}),
       topic&&to('ntfy','https://ntfy.sh/'+encodeURIComponent(topic),{headers:{Title:'GOING Book Lag'},body:text.replace(/\*\*|_/g,'')})]);
-    return done.some(Boolean);
+    return webhook?done[0]:done[1];
   };
 }
 
@@ -92,6 +92,40 @@ export async function kalshiLines(games,{read=publicQuotes,sleep=wait,tries=3}={
   }
   return {lines,missing:need};
 }
+const books=['fanatics','draftkings'];
+export async function board(read,game_id,vendors=books){
+  const data=[], cursors=new Set(), params={game_id,'vendors[]':vendors};
+  for(;;){
+    const page=await read('/nba/v2/odds/player_props',params);
+    data.push(...page.data);
+    if(page.more==null)return {data,pages:cursors.size+1};
+    const cursor=String(page.more);
+    if(!cursor||cursors.has(cursor)||cursors.size>=99)throw Error('Invalid NBA prop pagination');
+    cursors.add(cursor);params.cursor=cursor;
+  }
+}
+// Compare exact offer identities. Prices can move between successive reads.
+async function audit(read){
+  const now=Date.now(), games=await read('/nba/v1/games',{'dates[]':[dayET(now)],per_page:100});
+  const identity=o=>JSON.stringify([o.game_id,o.vendor,o.player_id,o.prop_type,o.market?.type,o.line_value]);
+  const totals={fanatics:0,draftkings:0};
+  let mismatch=0;
+  for(const game of games.data){
+    if(game.postponed||!(Date.parse(game.datetime)>now))continue;
+    const combined=await board(read,game.id);
+    for(const vendor of books){
+      const solo=await board(read,game.id,[vendor]);
+      const keys=x=>new Set(x.data.filter(o=>o.vendor===vendor&&o.game_id===game.id).map(identity));
+      const a=keys(combined), b=keys(solo);
+      const missing=[...b].filter(k=>!a.has(k)).length, extra=[...a].filter(k=>!b.has(k)).length;
+      totals[vendor]+=a.size;mismatch+=missing+extra;
+      console.log(game.id,vendor,'combined',a.size,'single',b.size,'pages',combined.pages,solo.pages,'missing',missing,'extra',extra);
+    }
+  }
+  console.log('Combined offer counts',totals);
+  if(mismatch||!totals.fanatics||!totals.draftkings)throw Error('Book coverage not confirmed');
+}
+
 // Live prices. The schedule, injuries, provider game list and the site's data checks change slowly and are re-read every ten minutes.
 export function reader(key,{rules=RULES}={}){
   const bdl=bdlReader(key), players=new Map();let slow=null;
@@ -110,11 +144,12 @@ export function reader(key,{rules=RULES}={}){
     async quotes(games,now){
       const wanted=games.filter(g=>(Date.parse(g.iso)-now)/minute>=rules.minLeadMin), matched=joinGames(wanted,slow.listed,now,{statuses:['FUT','PRE'],tolerance:30*minute});
       if(!matched.size)throw new Error('the odds provider matched none of '+wanted.length+' games');
-      const [boards,{lines,missing:unread}]=await Promise.all([Promise.all([...matched.keys()].map(game_id=>bdl('/nba/v2/odds/player_props',{game_id,'vendors[]':['fanatics','draftkings']}))),
+      const [boards,{lines,missing:unread}]=await Promise.all([Promise.all([...matched.keys()].map(game_id=>board(bdl,game_id))),
         kalshiLines(wanted)]);
       const offers=boards.flatMap(b=>b.data), missing=[...new Set(offers.map(o=>o.player_id))].filter(id=>Number.isSafeInteger(id)&&!players.has(id));
       for(let i=0;i<missing.length;i+=100)for(const p of (await bdl('/nba/v1/players',{'player_ids[]':missing.slice(i,i+100),per_page:100})).data)players.set(p.id,p);
       const people=[...players.values()], at=Date.now(), {quotes:dkMain,alternates:dkAlt}=draftKingsLines(matched,people,offers,at);
+      console.log('Provider rows',...books.map(book=>book+' '+offers.filter(o=>o.vendor===book).length),'pages',boards.reduce((n,b)=>n+b.pages,0));
       return {unread,quotes:buildQuoteBook({now:new Date(at).toISOString(),fanatics:{checked:new Date(at).toISOString(),props:fanaticsPlayerProps(wanted,slow.listed,people,offers,at)},
         dkMain,dkAlt,kalshi:lines,injuries:slow.injuries,slate:wanted}).quotes};
     }
@@ -123,7 +158,8 @@ export function reader(key,{rules=RULES}={}){
 
 // The loop, with everything outside it passed in so the tests can drive it.
 export async function watch({source,send,load,save,minutes,rules=RULES,now=()=>Date.now(),sleep=wait,log=console.log}){
-  const end=now()+minutes*minute;let state=await load(), failures=0, warned=false;
+  const end=now()+minutes*minute;let {_health,...state}=await load(), failures=_health?.failures||0, warned=!!_health?.warned;
+  log('Restored '+Object.keys(state).length+' remembered plays');
   while(now()<end){
     const started=now();
     try{
@@ -132,22 +168,24 @@ export async function watch({source,send,load,save,minutes,rules=RULES,now=()=>D
       const {quotes,unread}=await source.quotes(games,started), open=openPlays(quotes,now(),rules), fresh=newPlays(open,state,now(),rules), sent=[];
       // A message that fails is not remembered, so its plays are tried again on the next pass.
       for(const m of messages(fresh,source.verdicts()))if(await send(m.text))sent.push(...m.plays);
-      state=remember(state,open,sent,now(),rules);await save(state);
+      state=remember(state,open,sent,now(),rules);
       log(`${new Date(started).toISOString()} · ${quotes.filter(q=>q.status==='ok').length} verified quotes · ${open.length} open plays · ${sent.length} of ${fresh.length} new plays sent · ${Math.round((now()-started)/1000)}s`);
       // What could be read has been sent; a pass with a stat missing still counts toward the warning.
       if(unread.length)throw new Error('no Kalshi prices for '+unread.join(', '));
-      if(warned)await send('Book Lag alerts are working again.');
-      failures=0;warned=false;
+      if(warned)warned=!await send('Book Lag alerts are working again.');
+      failures=0;
     }catch(e){
       failures++;log('::warning::Pass failed: '+e.message);
       if(failures>=rules.failuresBeforeWarning&&!warned)warned=await send(`Book Lag alerts are missing plays: ${failures} checks in a row failed (${e.message}). Still trying.`);
     }
+    await save(failures||warned?{...state,_health:{failures,warned}}:state);
     await sleep(Math.max(1000,started+rules.everyMin*minute-now()));
   }
   return state;
 }
 
 async function main(){
+  if(process.argv.includes('--audit'))return audit(bdlReader(process.env.BALLDONTLIE_API_KEY));
   const dry=process.argv.includes('--dry'), send=dry?async text=>{console.log(text);return true;}:sender();
   if(!send){console.log('Alerts are off: add the DISCORD_WEBHOOK_URL (or NTFY_TOPIC) repository secret. See docs/book-lag-alerts.md.');return;}
   if(process.argv.includes('--test')){

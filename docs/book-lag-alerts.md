@@ -22,3 +22,5 @@ A play must pass every check in `site/quote-core.mjs`, be 2 to 10 points below K
 * GitHub can be slow to start a run. Each run lasts up to 170 minutes, and every finished deploy queues the next one.
 
 `scripts/notify-book-lag.mjs` is the earlier version that ran inside the deploy. Nothing runs it now.
+
+For a read-only book comparison select the audit input. It takes precedence over test and compares each upcoming game with separate vendor reads through the final cursor. Counts cover offer identities. Live prices may change between calls. No notifications or cache writes occur in audit mode.
