@@ -1,29 +1,29 @@
 {
- "generated": "2026-12-22T16:22:05+00:00",
- "graded_through": "2026-12-22T16:21:58+00:00",
+ "generated": "2026-12-23T16:23:08+00:00",
+ "graded_through": "2026-12-23T16:23:01+00:00",
  "method": "https://github.com/daboli69/GOING/blob/main/research/source-signals/PREREG.md",
  "totals": {
   "sources": 4,
-  "posts": 925,
-  "picks": 925,
-  "on_kalshi": 651,
-  "graded": 178,
-  "settled": 176,
-  "hits": 106,
-  "hit_rate": 0.6023,
-  "market_chance": 0.5209,
-  "follow_5": -0.0239,
-  "follow_5_n": 178
+  "posts": 1060,
+  "picks": 1060,
+  "on_kalshi": 736,
+  "graded": 195,
+  "settled": 193,
+  "hits": 113,
+  "hit_rate": 0.5855,
+  "market_chance": 0.5162,
+  "follow_5": -0.0238,
+  "follow_5_n": 195
  },
  "not_graded": {
-  "no matching Kalshi strike": 222,
-  "no usable quote at the post": 117,
-  "no exact Kalshi market": 328,
-  "no price before the post": 27,
-  "no parsable pick": 26,
-  "waiting for the game": 3,
+  "no matching Kalshi strike": 246,
+  "no usable quote at the post": 130,
+  "no exact Kalshi market": 390,
+  "no price before the post": 30,
+  "waiting for the game": 15,
+  "no parsable pick": 28,
   "no exact Kalshi market (regulation-only moneyline)": 2,
-  "within 10 minutes of the start": 7,
+  "within 10 minutes of the start": 9,
   "no matching Kalshi market": 2,
   "no start time": 1,
   "captured after the start": 12
@@ -32,55 +32,55 @@
  "markets": [
   {
    "market": "NBA points",
-   "captured": 187,
+   "captured": 204,
    "on_kalshi": true,
-   "graded": 18,
-   "settled": 17,
-   "hits": 12,
-   "hit_rate": 0.7059,
-   "market_chance": 0.5306,
-   "follow_5": -0.0346,
-   "follow_5_n": 18
+   "graded": 19,
+   "settled": 18,
+   "hits": 13,
+   "hit_rate": 0.7222,
+   "market_chance": 0.5303,
+   "follow_5": -0.034,
+   "follow_5_n": 19
   },
   {
    "market": "NBA rebounds",
-   "captured": 131,
+   "captured": 146,
    "on_kalshi": true,
-   "graded": 38,
-   "settled": 37,
-   "hits": 28,
-   "hit_rate": 0.7568,
-   "market_chance": 0.6014,
-   "follow_5": -0.0286,
-   "follow_5_n": 38
+   "graded": 44,
+   "settled": 43,
+   "hits": 29,
+   "hit_rate": 0.6744,
+   "market_chance": 0.5851,
+   "follow_5": -0.0272,
+   "follow_5_n": 44
   },
   {
    "market": "NBA assists",
-   "captured": 85,
+   "captured": 98,
    "on_kalshi": true,
-   "graded": 26,
-   "settled": 26,
+   "graded": 27,
+   "settled": 27,
    "hits": 14,
-   "hit_rate": 0.5385,
-   "market_chance": 0.5538,
-   "follow_5": -0.0235,
-   "follow_5_n": 26
+   "hit_rate": 0.5185,
+   "market_chance": 0.5528,
+   "follow_5": -0.0263,
+   "follow_5_n": 27
   },
   {
    "market": "NHL goals (anytime)",
-   "captured": 69,
+   "captured": 78,
    "on_kalshi": true,
-   "graded": 29,
-   "settled": 29,
-   "hits": 14,
-   "hit_rate": 0.4828,
-   "market_chance": 0.3705,
-   "follow_5": -0.0172,
-   "follow_5_n": 29
+   "graded": 34,
+   "settled": 34,
+   "hits": 17,
+   "hit_rate": 0.5,
+   "market_chance": 0.3744,
+   "follow_5": -0.016,
+   "follow_5_n": 34
   },
   {
    "market": "NHL shots on goal",
-   "captured": 54,
+   "captured": 74,
    "on_kalshi": false,
    "graded": 0,
    "settled": 0,
@@ -91,44 +91,8 @@
    "follow_5_n": 0
   },
   {
-   "market": "NBA threes",
-   "captured": 40,
-   "on_kalshi": true,
-   "graded": 20,
-   "settled": 20,
-   "hits": 10,
-   "hit_rate": 0.5,
-   "market_chance": 0.53,
-   "follow_5": -0.0155,
-   "follow_5_n": 20
-  },
-  {
-   "market": "NFL receptions",
-   "captured": 34,
-   "on_kalshi": true,
-   "graded": 11,
-   "settled": 11,
-   "hits": 7,
-   "hit_rate": 0.6364,
-   "market_chance": 0.5209,
-   "follow_5": -0.0194,
-   "follow_5_n": 11
-  },
-  {
-   "market": "NHL points",
-   "captured": 34,
-   "on_kalshi": true,
-   "graded": 10,
-   "settled": 10,
-   "hits": 7,
-   "hit_rate": 0.7,
-   "market_chance": 0.5615,
-   "follow_5": -0.0301,
-   "follow_5_n": 10
-  },
-  {
    "market": "NHL assists",
-   "captured": 31,
+   "captured": 42,
    "on_kalshi": true,
    "graded": 11,
    "settled": 11,
@@ -139,32 +103,44 @@
    "follow_5_n": 11
   },
   {
+   "market": "NBA threes",
+   "captured": 41,
+   "on_kalshi": true,
+   "graded": 20,
+   "settled": 20,
+   "hits": 10,
+   "hit_rate": 0.5,
+   "market_chance": 0.53,
+   "follow_5": -0.0155,
+   "follow_5_n": 20
+  },
+  {
+   "market": "NHL points",
+   "captured": 38,
+   "on_kalshi": true,
+   "graded": 13,
+   "settled": 13,
+   "hits": 9,
+   "hit_rate": 0.6923,
+   "market_chance": 0.5608,
+   "follow_5": -0.0291,
+   "follow_5_n": 13
+  },
+  {
+   "market": "NFL receptions",
+   "captured": 37,
+   "on_kalshi": true,
+   "graded": 11,
+   "settled": 11,
+   "hits": 7,
+   "hit_rate": 0.6364,
+   "market_chance": 0.5209,
+   "follow_5": -0.0194,
+   "follow_5_n": 11
+  },
+  {
    "market": "NFL rush attempts",
-   "captured": 27,
-   "on_kalshi": false,
-   "graded": 0,
-   "settled": 0,
-   "hits": 0,
-   "hit_rate": null,
-   "market_chance": null,
-   "follow_5": null,
-   "follow_5_n": 0
-  },
-  {
-   "market": "Unreadable post",
-   "captured": 26,
-   "on_kalshi": false,
-   "graded": 0,
-   "settled": 0,
-   "hits": 0,
-   "hit_rate": null,
-   "market_chance": null,
-   "follow_5": null,
-   "follow_5_n": 0
-  },
-  {
-   "market": "CBB rebounds",
-   "captured": 21,
+   "captured": 31,
    "on_kalshi": false,
    "graded": 0,
    "settled": 0,
@@ -176,7 +152,7 @@
   },
   {
    "market": "NFL anytime TD",
-   "captured": 19,
+   "captured": 30,
    "on_kalshi": true,
    "graded": 8,
    "settled": 8,
@@ -187,8 +163,20 @@
    "follow_5_n": 8
   },
   {
-   "market": "CBB points",
-   "captured": 15,
+   "market": "Unreadable post",
+   "captured": 28,
+   "on_kalshi": false,
+   "graded": 0,
+   "settled": 0,
+   "hits": 0,
+   "hit_rate": null,
+   "market_chance": null,
+   "follow_5": null,
+   "follow_5_n": 0
+  },
+  {
+   "market": "CBB rebounds",
+   "captured": 23,
    "on_kalshi": false,
    "graded": 0,
    "settled": 0,
@@ -200,7 +188,31 @@
   },
   {
    "market": "NHL shots or saves",
-   "captured": 14,
+   "captured": 18,
+   "on_kalshi": false,
+   "graded": 0,
+   "settled": 0,
+   "hits": 0,
+   "hit_rate": null,
+   "market_chance": null,
+   "follow_5": null,
+   "follow_5_n": 0
+  },
+  {
+   "market": "CBB points",
+   "captured": 16,
+   "on_kalshi": false,
+   "graded": 0,
+   "settled": 0,
+   "hits": 0,
+   "hit_rate": null,
+   "market_chance": null,
+   "follow_5": null,
+   "follow_5_n": 0
+  },
+  {
+   "market": "CFB receptions",
+   "captured": 16,
    "on_kalshi": false,
    "graded": 0,
    "settled": 0,
@@ -212,7 +224,7 @@
   },
   {
    "market": "CBB threes",
-   "captured": 11,
+   "captured": 13,
    "on_kalshi": false,
    "graded": 0,
    "settled": 0,
@@ -224,7 +236,7 @@
   },
   {
    "market": "CFB anytime TD",
-   "captured": 11,
+   "captured": 13,
    "on_kalshi": false,
    "graded": 0,
    "settled": 0,
@@ -236,6 +248,18 @@
   },
   {
    "market": "NFL pass attempts",
+   "captured": 13,
+   "on_kalshi": false,
+   "graded": 0,
+   "settled": 0,
+   "hits": 0,
+   "hit_rate": null,
+   "market_chance": null,
+   "follow_5": null,
+   "follow_5_n": 0
+  },
+  {
+   "market": "CBB assists",
    "captured": 11,
    "on_kalshi": false,
    "graded": 0,
@@ -259,18 +283,6 @@
    "follow_5_n": 0
   },
   {
-   "market": "CFB receptions",
-   "captured": 10,
-   "on_kalshi": false,
-   "graded": 0,
-   "settled": 0,
-   "hits": 0,
-   "hit_rate": null,
-   "market_chance": null,
-   "follow_5": null,
-   "follow_5_n": 0
-  },
-  {
    "market": "SOCCER anytime goal",
    "captured": 10,
    "on_kalshi": false,
@@ -283,7 +295,7 @@
    "follow_5_n": 0
   },
   {
-   "market": "CBB assists",
+   "market": "CBB points rebounds assists",
    "captured": 9,
    "on_kalshi": false,
    "graded": 0,
@@ -297,18 +309,6 @@
   {
    "market": "NFL tackles assists",
    "captured": 8,
-   "on_kalshi": false,
-   "graded": 0,
-   "settled": 0,
-   "hits": 0,
-   "hit_rate": null,
-   "market_chance": null,
-   "follow_5": null,
-   "follow_5_n": 0
-  },
-  {
-   "market": "CBB points rebounds assists",
-   "captured": 7,
    "on_kalshi": false,
    "graded": 0,
    "settled": 0,
@@ -344,7 +344,7 @@
   },
   {
    "market": "NFL receiving yards",
-   "captured": 5,
+   "captured": 6,
    "on_kalshi": true,
    "graded": 1,
    "settled": 1,
@@ -358,13 +358,13 @@
    "market": "NHL moneyline",
    "captured": 5,
    "on_kalshi": true,
-   "graded": 3,
-   "settled": 3,
+   "graded": 4,
+   "settled": 4,
    "hits": 1,
-   "hit_rate": 0.3333,
-   "market_chance": 0.5033,
-   "follow_5": -0.039,
-   "follow_5_n": 3
+   "hit_rate": 0.25,
+   "market_chance": 0.4587,
+   "follow_5": -0.0369,
+   "follow_5_n": 4
   },
   {
    "market": "NFL pass tds",
@@ -509,89 +509,101 @@
    "market_chance": null,
    "follow_5": null,
    "follow_5_n": 0
+  },
+  {
+   "market": "NHL power play points",
+   "captured": 1,
+   "on_kalshi": false,
+   "graded": 0,
+   "settled": 0,
+   "hits": 0,
+   "hit_rate": null,
+   "market_chance": null,
+   "follow_5": null,
+   "follow_5_n": 0
   }
  ],
  "sources": [
   {
    "name": "Source A",
    "kind": "model site: prop picks and price alerts",
-   "label": "not decidable yet (129 graded posts; about 200 needed)",
-   "posts": 673,
-   "graded_posts": 129,
+   "label": "not decidable yet (140 graded posts; about 200 needed)",
+   "posts": 769,
+   "graded_posts": 140,
    "filters": 0,
-   "captured": 673,
+   "captured": 769,
    "on_kalshi": true,
-   "graded": 129,
-   "settled": 127,
-   "hits": 81,
-   "hit_rate": 0.6378,
-   "market_chance": 0.5659,
+   "graded": 140,
+   "settled": 138,
+   "hits": 85,
+   "hit_rate": 0.6159,
+   "market_chance": 0.5617,
    "follow_5": {
-    "mean": -0.0264,
+    "mean": -0.0265,
     "cs": [
      -0.0376,
-     -0.0144
+     -0.0154
     ],
-    "n": 129
+    "n": 140
    },
-   "follow_5_n": 129,
+   "follow_5_n": 140,
    "follow_1": {
-    "mean": -0.0269,
+    "mean": -0.027,
     "cs": [
      -0.0374,
-     -0.015
+     -0.016
     ],
-    "n": 129
+    "n": 140
    },
    "follow_15": {
-    "mean": -0.0256,
+    "mean": -0.0258,
     "cs": [
-     -0.0371,
-     -0.0136
+     -0.0369,
+     -0.0147
     ],
-    "n": 129
+    "n": 140
    },
    "fade_1": {
-    "mean": -0.021,
+    "mean": -0.0206,
     "cs": [
-     -0.0325,
+     -0.0313,
      -0.0102
     ],
-    "n": 129
+    "n": 140
    },
    "fade_5": {
-    "mean": -0.0217,
+    "mean": -0.0212,
     "cs": [
-     -0.0332,
+     -0.0319,
      -0.0109
     ],
-    "n": 129
+    "n": 140
    },
    "fade_15": {
-    "mean": -0.0221,
+    "mean": -0.0215,
     "cs": [
-     -0.0338,
+     -0.0324,
      -0.011
     ],
-    "n": 129
+    "n": 140
    },
    "placebo_follow_5": {
-    "mean": -0.0267,
-    "p95": -0.0251
+    "mean": -0.0249,
+    "p95": -0.0234
    },
    "move_close": {
-    "mean": -0.0017,
+    "mean": -0.0025,
     "cs": [
-     -0.0141,
-     0.0093
+     -0.014,
+     0.0091
     ]
    },
    "calibration": {
-    "n": 127,
-    "source_log_loss": 0.6764,
-    "market_log_loss": 0.629,
-    "mean_stated": 0.5578,
-    "hit_rate": 0.6378
+    "n": 138,
+    "source_log_loss": 0.68,
+    "market_log_loss": 0.6267,
+    "mean_stated": 0.5574,
+    "hit_rate": 0.6159
    },
    "posts_needed": 200,
    "informed": false,
@@ -599,43 +611,43 @@
    "markets": [
     {
      "market": "NBA rebounds",
-     "captured": 129,
+     "captured": 144,
      "on_kalshi": true,
-     "graded": 37,
-     "settled": 36,
-     "hits": 27,
-     "hit_rate": 0.75,
-     "market_chance": 0.6062,
-     "follow_5": -0.0263,
-     "follow_5_n": 37
+     "graded": 43,
+     "settled": 42,
+     "hits": 28,
+     "hit_rate": 0.6667,
+     "market_chance": 0.5889,
+     "follow_5": -0.0252,
+     "follow_5_n": 43
     },
     {
      "market": "NBA points",
-     "captured": 105,
+     "captured": 108,
      "on_kalshi": true,
-     "graded": 18,
-     "settled": 17,
-     "hits": 12,
-     "hit_rate": 0.7059,
-     "market_chance": 0.5306,
-     "follow_5": -0.0346,
-     "follow_5_n": 18
+     "graded": 19,
+     "settled": 18,
+     "hits": 13,
+     "hit_rate": 0.7222,
+     "market_chance": 0.5303,
+     "follow_5": -0.034,
+     "follow_5_n": 19
     },
     {
      "market": "NBA assists",
-     "captured": 84,
+     "captured": 96,
      "on_kalshi": true,
-     "graded": 25,
-     "settled": 25,
+     "graded": 26,
+     "settled": 26,
      "hits": 13,
-     "hit_rate": 0.52,
-     "market_chance": 0.5574,
-     "follow_5": -0.0266,
-     "follow_5_n": 25
+     "hit_rate": 0.5,
+     "market_chance": 0.5562,
+     "follow_5": -0.0293,
+     "follow_5_n": 26
     },
     {
      "market": "NHL shots on goal",
-     "captured": 54,
+     "captured": 74,
      "on_kalshi": false,
      "graded": 0,
      "settled": 0,
@@ -646,44 +658,8 @@
      "follow_5_n": 0
     },
     {
-     "market": "NHL points",
-     "captured": 33,
-     "on_kalshi": true,
-     "graded": 9,
-     "settled": 9,
-     "hits": 7,
-     "hit_rate": 0.7778,
-     "market_chance": 0.5567,
-     "follow_5": -0.0289,
-     "follow_5_n": 9
-    },
-    {
-     "market": "NBA threes",
-     "captured": 32,
-     "on_kalshi": true,
-     "graded": 17,
-     "settled": 17,
-     "hits": 8,
-     "hit_rate": 0.4706,
-     "market_chance": 0.5603,
-     "follow_5": -0.018,
-     "follow_5_n": 17
-    },
-    {
-     "market": "NFL receptions",
-     "captured": 31,
-     "on_kalshi": true,
-     "graded": 9,
-     "settled": 9,
-     "hits": 7,
-     "hit_rate": 0.7778,
-     "market_chance": 0.5522,
-     "follow_5": -0.0177,
-     "follow_5_n": 9
-    },
-    {
      "market": "NHL assists",
-     "captured": 30,
+     "captured": 41,
      "on_kalshi": true,
      "graded": 11,
      "settled": 11,
@@ -694,8 +670,44 @@
      "follow_5_n": 11
     },
     {
+     "market": "NHL points",
+     "captured": 37,
+     "on_kalshi": true,
+     "graded": 12,
+     "settled": 12,
+     "hits": 9,
+     "hit_rate": 0.75,
+     "market_chance": 0.5571,
+     "follow_5": -0.028,
+     "follow_5_n": 12
+    },
+    {
+     "market": "NFL receptions",
+     "captured": 34,
+     "on_kalshi": true,
+     "graded": 9,
+     "settled": 9,
+     "hits": 7,
+     "hit_rate": 0.7778,
+     "market_chance": 0.5522,
+     "follow_5": -0.0177,
+     "follow_5_n": 9
+    },
+    {
+     "market": "NBA threes",
+     "captured": 33,
+     "on_kalshi": true,
+     "graded": 17,
+     "settled": 17,
+     "hits": 8,
+     "hit_rate": 0.4706,
+     "market_chance": 0.5603,
+     "follow_5": -0.018,
+     "follow_5_n": 17
+    },
+    {
      "market": "NFL rush attempts",
-     "captured": 27,
+     "captured": 31,
      "on_kalshi": false,
      "graded": 0,
      "settled": 0,
@@ -707,7 +719,19 @@
     },
     {
      "market": "Unreadable post",
-     "captured": 18,
+     "captured": 20,
+     "on_kalshi": false,
+     "graded": 0,
+     "settled": 0,
+     "hits": 0,
+     "hit_rate": null,
+     "market_chance": null,
+     "follow_5": null,
+     "follow_5_n": 0
+    },
+    {
+     "market": "CFB receptions",
+     "captured": 16,
      "on_kalshi": false,
      "graded": 0,
      "settled": 0,
@@ -719,7 +743,7 @@
     },
     {
      "market": "CBB points",
-     "captured": 12,
+     "captured": 13,
      "on_kalshi": false,
      "graded": 0,
      "settled": 0,
@@ -731,7 +755,7 @@
     },
     {
      "market": "CBB threes",
-     "captured": 11,
+     "captured": 13,
      "on_kalshi": false,
      "graded": 0,
      "settled": 0,
@@ -743,6 +767,30 @@
     },
     {
      "market": "NFL pass attempts",
+     "captured": 13,
+     "on_kalshi": false,
+     "graded": 0,
+     "settled": 0,
+     "hits": 0,
+     "hit_rate": null,
+     "market_chance": null,
+     "follow_5": null,
+     "follow_5_n": 0
+    },
+    {
+     "market": "NHL shots or saves",
+     "captured": 13,
+     "on_kalshi": false,
+     "graded": 0,
+     "settled": 0,
+     "hits": 0,
+     "hit_rate": null,
+     "market_chance": null,
+     "follow_5": null,
+     "follow_5_n": 0
+    },
+    {
+     "market": "CBB rebounds",
      "captured": 11,
      "on_kalshi": false,
      "graded": 0,
@@ -766,32 +814,8 @@
      "follow_5_n": 0
     },
     {
-     "market": "CBB rebounds",
-     "captured": 10,
-     "on_kalshi": false,
-     "graded": 0,
-     "settled": 0,
-     "hits": 0,
-     "hit_rate": null,
-     "market_chance": null,
-     "follow_5": null,
-     "follow_5_n": 0
-    },
-    {
-     "market": "CFB receptions",
-     "captured": 10,
-     "on_kalshi": false,
-     "graded": 0,
-     "settled": 0,
-     "hits": 0,
-     "hit_rate": null,
-     "market_chance": null,
-     "follow_5": null,
-     "follow_5_n": 0
-    },
-    {
-     "market": "NHL shots or saves",
-     "captured": 10,
+     "market": "CBB points rebounds assists",
+     "captured": 9,
      "on_kalshi": false,
      "graded": 0,
      "settled": 0,
@@ -814,18 +838,6 @@
      "follow_5_n": 0
     },
     {
-     "market": "CBB points rebounds assists",
-     "captured": 7,
-     "on_kalshi": false,
-     "graded": 0,
-     "settled": 0,
-     "hits": 0,
-     "hit_rate": null,
-     "market_chance": null,
-     "follow_5": null,
-     "follow_5_n": 0
-    },
-    {
      "market": "NFL rushing yards",
      "captured": 7,
      "on_kalshi": true,
@@ -836,6 +848,18 @@
      "market_chance": 0.41,
      "follow_5": -0.017,
      "follow_5_n": 2
+    },
+    {
+     "market": "CBB assists",
+     "captured": 6,
+     "on_kalshi": false,
+     "graded": 0,
+     "settled": 0,
+     "hits": 0,
+     "hit_rate": null,
+     "market_chance": null,
+     "follow_5": null,
+     "follow_5_n": 0
     },
     {
      "market": "NFL pass interceptions",
@@ -851,7 +875,7 @@
     },
     {
      "market": "NFL receiving yards",
-     "captured": 5,
+     "captured": 6,
      "on_kalshi": true,
      "graded": 1,
      "settled": 1,
@@ -860,18 +884,6 @@
      "market_chance": 0.525,
      "follow_5": -0.0224,
      "follow_5_n": 1
-    },
-    {
-     "market": "CBB assists",
-     "captured": 4,
-     "on_kalshi": false,
-     "graded": 0,
-     "settled": 0,
-     "hits": 0,
-     "hit_rate": null,
-     "market_chance": null,
-     "follow_5": null,
-     "follow_5_n": 0
     },
     {
      "market": "NFL pass tds",
@@ -968,68 +980,80 @@
      "market_chance": null,
      "follow_5": null,
      "follow_5_n": 0
+    },
+    {
+     "market": "NHL power play points",
+     "captured": 1,
+     "on_kalshi": false,
+     "graded": 0,
+     "settled": 0,
+     "hits": 0,
+     "hit_rate": null,
+     "market_chance": null,
+     "follow_5": null,
+     "follow_5_n": 0
     }
    ]
   },
   {
    "name": "Source B",
    "kind": "model site: stated chances and projections",
-   "label": "not decidable yet (33 graded posts; about 50 needed)",
-   "posts": 161,
-   "graded_posts": 33,
+   "label": "not decidable yet (38 graded posts; about 50 needed)",
+   "posts": 195,
+   "graded_posts": 38,
    "filters": 0,
-   "captured": 161,
+   "captured": 195,
    "on_kalshi": true,
-   "graded": 33,
-   "settled": 33,
-   "hits": 16,
-   "hit_rate": 0.4848,
-   "market_chance": 0.4024,
+   "graded": 38,
+   "settled": 38,
+   "hits": 19,
+   "hit_rate": 0.5,
+   "market_chance": 0.4017,
    "follow_5": {
-    "mean": -0.017,
+    "mean": -0.016,
     "cs": null,
-    "n": 33
+    "n": 38
    },
-   "follow_5_n": 33,
+   "follow_5_n": 38,
    "follow_1": {
-    "mean": -0.0164,
+    "mean": -0.0154,
     "cs": null,
-    "n": 33
+    "n": 38
    },
    "follow_15": {
-    "mean": -0.017,
+    "mean": -0.0162,
     "cs": null,
-    "n": 33
+    "n": 38
    },
    "fade_1": {
-    "mean": -0.0311,
+    "mean": -0.0321,
     "cs": null,
-    "n": 33
+    "n": 38
    },
    "fade_5": {
-    "mean": -0.0296,
+    "mean": -0.0308,
     "cs": null,
-    "n": 33
+    "n": 38
    },
    "fade_15": {
-    "mean": -0.0296,
+    "mean": -0.0308,
     "cs": null,
-    "n": 33
+    "n": 38
    },
    "placebo_follow_5": {
-    "mean": -0.019,
-    "p95": -0.0178
+    "mean": -0.0187,
+    "p95": -0.0175
    },
    "move_close": {
-    "mean": 0.0068,
+    "mean": 0.0079,
     "cs": null
    },
    "calibration": {
-    "n": 33,
-    "source_log_loss": 0.7253,
-    "market_log_loss": 0.7005,
-    "mean_stated": 0.3751,
-    "hit_rate": 0.4848
+    "n": 38,
+    "source_log_loss": 0.7295,
+    "market_log_loss": 0.7006,
+    "mean_stated": 0.3759,
+    "hit_rate": 0.5
    },
    "posts_needed": 50,
    "informed": false,
@@ -1037,7 +1061,7 @@
    "markets": [
     {
      "market": "NBA points",
-     "captured": 82,
+     "captured": 96,
      "on_kalshi": true,
      "graded": 0,
      "settled": 0,
@@ -1049,19 +1073,19 @@
     },
     {
      "market": "NHL goals (anytime)",
-     "captured": 68,
+     "captured": 77,
      "on_kalshi": true,
-     "graded": 29,
-     "settled": 29,
-     "hits": 14,
-     "hit_rate": 0.4828,
-     "market_chance": 0.3705,
-     "follow_5": -0.0172,
-     "follow_5_n": 29
+     "graded": 34,
+     "settled": 34,
+     "hits": 17,
+     "hit_rate": 0.5,
+     "market_chance": 0.3744,
+     "follow_5": -0.016,
+     "follow_5_n": 34
     },
     {
      "market": "NFL anytime TD",
-     "captured": 11,
+     "captured": 22,
      "on_kalshi": true,
      "graded": 4,
      "settled": 4,
@@ -1077,10 +1101,10 @@
    "name": "Source C",
    "kind": "picks site: free daily plays",
    "label": "not decidable yet (12 graded posts; about 200 needed)",
-   "posts": 72,
+   "posts": 77,
    "graded_posts": 12,
    "filters": 0,
-   "captured": 72,
+   "captured": 77,
    "on_kalshi": true,
    "graded": 12,
    "settled": 12,
@@ -1119,8 +1143,8 @@
     "n": 12
    },
    "placebo_follow_5": {
-    "mean": -0.0247,
-    "p95": -0.0211
+    "mean": -0.0244,
+    "p95": -0.0203
    },
    "move_close": {
     "mean": 0.0079,
@@ -1138,8 +1162,8 @@
    "influential": false,
    "markets": [
     {
-     "market": "CBB rebounds",
-     "captured": 11,
+     "market": "CFB anytime TD",
+     "captured": 13,
      "on_kalshi": false,
      "graded": 0,
      "settled": 0,
@@ -1150,8 +1174,8 @@
      "follow_5_n": 0
     },
     {
-     "market": "CFB anytime TD",
-     "captured": 11,
+     "market": "CBB rebounds",
+     "captured": 12,
      "on_kalshi": false,
      "graded": 0,
      "settled": 0,
@@ -1211,7 +1235,7 @@
     },
     {
      "market": "NHL shots or saves",
-     "captured": 4,
+     "captured": 5,
      "on_kalshi": false,
      "graded": 0,
      "settled": 0,
@@ -1258,6 +1282,18 @@
      "follow_5_n": 2
     },
     {
+     "market": "NBA assists",
+     "captured": 2,
+     "on_kalshi": true,
+     "graded": 1,
+     "settled": 1,
+     "hits": 1,
+     "hit_rate": 1.0,
+     "market_chance": 0.465,
+     "follow_5": 0.0526,
+     "follow_5_n": 1
+    },
+    {
      "market": "NBA rebounds",
      "captured": 2,
      "on_kalshi": true,
@@ -1267,18 +1303,6 @@
      "hit_rate": 1.0,
      "market_chance": 0.425,
      "follow_5": -0.1122,
-     "follow_5_n": 1
-    },
-    {
-     "market": "NBA assists",
-     "captured": 1,
-     "on_kalshi": true,
-     "graded": 1,
-     "settled": 1,
-     "hits": 1,
-     "hit_rate": 1.0,
-     "market_chance": 0.465,
-     "follow_5": 0.0526,
      "follow_5_n": 1
     },
     {
@@ -1322,54 +1346,54 @@
   {
    "name": "Source D",
    "kind": "handicapper: free plays",
-   "label": "not decidable yet (4 graded posts; about 50 needed)",
+   "label": "not decidable yet (5 graded posts; about 50 needed)",
    "posts": 19,
-   "graded_posts": 4,
+   "graded_posts": 5,
    "filters": 0,
    "captured": 19,
    "on_kalshi": true,
-   "graded": 4,
-   "settled": 4,
+   "graded": 5,
+   "settled": 5,
    "hits": 1,
-   "hit_rate": 0.25,
-   "market_chance": 0.5188,
+   "hit_rate": 0.2,
+   "market_chance": 0.48,
    "follow_5": {
-    "mean": -0.0298,
+    "mean": -0.0299,
     "cs": null,
-    "n": 4
+    "n": 5
    },
-   "follow_5_n": 4,
+   "follow_5_n": 5,
    "follow_1": {
-    "mean": -0.0298,
+    "mean": -0.0299,
     "cs": null,
-    "n": 4
+    "n": 5
    },
    "follow_15": {
-    "mean": -0.0298,
+    "mean": -0.0299,
     "cs": null,
-    "n": 4
+    "n": 5
    },
    "fade_1": {
-    "mean": -0.0174,
+    "mean": -0.0179,
     "cs": null,
-    "n": 4
+    "n": 5
    },
    "fade_5": {
-    "mean": -0.0174,
+    "mean": -0.0179,
     "cs": null,
-    "n": 4
+    "n": 5
    },
    "fade_15": {
-    "mean": -0.0174,
+    "mean": -0.0159,
     "cs": null,
-    "n": 4
+    "n": 5
    },
    "placebo_follow_5": {
-    "mean": -0.0353,
-    "p95": -0.0297
+    "mean": -0.0336,
+    "p95": -0.0299
    },
    "move_close": {
-    "mean": -0.0062,
+    "mean": -0.007,
     "cs": null
    },
    "calibration": null,
@@ -1393,13 +1417,13 @@
      "market": "NHL moneyline",
      "captured": 5,
      "on_kalshi": true,
-     "graded": 3,
-     "settled": 3,
+     "graded": 4,
+     "settled": 4,
      "hits": 1,
-     "hit_rate": 0.3333,
-     "market_chance": 0.5033,
-     "follow_5": -0.039,
-     "follow_5_n": 3
+     "hit_rate": 0.25,
+     "market_chance": 0.4587,
+     "follow_5": -0.0369,
+     "follow_5_n": 4
     },
     {
      "market": "CBB spread",
