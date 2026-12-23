@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {bookChance,nbaPriceRatio} from '../site/market-chance.mjs';
 import assert from 'node:assert/strict';
-import {setChance,fanaticsQuoteMaxAge,findNbaJackpot,matchupReads,preferMatchups,jackpotEntryPlan,jackpotEntryValue,jackpotRules,jackpotLegRange,jackpotLongshot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
+import {setChance,fanaticsQuoteMaxAge,findNbaJackpot,matchupReads,preferMatchups,jackpotEntryPlan,nightPlan,jackpotTarget,jackpotEntryValue,jackpotRules,jackpotLegRange,jackpotLongshot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
 import {nbaJackpotAction,nbaJackpotPage} from '../site/nba-jackpot-page.mjs';
 import {current as S} from '../site/ui.mjs';
 
@@ -186,7 +186,7 @@ test('the jackpot regenerates after blocking an exact leg or whole player and re
   const last=alternates.at(-1), fanatics={...last,quote:{...last.quote,provider:'Fanatics'}};
   const render=()=>nbaJackpotPage({rows:[fanatics],alternates,logs:{}},now);
   assert.match(nbaJackpotPage({rows:[],alternates,logs:{}},now),/No current Fanatics prop quotes/);
-  assert.match(render(),/7 legs/);
+  assert.match(render(),/8 legs/,'eight -170 legs clear the +2200 target; seven only clear +2000');
   assert.match(render(),/reference legs need Fanatics verification/);
   assert.match(render(),/Fanatics has not posted this price; about [+-]\d+ expected there/);
   assert.match(render(),/Alternative tickets/);
@@ -218,7 +218,7 @@ test('expired Fanatics prices keep fresh DraftKings estimates visible in a separ
   t.after(()=>Object.assign(S,previous));
   const alternates=Array.from({length:9},(_,i)=>milestone(i+1));
   const anchor=alternates[0];
-  // Captured 5 hours before the DraftKings references, so it expires while they are still fresh.
+  // Captured 30 minutes before the DraftKings references, so it expires while they are still fresh.
   const fanatics={...anchor,quote:{...anchor.quote,provider:'Fanatics',
     capturedAt:new Date(Date.parse(anchor.quote.capturedAt)-fanaticsQuoteMaxAge+60*60000).toISOString()}};
   const render=(at,row=fanatics)=>nbaJackpotPage({rows:[row],alternates,logs:{}},at);
@@ -231,8 +231,8 @@ test('expired Fanatics prices keep fresh DraftKings estimates visible in a separ
   assert.match(main,/No current Fanatics prop quotes/);
   assert.doesNotMatch(main,/Estimated combined odds/i);
   assert.match(fallback,/These estimates use DraftKings and Kalshi prices only/);
-  assert.match(fallback,/7 legs/);
-  const skip=findNbaJackpot(jackpotProps([],alternates,{},expiredAt),{count:3}).tickets
+  assert.match(fallback,/8 legs/);
+  const skip=findNbaJackpot(jackpotProps([],alternates,{},expiredAt),{count:3,minimum:jackpotTarget}).tickets
     .map(ticket=>nbaJackpotTicketKey(ticket.legs));
   nbaJackpotAction('nbaJackpotNext',JSON.stringify(skip));
   const next=render(expiredAt);
@@ -406,3 +406,18 @@ test('same-game parlays count, but the Jackpot builds cross-game first and uses 
   assert.equal(small.sameGameFallback,true);
   assert.ok(small.ticket.legs.filter(l=>l.game==='one').length===2,'small slate: same-game legs fill the ticket');
 });
+
+test('the night plan aims for +2200, prefers legs another book prices, and gives each up only to fill five entries',()=>{
+  const make=(i,outside,decimal=3)=>({key:'k'+i,kind:'prop',marketKey:'m'+i,game:'g'+i,player:'p'+i,team:'A',stat:['Points','Assists','Threes','Rebounds'][i%4],side:'Over',line:4.5,provider:'Fanatics',
+    price:Math.round((decimal-1)*100),decimal,bookDecimal:decimal,chance:.93/decimal,outside,reasons:[],context:{}});
+  // Three legs at 3.0 pay 27, over the target. Fifteen checked legs fill five entries, so no unchecked leg is needed.
+  const checked=Array.from({length:15},(_,i)=>make(i,true)), unchecked=Array.from({length:15},(_,i)=>({...make(i+20,false),chance:.34}));
+  const full=nightPlan([...checked,...unchecked],{requiredBook:'Fanatics'});
+  assert.equal(full.tickets.length,5);
+  assert.ok(full.tickets.every(t=>t.decimal>=jackpotTarget&&t.legs.every(l=>l.outside)));
+  assert.equal(nightPlan([...checked.slice(0,6),...unchecked],{requiredBook:'Fanatics'}).tickets.length,5,'unchecked legs fill the night');
+  // Three legs at 2.8 pay 21.95: over the promo minimum, under the target. They still count when nothing better exists.
+  const short=nightPlan(Array.from({length:3},(_,i)=>make(i,true,2.8)),{requiredBook:'Fanatics'});
+  assert.equal(short.tickets.length,1);assert.ok(short.tickets[0].decimal<jackpotTarget);
+});
+test('a Fanatics price older than 90 minutes is not used',()=>{assert.equal(fanaticsQuoteMaxAge,90*60000);});
