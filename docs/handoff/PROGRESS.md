@@ -410,3 +410,7 @@ Newest checkpoint last. Template fields follow the owner's brief.
 
 - `research/jackpot-v3`: replay on seven nights of real Fanatics prices. Tickets aim for +2200 (`jackpotTarget`), Fanatics prices expire after 90 minutes (was 6 hours), `nightPlan` prefers legs another book prices. Legs only Fanatics posts are graded from the player's actual stat (`actuals` in `scripts/nba-jackpot-freeze.mjs`). Forward test restarts Dec 24.
 - Tested and not adopted: Kalshi midpoint as the chance, underpriced-leg picks, price-only tickets (still the comparison arm).
+
+## 2026-12-23 | Claude (cloud session): Fanatics TD Jackpot refit
+
+- `research/td-jackpot-v2` (rules committed before the fit). Anytime TD chances use the Kalshi ask as it is (`marketMargin.nflTd`), the joint model is unchanged, and the forward tests restart December 24 with errors clustered by game and pairs judged after scaling single chances.

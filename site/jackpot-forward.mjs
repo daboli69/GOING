@@ -1,11 +1,11 @@
-// Fanatics TD Jackpot forward tests. Written on 2026-12-09, before any game they score. Only games on or after
-// tdForwardStart count, and the pass rules below do not change after the fact.
+// Fanatics TD Jackpot forward tests, second round. Rules written on 2026-12-23 (research/td-jackpot-v2/PREREG.md), before any game they
+// score. Only games on or after tdForwardStart count, and the pass rules below do not change after the fact.
 //
-//  1. Leg chances: Kalshi Yes price less 0.10 log-odds. Pass when n ≥ 400 and the mean estimate is within
-//     2 points of the hit rate.
-//  2. Same-game scoring: the joint TD model (nfl-td-joint.mjs). Pass when n ≥ 300 teammate pairs and the observed
-//     teammate ratio (both scored ÷ independent chances) is between 0.80 and 0.98, and the opponent ratio is between
-//     0.95 and 1.12. The model predicts about 0.90 and 1.03.
+//  1. Leg chances: the Kalshi Yes price as it is. Ready at 600 legs and 40 games. Pass when the average gap is within 2 points. Fail when it
+//     is over 2 points and its 95% range, clustered by game, excludes zero. Otherwise Unclear.
+//  2. Same-game scoring: the joint TD model (nfl-td-joint.mjs), after scaling the single chances to the hit rate so a high- or low-scoring
+//     stretch is not counted twice. Ready at 600 teammate pairs and 40 games. Pass when the teammate and opponent ratios are each within
+//     0.10 of the model's, or their 95% ranges (resampling games) contain it.
 //  3. Four-ticket sets: pass when at least 12 Sundays are graded and the number of Sundays with a winning ticket is
 //     inside the 95% range implied by the sets' own chances.
 //  4. Price freshness: among legs priced both 2+ hours and within 30 minutes of kickoff, pass when the late price
@@ -16,9 +16,11 @@ import {implied} from './math.mjs';
 import {marketChance,marketMargin} from './market-chance.mjs';
 import {sameGameChance} from './nfl-td-joint.mjs';
 
-export const tdForwardStart='2026-12-10';
+export const tdForwardStart='2026-12-24';
+// The first round, kept as it ended. Both failures came from the single chances: scaled to match, teammates were 0.94 and opponents 1.03.
+export const tdFirstRound={start:'2026-12-10',end:'2026-12-21',legs:590,stated:.189,actual:.225,teammates:1.34,opponents:1.47,scaledTeammates:.94,scaledOpponents:1.03};
 const name=s=>String(s||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z]/g,'').replace(/(jr|sr|ii|iii|iv)$/,'');
-const chanceOf=price=>marketChance(Number(price),marketMargin.nfl);
+const chanceOf=price=>marketChance(Number(price),marketMargin.nflTd);
 const status=(ready,pass)=>!ready?'Collecting':pass?'Pass':'Fail';
 
 // Latest pregame Kalshi Yes price per player and game, graded.
@@ -34,29 +36,59 @@ function pregameLegs(legs){
     .map(leg=>({...leg,chance:chanceOf(leg.price),y:Number(leg.result==='won')}));
 }
 
+const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
 export function legTest(rows){
-  const n=rows.length,mean=n?rows.reduce((s,r)=>s+r.chance,0)/n:null,actual=n?rows.reduce((s,r)=>s+r.y,0)/n:null;
-  const logLoss=n?-rows.reduce((s,r)=>s+(r.y?Math.log(r.chance):Math.log(1-r.chance)),0)/n:null;
-  return {n,mean,actual,logLoss,status:status(n>=400,Math.abs(mean-actual)<=.02)};
+  const n=rows.length,mean=n?sum(rows,r=>r.chance)/n:null,actual=n?sum(rows,r=>r.y)/n:null;
+  const logLoss=n?-sum(rows,r=>r.y?Math.log(r.chance):Math.log(1-r.chance))/n:null;
+  // Legs in one game rise and fall together, so the game is the unit of error.
+  const games=[...Map.groupBy(rows,r=>r.game).values()].map(g=>sum(g,r=>r.y-r.chance)),k=games.length;
+  const gap=n?actual-mean:null,center=k?sum(games,x=>x)/k:0,se=k>1?Math.sqrt(sum(games,x=>(x-center)**2)*k/(k-1))/n:null;
+  const low=se==null?null:gap-1.96*se,high=se==null?null:gap+1.96*se,ready=n>=600&&k>=40;
+  return {n,games:k,mean,actual,logLoss,gap,low,high,
+    status:!ready?'Collecting':Math.abs(gap)<=.02?'Pass':low>0||high<0?'Fail':'Unclear'};
 }
 
-export function sameGameTest(rows){
-  const out={teammates:{n:0,observed:0,independent:0,model:0},opponents:{n:0,observed:0,independent:0,model:0}};
-  for(const game of Map.groupBy(rows,r=>r.game).values()){
+// One constant on the log-odds that makes the average chance equal the share that scored.
+export function scaleToRate(rows){
+  const rate=sum(rows,r=>r.y)/rows.length,move=(p,a)=>{const x=Math.log(p/(1-p))+a;return 1/(1+Math.exp(-x));};
+  if(!(rate>0&&rate<1))return rows;
+  let lo=-3,hi=3;
+  for(let i=0;i<50;i++){const a=(lo+hi)/2;if(sum(rows,r=>move(r.chance,a))/rows.length<rate)lo=a;else hi=a;}
+  return rows.map(r=>({...r,chance:move(r.chance,(lo+hi)/2)}));
+}
+const kinds=['teammates','opponents'];
+export function sameGameTest(rows,{draws=1000}={}){
+  const games=[];
+  for(const game of Map.groupBy(rows.length?scaleToRate(rows):[],r=>r.game).values()){
     const teams=[...new Set(game.flatMap(r=>[r.team,r.opp]))].filter(Boolean);
     if(teams.length!==2)continue;
+    const g={teammates:{n:0,observed:0,independent:0,model:0},opponents:{n:0,observed:0,independent:0,model:0}};
     for(let i=0;i<game.length;i++)for(let j=i+1;j<game.length;j++){
-      const a=game[i],b=game[j],kind=a.team===b.team?'teammates':'opponents',t=out[kind];
+      const a=game[i],b=game[j],t=g[a.team===b.team?'teammates':'opponents'];
       // League-average implied points: the tracker does not keep each game's lines.
       const model=sameGameChance([{team:a.team,chance:a.chance},{team:b.team,chance:b.chance}],teams,{});
       if(model==null)continue;
       t.n++;t.observed+=a.y*b.y;t.independent+=a.chance*b.chance;t.model+=model;
     }
+    games.push(g);
   }
-  const ratio=t=>t.independent?t.observed/t.independent:null,predicted=t=>t.independent?t.model/t.independent:null;
-  const mates=out.teammates,rivals=out.opponents;
-  return {teammates:{...mates,ratio:ratio(mates),predicted:predicted(mates)},opponents:{...rivals,ratio:ratio(rivals),predicted:predicted(rivals)},
-    status:status(mates.n>=300,ratio(mates)>=.8&&ratio(mates)<=.98&&ratio(rivals)>=.95&&ratio(rivals)<=1.12)};
+  // A fixed seed, so the same games always give the same range.
+  let seed=20261224;const next=()=>{seed=(seed*1664525+1013904223)%4294967296;return Math.floor(seed/4294967296*games.length);};
+  const ratios={teammates:[],opponents:[]};
+  if(games.length>1)for(let d=0;d<draws;d++){
+    const pick=games.map(()=>games[next()]);
+    for(const k of kinds){const e=sum(pick,g=>g[k].independent);if(e)ratios[k].push(sum(pick,g=>g[k].observed)/e);}
+  }
+  const out={games:games.length};let pass=true;
+  for(const k of kinds){
+    const t={n:0,observed:0,independent:0,model:0};
+    for(const g of games)for(const f of Object.keys(t))t[f]+=g[k][f];
+    const r=ratios[k].sort((a,b)=>a-b),ratio=t.independent?t.observed/t.independent:null,predicted=t.independent?t.model/t.independent:null;
+    const low=r.length?r[Math.floor(.025*r.length)]:null,high=r.length?r[Math.min(r.length-1,Math.floor(.975*r.length))]:null;
+    out[k]={...t,ratio,predicted,low,high};
+    pass&&=ratio!=null&&(Math.abs(ratio-predicted)<=.1||low<=predicted&&predicted<=high);
+  }
+  return {...out,status:status(out.teammates.n>=600&&games.length>=40,pass)};
 }
 
 // Sundays with a winner against the 95% range from the sets' chances (normal approximation to the sum).

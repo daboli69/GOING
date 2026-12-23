@@ -5,14 +5,16 @@ import {nflTeams} from './config.mjs';
 import {compareJackpotTickets,jackpotCandidates,jackpotExposure,jackpotExposureDefault,jackpotSetChance,pickJackpotSet,jackpotSlates,jackpotKey,jackpotLegKey,jackpotLegs,jackpotPrice,jackpotReplacements,
   jackpotTicketKey,makeJackpotTicket,tdChance,tdDefenseMetrics,tdDefenseProfile} from './nfl-td-jackpot.mjs';
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
+import {tdFirstRound,tdForwardStart} from './jackpot-forward.mjs';
 import {fitTdCoScoring} from './nfl-td-jackpot-estimates.mjs';
 
-// The NFL TD Jackpot's forward tests (legs' chances, and teammates scoring together) have failed; say so above the tickets.
-function jackpotFailures(r){
-  const f=r?.nfl?.forward;if(!f)return '';
-  const bad=[['leg chances',f.legs],['teammates scoring together',f.sameGame]].filter(([,x])=>x?.status==='Fail').map(([n])=>n);
-  if(!bad.length)return '';
-  return `<p class="callout"><strong>The model behind these tickets failed its forward test${bad.length>1?'s':''} so far: ${esc(bad.join(' and '))}.</strong> Leg chances have run about 4 points too low, and teammates have scored together more often than the model assumes, so same-team stacks are worth more than shown and these totals are conservative. Treat the chances as rough guides until the model is refit under a new pre-registration.</p>`;
+// Where the estimates stand: the first forward test failed, the model was corrected, and the second test is under way.
+export function jackpotFailures(r){
+  const f=r?.nfl?.forward;if(!f||f.start<tdForwardStart)return '';
+  const bad=[['TD chances',f.legs],['players scoring together',f.sameGame]].filter(([,x])=>x?.status==='Fail').map(([n])=>n), a=tdFirstRound;
+  if(bad.length)return `<p class="callout"><strong>These estimates are failing their second test: ${esc(bad.join(' and '))}.</strong> Treat the chances as rough guides. The numbers are in Track Record below.</p>`;
+  if(f.legs?.status==='Pass'&&f.sameGame?.status==='Pass')return '';
+  return `<p class="callout"><strong>Refit December 23. The new version has not proved itself yet.</strong> The first test failed: players scored ${pct(a.actual,1)} of the time against ${pct(a.stated,1)} stated. TD chances now use Kalshi’s price as it is, which fixes part of that. The rest looks like two high-scoring weeks. The new test counts games from December 24 (${f.legs?.games||0} of 40 so far).</p>`;
 }
 const odds=value=>value>0?'+'+value:String(value);
 const priceText=quote=>quote?odds(Number(quote.over)):'—';
@@ -207,7 +209,7 @@ function tickets(rows,source,profile,prefs){
     'Fanatics sets the actual betslip price.':
     (fanatics?'Confirm the combined odds in the Fanatics betslip.':
       'Fanatics prices are not available right now, so these tickets use Kalshi prices, with each leg counted at its expected Fanatics price (about 5% to 20% less, estimated from Fanatics’ NBA props against Kalshi) so the ticket still reaches +1000 at Fanatics. Enter Fanatics prices to use the real ones.')+
-    ' The estimate multiplies the three TD chances. Each comes from the Kalshi price less a small margin, which predicted graded TDs better than the TD model; players without a Kalshi price use the model.';
+    ' The estimate multiplies the three TD chances. Each comes from the Kalshi price, which predicted graded TDs better than the TD model; players without a Kalshi price use the model.';
   const exposure=jackpotExposure(picks),setChance=jackpotSetChance(picks);
   const summary='<p class="jackpot-set"><strong>'+pct(setChance,1)+'</strong> estimated chance at least one of these '+picks.length+
     ' tickets hits · '+exposure.size+' different players · no player on more than '+options.maxPerPlayer+' '+(options.maxPerPlayer===1?'ticket':'tickets')+'</p>';

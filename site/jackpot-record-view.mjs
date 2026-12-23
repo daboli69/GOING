@@ -1,6 +1,7 @@
 import {box,empty,esc,table,cell} from './ui.mjs';
 import {american,pct,round} from './math.mjs';
 import {playersBaseline} from './jackpot-players-record.mjs';
+import {tdFirstRound} from './jackpot-forward.mjs';
 import {goingAccuracy} from './nba-jackpot-players.mjs';
 
 const odds=price=>Number(price)>0?'+'+Number(price):String(price);
@@ -13,7 +14,7 @@ export function jackpotRecordBox(record,{sport}){
   const nfl=sport==='nfl';
   const legName=leg=>nfl?leg.name+' TD':leg.name+' '+leg.stat+' Over '+leg.line;
   const intro='<p class="subtle">'+esc(`${c.n.toLocaleString('en-US')} graded ${nfl?'Anytime TD':'player prop'} legs from GOING’s trackers. `+
-    `The jackpot now estimates each leg from the ${nfl?'Kalshi':'Kalshi or DraftKings'} price with a small margin removed. `+
+    `The jackpot now estimates each leg from the ${nfl?'Kalshi':'Kalshi or DraftKings'} price${nfl?'':' with a small margin removed'}. `+
     `The previous estimate came from ${nfl?'the TD model':'season hit rates pulled toward 50%'}. `+
     `Lower log loss is better: ${c.market.logLoss.toFixed(3)} for the price-based estimate against ${c.model.logLoss.toFixed(3)} for the previous one.`)+'</p>';
   const bands=table(['Estimated chance','Legs','Price-based estimate','Previous estimate','Actual hit rate'],c.bands.map(b=>[
@@ -38,24 +39,25 @@ export function jackpotRecordBox(record,{sport}){
     note+(nfl?' At +1000 any ticket hits about 1 time in 11':' At +2000 any ticket hits about 1 time in 21')+' before the book’s margin, so expect long losing runs.');
 }
 
-// Forward tests written down on 2026-12-09, before the games they grade. Pass rules are in jackpot-forward.mjs.
+// Forward tests written down before the games they grade. Pass rules are in jackpot-forward.mjs.
 function forwardTests(f){
-  const tone=status=>status==='Pass'?'good':status==='Fail'?'bad':'';
+  const a=tdFirstRound, tone=status=>status==='Pass'?'good':status==='Fail'?'bad':'';
   const ratio=x=>x==null?'—':x.toFixed(2);
   const num=x=>x==null?'—':x.toFixed(3);
   const rows=[
-    ['Leg chances: Kalshi price less margin',`${f.legs.n} legs`,f.legs.n?`Estimated ${pct(f.legs.mean,1)}, actual ${pct(f.legs.actual,1)}, log loss ${num(f.legs.logLoss)}`:'—',
-      'Within 2 points, 400+ legs',f.legs.status],
-    ['Same-game scoring',`${f.sameGame.teammates.n} teammate pairs`,f.sameGame.teammates.n?
+    ['TD chances: the Kalshi price',`${f.legs.n} legs, ${f.legs.games??0} games`,f.legs.n?`Estimated ${pct(f.legs.mean,1)}, actual ${pct(f.legs.actual,1)}${f.legs.low==null?'':` (gap ${(100*f.legs.low).toFixed(1)} to ${(100*f.legs.high).toFixed(1)} points)`}`:'—',
+      'Within 2 points, 600+ legs and 40+ games',f.legs.status],
+    ['Players scoring together',`${f.sameGame.teammates.n} teammate pairs`,f.sameGame.teammates.n?
       `Teammates ${ratio(f.sameGame.teammates.ratio)} (model ${ratio(f.sameGame.teammates.predicted)}), opponents ${ratio(f.sameGame.opponents.ratio)} (model ${ratio(f.sameGame.opponents.predicted)})`:'—',
-      'Teammates 0.80–0.98, opponents 0.95–1.12, 300+ pairs',f.sameGame.status],
+      'Near the model or inside its range, 600+ pairs and 40+ games',f.sameGame.status],
     ['Four-ticket sets',`${f.sets.n} Sundays`,f.sets.n?`Won ${f.sets.won}, expected ${round(f.sets.expected,1)} (range ${round(f.sets.low,1)}–${round(f.sets.high,1)})`:'—',
       'Inside the range, 12+ Sundays',f.sets.status],
     ['Late price vs early price',`${f.freshness.n} legs`,f.freshness.n?`Brier ${num(f.freshness.late)} within 30 minutes, ${num(f.freshness.early)} at 2 hours`:'—',
       'Late price scores better, 300+ legs',f.freshness.status],
     ['Fanatics vs Kalshi',`${f.fanatics.n} legs`,f.fanatics.n?`Fanatics price ${f.fanatics.gap>=0?'+':''}${pct(f.fanatics.gap,1)} against the Kalshi estimate`:'—',
       'Reported only',f.fanatics.status]];
-  return '<h3>Forward tests</h3><p class="subtle">'+esc(`Written down on December 9, 2026, before the games they grade. Only games from ${f.start} count, and the pass rules do not change afterward. Failed tests stay on this page.`)+'</p>'+
+  return '<h3>Forward tests</h3><p class="subtle">'+esc(`Written down on December 23, 2026, before the games they grade. Only games from ${f.start} count, and the pass rules do not change afterward. `+
+    `The first round (${a.start} to ${a.end}) failed: ${a.legs} legs were given ${pct(a.stated,1)} and scored ${pct(a.actual,1)}. Teammates scored together ${a.teammates} times as often as independent players and opponents ${a.opponents}, but with single chances corrected those are ${a.scaledTeammates} and ${a.scaledOpponents}, close to the model.`)+'</p>'+
     table(['Test','Sample','So far','Pass rule','Status'],rows.map(([a,b,c,d,e])=>[esc(a),esc(b),esc(c),esc(d),cell(esc(e),tone(e))]),{cls:'compact'});
 }
 

@@ -105,7 +105,7 @@ test('Thursday ranks every supported format by estimated hit chance at the +1000
   assert.notEqual(picks[0].format,'SGP');
   // Same-game chances come from the joint TD model: three teammates split TDs, so the chance falls below the product
   // and the payout stays at the reference price.
-  const chances=[.72,.66,.60].map(x=>marketChance(priceFor(x),marketMargin.nfl)),g=pool[0].row.game;
+  const chances=[.72,.66,.60].map(x=>marketChance(priceFor(x),marketMargin.nflTd)),g=pool[0].row.game;
   const modeled=sameGameChance(chances.map(chance=>({team:g.a,chance})),[g.a,g.h],{});
   const sgp=makeJackpotTicket(pool.slice(0,3),1000,coScoring);
   assert.ok(Math.abs(sgp.chance-modeled)<1e-12);
