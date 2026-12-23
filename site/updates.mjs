@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.23',date:'2026-12-23',title:'First Basket, rebuilt for phones',items:[
+    ['GOING UP','Open any NBA prop and the game-by-game chart now shows how each opponent ranked against that position going into the game, and how often the line hit against defenses that allow the least, the middle and the most.','up/all-props.html'],
     ['GOING UP','First Basket now shows each player’s chance, fair odds, your price and the edge together, on phones too. Before, a phone showed only the names. The method, price settings and accuracy tables open when you tap them, and the tool’s real record is at the top.','up/first-basket.html'],
   ]},
   {version:'2026.12.22',date:'2026-12-22',title:'New menus, faster pages, corrected evidence labels',items:[

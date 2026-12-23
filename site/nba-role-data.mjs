@@ -1,5 +1,6 @@
 import {mean} from './math.mjs';
 import {record} from './parlay-core.mjs';
+import {allowedRanks} from './parlay-core.mjs';
 
 export const propStats={Points:6,Threes:7,Assists:8,Rebounds:9};
 
@@ -90,3 +91,32 @@ export function teamStrength(games){
   const offense=scoring(4), defense=scoring(5);
   return {n:valid.length,offense,defense,net:offense==null?null:offense-defense,pace:valid.length?possessions/valid.length:null};
 }
+
+// Where each defense ranked against a position BEFORE a given date: what that position's players totaled per game against it, from earlier
+// games only. The same rule as tonight's Defensive Matchup rank (1 allows least), so the two agree on the current day.
+// Returns at(team,date) -> {rank,end,total,games,average} or null while the defense has fewer than `minGames` earlier games.
+export function pastDefenseRanks(players,stat,position,{minGames=5}={}){
+  const games=new Map();
+  for(const player of players){
+    if(player.pos!==position)continue;
+    for(const log of player.logs){
+      const value=propValue(log,stat);
+      if(value==null||!(log[5]>0))continue;
+      const team=games.get(log[3])??games.set(log[3],new Map()).get(log[3]), game=team.get(log[0])??{date:log[1],value:0};
+      game.value+=value;team.set(log[0],game);
+    }
+  }
+  const days=new Map();
+  const onDay=date=>{
+    if(!days.has(date)){
+      const averages=[...games].map(([team,list])=>{const before=[...list.values()].filter(g=>g.date<date);
+        return {team,n:before.length,average:before.length?before.reduce((sum,g)=>sum+g.value,0)/before.length:null};}).filter(x=>x.n>=minGames);
+      const ranks=allowedRanks(averages.map(x=>[x.team,x.average]));
+      days.set(date,new Map(averages.map(x=>[x.team,{...ranks.get(x.team),games:x.n,average:x.average}])));
+    }
+    return days.get(date);
+  };
+  return (team,date)=>onDay(date).get(team)??null;
+}
+// Which third of the league a rank falls in.
+export const rankTier=r=>!r||r.total<15?null:r.rank<=r.total/3?'least':r.rank>r.total*2/3?'most':'middle';

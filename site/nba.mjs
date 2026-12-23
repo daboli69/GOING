@@ -13,7 +13,7 @@ import {rotationTeammates,teammateSplits} from './nba-lineup-splits.mjs';
 import {pricingTable} from './lab-core.mjs';
 import {typeLetters as letters,minimumTypeShots,shotMixLabels,eligibleShot,shotMix,playerProfile,assistLabels,assistArchive,assistMatchup} from './nba-research.mjs';
 
-import {currentStint,evidenceGroups,exactRecord,firstBasketHistory,propStats,propValue,roleTrend,sharedAvailability,teamStrength} from './nba-role-data.mjs';
+import {currentStint,evidenceGroups,exactRecord,firstBasketHistory,pastDefenseRanks,propStats,propValue,roleTrend,sharedAvailability,teamStrength} from './nba-role-data.mjs';
 import {playerTracking} from './nba-tracking-stats.mjs';
 import {pageCode} from './page-code.mjs';
 import {showRotations,verifyStarters} from './nba-rotation-view.mjs';
@@ -1088,10 +1088,11 @@ function showPropEvidence([id,stat,side,line]){
     teamGames:source().tg||{},without:role.without?.without});
   const quoteSets=[...S.odds,...(S.f.nbaPriceBoard?.builderQuotes||[]),...(S.f.nbaPriceBoard?.comparisonQuotes||[]),...(S.f.nbaPropBoard?.book?.quotes||[]),...(S.f.nbaPropBoard?.exchange||[])];
   const quotes=exactQuoteComparison(propQuotes(player,stat,quoteSets),detail);
+  const ranks=pastDefenseRanks(players(),stat,player.pos), day=S.day;
   if(stat==='PRA'){
     const controls='<label class="field">PRA line <input id="nba-pra-line" type="number" step="0.5" min="0" max="150" value="'+esc(line)+'"></label>'+
       btn('Compare PRA line','nbaPRAEvidence',JSON.stringify([id,side]),'outline');
-    dialog(player.name+' · PRA Research',tools(controls)+evidenceBody({player,detail,groups,quotes,role,rolePanel:playerRolePanel(role)}),true);
+    dialog(player.name+' · PRA Research',tools(controls)+evidenceBody({player,detail,groups,quotes,role,ranks,day,rolePanel:playerRolePanel(role)}),true);
     return;
   }
   const typeKey=type(id), key=nbaKeys[stat], pos=defenseLogs(stat,player.pos,key,false),
@@ -1104,7 +1105,7 @@ function showPropEvidence([id,stat,side,line]){
   const matchup=box('Defensive Matchup','<p>'+position+'</p>'+(typeRead?'<p>'+typeRead+'</p>':''))+
     (stat==='Points'||stat==='Threes'?shotProfileEvidence(player,opponent,stat):'');
   const assists=stat==='Assists'?assistPanel(player,opponent,line):'';
-  dialog(player.name+' · '+side+' '+line+' '+stat,evidenceBody({player,detail,groups,role,quotes,matchup,assists,
+  dialog(player.name+' · '+side+' '+line+' '+stat,evidenceBody({player,detail,groups,role,quotes,matchup,assists,ranks,day,
     rolePanel:playerRolePanel(role)}),true);
 }
 
