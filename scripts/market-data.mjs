@@ -76,11 +76,12 @@ export async function readInParallel(items,run,lanes=3){
   }));
 }
 
-export async function publicQuotes(s,games,{onAlternates,onFailure,read=fetch}={}){
+// `only` limits the read to some markets, for callers that do not need them all.
+export async function publicQuotes(s,games,{onAlternates,onFailure,read=fetch,only=null}={}){
   if(!series[s]||!games.length)return [];
   const by=new Map(games.flatMap(g=>eventSuffixes(s,g).map(k=>[k,g])));
   const capturedAt=new Date().toISOString(), rows=[], failed=[];
-  const markets=Object.entries(series[s]);
+  const markets=Object.entries(series[s]).filter(([name])=>!only||only.includes(name));
   if(s==='nfl'){
     const collect=(list,market,game,event)=>{
       for(const m of list){
