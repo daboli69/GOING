@@ -400,3 +400,8 @@ Newest checkpoint last. Template fields follow the owner's brief.
 ## 2026-12-23 | Claude (cloud session): Book Lag alerts
 
 - `scripts/notify-book-lag.mjs` runs in the deploy right after the quote book: posts new, verified Book Lag plays to a Discord webhook (`DISCORD_WEBHOOK_URL`) and optionally an ntfy push (`NTFY_TOPIC`). No secret set = dry run, never fails the deploy. State in `site/data/tracker/book-lag-notified.json` (tracker branch). Setup and rules: `docs/book-lag-alerts.md`. Tests: `test/notify-book-lag.test.mjs`.
+
+## 2026-12-23 (later) | Claude (cloud session): faster Book Lag alerts
+
+- Alerts moved out of the deploy into `.github/workflows/book-lag-alerts.yml` and `scripts/book-lag-alerts.mjs`: a two-minute loop during NBA hours, started by each finished deploy, one at a time. Announced plays carry over between runs in the Actions cache. Off until `DISCORD_WEBHOOK_URL` or `NTFY_TOPIC` is set. The deploy step that ran `scripts/notify-book-lag.mjs` was removed so nothing is sent twice.
+- Not yet run against the live odds provider: its key exists only in GitHub Actions. Setup and limits: `docs/book-lag-alerts.md`.

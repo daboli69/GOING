@@ -10,3 +10,4 @@ __pycache__/
 # FBS v2 research downloads and derived tables (rebuilt by research/fbs-v2 scripts)
 research/fbs-v2/data/
 research/fbs-v2/*.log
+.alerts/
