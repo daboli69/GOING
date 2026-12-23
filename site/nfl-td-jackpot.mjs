@@ -112,7 +112,7 @@ const logit=p=>Math.log(p/(1-p)), sigmoid=x=>1/(1+Math.exp(-x));
 export const noMarketChance=p=>p>0&&p<1?sigmoid(logit(p)+noMarketShift):p;
 export function tdChance(row){
   const price=jackpotPrice(row.reference?.over);
-  const market=price==null?null:marketChance(price,marketMargin.nfl);
+  const market=price==null?null:marketChance(price,marketMargin.nflTd);
   return market==null?{chance:noMarketChance(row.anytime),basis:'model'}:{chance:market,basis:'market'};
 }
 export function jackpotLegs(rows,source,{blocked=new Set(),minimum=0,questionable=false,exactAsk=false,asFanatics=false}={}){

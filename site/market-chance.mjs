@@ -13,7 +13,9 @@ export function legFair({price,other=null,provider,sport='nba'}){
 }
 export const marketCap=(chance,fair)=>chance==null||fair==null?chance:Math.min(chance,fair);
 
-export const marketMargin={nba:.05,nfl:.10};
+// nflTd: Kalshi's Anytime TD price is used as it is. Shaving 0.10 off its log-odds ran 1.6 points low on 1,694 graded legs, against 0.2 points
+// without it (research/td-jackpot-v2, rule written before the fit).
+export const marketMargin={nba:.05,nfl:.10,nflTd:0};
 const logit=p=>Math.log(p/(1-p)), sigmoid=x=>1/(1+Math.exp(-x));
 export function marketChance(price,margin){
   const p=implied(price);

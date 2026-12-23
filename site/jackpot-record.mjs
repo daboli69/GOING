@@ -65,7 +65,7 @@ export function nflJackpotRecord(legs,boards,{slates=6,fanatics=[]}={}){
   for(const game of boards)for(const [id,,,,p] of game.players||[])model.set(game.game+'|'+id,p);
   const usable=legs.filter(leg=>graded(leg)&&leg.stat==='Anytime TD'&&leg.side==='Over'&&implied(leg.price)>0&&implied(leg.price)<1&&
     model.has(leg.game+'|'+leg.player));
-  const rows=usable.map(leg=>({market:marketChance(leg.price,marketMargin.nfl),model:model.get(leg.game+'|'+leg.player),hit:Number(leg.result==='won')}));
+  const rows=usable.map(leg=>({market:marketChance(leg.price,marketMargin.nflTd),model:model.get(leg.game+'|'+leg.player),hit:Number(leg.result==='won')}));
   const sundays=byDate(usable.filter(leg=>new Date(leg.date+'T12:00:00Z').getUTCDay()===0));
   const replay=(chance)=>sundays.slice(-slates).map(([date,day])=>{
     const pool=day.map(leg=>({row:{id:leg.player,game:{id:leg.game},p:{name:leg.name},team:leg.team,opp:leg.opp,anytime:model.get(leg.game+'|'+leg.player)},
@@ -74,12 +74,12 @@ export function nflJackpotRecord(legs,boards,{slates=6,fanatics=[]}={}){
     return ticket&&{date,chance:ticket.chance,decimal:ticket.decimal,won:ticket.legs.every(({leg})=>leg.result==='won'),
       legs:ticket.legs.map(({leg,chance})=>({name:leg.name,team:leg.team,opp:leg.opp,price:String(leg.price),chance,hit:leg.result==='won'}))};
   }).filter(Boolean);
-  const current=replay(leg=>marketChance(leg.price,marketMargin.nfl)), previous=replay(leg=>model.get(leg.game+'|'+leg.player));
+  const current=replay(leg=>marketChance(leg.price,marketMargin.nflTd)), previous=replay(leg=>model.get(leg.game+'|'+leg.player));
   // Four-ticket sets: the old top four by hit chance against the set builder the page now uses.
   const setReplay=(pick,days=sundays.slice(-slates))=>days.map(([date,day])=>{
     const latest=new Map(day.map(leg=>[leg.game+'|'+leg.player,leg]));
     const pool=[...latest.values()].map(leg=>({row:{id:leg.player,game:{id:leg.game},p:{name:leg.name},team:leg.team,opp:leg.opp},
-      leg,price:Number(leg.price),decimal:1/implied(leg.price),chance:marketChance(Number(leg.price),marketMargin.nfl)})).sort((a,b)=>b.chance-a.chance);
+      leg,price:Number(leg.price),decimal:1/implied(leg.price),chance:marketChance(Number(leg.price),marketMargin.nflTd)})).sort((a,b)=>b.chance-a.chance);
     const set=pick(pool);
     return set.length&&{date,chance:jackpotSetChance(set),won:set.some(t=>t.legs.every(({leg})=>leg.result==='won')),
       players:jackpotExposure(set).size,tickets:set.length};

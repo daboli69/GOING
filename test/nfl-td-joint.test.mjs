@@ -52,12 +52,12 @@ test('forward tests only count games from the start date and grade each rule', a
   const {nflForwardTests,tdForwardStart}=await import('../site/jackpot-forward.mjs');
   const leg=(date,player,team,opp,price,result,extra={})=>({date,game:date+'_'+[team,opp].sort().join('_'),tip:date+'T18:00:00Z',player,name:'P '+player,team,opp,
     stat:'Anytime TD',side:'Over',price,provider:'Kalshi',capturedAt:date+'T12:00:00Z',result,...extra});
-  const tip=Date.parse('2026-12-13T18:00:00Z')/60000;
+  const tip=Date.parse('2026-12-27T18:00:00Z')/60000;
   const legs=[leg('2026-12-01','a','MIN','NE','+300','won'),
-    leg('2026-12-13','b','MIN','NE','+300','won',{path:[[tip-200,'+320'],[tip-10,'+280']]}),
-    leg('2026-12-13','c','MIN','NE','+400','lost'),leg('2026-12-13','d','NE','MIN','+250','won')];
-  const f=nflForwardTests(legs,{sundays:[{date:'2026-12-13',chance:.15,won:true},{date:'2026-12-06',chance:.15,won:false}],
-    fanatics:[{date:'2026-12-13',team:'MIN',player:'P b',path:[[tip-60,'+250']]}]});
+    leg('2026-12-27','b','MIN','NE','+300','won',{path:[[tip-200,'+320'],[tip-10,'+280']]}),
+    leg('2026-12-27','c','MIN','NE','+400','lost'),leg('2026-12-27','d','NE','MIN','+250','won')];
+  const f=nflForwardTests(legs,{sundays:[{date:'2026-12-27',chance:.15,won:true},{date:'2026-12-20',chance:.15,won:false}],
+    fanatics:[{date:'2026-12-27',team:'MIN',player:'P b',path:[[tip-60,'+250']]}]});
   assert.equal(f.start,tdForwardStart);
   assert.equal(f.legs.n,3);
   assert.equal(f.legs.status,'Collecting');
@@ -67,4 +67,29 @@ test('forward tests only count games from the start date and grade each rule', a
   assert.equal(f.freshness.n,1);
   assert.equal(f.fanatics.n,1);
   assert.ok(f.fanatics.gap>0);
+});
+
+test('leg chances: a big gap fails only when its game-clustered range excludes zero',async()=>{
+  const {legTest}=await import('../site/jackpot-forward.mjs');
+  // 45 games of 14 legs, each leg given 20%. `hits(g)` legs score in game g.
+  const make=hits=>Array.from({length:45},(_,g)=>Array.from({length:14},(_,i)=>({game:'g'+g,chance:.2,y:i<hits(g)?1:0}))).flat();
+  assert.equal(legTest(make(g=>g%5<1?2:3)).status,'Pass');
+  assert.equal(legTest(make(()=>4)).status,'Fail','every game runs 8.6 points high');
+  const lumpy=legTest(make(g=>g%5===0?14:1));
+  assert.ok(lumpy.gap>.02&&lumpy.low<0);assert.equal(lumpy.status,'Unclear','a few wild games are not proof');
+  assert.equal(legTest(make(()=>4).slice(0,500)).status,'Collecting');
+});
+test('same-game scoring is judged after scaling, so a high-scoring stretch alone cannot fail it',async()=>{
+  const {sameGameTest,scaleToRate}=await import('../site/jackpot-forward.mjs');
+  let seed=5;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;
+  // Independent scorers at 26% who were given 20%.
+  const rows=Array.from({length:60},(_,g)=>Array.from({length:14},(_,i)=>({game:'g'+g,team:i<7?'A':'B',opp:i<7?'B':'A',chance:.2,y:rnd()<.26?1:0}))).flat();
+  const rate=rows.reduce((s,r)=>s+r.y,0)/rows.length, scaled=scaleToRate(rows);
+  assert.ok(Math.abs(scaled.reduce((s,r)=>s+r.chance,0)/rows.length-rate)<1e-9);
+  const t=sameGameTest(rows,{draws:200});
+  assert.ok(Math.abs(t.opponents.ratio-1)<.15,'about 1, not (26/20) squared: '+t.opponents.ratio);
+  assert.deepEqual(sameGameTest(rows,{draws:200}),t,'the same games give the same range');
+  // Teammates who always score together are caught.
+  const together=rows.map(r=>({...r,y:rows.find(x=>x.game===r.game&&x.team===r.team).y}));
+  assert.equal(sameGameTest(together,{draws:200}).status,'Fail');
 });
