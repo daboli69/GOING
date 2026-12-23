@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {legChance,legWeights} from '../site/nba-jackpot-players.mjs';
-import {readEntries,freeze,tracked,grade,summary} from '../scripts/nba-jackpot-freeze.mjs';
+import {actuals,readEntries,freeze,tracked,grade,summary} from '../scripts/nba-jackpot-freeze.mjs';
 
 test('v2 leg chance: price alone stands; tested signals move it in their measured direction', ()=>{
   assert.equal(legChance(.4,null),.4);
@@ -42,9 +42,20 @@ test('grading matches tracked legs, scores closing value and keeps a running ver
   assert.equal(g.page.entries[0].won,true);
   assert.equal(g.baseline.entries[0].won,false);
   assert.ok(g.page.entries[0].legs.every(l=>l.clv>0),'price moved toward the leg (+150 at freeze, +120 at close)');
-  assert.equal(summary([{...file,date:'2026-12-23',graded:{...g,complete:false}}]).nights,0,'a night with legs still open is not counted');
+  assert.equal(summary([{...file,date:'2026-12-24',graded:{...g,complete:false}}]).nights,0,'a night with legs still open is not counted');
   assert.equal(summary([{...file,graded:{...g,complete:true}}]).nights,0,'nights saved after tip-off, before the restart, are not counted');
-  const s=summary([{...file,date:'2026-12-23',graded:{...g,complete:true}}]);
+  const s=summary([{...file,date:'2026-12-24',graded:{...g,complete:true}}]);
   assert.equal(s.nights,1);assert.equal(s.entriesWon,1);assert.equal(s.baselineEntriesWon,0);
   assert.match(s.verdict,/30 needed/);
+});
+
+test('a line only Fanatics posts is graded from the player\'s actual stat, and a player who sat sinks the entry', ()=>{
+  const leg=(player,line,side='Over')=>({game:'9',player,name:player,stat:'Rebounds',side,line,bookChance:.4});
+  const file={frozen:{entries:{entries:[{legs:[leg('a',4.5),leg('b',9.5,'Under')],bookChance:.1},{legs:[leg('a',4.5),leg('sat',2.5)],bookChance:.1},{legs:[leg('a',4.5),leg('later',2.5)],bookChance:.1}]},baseline:null}};
+  const row=(player,line,result,value)=>({game:'9',player,stat:'Rebounds',side:'Over',line,provider:'Kalshi',price:'+100',result,value});
+  const rows=[row('a',5.5,'lost',5),row('b',7.5,'won',8),row('sat',3.5,'void')];
+  const entries=grade(file,tracked(rows),actuals(rows)).page.entries;
+  assert.deepEqual(entries.map(e=>e.won),[true,false,null]);
+  assert.equal(entries[1].legs[1].void,true);assert.equal(entries[1].legs[1].hit,null,'a voided leg is not counted as a miss');
+  assert.equal(entries[0].legs[0].stated,.4);
 });

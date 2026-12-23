@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.23',date:'2026-12-23',title:'First Basket, rebuilt for phones',items:[
+    ['GOING UP','The Fanatics Jackpot now aims for about +2200, so a small price move does not drop a ticket under the +2000 minimum, and it ignores Fanatics prices older than 90 minutes. Its forward test now grades every leg and starts fresh on December 24.','up/fanatics-nba-jackpot.html'],
     ['GOING UP','First Basket now shows each player’s chance, fair odds, your price and the edge together, on phones too. Before, a phone showed only the names. The method, price settings and accuracy tables open when you tap them, and the tool’s real record is at the top.','up/first-basket.html'],
   ]},
   {version:'2026.12.22',date:'2026-12-22',title:'New menus, faster pages, corrected evidence labels',items:[
