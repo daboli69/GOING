@@ -12,7 +12,7 @@ Optional phone push: install the ntfy app, subscribe to a topic name nobody woul
 The webhook URL works like a password: anyone who has it can post to the channel. Do not paste it into a chat or a file. If it leaks, delete the webhook in Discord and make a new one.
 
 ## What is sent
-Each new play once: book and price, player and line, Kalshi's fair chance, the gap in points, the season data check when the site has one, and tip time. A play is sent again only if it was gone for 45 minutes. If prices cannot be read five times in a row you get one warning, and one note when they are back.
+Each new play once: book and price, player and line, Kalshi's fair chance, the gap in points, the season data check when the site has one, and tip time. A play is sent again only if it was gone for 45 minutes. If five checks in a row fail, or keep missing a stat, you get one warning, and one note when they are back.
 
 A play must pass every check in `site/quote-core.mjs`, be 2 to 10 points below Kalshi, and tip in 60 minutes or more (the rule Book Lag was tested with).
 

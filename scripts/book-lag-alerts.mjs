@@ -80,6 +80,18 @@ export function sender(env=process.env,post=fetch){
 }
 
 const json=async(url,ms=10000)=>{const r=await fetch(url,{signal:AbortSignal.timeout(ms)});if(!r.ok)throw new Error(new URL(url).host+' HTTP '+r.status);return r.json();};
+// Kalshi limits requests per internet address, and GitHub's machines share theirs, so a read can come back without some markets.
+// Read those again before giving up on them. Returns the lines and the markets still missing.
+export async function kalshiLines(games,{read=publicQuotes,sleep=wait,tries=3}={}){
+  let need=Object.keys(SHORT);const lines=[];
+  for(let i=0;i<tries&&need.length;i++){
+    if(i)await sleep(3000);
+    const failed=new Set();let rows=[];
+    await read('nba',games,{only:need,onAlternates:r=>{rows=r;},onFailure:f=>f.forEach(x=>failed.add(x.market))});
+    lines.push(...rows.filter(r=>!failed.has(r.market)));need=need.filter(m=>failed.has(m));
+  }
+  return {lines,missing:need};
+}
 // Live prices. The schedule, injuries, provider game list and the site's data checks change slowly and are re-read every ten minutes.
 export function reader(key,{rules=RULES}={}){
   const bdl=bdlReader(key), players=new Map();let slow=null;
@@ -98,15 +110,13 @@ export function reader(key,{rules=RULES}={}){
     async quotes(games,now){
       const wanted=games.filter(g=>(Date.parse(g.iso)-now)/minute>=rules.minLeadMin), matched=joinGames(wanted,slow.listed,now,{statuses:['FUT','PRE'],tolerance:30*minute});
       if(!matched.size)throw new Error('the odds provider matched none of '+wanted.length+' games');
-      let alternates=[];
-      const [boards]=await Promise.all([Promise.all([...matched.keys()].map(game_id=>bdl('/nba/v2/odds/player_props',{game_id,'vendors[]':['fanatics','draftkings']}))),
-        publicQuotes('nba',wanted,{onAlternates:rows=>{alternates=rows;}})]);
-      if(!alternates.length)throw new Error('no Kalshi prices');
+      const [boards,{lines,missing:unread}]=await Promise.all([Promise.all([...matched.keys()].map(game_id=>bdl('/nba/v2/odds/player_props',{game_id,'vendors[]':['fanatics','draftkings']}))),
+        kalshiLines(wanted)]);
       const offers=boards.flatMap(b=>b.data), missing=[...new Set(offers.map(o=>o.player_id))].filter(id=>Number.isSafeInteger(id)&&!players.has(id));
       for(let i=0;i<missing.length;i+=100)for(const p of (await bdl('/nba/v1/players',{'player_ids[]':missing.slice(i,i+100),per_page:100})).data)players.set(p.id,p);
       const people=[...players.values()], at=Date.now(), {quotes:dkMain,alternates:dkAlt}=draftKingsLines(matched,people,offers,at);
-      return buildQuoteBook({now:new Date(at).toISOString(),fanatics:{checked:new Date(at).toISOString(),props:fanaticsPlayerProps(wanted,slow.listed,people,offers,at)},
-        dkMain,dkAlt,kalshi:alternates,injuries:slow.injuries,slate:wanted}).quotes;
+      return {unread,quotes:buildQuoteBook({now:new Date(at).toISOString(),fanatics:{checked:new Date(at).toISOString(),props:fanaticsPlayerProps(wanted,slow.listed,people,offers,at)},
+        dkMain,dkAlt,kalshi:lines,injuries:slow.injuries,slate:wanted}).quotes};
     }
   };
 }
@@ -119,16 +129,18 @@ export async function watch({source,send,load,save,minutes,rules=RULES,now=()=>D
     try{
       const games=await source.slate(started);
       if(!active(games,started,rules)){log('No NBA game to watch right now.');return state;}
-      const quotes=await source.quotes(games,started), open=openPlays(quotes,now(),rules), fresh=newPlays(open,state,now(),rules), sent=[];
+      const {quotes,unread}=await source.quotes(games,started), open=openPlays(quotes,now(),rules), fresh=newPlays(open,state,now(),rules), sent=[];
       // A message that fails is not remembered, so its plays are tried again on the next pass.
       for(const m of messages(fresh,source.verdicts()))if(await send(m.text))sent.push(...m.plays);
       state=remember(state,open,sent,now(),rules);await save(state);
       log(`${new Date(started).toISOString()} · ${quotes.filter(q=>q.status==='ok').length} verified quotes · ${open.length} open plays · ${sent.length} of ${fresh.length} new plays sent · ${Math.round((now()-started)/1000)}s`);
+      // What could be read has been sent; a pass with a stat missing still counts toward the warning.
+      if(unread.length)throw new Error('no Kalshi prices for '+unread.join(', '));
       if(warned)await send('Book Lag alerts are working again.');
       failures=0;warned=false;
     }catch(e){
       failures++;log('::warning::Pass failed: '+e.message);
-      if(failures>=rules.failuresBeforeWarning&&!warned)warned=await send(`Book Lag alerts are paused: prices could not be read ${failures} times in a row. Still trying.`);
+      if(failures>=rules.failuresBeforeWarning&&!warned)warned=await send(`Book Lag alerts are missing plays: ${failures} checks in a row failed (${e.message}). Still trying.`);
     }
     await sleep(Math.max(1000,started+rules.everyMin*minute-now()));
   }
