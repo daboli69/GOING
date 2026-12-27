@@ -17,3 +17,9 @@ Only the dedicated `nba-winner-shadow-records` branch receives data. Capture, hi
 Evaluate exactly once at the end of the first chronological, fully accounted-for slate that reaches **at least 200 matched finals on at least 30 slates**. Include the full boundary slate and only games with all four probability estimates. Wait for any earlier pending eligible settlements. Match dates use Eastern time. Missing quotes, unavailable forecasts, and unconfirmed results stay visible in the coverage ledger. Capture stops when the report is stored.
 
 Report paired Brier score and log loss for all four forecasts with 10,000 slate-block bootstrap draws and 95% intervals. Report each method's 70%+ calibration and sample size. Equal weights clears the research gate when its Brier improvement is at least 0.005 and the upper bounds of both paired loss differences are below zero. The trial has no model promotion step.
+
+## Change of price source, December 27, 2026
+
+The BALLDONTLIE subscription ends January 1, 2027. From this change, game listings, final scores and moneylines come from PropLine (`propline:` ids). The books, the 60-minute cutoff, the 90-minute quote age, the weights and the stopping rule are unchanged. PropLine lists the actual start time, so the scheduled tip comes from ESPN when both list the same teams within 45 minutes. On 13 games from December 25 and 26, every PropLine final matched ESPN. PropLine does not mark the NBA Cup final, which has already been played this season.
+
+The ledgers are encrypted with `BALLDONTLIE_API_KEY`. Keep that repository secret saved until the trial has reported, or the records cannot be opened.

@@ -5,9 +5,13 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
-  {version:'2026.12.27',date:'2026-12-27',title:'Moneyline trends point to the right team',items:[
+  {version:'2026.12.27',date:'2026-12-27',title:'NFL Book Lag, Price Finder and a trends fix',items:[
     ['Fix','On NFL Trends, moneyline trends about longshots named the wrong team. A longshot that wins more often than its odds imply is now a reason to back it, not its opponent. Past weeks are graded again with the right pick.','long/trends.html'],
     ['Fix','The same moneyline fix applies to FBS Trends.','fbs/trends.html'],
+    ['GOING LONG','New Book Lag page for the NFL: player props where DraftKings or Fanatics pay more than Kalshi’s price for the same line. After each game the prices are replayed minute by minute to keep an honest record.','long/book-lag.html'],
+    ['GOING LONG','New Price Finder: NFL props where DraftKings or Fanatics beat the fair price at the other books, with the best price anywhere, the opening price, recent results and same-game prices.','long/price-finder.html'],
+    ['GOING UP','Price Finder for NBA props, with the same details.','up/price-finder.html'],
+    ['GOING UP','NBA sportsbook prices come from a new odds provider that also covers the NFL.',null],
   ]},
   {version:'2026.12.23',date:'2026-12-23',title:'Matchup ranks by game, Jackpot fixes, First Basket for phones',items:[
     ['GOING LONG','The Fanatics TD Jackpot was refit after failing its first test. Touchdown chances now use Kalshi’s price as it is instead of shaving it down. The warning about same-team stacks is gone, because it came from the same error. A new test counts games from December 24.','long/fanatics-td-jackpot.html'],

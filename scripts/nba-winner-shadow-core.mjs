@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {teamCode} from '../site/market-watch-data.mjs';
 import {dateAdd,dateKey} from '../site/ui.mjs';
+import {teamOf} from './propline.mjs';
 
 export const protocol=Object.freeze({
   id:'nba-winner-equal-weights-2026-12-02-v1',firstSlate:'2026-12-02',
@@ -28,12 +29,28 @@ export const newTrial=()=>({protocol:protocol.id,eloHistory:{},schedules:{},cand
 const validOrder=(t,cap)=>Number.isFinite(time(t))&&time(t)<=time(cap);
 const finalScore=g=>Number.isSafeInteger(g?.hs)&&g.hs>0&&Number.isSafeInteger(g.as)&&g.as>0&&g.hs!==g.as;
 
-export function bdlGame(row){
-  return {id:String(row.id),day:row.date,tip:row.datetime,away:row.visitor_team?.abbreviation,
-    home:row.home_team?.abbreviation,as:row.visitor_team_score,hs:row.home_team_score,
-    season:row.season,cupFinal:row.ist_stage==='Championship',postseason:row.postseason===true,
-    postponed:row.postponed===true,status:row.status_state};
+// PropLine score row -> the same shape. Its start time moves to the real tip once a game begins, so ESPN's scheduled tip is used
+// when ESPN lists the same teams within 45 minutes. A game it cannot place on ESPN's schedule keeps its own time.
+export function propLineGame(event,espn,observedAt){
+  const away=teamOf('nba',event.away_team),home=teamOf('nba',event.home_team);
+  if(!away||!home||!Number.isFinite(time(event.commence_time)))return null;
+  const match=espn.filter(g=>same(g,{away,home})&&Math.abs(time(g.tip)-time(event.commence_time))<=45*minute);
+  const tip=match.length===1?match[0].tip:event.commence_time,day=dateKey(new Date(tip));
+  return {id:'propline:'+event.id,day,tip,away,home,as:event.away_score,hs:event.home_score,season:Number(day.slice(0,4))-(day.slice(5)<'08'),
+    cupFinal:false,postseason:match[0]?.seasonType===3,postponed:/postponed|cancel/i.test(event.status),
+    status:event.status==='upcoming'?'scheduled':event.status,observedAt};
 }
+export function propLineMoneylines(events,observedAt){
+  return events.flatMap(event=>(event.bookmakers||[]).flatMap(book=>{
+    const market=book.markets?.find(m=>m.key==='h2h'&&!m.period&&!m.suspended_at);
+    const price=team=>market?.outcomes?.find(o=>teamOf('nba',o.name)===teamOf('nba',team))?.price;
+    return market?[{observedAt,record:{id:event.id+':'+book.key,game_id:'propline:'+event.id,vendor:book.key,updated_at:market.last_update,
+      moneyline_home_odds:price(event.home_team),moneyline_away_odds:price(event.away_team)}}]:[];
+  }));
+}
+// Finals not in the rating history yet. The first ones came from another provider, under other ids.
+export const newFinals=(history,rows)=>{const known=new Set(Object.values(history).map(r=>[r.day,norm(r.away),norm(r.home)].join('|')));
+  return rows.filter(r=>!known.has([r.day,norm(r.away),norm(r.home)].join('|')));};
 
 export function espnGame(event){
   const competition=event.competitions?.[0], status=event.status?.type;

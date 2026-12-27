@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {board,openPlays,newPlays,remember,messages,active,sender,watch,kalshiLines,playKey,RULES} from '../scripts/book-lag-alerts.mjs';
+import {combine,openPlays,newPlays,remember,messages,active,sender,tracker,watch,playKey,RULES} from '../scripts/book-lag-alerts.mjs';
 
 const now=Date.parse('2026-12-23T22:00:00Z'), minute=60000;
 const q=(o={})=>({status:'ok',player:'A Player',market:'Points',line:19.5,side:'Over',book:'Fanatics',american:105,fair:.56,gap:.045,tip:'2026-12-24T00:30:00Z',flags:[],...o});
@@ -47,23 +47,23 @@ test('no secret means no sender; a message cannot ping anyone; a rate limit is r
   assert.equal(await sender({DISCORD_WEBHOOK_URL:'https://discord.test/hook'},async()=>new Response('',{status:404}))('x'),false);
 });
 
-async function run({quotes,unread=()=>[],sendOk=()=>true,minutes=20}){
+async function run({quotes,unread=()=>[],sendOk=()=>true,minutes=20,track}){
   let t=now, saved={}, passes=0;const sent=[];
   await watch({source:{slate:async()=>[{iso:'2026-12-24T00:30:00Z'}],quotes:async()=>{const i=passes++;return {quotes:quotes(i),unread:unread(i)};},verdicts:()=>new Map()},
     send:async text=>{const ok=sendOk(sent.length);sent.push(text);return ok;},load:async()=>saved,save:async s=>{saved=s;},
-    minutes,now:()=>t,sleep:async ms=>{t+=ms;},log:()=>{}});
+    minutes,now:()=>t,sleep:async ms=>{t+=ms;},log:()=>{},track});
   return {sent,saved,passes};
 }
-test('the loop checks every two minutes and sends a new play once',async()=>{
+test('the loop checks every minute and sends a new play once',async()=>{
   const r=await run({quotes:i=>i<3?[]:[q()]});
-  assert.equal(r.passes,10);assert.equal(r.sent.length,1);assert.equal(Object.keys(r.saved).length,1);
+  assert.equal(r.passes,20);assert.equal(r.sent.length,1);assert.equal(Object.keys(r.saved).length,1);
 });
 test('a message that was refused is tried again on the next pass',async()=>{
   const r=await run({quotes:()=>[q()],sendOk:i=>i>0});
   assert.equal(r.sent.length,2);
 });
-test('five failed passes send one warning, and recovery sends one note',async()=>{
-  const r=await run({quotes:i=>{if(i<7)throw new Error('down');return [];}});
+test('ten failed passes send one warning, and recovery sends one note',async()=>{
+  const r=await run({quotes:i=>{if(i<12)throw new Error('down');return [];}});
   assert.equal(r.sent.length,2);assert.match(r.sent[0],/missing plays/);assert.match(r.sent[1],/working again/);
 });
 test('the workflow is read-only and the deploy does not send a second copy',async()=>{
@@ -73,26 +73,42 @@ test('the workflow is read-only and the deploy does not send a second copy',asyn
   assert.match(alerts,/cancel-in-progress: false/);
   assert.doesNotMatch(deploy,/notify-book-lag|book-lag-alerts/);
 });
-test('Kalshi markets that did not come back are read again, and only those',async()=>{
-  const asked=[], read=async(s,g,{only,onAlternates,onFailure})=>{asked.push(only);const bad=asked.length===1?['Assists','Threes']:asked.length===2?['Threes']:[];
-    onFailure(bad.map(market=>({market})));onAlternates(only.map(market=>({market})));};
-  const r=await kalshiLines([],{read,sleep:async()=>{}});
-  assert.deepEqual(asked,[['Points','Rebounds','Assists','Threes'],['Assists','Threes'],['Threes']]);
-  assert.deepEqual(r.lines.map(x=>x.market),['Points','Rebounds','Assists','Threes']);assert.deepEqual(r.missing,[]);
+test('an NFL play is sent once two checks in a row have seen it, an NBA play at once',async()=>{
+  const nfl=q({sport:'NFL',player:'B'}), blink=await run({quotes:i=>i%2?[]:[nfl]});
+  assert.equal(blink.sent.length,0);
+  const held=await run({quotes:()=>[nfl],minutes:1.5}), first=await run({quotes:()=>[nfl],minutes:1});
+  assert.deepEqual([first.sent.length,held.sent.length],[0,1]);
+  assert.match(held.sent[0],/NFL · \*\*Fanatics/);
+});
+test('"20+" and "Over 19.5" at one book are one play, at the better price',()=>{
+  assert.deepEqual(openPlays([q({gap:.03}),q({gap:.05,american:110})],now).map(x=>x.american),[110]);
+});
+test('one sport failing does not hold back the other; both failing is a failed pass',async()=>{
+  const games=[{iso:'2026-12-24T00:30:00Z'}], ok={sport:'nba',slate:async()=>games,quotes:async()=>({quotes:[q()],unread:[]}),verdicts:()=>new Map()};
+  const down={sport:'nfl',slate:async()=>games,quotes:async()=>{throw new Error('down');},verdicts:()=>new Map()};
+  const both=combine([ok,down]);await both.slate(now);
+  const r=await both.quotes(games,now);
+  assert.equal(r.quotes.length,1);assert.deepEqual(r.unread,['NFL: down']);
+  const none=combine([down]);await none.slate(now);
+  await assert.rejects(none.quotes(games,now),/NFL: down/);
+});
+test('only delivered alerts are tracked, one unit each, and a tracking failure never stops the loop',async()=>{
+  const calls=[], play=q({sport:'NFL',source:{event:'12',market:'player_rush_yds'}});
+  await tracker(async(path,_,body)=>{calls.push([path,body]);return {bets:[]};},{handle:''})([play,q({sport:'NBA'})]);
+  assert.equal(calls.length,1);
+  const [[path,[bet,...rest]]]=calls;
+  assert.equal(path,'bets');assert.equal(rest.length,0);
+  assert.match(bet.ref,/^going-[0-9a-f]{20}$/);
+  assert.deepEqual({...bet,ref:0},{ref:0,stake:1,sport_key:'football_nfl',event_id:12,market:'player_rush_yds',selection:'A Player',side:'Over',point:19.5,price:105});
+  await tracker(async()=>{throw new Error('down');},{handle:'',log:()=>{}})([play]);
+  const tracked=[];await run({quotes:()=>[q()],sendOk:i=>i>0,track:async p=>{tracked.push(...p);}});
+  assert.equal(tracked.length,1);
 });
 test('with one stat unreadable the other plays are still sent, then one warning names it',async()=>{
   const r=await run({quotes:()=>[q()],unread:()=>['Threes']});
   assert.equal(r.sent.length,2);assert.match(r.sent[0],/A Player/);assert.match(r.sent[1],/Threes/);
 });
 
-test('both vendors survive every page and repeated cursors fail closed',async()=>{
-  const read=async(path,p)=>{
-    assert.deepEqual(p['vendors[]'],['fanatics','draftkings']);
-    return p.cursor==='12'?{data:[2],more:null}:{data:[1],more:12};
-  };
-  assert.deepEqual(await board(read,3),{data:[1,2],pages:2});
-  await assert.rejects(board(async()=>({data:[],more:1}),3),/pagination/);
-});
 test('a refused or deferred re-alert stays eligible after a 45 minute gap',()=>{
   const plays=[q()], before=remember({},plays,plays,now);
   const later=now+46*minute;

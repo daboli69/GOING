@@ -65,7 +65,7 @@ export function bookLagFlags(legs,fanatics,{from,now=Infinity}={}){
   for(const l of legs){
     if(!Array.isArray(l.path)||!l.path.length)continue;
     const key=[l.game,l.player,l.stat,Number(l.line)].join('|');
-    ids.set(l.game+'|'+l.name,l.player);
+    ids.set(l.game+'|'+normName(l.name),l.player);
     if(l.provider==='Kalshi')(pairs.get(key)??pairs.set(key,{}).get(key))[l.side]=l;
     else if(l.provider==='DraftKings')dk.push({key,leg:l});
   }
@@ -92,7 +92,7 @@ export function bookLagFlags(legs,fanatics,{from,now=Infinity}={}){
   };
   for(const {key,leg} of dk)add(key,leg.side,'DraftKings',leg.path,1,{date:leg.date,game:leg.game,tip:leg.tip,name:leg.name,stat:leg.stat,line:Number(leg.line)},minute(leg.observedAt));
   for(const o of fanatics){
-    const stat=MARKET[String(o.market).toLowerCase()], player=ids.get(o.game+'|'+o.player);
+    const stat=MARKET[String(o.market).toLowerCase()], player=ids.get(o.game+'|'+normName(o.player));
     if(!stat||!player||!o.path?.length)continue;
     const line=o.kind==='milestone'?o.line-.5:o.line, key=[o.game,player,stat,line].join('|');
     for(const [side,index] of [['Over',1],['Under',2]])

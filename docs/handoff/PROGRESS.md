@@ -419,3 +419,12 @@ Newest checkpoint last. Template fields follow the owner's brief.
 
 - `backs` in `site/nfl-trends-core.mjs`: a straight-up trend is judged against the market's expected win rate, not 50%. Before, a longshot trend that beat its price was published and graded as a bet on the opponent (4 graded NFL picks). NFL and FBS Trends share it.
 - `TRENDS_VERSION` is 3, so the first deploy grades every stored week again for both leagues.
+
+## 2026-12-27 (later) | Claude (cloud session): PropLine replaces BALLDONTLIE, NFL Book Lag, Price Finder
+
+- `scripts/propline.mjs` reads every NBA and NFL sportsbook price (secret `PROPLINE_API_KEY`, 5,000 requests a day). DraftKings NBA lines, Fanatics NBA prices and Fanatics NFL Anytime TD prices use it and keep their output formats. Fanatics attempts and field-goal markets are no longer captured; no page read them.
+- Alerts check NBA and NFL every minute; `NFL_ALERTS=off` drops the NFL. The two-feed audit mode is gone. Delivered alerts are settled through PropLine's bet tracking (`scripts/alert-record.mjs`).
+- New pages: `long/book-lag.html` (`scripts/nfl-book-lag.mjs`; each finished game is replayed by `scripts/propline-replay.mjs`), `long/price-finder.html` and `up/price-finder.html` (`scripts/price-finder.mjs`). Rules and results: `research/nfl-book-lag`.
+- The NBA winner trial reads games and moneylines from PropLine. Its records are encrypted with `BALLDONTLIE_API_KEY`, so that secret must stay saved until the trial has reported.
+- PropLine's terms allow showing prices in a product but not publishing price history or bulk odds. Price Finder and NFL Book Lag publish short lists. The older public files (`quote-book.json`, the Fanatics NBA board, the TD price archive on `tracker`) are larger; ask support@prop-line.com whether they are fine.
+- Off until the owner decides: the public verified record (`PROPLINE_RECORD_HANDLE`).

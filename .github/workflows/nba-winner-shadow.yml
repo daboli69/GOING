@@ -28,7 +28,9 @@ jobs:
           package-manager-cache: false
       - name: Collect and persist isolated trial records
         env:
+          # Opens the trial's saved records. The old subscription is over, but this secret must stay.
           BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
         run: |
           set -euo pipefail
           export GIT_AUTHOR_NAME='GOING NBA shadow trial' GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
@@ -61,5 +63,7 @@ jobs:
       - name: Verify current paired prices without enrolling games
         if: github.ref_name == 'codex/nba-equal-weights-shadow'
         env:
+          # Opens the trial's saved records. The old subscription is over, but this secret must stay.
           BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
         run: node scripts/nba-winner-shadow.mjs probe

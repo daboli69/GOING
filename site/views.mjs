@@ -14,6 +14,7 @@ export const loaders={
   nflWeather:()=>import('./nfl-weather-page.mjs'),
   boards:()=>import('./evidence-boards.mjs'),
   bookLag:()=>import('./book-lag-page.mjs'),
+  priceFinder:()=>import('./price-finder-page.mjs'),
   nbaTrends:()=>import('./nba-trends.mjs'),
   models:()=>import('./models.mjs'),
   marketWatch:()=>import('./market-watch.mjs'),
@@ -32,10 +33,14 @@ const minutes=5*60000;
 // Pages with only a page entry have their own loading steps in app.mjs.
 const boards={module:'boards',load:'loadBoards',key:'boards',name:'This board',every:minutes,stamp:x=>x.best?.updated};
 const trends={module:'nflTrends',load:'loadTrends',page:'trendsPage',every:minutes,stamp:x=>x.trends.updated};
+const prices={module:'priceFinder',load:'loadPriceFinder',page:'priceFinderPage',key:'priceFinder',name:'Price Finder',every:minutes,stamp:x=>x.updated};
 const weather={module:'nflWeather',load:'loadWeather',key:'nflWeatherPage',name:'GOING LONG Weather',every:minutes,stamp:x=>x.week.updated};
 export const views={
   'nba-trends':{module:'nbaTrends',load:'loadNbaTrends',page:'nbaTrendsPage',key:'nbaTrends',name:'GOING UP Trends'},
   'nba-book-lag':{module:'bookLag',load:'loadBookLag',page:'bookLagPage',key:'bookLag',name:'Book Lag',every:minutes,stamp:x=>x.updated},
+  'nfl-book-lag':{module:'bookLag',load:'loadNflBookLag',page:'nflBookLagPage',key:'nflBookLag',name:'Book Lag',every:minutes,stamp:x=>x.updated},
+  'nba-price-finder':{...prices,pageArgs:['nba']},
+  'nfl-price-finder':{...prices,pageArgs:['nfl']},
   'nfl-trends':{...trends,args:['nfl'],key:'nflTrends',name:'NFL Trends'},
   'fbs-trends':{...trends,args:['fbs'],pageArgs:['fbs'],key:'fbsTrends',name:'FBS Trends'},
   'nfl-weather':{...weather,page:'weatherPage'},
