@@ -1,0 +1,38 @@
+// Price Finder pages (NBA and NFL): props DraftKings or Fanatics pay more for than the other books' fair chance.
+// Data: data/price-finder.json (scripts/price-finder.mjs).
+import {get,dataURL,box,table,badge,esc} from './ui.mjs';
+
+export async function loadPriceFinder(){
+  const d=await get(dataURL('price-finder.json'));
+  if(!d?.updated)throw new Error('Price Finder feed unavailable');
+  return d;
+}
+const odds=n=>(Number(n)>0?'+':'')+Number(n);
+const fairOdds=p=>{const o=Math.round(100*(p>=.5?p/(1-p):(1-p)/p));return o===100?'+100':(p>=.5?'-':'+')+o;};
+const pct=(x,n=1)=>(100*x).toFixed(n)+'%';
+const when=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'});
+const legName=r=>r.stat==='Anytime TD'?r.player+(r.side==='Over'?' anytime TD':' no TD'):r.player+' '+r.side+' '+r.line+' '+r.stat;
+// How the test (research/nfl-book-lag/RESULTS.md) did in each sport: flags of 2% or more, an hour before the start.
+const tested={
+  nba:{games:54,plays:93,clv:'+1.8',t:'5.9',results:'Results did not follow: these bets returned 9% less than they cost, which this sample cannot tell apart from bad luck.'},
+  nfl:{games:25,plays:37,clv:'+1.2',t:'5.3',results:'They also won more than the price implied, but 37 plays are far too few to trust that.'}
+};
+export function priceFinderPage(d,sport){
+  const x=d?.[sport], t=tested[sport], start=sport==='nba'?'Tip':'Kickoff';
+  const head='<h1>Price Finder</h1><p class="subtle">Props where DraftKings or Fanatics pay more than the fair chance at the other books. Fair chance is the middle no-vig price of three or more other books on the exact line, used only when they agree within 6 points.</p>'+
+    `<p class="evidence-badge" data-level="1"><span class="badge">Evidence: better prices, no proven profit</span> <span class="tiny subtle">In a test of ${t.plays} plays over ${t.games} ${sport.toUpperCase()} games, prices with a value of 2% or more gained ${t.clv} points on the other books’ closing price (t ${t.t}). ${t.results} Use it to get the best price on a bet you already like.</span></p>`;
+  if(!x)return head+box('','<p class="subtle">Price Finder is not available right now.</p>');
+  const now=Date.now(), rows=x.rows.filter(r=>Date.parse(r.tip)>now);
+  const main=rows.length?table(['Prop','Value','Price','Fair','Best price','Opened','Last 10 games',start],rows.map(r=>[
+    esc(legName(r))+` <span class="tiny subtle">${esc([r.team,r.game].filter(Boolean).join(' · '))}</span>`+(r.questionable?' '+badge('Questionable'):''),
+    badge('+'+pct(r.ev),r.ev>=.02?'g':''),esc(odds(r.american)+' '+r.book),esc(fairOdds(r.fair))+` <span class="tiny subtle">${pct(r.fair,0)}, ${r.books} books</span>`,
+    esc(r.best.american===r.american?'This one':odds(r.best.american)+' '+r.best.book),
+    r.open?esc((r.open.line!==r.line&&r.stat!=='Anytime TD'?r.open.line+' at ':'')+odds(r.open.american)):'—',
+    r.trend?esc(`Over ${r.trend.over} of ${r.trend.games}`)+` <span class="tiny subtle">average ${esc(r.trend.average)}</span>`:'—',esc(when(r.tip))]),{cls:'compact',sort:'price-finder-'+sport}):
+    '<p class="subtle">No DraftKings or Fanatics price beat the other books at the last check.</p>';
+  const pairs=(x.pairs||[]).filter(p=>Date.parse(p.tip)>now).map(p=>`<h3>${esc(p.game)}: ${p.legs.map(l=>esc(legName(l))).join(' + ')}</h3>`+
+    table(['Book','Same-game price','Chance needed'],p.quotes.map(q=>[esc(q.book),esc(odds(q.american)),pct(q.american>0?100/(100+q.american):-q.american/(100-q.american))]),{cls:'compact'})+
+    `<p class="tiny">Multiplying the two fair chances gives ${pct(p.fair)}. That ignores how the two legs move together, so it is a guide only.</p>`).join('');
+  return head+box('Best prices now',main+`<p class="tiny">Checked ${esc(when(x.updated))} ET. Prices move, so confirm yours in the book. A value above 5% often means news the other books have already priced in: check injuries and lineups first. Last 10 games counts each game against the line posted that day, not today’s.</p>`)+
+    (pairs?box('Same-game pairs',pairs+'<p class="tiny">Real same-game prices for the two best props in a game. The provider has no same-game prices for DraftKings or Fanatics, so build the pair in your book and compare.</p>'):'');
+}

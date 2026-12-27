@@ -1,5 +1,5 @@
 name: Book Lag alerts
-# Checks prices every two minutes during NBA hours and sends new Book Lag plays to the owner (scripts/book-lag-alerts.mjs).
+# Checks NBA and NFL prices every minute from 9 AM Eastern and sends new Book Lag plays to the owner (scripts/book-lag-alerts.mjs).
 # Every finished deploy queues a run, so there is always one waiting to take over; with no game to watch it stops in seconds.
 on:
   workflow_run:
@@ -10,10 +10,6 @@ on:
     - cron: '17,47 * * * *'
   workflow_dispatch:
     inputs:
-      audit:
-        description: Compare combined and separate sportsbook feeds only (overrides test)
-        type: boolean
-        default: false
       test:
         description: Send one test message and stop
         type: boolean
@@ -23,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ (inputs.test || inputs.audit) && 'book-lag-alerts-test' || 'book-lag-alerts' }}
+  group: ${{ inputs.test && 'book-lag-alerts-test' || 'book-lag-alerts' }}
   cancel-in-progress: false
 
 jobs:
@@ -43,30 +39,25 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Compare book coverage
-        if: inputs.audit
-        env:
-          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
-          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
-        run: node scripts/book-lag-alerts.mjs --audit
       - name: Send a test message
-        if: inputs.test && !inputs.audit
+        if: inputs.test
         run: node scripts/book-lag-alerts.mjs --test
       # What was already announced carries over from the last run.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        if: ${{ !inputs.test && !inputs.audit }}
+        if: ${{ !inputs.test }}
         with:
           path: .alerts
           key: book-lag-alerts-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: book-lag-alerts-
       - name: Watch prices
-        if: ${{ !inputs.test && !inputs.audit }}
+        if: ${{ !inputs.test }}
         env:
-          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
-          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
+          NFL_ALERTS: ${{ vars.NFL_ALERTS }}
+          PROPLINE_RECORD_HANDLE: ${{ vars.PROPLINE_RECORD_HANDLE }}
         run: node scripts/book-lag-alerts.mjs
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        if: ${{ always() && !inputs.test && !inputs.audit && hashFiles('.alerts/state.json') != '' }}
+        if: ${{ always() && !inputs.test && hashFiles('.alerts/state.json') != '' }}
         with:
           path: .alerts
           key: book-lag-alerts-${{ github.run_id }}-${{ github.run_attempt }}

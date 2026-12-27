@@ -38,7 +38,7 @@ jobs:
     with:
       skip_if_fresh: true
     secrets:
-      BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+      PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
 
   market-watch:
     runs-on: ubuntu-latest
@@ -185,8 +185,7 @@ jobs:
       - name: Capture Fanatics NBA odds for Christmas Ladder and Jackpot
         continue-on-error: true
         env:
-          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
-          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
         run: node scripts/capture-ladder-fanatics.mjs
 
       - name: Restore live snapshots
@@ -207,8 +206,7 @@ jobs:
         id: live
         continue-on-error: true
         env:
-          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
-          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
         run: node scripts/live.mjs
 
       - name: Save live snapshots
@@ -374,8 +372,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 8
         env:
-          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
-          BDL_GOAT_PAID: ${{ vars.BDL_GOAT_PAID }}
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
         run: node scripts/capture-fanatics-nfl-td.mjs
 
       - name: Freeze and grade Fanatics NBA Jackpot entries
@@ -384,6 +381,18 @@ jobs:
 
       - name: Find and grade Book Lag flags
         run: node scripts/book-lag.mjs || echo "::warning::Book Lag could not refresh; the previous flags stay published."
+
+      # Replays finished NFL games into the tracker, settles the alerts that were sent, and finds the best current prices.
+      # The alerts run in their own workflow; these steps leave them enough of the day's requests.
+      - name: NFL Book Lag, alert record and Price Finder
+        timeout-minutes: 6
+        env:
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
+          PROPLINE_RECORD_HANDLE: ${{ vars.PROPLINE_RECORD_HANDLE }}
+        run: |
+          node scripts/nfl-book-lag.mjs || echo "::warning::NFL Book Lag could not refresh; the previous board stays published."
+          node scripts/alert-record.mjs || echo "::warning::The alert record could not refresh; the previous one stays published."
+          node scripts/price-finder.mjs || echo "::warning::Price Finder could not refresh; the previous board stays published."
 
       # Evidence boards (Best Bets, Teaser Finder, Prop Pattern, Payout Builder): built from the finished Book Lag, FBS, NFL
       # trends and live Kalshi files above, so they run after those steps.

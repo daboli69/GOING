@@ -5,61 +5,50 @@ import {ESPN,scoreboard,sportPath} from '../site/feeds.mjs';
 import {teamCode} from '../site/market-watch-data.mjs';
 import {ladderPropQuoteRecent} from '../site/christmas-ladder-alts.mjs';
 import {dateKey} from '../site/ui.mjs';
-import {bdlReader,joinGames} from './nba-book-lines.mjs';
+import {joinNba} from './nba-book-lines.mjs';
+import {american,keyMissing,propOffers,proplineReader,readBoard,teamOf} from './propline.mjs';
 
 const teams=t=>teamCode('nba',t);
-const american=value=>Number.isSafeInteger(value)&&Math.abs(value)>=100?value:null;
+// Provider stat -> the name GOING's pages use. Only stats a page reads are kept.
+export const fanaticsStats={player_points:'points',player_rebounds:'rebounds',player_assists:'assists',player_threes:'threes',
+  player_points_rebounds_assists:'points_rebounds_assists',player_double_double:'double_double',player_triple_double:'triple_double',
+  player_steals:'steals',player_blocks:'blocks',player_blocks_steals:'steals_blocks'};
 
-export function fanaticsMoneylines(slate,providerGames,prices,now=Date.now()){
-  const matched=joinGames(slate,providerGames,now);
-  const games=new Map();
-  for(const price of prices){
-    const game=matched.get(price.game_id), home=american(price.moneyline_home_odds), away=american(price.moneyline_away_odds);
-    if(price.vendor!=='fanatics'||!game||home==null||away==null||!ladderPropQuoteRecent(price.updated_at,now))continue;
-    const previous=games.get(game.id);
-    const stamp=Date.parse(price.updated_at), priorStamp=Date.parse(previous?.checked);
-    if(previous&&stamp<priorStamp)continue;
-    if(previous&&stamp===priorStamp&&(home!==previous.books[0]?.home||away!==previous.books[0]?.away)){
-      games.set(game.id,{...previous,books:[]});continue;
-    }
-    games.set(game.id,{id:game.id,iso:game.iso,a:teams(game.a),h:teams(game.h),aName:game.aName,hName:game.hName,
-      checked:price.updated_at,exchanges:[],books:[{name:'Fanatics',home,away,checked:price.updated_at}]});
+export function fanaticsMoneylines(slate,events,now=Date.now()){
+  const matched=joinNba(slate,events,now,{statuses:['FUT'],tolerance:15*60000}), games=[];
+  for(const event of events){
+    const game=matched.get(String(event.id)), market=event.bookmakers?.find(b=>b.key==='fanatics')?.markets?.find(m=>m.key==='h2h'&&!m.period&&!m.suspended_at);
+    if(!game||!market||!ladderPropQuoteRecent(market.last_update,now))continue;
+    const price=side=>{const rows=(market.outcomes||[]).filter(o=>teams(teamOf('nba',o.name))===teams(game[side]));return rows.length===1?american(rows[0].price):null;};
+    const home=price('h'), away=price('a');
+    if(home==null||away==null)continue;
+    games.push({id:game.id,iso:game.iso,a:teams(game.a),h:teams(game.h),aName:game.aName,hName:game.hName,
+      checked:market.last_update,exchanges:[],books:[{name:'Fanatics',home,away,checked:market.last_update}]});
   }
-  return [...games.values()].filter(g=>g.books.length);
+  return games;
 }
 
-export function fanaticsPlayerProps(slate,providerGames,players,offers,now=Date.now()){
-  const matched=joinGames(slate,providerGames,now);
-  const people=new Map(players.map(p=>[p.id,p])), props=new Map();
-  for(const offer of offers){
-    const game=matched.get(offer.game_id), p=people.get(offer.player_id), updated=Date.parse(offer.updated_at);
-    if(offer.vendor!=='fanatics'||!game||!p?.first_name||!p.last_name||!Number.isSafeInteger(p.id)||
-      ![teams(game.a),teams(game.h)].includes(teams(p.team?.abbreviation))||
-      !/^[a-z][a-z0-9_]{0,63}$/.test(offer.prop_type??'')||
-      !(updated<=now&&now-updated<=6*60*60000)||!/^\d+(?:\.\d+)?$/.test(String(offer.line_value??'')))continue;
-    const kind=offer.market?.type, line=Number(offer.line_value);
-    if(!Number.isFinite(line))continue;
-    const sides=kind==='over_under'?{Over:offer.market.over_odds,Under:offer.market.under_odds}:
-      kind==='milestone'?{Yes:offer.market.odds??offer.market.yes_odds,No:offer.market.no_odds}:{};
-    const prices=Object.fromEntries(Object.entries(sides).filter(([,price])=>american(price)!=null));
-    if(!Object.keys(prices).length)continue;
-    const key=[game.id,p.id,offer.prop_type,line,kind].join('|'), old=props.get(key);
-    if(old&&updated<Date.parse(old.checked))continue;
-    if(old&&updated===Date.parse(old.checked)&&JSON.stringify(old.prices)!==JSON.stringify(prices)){
-      props.set(key,{...old,prices:{}});continue;
-    }
-    props.set(key,{game:game.id,iso:game.iso,a:teams(game.a),h:teams(game.h),team:teams(p.team.abbreviation),player:p.first_name+' '+p.last_name,
-      book:'Fanatics',market:offer.prop_type,line,kind,prices,checked:offer.updated_at});
+export function fanaticsPlayerProps(slate,events,now=Date.now()){
+  const matched=joinNba(slate,events,now), props=new Map();
+  for(const o of propOffers('nba',events,now)){
+    const game=matched.get(o.game.id), market=fanaticsStats[o.market];
+    if(o.book!=='fanatics'||!game||!market||!o.team)continue;
+    // The pages show a milestone as N ("15+") and a double-double as the 0.5 line.
+    const kind=o.kind==='over_under'?'over_under':'milestone', line=o.kind==='milestone'?o.milestone:o.line;
+    const side=kind==='over_under'?o.side:o.side==='Over'?'Yes':'No', key=[game.id,o.playerId??o.player,market,line,kind].join('|');
+    const old=props.get(key);
+    if(old?.prices[side]!=null&&old.prices[side]!==o.american){props.set(key,{...old,bad:true});continue;}
+    props.set(key,{game:game.id,iso:game.iso,a:teams(game.a),h:teams(game.h),team:teams(o.team),player:o.player,book:'Fanatics',market,line,kind,
+      ...old,prices:{...old?.prices,[side]:o.american},checked:o.checked});
   }
-  return [...props.values()].filter(q=>Object.keys(q.prices).length)
+  return [...props.values()].filter(q=>!q.bad)
     .sort((a,b)=>a.iso.localeCompare(b.iso)||a.player.localeCompare(b.player)||a.market.localeCompare(b.market)||a.line-b.line);
 }
 
 async function capture(out){
-  const key=process.env.BALLDONTLIE_API_KEY;
-  if(!key){console.log('Fanatics Ladder odds unavailable without the NBA odds credential.');return;}
+  const key=process.env.PROPLINE_API_KEY;
+  if(!key){console.log('Fanatics NBA prices: '+keyMissing+'.');return;}
   const date=dateKey();
-  const read=bdlReader(key);
   const official=await fetch(ESPN+'/'+sportPath.nba+'/scoreboard?dates='+date.replaceAll('-',''),
     {signal:AbortSignal.timeout(10000)});
   if(!official.ok)throw new Error('ESPN NBA scoreboard unavailable');
@@ -72,38 +61,12 @@ async function capture(out){
     game.aName=sides?.find(c=>c.homeAway==='away')?.team?.displayName;
     game.hName=sides?.find(c=>c.homeAway==='home')?.team?.displayName;
   }
-  const today={'dates[]':[date],per_page:100};
-  const bdlGames=await read('/nba/v1/games',today);
-  if(bdlGames.more!=null)throw new Error('NBA odds provider schedule exceeded the capture limit');
-  const prices=[];
-  let cursor=null;
-  for(let i=0;i<4;i++){
-    const page=await read('/nba/v2/odds',{...today,...(cursor==null?{}:{cursor})});
-    prices.push(...page.data);
-    cursor=page.more;
-    if(cursor==null)break;
-  }
-  if(cursor!=null)throw new Error('NBA game prices exceeded the capture limit');
-  const mapped=joinGames(schedules,bdlGames.data,Date.now());
-  const results=await Promise.allSettled([...mapped.keys()].map(game_id=>
-    read('/nba/v2/odds/player_props',{game_id,'vendors[]':['fanatics']})));
-  const offers=results.flatMap(r=>r.status==='fulfilled'?r.value.data:[]).filter(q=>q.vendor==='fanatics'&&mapped.has(q.game_id));
-  const ids=[...new Set(offers.map(q=>q.player_id).filter(Number.isSafeInteger))];
-  const players=[];
-  for(let i=0;i<ids.length;i+=100){
-    try{
-      const page=await read('/nba/v1/players',{'player_ids[]':ids.slice(i,i+100),per_page:100});
-      players.push(...page.data);
-    }catch{console.warn('Fanatics prop capture could not resolve one player batch.');}
-  }
-  const now=Date.now(), games=fanaticsMoneylines(schedules,bdlGames.data,prices,now);
-  const props=fanaticsPlayerProps(schedules,bdlGames.data,players,offers,now);
+  const now=Date.now(), offers=await readBoard(proplineReader(key),'nba',['h2h',...Object.keys(fanaticsStats)],'fanatics,draftkings');   // DraftKings' spelling of names is used
+  const games=fanaticsMoneylines(schedules,offers,now), props=fanaticsPlayerProps(schedules,offers,now);
+  if(schedules.some(g=>Date.parse(g.iso)>now)&&!joinNba(schedules,offers,now).size)throw new Error('The odds provider matched none of today’s NBA games.');
   await mkdir(dirname(out),{recursive:true});
   await writeFile(out,JSON.stringify({checked:new Date(now).toISOString(),through:date,games,props})+'\n');
-  console.log('Fanatics NBA moneylines · '+games.length+' fresh games from '+prices.filter(p=>p.vendor==='fanatics').length+
-    ' Fanatics rows · '+schedules.length+' ESPN pregame games');
-  console.log('Fanatics NBA prop board · '+props.length+' offers from '+results.filter(r=>r.status==='fulfilled').length+
-    ' of '+mapped.size+' requested games');
+  console.log('Fanatics NBA board · '+games.length+' moneylines and '+props.length+' player offers for '+schedules.length+' pregame games');
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)

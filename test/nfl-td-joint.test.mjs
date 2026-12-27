@@ -29,15 +29,15 @@ test('shares invert chances exactly and same-game chances split teammates and li
 });
 
 test('Fanatics Anytime TD capture keeps fresh pregame offers in GOING quote format and archives price changes',()=>{
-  const now=Date.parse('2026-12-13T15:00:00Z');
-  const games=[{id:1,date:'2026-12-13T18:00:00.000Z',status_state:'pre',visitor_team:{abbreviation:'BUF'},home_team:{abbreviation:'MIA'}},
-    {id:2,date:'2026-12-13T14:00:00.000Z',status_state:'in',visitor_team:{abbreviation:'NYJ'},home_team:{abbreviation:'NE'}}];
-  const players=[{id:10,first_name:'James',last_name:'Cook',position_abbreviation:'RB',team:{abbreviation:'BUF'}},
-    {id:11,first_name:'Some',last_name:'One',position_abbreviation:'WR',team:{abbreviation:'NE'}}];
-  const offer=(game_id,player_id,odds,updated_at='2026-12-13T14:50:00Z',vendor='fanatics',prop_type='anytime_td')=>
-    ({game_id,player_id,vendor,prop_type,line_value:'0.5',market:{type:'milestone',odds},updated_at});
-  const quotes=fanaticsTdQuotes(games,players,[offer(1,10,-120,'2026-12-13T14:40:00Z'),offer(1,10,-125),offer(2,11,200),
-    offer(1,10,-200,undefined,'draftkings'),offer(1,10,150,undefined,'fanatics','first_td')],now);
+  const now=Date.parse('2026-12-13T14:52:00Z'), at='2026-12-13T14:50:00Z';
+  const offer=(description,price,player_team,last_seen_at=at)=>({name:'Yes',description,price,point:null,player_id:description,player_team,last_seen_at});
+  const market=(key,outcomes)=>({key,last_update:at,outcomes});
+  const events=[{id:1,away_team:'Buffalo Bills',home_team:'Miami Dolphins',commence_time:'2026-12-13T18:00:00Z',live:false,bookmakers:[
+    {key:'fanatics',markets:[market('player_anytime_td',[offer('James Cook',-125,'Buffalo Bills'),offer('Old Offer',200,'Miami Dolphins','2026-12-13T14:20:00Z')]),
+      market('player_1st_td',[offer('James Cook',450,'Buffalo Bills')])]},
+    {key:'draftkings',markets:[market('player_anytime_td',[offer('James Cook',-200,'Buffalo Bills')])]}]},
+    {id:2,away_team:'New York Jets',home_team:'New England Patriots',commence_time:'2026-12-13T14:00:00Z',live:true,bookmakers:[{key:'fanatics',markets:[market('player_anytime_td',[offer('Breece Hall',200,'New York Jets')])]}]}];
+  const quotes=fanaticsTdQuotes(events,now);
   assert.equal(quotes.length,1);
   assert.deepEqual({player:quotes[0].player,team:quotes[0].team,market:quotes[0].market,line:quotes[0].line,date:quotes[0].date,a:quotes[0].a,h:quotes[0].h,over:quotes[0].over,provider:quotes[0].provider},
     {player:'James Cook',team:'BUF',market:'Anytime TD',line:.5,date:'2026-12-13',a:'BUF',h:'MIA',over:'-125',provider:'Fanatics'});

@@ -117,20 +117,20 @@ test('stale, one-sided, in-play and wrong-date markets do not produce bets',()=>
 
 test('the dedicated NBA capture joins ESPN IDs and keeps only current paired Fanatics moneylines',()=>{
   const slate=[{...matchup([]),status:'FUT'}];
-  const providerGames=[{id:77,datetime:iso,visitor_team:{abbreviation:'WAS'},home_team:{abbreviation:'CHA'}}];
   const checked=new Date(now-60000).toISOString(), expired=new Date(now-21*60000).toISOString();
-  const quote={game_id:77,vendor:'fanatics',moneyline_home_odds:-240,moneyline_away_odds:192,updated_at:checked};
-  const games=fanaticsMoneylines(slate,providerGames,[quote,{...quote,vendor:'draftkings',moneyline_home_odds:-205}],now);
+  const event=(home=-240,away=192,last_update=checked,extra={})=>({id:77,home_team:'Charlotte Hornets',away_team:'Washington Wizards',commence_time:iso,live:false,
+    bookmakers:[['fanatics',home],['draftkings',-205]].map(([key,price])=>({key,markets:[{key:'h2h',last_update,outcomes:[{name:'Charlotte Hornets',price},
+      ...(away==null?[]:[{name:'Washington Wizards',price:away}])]}]})),...extra});
+  const games=fanaticsMoneylines(slate,[event()],now);
   const input={nba:{market:market([matchup([book(-205,175,'DraftKings')])]),fanatics:market(games)}};
   const [option]=ladderOptions(input,day,startCents,now);
   assert.equal(option.id,id);
   assert.equal(option.price,-240);
   assert.equal(option.checked,checked);
   assert.equal(saveLadderPick([],{...option,book:'DraftKings'},now),null);
-  assert.deepEqual(fanaticsMoneylines(slate,providerGames,[{...quote,updated_at:expired}],now),[]);
-  assert.deepEqual(fanaticsMoneylines(slate,providerGames,[{...quote,moneyline_away_odds:null}],now),[]);
-  assert.deepEqual(fanaticsMoneylines(slate,[{...providerGames[0],postponed:true}],[quote],now),[]);
-  assert.deepEqual(fanaticsMoneylines(slate,providerGames,[quote,{...quote,moneyline_home_odds:-220}],now),[]);
+  assert.deepEqual(fanaticsMoneylines(slate,[event(-240,192,expired)],now),[]);
+  assert.deepEqual(fanaticsMoneylines(slate,[event(-240,null)],now),[]);
+  assert.deepEqual(fanaticsMoneylines(slate,[event(-240,192,checked,{live:true})],now),[]);
 });
 
 test('one daily pick, full balance, and verified results control the rollover',()=>{
@@ -278,11 +278,10 @@ test('UFC options use fresh two-sided prices and the matched GOING FIGHTS bout',
 
 test('the NBA board shows exact Fanatics props at −400 or longer without creating a Ladder pick',()=>{
   const checked=new Date(now).toISOString(), slate=[{...matchup([]),status:'FUT'}];
-  const games=[{id:77,datetime:iso,visitor_team:{abbreviation:'WAS'},home_team:{abbreviation:'CHA'}}];
-  const players=[{id:22,first_name:'Example',last_name:'Player',team:{abbreviation:'CHA'}}];
-  const q={vendor:'fanatics',game_id:77,player_id:22,prop_type:'points_rebounds_assists',line_value:'25.5',
-    updated_at:checked,market:{type:'over_under',over_odds:-401,under_odds:-400}};
-  const props=fanaticsPlayerProps(slate,games,players,[q,{...q,vendor:'draftkings'}, {...q,player_id:90}],now);
+  const row=(name,price,description='Example Player',player_team='Charlotte Hornets')=>({name,price,point:25.5,description,player_id:description,player_team,last_seen_at:checked});
+  const markets=[{key:'player_points_rebounds_assists',last_update:checked,outcomes:[row('Over',-401),row('Under',-400),row('Over',-110,'Someone Else','Boston Celtics')]}];
+  const events=[{id:77,home_team:'Charlotte Hornets',away_team:'Washington Wizards',commence_time:iso,live:false,bookmakers:[{key:'fanatics',markets},{key:'draftkings',markets}]}];
+  const props=fanaticsPlayerProps(slate,events,now);
   const fanatics={checked,through:day,games:[],props};
   const [prop]=ladderBoardProps(fanatics,day,now);
   assert.equal(props.length,1);

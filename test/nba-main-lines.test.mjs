@@ -1,57 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
-import {draftKingsLines,joinGames,readDraftKingsLines} from '../scripts/nba-book-lines.mjs';
+import {draftKingsLines,joinNba,readDraftKingsLines} from '../scripts/nba-book-lines.mjs';
+import {propOffers} from '../scripts/propline.mjs';
 import {missingNbaPropMarkets,nbaMainLineBoard,nbaPropMarketKey} from '../site/nba-main-lines.mjs';
 import {buildNbaTicket,defaults,inTicketWindow,legKey,nbaEstimateSource,nbaLegEstimate,nbaTicketValue,noVigChance} from '../site/nba-parlay-engine.mjs';
 import {marketChance,marketMargin} from '../site/market-chance.mjs';
 
 const now=Date.parse('2026-11-17T23:15Z');
 const game={id:'401910006',a:'UTAH',h:'LAC',iso:'2026-11-18T03:30Z',date:'2026-11-17',status:'FUT'};
-const provider={id:77,datetime:'2026-11-18T03:40:00.000Z',status_state:'pre',visitor_team:{abbreviation:'UTA'},home_team:{abbreviation:'LAC'}};
-const player={id:5,first_name:'Kris',last_name:'Dunn',team:{abbreviation:'LAC'}};
 const updated_at=new Date(now-60000).toISOString();
-const offer=(prop_type,line_value,market,extra={})=>({game_id:77,player_id:5,vendor:'draftkings',prop_type,line_value,market,updated_at,...extra});
-const pair=(line,extra)=>offer('points',line,{type:'over_under',over_odds:-102,under_odds:-125},extra);
-const matched=joinGames([game],[provider],now,{tolerance:30*60000});
+const event=(books,extra={})=>({id:77,home_team:'Los Angeles Clippers',away_team:'Utah Jazz',commence_time:'2026-11-18T03:40:00Z',live:false,
+  bookmakers:Object.entries(books).map(([key,outcomes])=>({key,markets:[{key:'player_points',last_update:updated_at,outcomes}]})),...extra});
+const offer=(name,price,extra={})=>({name,description:'Kris Dunn',price,point:null,player_id:'5',player_team:'Los Angeles Clippers',last_seen_at:updated_at,...extra});
+const pair=(line,extra={})=>[offer('Over',-102,{point:line,...extra}),offer('Under',-125,{point:line,...extra})];
+const lines=(outcomes,extra,slate=[game])=>{const events=[event({draftkings:outcomes},extra)];return draftKingsLines(joinNba(slate,events,now),propOffers('nba',events,now));};
 const mainLine={player:'Kris Dunn',team:'LAC',market:'Points',line:5.5,date:game.date,a:'UTAH',h:'LAC',
   over:'-102',under:'-125',provider:'DraftKings',capturedAt:updated_at};
 
 test('DraftKings lines come from the odds provider and need the exact scheduled matchup',()=>{
-  const lines=(offers,m=matched)=>draftKingsLines(m,[player],offers,now).quotes;
-  assert.deepEqual(lines([pair('5.5')]),[mainLine]);
-  assert.equal(joinGames([{...game,iso:'2026-11-19T03:30Z'}],[provider],now,{tolerance:30*60000}).size,0);
-  assert.equal(joinGames([{...game,status:'LIVE'}],[provider],now,{tolerance:30*60000}).size,0);
-  assert.deepEqual(lines([pair('5.5'),pair('6.5')]),[],'two different main lines are ambiguous');
-  assert.deepEqual(lines([pair('5.5',{vendor:'fanduel'})]),[]);
-  assert.deepEqual(lines([pair('5.5',{updated_at:new Date(now-7*3600000).toISOString()})]),[],'a stale row is dropped');
-  assert.deepEqual(lines([offer('points','5.5',{type:'over_under',over_odds:-102,under_odds:null})]),[]);
-  assert.deepEqual(draftKingsLines(matched,[{...player,team:{abbreviation:'BOS'}}],[pair('5.5')],now).quotes,[],'not on either team');
+  assert.deepEqual(lines(pair(5.5)).quotes,[mainLine]);
+  assert.deepEqual(lines(pair(5.5),{},[{...game,iso:'2026-11-19T03:30Z'}]).quotes,[]);
+  assert.deepEqual(lines(pair(5.5),{},[{...game,status:'LIVE'}]).quotes,[]);
+  assert.deepEqual(lines(pair(5.5),{live:true}).quotes,[],'an in-play price is not a pregame line');
+  assert.deepEqual(lines([...pair(5.5),...pair(6.5)]).quotes,[],'two different main lines are ambiguous');
+  assert.deepEqual(lines(pair(5.5,{last_seen_at:new Date(now-3600000).toISOString()})).quotes,[],'a price the book took down is dropped');
+  assert.deepEqual(lines(pair(5.5).slice(0,1)).quotes,[]);
+  assert.deepEqual(lines(pair(5.5,{player_team:'Boston Celtics'})).quotes,[],'not on either team');
+  const other=[event({fanduel:pair(5.5)})];
+  assert.deepEqual(draftKingsLines(joinNba([game],other,now),propOffers('nba',other,now)).quotes,[]);
 });
 
 test('DraftKings milestones become exact alternate Overs',()=>{
-  const mile=(line,odds)=>offer('points',line,{type:'milestone',odds});
-  assert.deepEqual(draftKingsLines(matched,[player],[mile('4',-240),mile('8',180),mile('10',90),mile('4.5',-200)],now).alternates
+  assert.deepEqual(lines([offer('4+ Points',-240),offer('8+ Points',180),offer('10+ Points',90)]).alternates
     .map(q=>[q.line,q.milestone,q.over,q.under]),[[3.5,4,'-240',undefined],[7.5,8,'+180',undefined]]);
 });
 
-test('a game that cannot be read fails the whole board instead of publishing part of a slate',async()=>{
-  const second={...game,id:'2',a:'BOS',h:'MIA'}, games=[game,second];
-  const listed=[provider,{...provider,id:78,visitor_team:{abbreviation:'BOS'},home_team:{abbreviation:'MIA'}}];
-  let tries=0;
-  const read=failures=>async(path,params)=>{
-    if(path==='/nba/v1/games')return {data:listed};
-    if(path==='/nba/v1/players')return {data:[player]};
-    if(params.game_id===78&&tries++<failures)throw new Error('503');
-    return {data:params.game_id===77?[pair('5.5')]:[]};
-  };
-  const ok=await readDraftKingsLines(games,{read:read(1),now:()=>now});
-  assert.deepEqual([ok.main.quotes,ok.main.failed],[[mainLine],[]],'one retry is enough');
-  tries=0;
-  const bad=await readDraftKingsLines(games,{read:read(2),now:()=>now});
-  assert.deepEqual([bad.main.quotes.length,bad.main.failed.length,bad.milestones.failed.length],[0,4,4]);
-  const missing=await readDraftKingsLines(games,{key:''});
-  assert.equal(missing.main.failed.length,4);
+test('a board that cannot be read reports every market as failed, so the last good one stays',async()=>{
+  const opts=read=>({read,now:()=>now});
+  const ok=await readDraftKingsLines([game],opts(async()=>[event({draftkings:pair(5.5)})]));
+  assert.deepEqual([ok.main.quotes,ok.main.failed],[[mainLine],[]]);
+  const down=await readDraftKingsLines([game],opts(async()=>{throw new Error('503');}));
+  assert.deepEqual([down.main.quotes.length,down.main.failed.length,down.milestones.failed.length],[0,4,4]);
+  const wrong=await readDraftKingsLines([game],opts(async()=>[]));
+  assert.equal(wrong.main.failed.length,4,'no matched game is a failure, not an empty board');
+  assert.equal((await readDraftKingsLines([game],{key:''})).main.failed.length,4);
   assert.deepEqual((await readDraftKingsLines([],{key:''})).main,{quotes:[],failed:[]});
 });
 

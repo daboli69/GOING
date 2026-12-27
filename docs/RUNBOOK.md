@@ -88,7 +88,8 @@ npx wrangler deploy --var ENABLED:true
 
 | Name | Where | Used for |
 | --- | --- | --- |
-| `BALLDONTLIE_API_KEY` | GOING repository secret | DraftKings and Fanatics prices, NBA winner trial |
+| `PROPLINE_API_KEY` | GOING repository secret | NBA and NFL sportsbook prices, Book Lag alerts and their record, Price Finder |
+| `BALLDONTLIE_API_KEY` | GOING repository secret | only opens the NBA winner trial's encrypted records; the subscription is over, but keep the secret until the trial has reported |
 | `SERVER_HOST`, `SERVER_SSH_KEY`, `SERVER_HOST_KEY` | GOING and going-labs secrets | reaching the lab server |
 | `GOING_PUSH_TOKEN` | going-labs secret | publishing to `model-feeds` |
 | `GITHUB_TOKEN` | Cloudflare Worker secret | starting workflows |
