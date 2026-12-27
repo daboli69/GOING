@@ -5,6 +5,7 @@
 import {readFile,writeFile,rename} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
+import {normName} from '../site/quote-core.mjs';
 import {RULES,dataCheck,indexRows} from '../site/data-check.mjs';
 import {trackerFiles} from '../site/tracker-layout.mjs';
 
@@ -17,8 +18,19 @@ export const nflRules={...RULES,minGames:8};
 export const nflRow=r=>!NFL[r.stat]?null:{...r,stat:NFL[r.stat],form:{...r.form,last10:r.form?.last8},
   context:{position:r.context?.role,posRank:r.context?.defense?.rank,absences:r.context?.absences}};
 
+const usable=(sport,rows,today)=>(rows||[]).filter(r=>sport==='nfl'?r.date>=today:r.date===today).map(r=>sport==='nfl'?nflRow(r):r).filter(Boolean);
+// What tonight's opponent allows to the player's position in each stat. It does not depend on the line, so it also covers new lines.
+export function matchups(sport,rows,today){
+  const out={}, at={};
+  for(const r of usable(sport,rows,today)){
+    const key=normName(r.name)+'|'+r.stat, rank=r.context?.posRank;
+    if(!rank?.rank||at[key]>String(r.capturedAt))continue;
+    at[key]=String(r.capturedAt);out[key]={opp:r.opp||null,position:r.context.position||null,rank:rank.rank,of:rank.total};
+  }
+  return out;
+}
 export function checks(sport,rows,today){
-  const nfl=sport==='nfl', wanted=(rows||[]).filter(r=>nfl?r.date>=today:r.date===today).map(r=>nfl?nflRow(r):r).filter(Boolean), out={};
+  const nfl=sport==='nfl', wanted=usable(sport,rows,today), out={};
   for(const [key,row] of indexRows(wanted)){
     const c=dataCheck(row,nfl?{rules:nflRules}:{});
     if(c.verdict==='No data')continue;
@@ -33,10 +45,10 @@ async function main(){
     const index=await readJson(join(data,'tracker',prefix+'-index.json')), rows=[];
     for(const f of (index?.parts&&trackerFiles(index,prefix)||[]).filter(f=>days.some(d=>f.key.startsWith(d))))
       rows.push(...await readJson(join(data,'tracker',f.stem+'.json'))||[]);
-    out[sport]=checks(sport,rows,today);
+    out[sport]=checks(sport,rows,today);out[sport+'Matchups']=matchups(sport,rows,today);
   }
   const file=join(data,'alert-checks.json');
   await writeFile(file+'.tmp',JSON.stringify(out));await rename(file+'.tmp',file);
-  console.log(`Alert checks: ${Object.keys(out.nba).length} NBA and ${Object.keys(out.nfl).length} NFL lines with season data.`);
+  console.log(`Alert checks: ${Object.keys(out.nba).length} NBA and ${Object.keys(out.nfl).length} NFL lines with season data, ${Object.keys(out.nbaMatchups).length} and ${Object.keys(out.nflMatchups).length} matchups.`);
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message);process.exit(1);});
