@@ -428,3 +428,8 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - The NBA winner trial reads games and moneylines from PropLine. Its records are encrypted with `BALLDONTLIE_API_KEY`, so that secret must stay saved until the trial has reported.
 - PropLine's terms allow showing prices in a product but not publishing price history or bulk odds. Price Finder and NFL Book Lag publish short lists. The older public files (`quote-book.json`, the Fanatics NBA board, the TD price archive on `tracker`) are larger; ask support@prop-line.com whether they are fine.
 - Off until the owner decides: the public verified record (`PROPLINE_RECORD_HANDLE`).
+
+## 2026-12-27 (evening) | Claude (cloud session): Discord cards
+
+- Book Lag alerts are Discord embeds, one card per sport (`CARDS` and `messages` in `scripts/book-lag-alerts.mjs`). The manual test run sends one sample card per sport.
+- Every play has a label (`GRADES`, `grade`, `why`): perfect match, good match, mixed, conflict or no season data, best first. `scripts/alert-checks.mjs` publishes the season data for every tracked NBA and NFL line (`alert-checks.json`); the quote book it replaces here had only lines priced at build time, and no NFL. The label is not a tested edge.

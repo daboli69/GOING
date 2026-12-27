@@ -2,7 +2,7 @@
 // Discord (and, optionally, phone). Run by .github/workflows/book-lag-alerts.yml, separate from the site deploy: waiting for a deploy
 // added about 15 minutes to every alert.
 //   node scripts/book-lag-alerts.mjs            the loop: ends when no game is an hour or more away, or after LOOP_MINUTES
-//   node scripts/book-lag-alerts.mjs --test     send one test message and stop
+//   node scripts/book-lag-alerts.mjs --test     send one sample card per sport and stop
 //   node scripts/book-lag-alerts.mjs --dry      one pass, printed instead of sent
 // Repository variables: NFL_ALERTS=off sends NBA plays only; PROPLINE_RECORD_HANDLE also posts plays to a public verified record.
 // Secrets (GitHub Actions secrets, never in the repo): PROPLINE_API_KEY, DISCORD_WEBHOOK_URL and/or NTFY_TOPIC (an ntfy.sh topic).
@@ -16,6 +16,7 @@ import {pathToFileURL} from 'node:url';
 import {ESPN,scoreboard,sportPath,compactInjuries} from '../site/feeds.mjs';
 import {createHash} from 'node:crypto';
 import {normName} from '../site/quote-core.mjs';
+import {dataKey} from '../site/data-check.mjs';
 import {gameOf,proplineReader,readBoard,sportKey} from './propline.mjs';
 import {joinNba} from './nba-book-lines.mjs';
 import {bookQuotes,booksRead,stats} from './propline-quotes.mjs';
@@ -48,19 +49,49 @@ export function remember(state,open,sent,now,rules=RULES){
 }
 export const active=(games,now,rules=RULES)=>hourET(now)>=rules.startHourET&&games.some(g=>(Date.parse(g.iso)-now)/minute>=rules.minLeadMin);
 
-// Discord refuses messages over 2,000 characters, so a busy pass becomes several messages instead of a cut-off one.
-// Returns [{text, plays}] so only the plays in a delivered message are remembered.
-export function messages(plays,verdicts=new Map(),limit=1900){
-  const foot='_Check the line and price on your slip before betting._', out=[];let lines=[], held=[];
-  const text=()=>`**New Book Lag play${lines.length===1?'':'s'}**\n${lines.join('\n')}\n${foot}`;
-  for(const q of plays){
-    const verdict=verdicts.get(playKey(q));
-    lines.push(`${q.sport==='NFL'?'NFL · ':''}**${q.book} ${odds(q.american)}** · ${prop(q)}\n`+
-      `Kalshi fair ${Math.round(q.fair*100)}%, ${(q.gap*100).toFixed(1)} pts better than the price${verdict?' · season data: '+verdict:''}${q.flags?.includes('questionable')?' · listed questionable':''} · ${et(q.tip)}`);
-    held.push(q);
-    if(text().length>limit&&lines.length>1){const line=lines.pop(), play=held.pop();out.push({text:text(),plays:held});lines=[line];held=[play];}
+// How well the season data agrees with a play, on every play, in words and not only an icon. The verdict is the site's data check
+// (site/data-check.mjs). "Perfect" is a good match that also cleared the line in 55%+ of recent games, faces a defense in the easiest
+// third for that side (rank 1 allows the least), and is not questionable. None of this has shown a better chance to win than the price.
+export const GRADES={perfect:{icon:'⭐',label:'PERFECT MATCH'},good:{icon:'✅',label:'GOOD MATCH'},mixed:{icon:'➖',label:'MIXED'},
+  conflict:{icon:'⚠️',label:'CONFLICT'},none:{icon:'❔',label:'NO SEASON DATA'}};
+const easy=(c,side)=>c.rank&&c.of?(side==='Over'?c.rank>c.of*2/3:c.rank<=c.of/3):false;
+const hard=(c,side)=>easy(c,side==='Over'?'Under':'Over');
+export function grade(q,c){
+  if(!c)return 'none';
+  if(c.verdict==='Conflicts')return 'conflict';
+  if(c.verdict!=='Supports')return 'mixed';
+  return c.recent>=.55&&easy(c,q.side)&&!q.flags?.includes('questionable')?'perfect':'good';
+}
+export const why=(q,c)=>!c?'No season record at this line yet':[`Hit in ${c.season[0]} of ${c.season[1]} this season`,
+  c.recent!=null&&`${Math.round(c.recent*100)}% of the last ${c.recentN}`,
+  c.rank&&`${easy(c,q.side)?'easy':hard(c,q.side)?'tough':'average'} matchup (${c.opp||'opponent'} allows ${c.rank===1?'the least':`${c.rank>c.of/2?`${ordinal(c.of+1-c.rank)} most`:`${ordinal(c.rank)} least`}`} of ${c.of}${c.position?' to '+c.position:''})`].filter(Boolean).join(' · ');
+const ordinal=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+
+// One Discord card per sport, so football and basketball never share a block: green for the NFL, orange for the NBA, the colors
+// the site uses. `content` is the line a phone shows in its notification. `text` is the plain version for ntfy.
+// Returns [{text, content, embeds, tag, plays}] so only the plays in a delivered message are remembered.
+export const CARDS={NBA:{icon:'🏀',color:0xff8a2a,tag:'basketball',page:'up/book-lag.html'},NFL:{icon:'🏈',color:0x2fbf71,tag:'football',page:'long/book-lag.html'}};
+const footer='Match means the season data agrees with the play, not a better chance to win. Check the line and price on your slip before betting.';
+const checkKey=q=>(q.sport==='NFL'?'nfl':'nba')+'|'+dataKey(q.player,q.market,q.line,q.side);
+const plain=s=>String(s).replace(/([*_~`|\\>])/g,'\\$1');
+export function messages(plays,checks=new Map(),perCard=10){
+  const out=[], names=Object.keys(GRADES), graded=plays.map(q=>{const c=checks.get(checkKey(q));return {q,c,grade:grade(q,c)};})
+    .sort((a,b)=>names.indexOf(a.grade)-names.indexOf(b.grade));
+  for(const [sport,card] of Object.entries(CARDS)){
+    const all=graded.filter(({q})=>(q.sport==='NFL'?'NFL':'NBA')===sport);
+    for(let i=0;i<all.length;i+=perCard){
+      const held=all.slice(i,i+perCard), title=`${sport} Book Lag: ${held.length} new play${held.length===1?'':'s'}`;
+      const tally=names.map(k=>[k,held.filter(h=>h.grade===k).length]).filter(([,n])=>n).map(([k,n])=>`${GRADES[k].icon} ${n} ${GRADES[k].label.toLowerCase()}`).join(' · ');
+      const rows=held.map(({q,c,grade:g})=>{
+        return {bet:prop(q),mark:GRADES[g].icon+' '+GRADES[g].label,why:why(q,c),price:`${q.book} ${odds(q.american)}`,gap:(q.gap*100).toFixed(1),fair:Math.round(q.fair*100),
+          more:[q.matchup,et(q.tip),q.flags?.includes('questionable')&&'Listed questionable'].filter(Boolean).join(' · ')};});
+      out.push({plays:held.map(h=>h.q),tag:card.tag,
+        content:held.length===1?`${card.icon} ${rows[0].mark} · ${plain(rows[0].bet)} · ${rows[0].price}`:`${card.icon} ${held.length} new ${sport} plays: ${tally}`,
+        embeds:[{title:`${card.icon} ${title}`,url:site+'/'+card.page,color:card.color,footer:{text:footer},
+          fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`,value:`**${r.price}** · gap **${r.gap} pts** · Kalshi fair ${r.fair}%\n${plain(r.why)}\n${plain(r.more)}`}))}],
+        text:`${title}\n${rows.map(r=>`${r.mark}: ${r.bet}, ${r.price}. Gap ${r.gap} pts, Kalshi fair ${r.fair}%. ${r.why}. ${r.more}`).join('\n')}\n${footer}`});
+    }
   }
-  if(lines.length)out.push({text:text(),plays:held});
   return out;
 }
 
@@ -76,10 +107,11 @@ export function sender(env=process.env,post=fetch){
     console.log(`::warning::${name} is rate limiting.`);return false;
   };
   if(!webhook&&!topic)return null;
-  return async text=>{
+  return async message=>{
+    const {text,content=text,embeds,tag}=typeof message==='string'?{text:message}:message;
     const done=await Promise.all([
-      webhook&&to('Discord',webhook,{headers:{'content-type':'application/json'},body:JSON.stringify({content:text,allowed_mentions:{parse:[]}})}),
-      topic&&to('ntfy','https://ntfy.sh/'+encodeURIComponent(topic),{headers:{Title:'GOING Book Lag'},body:text.replace(/\*\*|_/g,'')})]);
+      webhook&&to('Discord',webhook,{headers:{'content-type':'application/json'},body:JSON.stringify({content,...(embeds?{embeds}:{}),allowed_mentions:{parse:[]}})}),
+      topic&&to('ntfy','https://ntfy.sh/'+encodeURIComponent(topic),{headers:{Title:'GOING Book Lag',...(tag?{Tags:tag}:{})},body:text})]);
     return webhook?done[0]:done[1];
   };
 }
@@ -90,20 +122,21 @@ const json=async(url,ms=10000)=>{const r=await fetch(url,{signal:AbortSignal.tim
 export function sportSource(sport,read,{rules=RULES,get=json}={}){
   let slow=null;
   const refresh=async now=>{
-    const date=dayET(now), [board,injuries,book]=await Promise.all([
+    const date=dayET(now), [board,injuries,published]=await Promise.all([
       sport==='nba'?get(`${ESPN}/${sportPath.nba}/scoreboard?dates=${date.replaceAll('-','')}`):read('sports/'+sportKey.nfl+'/events'),
-      get(`${ESPN}/${sportPath[sport]}/injuries`),sport==='nba'?get(site+'/data/quote-book.json',20000).catch(()=>null):null]);
+      get(`${ESPN}/${sportPath[sport]}/injuries`),get(site+'/data/alert-checks.json',20000).catch(()=>null)]);
     if(!Array.isArray(sport==='nba'?board?.events:board))throw new Error('schedule format was unexpected');
     if(!Array.isArray(injuries?.injuries))throw new Error('Injury report format was unexpected');
     slow={at:now,date,slate:sport==='nba'?scoreboard(board,'nba').map(g=>({...g,date})):board.map(e=>gameOf('nfl',e)).filter(Boolean).map(g=>({...g,status:'FUT'})),
       injuries:compactInjuries(injuries),
-      verdicts:new Map((book?.quotes||[]).filter(q=>q.check?.verdict&&q.check.verdict!=='No data').map(q=>[playKey(q),q.check.verdict]))};
+      // Yesterday's file describes yesterday's opponents, so it is not used.
+      checks:new Map(published?.day===date?Object.entries(published[sport]||{}).map(([k,c])=>[sport+'|'+k,c]):[])};
   };
   return {
     sport,
     async slate(now){if(!slow||slow.date!==dayET(now)||now-slow.at>=rules.slateEveryMin*minute)await refresh(now);
       return slow.slate.filter(g=>['FUT','PRE'].includes(g.status)&&Date.parse(g.iso)>now&&Date.parse(g.iso)-now<=rules.nflDays*864e5);},
-    verdicts:()=>slow?.verdicts??new Map(),
+    checks:()=>slow?.checks??new Map(),
     async quotes(games,now){
       const wanted=games.filter(g=>(Date.parse(g.iso)-now)/minute>=rules.minLeadMin);
       const events=await readBoard(read,sport,Object.keys(stats[sport]),booksRead);
@@ -130,7 +163,7 @@ export function combine(sources,rules=RULES){
       const {values,bad}=await each(async s=>active(slates.get(s),now,rules)?s.quotes(slates.get(s),now):{quotes:[],unread:[]});
       return {quotes:values.flatMap(x=>x?.quotes??[]),unread:[...failed,...bad,...values.flatMap(x=>x?.unread??[])]};
     },
-    verdicts:()=>new Map(sources.flatMap(s=>[...s.verdicts()]))
+    checks:()=>new Map(sources.flatMap(s=>[...s.checks()]))
   };
 }
 
@@ -162,7 +195,7 @@ export async function watch({source,send,load,save,minutes,track=async()=>{},rul
       const fresh=newPlays(open.filter(q=>q.sport!=='NFL'||before.has(playId(q))),state,now(),rules);
       before=new Set(open.map(playId));
       // A message that fails is not remembered, so its plays are tried again on the next pass.
-      for(const m of messages(fresh,source.verdicts()))if(await send(m.text))sent.push(...m.plays);
+      for(const m of messages(fresh,source.checks()))if(await send(m))sent.push(...m.plays);
       state=remember(state,open,sent,now(),rules);
       if(sent.length)await track(sent);
       log(`${new Date(started).toISOString()} · ${quotes.filter(q=>q.status==='ok').length} verified quotes · ${open.length} open plays · ${sent.length} of ${fresh.length} new plays sent · ${Math.round((now()-started)/1000)}s`);
@@ -180,11 +213,24 @@ export async function watch({source,send,load,save,minutes,track=async()=>{},rul
   return state;
 }
 
+// One made-up play per grade, so the test run shows every label.
+export const samples=now=>{
+  const base={side:'Over',american:105,fair:.52,gap:.032,book:'Fanatics',matchup:'AAA@BBB',tip:new Date(now+3*36e5).toISOString()}, checks=new Map();
+  const plays=[['NBA','Points',19.5],['NFL','Rushing yards',59.5]].flatMap(([sport,market,line])=>[
+    ['perfect',{verdict:'Supports',season:[20,30],recent:.7,rank:29}],['good',{verdict:'Supports',season:[18,30],recent:.5,rank:15}],
+    ['mixed',{verdict:'Neutral',season:[15,30],recent:.5,rank:15}],['conflict',{verdict:'Conflicts',season:[9,30],recent:.3,rank:3}],['no data',null]].map(([name,c])=>{
+      const q={...base,sport,market,line,player:`SAMPLE, not a play (${name})`};
+      if(c)checks.set(checkKey(q),{...c,recentN:10,opp:'BBB',position:null,of:30});
+      return q;}));
+  return messages(plays,checks);
+};
+async function sendSamples(send){for(const m of samples(Date.now()))if(!await send(m))return false;return true;}
+
 async function main(){
-  const dry=process.argv.includes('--dry'), send=dry?async text=>{console.log(text);return true;}:sender();
+  const dry=process.argv.includes('--dry'), send=dry?async m=>{console.log(m.text??m);return true;}:sender();
   if(!send){console.log('Alerts are off: add the DISCORD_WEBHOOK_URL (or NTFY_TOPIC) repository secret. See docs/book-lag-alerts.md.');return;}
   if(process.argv.includes('--test')){
-    if(!await send('GOING is connected. New Book Lag plays will show up here.'))throw new Error('The test message was not accepted.');
+    if(!await sendSamples(send))throw new Error('The test message was not accepted.');
     console.log('Test message sent.');return;
   }
   const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:100}), file=process.env.STATE_FILE||'.alerts/state.json';

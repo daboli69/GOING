@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: Send one test message and stop
+        description: Send a sample NFL and NBA card and stop
         type: boolean
         default: true
 
@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Send a test message
+      - name: Send sample cards
         if: inputs.test
         run: node scripts/book-lag-alerts.mjs --test
       # What was already announced carries over from the last run.
