@@ -34,7 +34,7 @@ export function checks(sport,rows,today){
   for(const [key,row] of indexRows(wanted)){
     const c=dataCheck(row,nfl?{rules:nflRules}:{});
     if(c.verdict==='No data')continue;
-    out[key]={verdict:c.verdict,season:[c.season.hits,c.season.n],recent:c.last10==null?null:+c.last10.toFixed(3),recentN:nfl?8:10,
+    out[key]={season:[c.season.hits,c.season.n],recent:c.last10==null?null:+c.last10.toFixed(3),recentN:nfl?8:10,
       opp:c.opp,position:c.position,rank:c.defense?.rank??null,of:c.defense?.total??null};
   }
   return out;

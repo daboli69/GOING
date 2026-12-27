@@ -51,16 +51,23 @@ export const active=(games,now,rules=RULES)=>hourET(now)>=rules.startHourET&&gam
 
 // Every play says whether tonight's matchup leans its way, then what the season says. The matchup is what this opponent allows to the
 // player's position in the play's own stat (rank 1 allows the least): the easiest third for that side leans for it, the hardest third
-// against it. It leads the label: no play is a good or perfect match unless the matchup leans its way. The season verdict is the site's
-// data check (site/data-check.mjs). None of this has shown a better chance to win than the price.
+// against it. It leads the label: no play is a good or perfect match unless the matchup leans its way. The season is compared
+// with the chance the price needs to break even, not a flat hit rate: a +300 line that hits in 30% of games beats its price, and a -300
+// line that hits in 60% does not. It agrees at or above that chance and disagrees 10 points or more below it, about the noise in 25 games. None of this has shown a better chance to win than the price.
 export const GRADES={perfect:{icon:'⭐',label:'PERFECT MATCH'},good:{icon:'✅',label:'GOOD MATCH'},mixed:{icon:'➖',label:'MIXED'},
   conflict:{icon:'⚠️',label:'CONFLICT'},none:{icon:'❔',label:'NO SEASON DATA'}};
 export const lean=(q,c)=>!c?.rank||!c.of?'unknown':c.rank>c.of*2/3?(q.side==='Over'?'for':'against'):c.rank<=c.of/3?(q.side==='Over'?'against':'for'):'even';
+export const needs=q=>Number(q.american)>0?100/(Number(q.american)+100):-Number(q.american)/(100-Number(q.american));
+export function record(q,c){
+  if(!c?.season)return 'unknown';
+  const over=c.season[0]/c.season[1]-needs(q);
+  return over>=0?'agrees':over<=-.10?'disagrees':'close';
+}
 export function grade(q,c){
-  if(!c?.verdict)return 'none';
-  const way=lean(q,c);
-  if(way==='for'&&c.verdict!=='Conflicts')return c.verdict==='Supports'&&c.recent>=.55&&!q.flags?.includes('questionable')?'perfect':'good';
-  return way==='against'&&c.verdict!=='Supports'||way!=='for'&&c.verdict==='Conflicts'?'conflict':'mixed';
+  const way=lean(q,c), says=record(q,c);
+  if(says==='unknown')return 'none';
+  if(way==='for'&&says!=='disagrees')return says==='agrees'&&c.recent!=null&&c.recent>=needs(q)&&!q.flags?.includes('questionable')?'perfect':'good';
+  return way==='against'&&says!=='agrees'||way!=='for'&&says==='disagrees'?'conflict':'mixed';
 }
 const ordinal=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 const place=n=>n===1?'the':'the '+ordinal(n);
@@ -71,7 +78,8 @@ export function matchup(q,c){
   return `${{for:`🟢 Matchup leans TOWARD ${side}`,against:`🔴 Matchup leans AGAINST ${side}`,even:'⚪ Matchup is even'}[way]}: ${c.opp||'the opponent'} allows ${
     c.rank>c.of/2?place(c.of+1-c.rank)+' most':place(c.rank)+' fewest'} ${stat}${c.position?' to '+c.position:''} (of ${c.of} teams)`;
 }
-export const season=c=>!c?.verdict?'Season: no record at this line yet':`Season: hit in ${c.season[0]} of ${c.season[1]}${c.recent==null?'':`, ${Math.round(c.recent*100)}% of the last ${c.recentN}`}`;
+const pc=x=>Math.round(x*100)+'%';
+export const season=(q,c)=>!c?.season?'Season: no record at this line yet':`${{agrees:'🟢 Season beats the price',close:'⚪ Season is close to the price',disagrees:'🔴 Season falls short of the price'}[record(q,c)]}: hit in ${c.season[0]} of ${c.season[1]} (${pc(c.season[0]/c.season[1])}), the price needs ${pc(needs(q))}${c.recent==null?'':`. Last ${c.recentN}: ${pc(c.recent)}`}`;
 
 // One Discord card per sport, so football and basketball never share a block: green for the NFL, orange for the NBA, the colors
 // the site uses. `content` is the line a phone shows in its notification. `text` is the plain version for ntfy.
@@ -90,7 +98,7 @@ export function messages(plays,checks=new Map(),perCard=10){
       const held=all.slice(i,i+perCard), title=`${sport} Book Lag: ${held.length} new play${held.length===1?'':'s'}`;
       const tally=names.map(k=>[k,held.filter(h=>h.grade===k).length]).filter(([,n])=>n).map(([k,n])=>`${GRADES[k].icon} ${n} ${GRADES[k].label.toLowerCase()}`).join(' · ');
       const rows=held.map(({q,c,grade:g})=>{
-        return {bet:prop(q),mark:GRADES[g].icon+' '+GRADES[g].label,matchup:matchup(q,c),season:season(c),price:`${q.book} ${odds(q.american)}`,gap:(q.gap*100).toFixed(1),fair:Math.round(q.fair*100),
+        return {bet:prop(q),mark:GRADES[g].icon+' '+GRADES[g].label,matchup:matchup(q,c),season:season(q,c),price:`${q.book} ${odds(q.american)}`,gap:(q.gap*100).toFixed(1),fair:Math.round(q.fair*100),
           more:[q.matchup,et(q.tip),q.flags?.includes('questionable')&&'Listed questionable'].filter(Boolean).join(' · ')};});
       out.push({plays:held.map(h=>h.q),tag:card.tag,
         content:held.length===1?`${card.icon} ${rows[0].mark} · ${plain(rows[0].bet)} · ${rows[0].price}`:`${card.icon} ${held.length} new ${sport} plays: ${tally}`,
@@ -224,8 +232,8 @@ export async function watch({source,send,load,save,minutes,track=async()=>{},rul
 export const samples=now=>{
   const base={side:'Over',american:105,fair:.52,gap:.032,book:'Fanatics',matchup:'AAA@BBB',tip:new Date(now+3*36e5).toISOString()}, checks=new Map();
   const plays=[['NBA','Points',19.5],['NFL','Rushing yards',59.5]].flatMap(([sport,market,line])=>[
-    ['perfect',{verdict:'Supports',season:[20,30],recent:.7,rank:29}],['good',{verdict:'Neutral',season:[15,30],recent:.5,rank:27}],
-    ['mixed',{verdict:'Supports',season:[20,30],recent:.7,rank:4}],['conflict',{verdict:'Conflicts',season:[9,30],recent:.3,rank:3}],['no data',{rank:28}]].map(([name,c])=>{
+    ['perfect',{season:[20,30],recent:.7,rank:29}],['good',{season:[13,30],recent:.5,rank:27}],
+    ['mixed',{season:[20,30],recent:.7,rank:4}],['conflict',{season:[9,30],recent:.3,rank:3}],['no data',{rank:28}]].map(([name,c])=>{
       const q={...base,sport,market,line,player:`SAMPLE, not a play (${name})`};
       checks.set(checkKey(q),{...c,recentN:10,opp:'BBB',position:sport==='NBA'?'SG':'RBs',of:30});
       return q;}));

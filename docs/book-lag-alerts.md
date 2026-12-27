@@ -18,7 +18,7 @@ Football comes as a green 🏈 card and basketball as an orange 🏀 card, never
 
 Each new play once: book and price, player and line, Kalshi's fair chance, the gap in points, how well the season data matches, and the start time. A play is sent again only if it was gone for 45 minutes. If ten checks in a row fail, or keep missing a stat, you get one warning, and one note when they are back.
 
-Every play says which way the matchup leans, in color: 🟢 toward the play, 🔴 against it, ⚪ even. The matchup is what tonight's opponent allows to that position in that stat. The easiest third of teams for the play's side leans toward it, the hardest third against it. The season record at the line comes after it.
+Every play says which way the matchup leans, in color: 🟢 toward the play, 🔴 against it, ⚪ even. The matchup is what tonight's opponent allows to that position in that stat. The easiest third of teams for the play's side leans toward it, the hardest third against it. The season record at the line comes after it, in the same colors.
 
 The label at the top combines the two, matchup first, and the best matches are listed first:
 
@@ -28,7 +28,7 @@ The label at the top combines the two, matchup first, and the best matches are l
 | ⚪ Matchup even | ➖ MIXED | ➖ MIXED | ⚠️ CONFLICT |
 | 🔴 Matchup against | ➖ MIXED | ⚠️ CONFLICT | ⚠️ CONFLICT |
 
-Season agrees: hit in 55%+ of games with the average on the right side of the line. Disagrees: hit in under 40%, or under half with the average on the wrong side. ❔ NO SEASON DATA means too few games or an untracked line; the matchup still shows when there is one.
+The season is compared with the chance the price needs to break even (+300 needs 25%, -150 needs 60%). It agrees when the line hit at least that often this season, and disagrees when it hit 10 points or more less often. Longshots are not marked down just for missing most nights. ❔ NO SEASON DATA means too few games or an untracked line; the matchup still shows when there is one.
 
 In GOING's tests neither the season nor the matchup improved on the price (`research/parlay-v2/RESULTS.md`), so a perfect match is not a proven better bet. `scripts/alert-checks.mjs` builds the data in each deploy.
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {combine,openPlays,newPlays,remember,messages,active,sender,tracker,watch,grade,matchup,samples,GRADES,RULES} from '../scripts/book-lag-alerts.mjs';
+import {combine,openPlays,newPlays,remember,messages,active,sender,tracker,watch,grade,matchup,record,samples,season,GRADES,RULES} from '../scripts/book-lag-alerts.mjs';
 import {checks,matchups} from '../scripts/alert-checks.mjs';
 
 const now=Date.parse('2026-12-23T22:00:00Z'), minute=60000;
@@ -22,29 +22,35 @@ test('a play is announced once, stays quiet while open, and is announced again a
   assert.equal(newPlays(open,state,now+(120+45)*minute).length,1);
   assert.deepEqual(remember(state,[],[],now+4*864e5),{},'old plays are forgotten');
 });
-const key='nba|a player|Points|19.5|Over', check=(o={})=>({verdict:'Supports',season:[20,30],recent:.7,recentN:10,opp:'BBB',position:'SG',rank:28,of:30,...o});
+const key='nba|a player|Points|19.5|Over', check=(o={})=>({season:[20,30],recent:.7,recentN:10,opp:'BBB',position:'SG',rank:28,of:30,...o});
 test('the message carries price, fair chance, gap, season data and a questionable tag',()=>{
   const [m]=messages([q({flags:['questionable']})],new Map([[key,check()]])), [field]=m.embeds[0].fields, card=field.name+' '+field.value+' '+m.embeds[0].footer.text;
-  for(const text of [card,m.text])for(const part of [/Fanatics \+105/,/A Player Over 19.5 pts/,/Kalshi fair 56%/,/4.5 pts/,/GOOD MATCH/,/20 of 30/,/leans TOWARD the Over/,/questionable/i,/Check the line and price/])assert.match(text,part);
+  for(const text of [card,m.text])for(const part of [/Fanatics \+105/,/A Player Over 19.5 pts/,/Kalshi fair 56%/,/4.5 pts/,/GOOD MATCH/,/20 of 30 \(67%\), the price needs 49%/,/leans TOWARD the Over/,/questionable/i,/Check the line and price/])assert.match(text,part);
   assert.match(m.content,/GOOD MATCH · A Player Over 19.5 pts · Fanatics \+105/,'the phone notification names the play');
 });
 test('the matchup leads the label: no good match without a matchup that leans the same way',()=>{
-  const g=(o,play={})=>grade(q(play),check(o)), at={for:28,even:15,against:3};
-  assert.deepEqual(Object.fromEntries(Object.entries(at).map(([way,rank])=>[way,['Supports','Neutral','Conflicts'].map(verdict=>g({rank,verdict}))])),
+  const g=(o,play={})=>grade(q(play),check(o)), at={for:28,even:15,against:3}; // +105 needs 48.8%
+  assert.deepEqual(Object.fromEntries(Object.entries(at).map(([way,rank])=>[way,[20,13,9].map(hits=>g({rank,season:[hits,30]}))])),
     {for:['perfect','good','mixed'],even:['mixed','mixed','conflict'],against:['mixed','conflict','conflict']});
-  assert.equal(g({recent:.5}),'good');assert.equal(g({recent:null}),'good');assert.equal(g({},{flags:['questionable']}),'good');assert.equal(g({rank:null}),'mixed');
+  assert.equal(g({recent:.4}),'good');assert.equal(g({recent:null}),'good');assert.equal(g({},{flags:['questionable']}),'good');assert.equal(g({rank:null}),'mixed');
   assert.equal(g({rank:3},{side:'Under'}),'perfect','a stingy defense leans toward the Under');assert.equal(g({},{side:'Under'}),'mixed');
   assert.equal(grade(q()),'none');
+});
+test('the season record is judged against the price, not a flat hit rate',()=>{
+  const says=(american,hits)=>record(q({american}),check({season:[hits,30]}));
+  assert.equal(says(300,9),'agrees','a longshot that hits 30% beats a 25% price');assert.equal(says(300,6),'close');assert.equal(says(300,4),'disagrees');
+  assert.equal(says(-300,18),'disagrees','a favorite that hits 60% falls short of a 75% price');assert.equal(says(-300,24),'agrees');
+  assert.equal(season(q(),check()),'🟢 Season beats the price: hit in 20 of 30 (67%), the price needs 49%. Last 10: 70%');
 });
 test('every play says which way the matchup leans, before the season record',()=>{
   assert.equal(matchup(q(),check({rank:29})),'🟢 Matchup leans TOWARD the Over: BBB allows the 2nd most points to SG (of 30 teams)');
   assert.equal(matchup(q(),check({rank:1})),'🔴 Matchup leans AGAINST the Over: BBB allows the fewest points to SG (of 30 teams)');
   assert.match(matchup(q({side:'Under'}),check({rank:3})),/TOWARD the Under: BBB allows the 3rd fewest/);
   assert.match(matchup(q(),check({rank:15})),/Matchup is even/);assert.match(matchup(q()),/no rank/);
-  const [m]=messages([q({player:'B'}),q({player:'C'}),q()],new Map([[key,check()],['nba|c|Points|19.5|Over',check({verdict:'Conflicts',rank:2})],['nba|b|Points',{opp:'DDD',rank:30,of:30}]]));
+  const [m]=messages([q({player:'B'}),q({player:'C'}),q()],new Map([[key,check()],['nba|c|Points|19.5|Over',check({season:[9,30],rank:2})],['nba|b|Points',{opp:'DDD',rank:30,of:30}]]));
   assert.deepEqual(m.embeds[0].fields.map(f=>f.name.split(' · ')[0]),['⭐ PERFECT MATCH','⚠️ CONFLICT','❔ NO SEASON DATA']);
   assert.match(m.embeds[0].fields[2].value,/TOWARD the Over: DDD allows the most points/,'a new line still shows its matchup');
-  for(const f of m.embeds[0].fields)assert.ok(f.value.indexOf('Matchup')<f.value.indexOf('Season:'));
+  for(const f of m.embeds[0].fields)assert.ok(f.value.indexOf('Matchup')<f.value.indexOf('Season'));
   assert.match(m.content,/3 new NBA plays: ⭐ 1 perfect match · ⚠️ 1 conflict · ❔ 1 no season data/);
   for(const m of samples(now))assert.deepEqual(m.embeds[0].fields.map(f=>f.name.split(' · ')[0]),Object.values(GRADES).map(g=>g.icon+' '+g.label));
 });
