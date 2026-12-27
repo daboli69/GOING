@@ -7,13 +7,15 @@ The prices need the repository secret `PROPLINE_API_KEY` (PropLine dashboard, AP
 
 1. Discord, in a server you own: channel settings, Integrations, Webhooks, New Webhook, Copy Webhook URL.
 2. GitHub: https://github.com/daboli69/GOING/settings/secrets/actions/new. Name `DISCORD_WEBHOOK_URL`, value the URL you copied.
-3. Test: https://github.com/daboli69/GOING/actions/workflows/book-lag-alerts.yml, Run workflow, leave "Send one test message" ticked. The message should land within a minute.
+3. Test: https://github.com/daboli69/GOING/actions/workflows/book-lag-alerts.yml, Run workflow, leave the sample box ticked. A green NFL card and an orange NBA card should land within a minute.
 
 Optional phone push: install the ntfy app, subscribe to a topic name nobody would guess, and save that name as a second secret, `NTFY_TOPIC`.
 
 The webhook URL works like a password: anyone who has it can post to the channel. Do not paste it into a chat or a file. If it leaks, delete the webhook in Discord and make a new one.
 
 ## What is sent
+Football comes as a green 🏈 card and basketball as an orange 🏀 card, never mixed. The line above the card is what a phone notification shows.
+
 Each new play once: book and price, player and line, Kalshi's fair chance, the gap in points, the season data check when the site has one, and the start time. A play is sent again only if it was gone for 45 minutes. If ten checks in a row fail, or keep missing a stat, you get one warning, and one note when they are back.
 
 A play must pass every check in `site/quote-core.mjs`, be 2 to 10 points below Kalshi, and tip in 60 minutes or more (the rule Book Lag was tested with). NFL games count from three days before kickoff, and an NFL play is sent once two checks in a row have seen it, because about a third are gone within a minute.

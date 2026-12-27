@@ -22,14 +22,20 @@ test('a play is announced once, stays quiet while open, and is announced again a
   assert.deepEqual(remember(state,[],[],now+4*864e5),{},'old plays are forgotten');
 });
 test('the message carries price, fair chance, gap, season data and a questionable tag',()=>{
-  const [m]=messages([q({flags:['questionable']})],new Map([[playKey(q()),'Supports']]));
-  for(const part of [/Fanatics \+105/,/A Player Over 19.5 pts/,/Kalshi fair 56%/,/4.5 pts/,/Supports/,/questionable/,/Check the line and price/])assert.match(m.text,part);
+  const [m]=messages([q({flags:['questionable']})],new Map([[playKey(q()),'Supports']])), [field]=m.embeds[0].fields, card=field.name+' '+field.value+' '+m.embeds[0].footer.text;
+  for(const text of [card,m.text])for(const part of [/Fanatics \+105/,/A Player Over 19.5 pts/,/Kalshi fair 56%/,/4.5 pts/,/Supports/,/questionable/i,/Check the line and price/])assert.match(text,part);
+  assert.match(m.content,/A Player Over 19.5 pts · Fanatics \+105/,'the phone notification names the play');
 });
-test('a busy pass is split under the Discord limit without losing a play',()=>{
-  const plays=Array.from({length:40},(_,i)=>q({player:'Quite A Long Player Name '+i})), out=messages(plays);
-  assert.ok(out.length>1&&out.every(m=>m.text.length<=2000));
+test('each sport gets its own card, with its own color and icon',()=>{
+  const plays=[q({sport:'NFL',player:'F'}),q({sport:'NBA',player:'B'}),q({sport:'NFL',player:'G'})], [nba,nfl]=messages(plays);
+  assert.deepEqual([nba.plays.map(p=>p.player),nfl.plays.map(p=>p.player)],[['B'],['F','G']]);
+  assert.match(nba.embeds[0].title,/🏀 NBA/);assert.match(nfl.embeds[0].title,/🏈 NFL/);
+  assert.notEqual(nba.embeds[0].color,nfl.embeds[0].color);
+});
+test('a busy pass stays inside Discord’s card limits without losing a play',()=>{
+  const plays=Array.from({length:23},(_,i)=>q({player:'Quite A Long Player Name '+i,matchup:'SF@KC'})), out=messages(plays);
   assert.deepEqual(out.flatMap(m=>m.plays),plays);
-  for(const m of out)for(const p of m.plays)assert.ok(m.text.includes(p.player+' Over'));
+  for(const m of out){assert.ok(m.content.length<=2000&&m.embeds[0].fields.length<=25&&JSON.stringify(m.embeds).length<6000);}
 });
 test('it watches from 9 AM Eastern until an hour before the last tip',()=>{
   const games=[{iso:'2026-12-24T00:30:00Z'}];
@@ -50,7 +56,7 @@ test('no secret means no sender; a message cannot ping anyone; a rate limit is r
 async function run({quotes,unread=()=>[],sendOk=()=>true,minutes=20,track}){
   let t=now, saved={}, passes=0;const sent=[];
   await watch({source:{slate:async()=>[{iso:'2026-12-24T00:30:00Z'}],quotes:async()=>{const i=passes++;return {quotes:quotes(i),unread:unread(i)};},verdicts:()=>new Map()},
-    send:async text=>{const ok=sendOk(sent.length);sent.push(text);return ok;},load:async()=>saved,save:async s=>{saved=s;},
+    send:async m=>{const ok=sendOk(sent.length);sent.push(m.text??m);return ok;},load:async()=>saved,save:async s=>{saved=s;},
     minutes,now:()=>t,sleep:async ms=>{t+=ms;},log:()=>{},track});
   return {sent,saved,passes};
 }
@@ -78,7 +84,7 @@ test('an NFL play is sent once two checks in a row have seen it, an NBA play at 
   assert.equal(blink.sent.length,0);
   const held=await run({quotes:()=>[nfl],minutes:1.5}), first=await run({quotes:()=>[nfl],minutes:1});
   assert.deepEqual([first.sent.length,held.sent.length],[0,1]);
-  assert.match(held.sent[0],/NFL · \*\*Fanatics/);
+  assert.match(held.sent[0],/NFL Book Lag: 1 new play/);
 });
 test('"20+" and "Over 19.5" at one book are one play, at the better price',()=>{
   assert.deepEqual(openPlays([q({gap:.03}),q({gap:.05,american:110})],now).map(x=>x.american),[110]);
