@@ -18,17 +18,19 @@ Football comes as a green 🏈 card and basketball as an orange 🏀 card, never
 
 Each new play once: book and price, player and line, Kalshi's fair chance, the gap in points, how well the season data matches, and the start time. A play is sent again only if it was gone for 45 minutes. If ten checks in a row fail, or keep missing a stat, you get one warning, and one note when they are back.
 
-Every play starts with one label, and the best matches are listed first:
+Every play says which way the matchup leans, in color: 🟢 toward the play, 🔴 against it, ⚪ even. The matchup is what tonight's opponent allows to that position in that stat. The easiest third of teams for the play's side leans toward it, the hardest third against it. The season record at the line comes after it, in the same colors.
 
-| Label | Meaning |
-|---|---|
-| ⭐ PERFECT MATCH | A good match that also hit in 55%+ of recent games, faces a defense in the easiest third for that side, and is not questionable |
-| ✅ GOOD MATCH | Hit in 55%+ of this season's games, the average is on the right side of the line, and recent games agree |
-| ➖ MIXED | Neither clearly for nor against |
-| ⚠️ CONFLICT | Hit in under 40% of games, or under half with the average on the wrong side |
-| ❔ NO SEASON DATA | Too few games, or the line is not tracked |
+The label at the top combines the two, matchup first, and the best matches are listed first:
 
-The label says whether the season data agrees with the play. In GOING's tests it did not improve on the price (`research/parlay-v2/RESULTS.md`), so a perfect match is not a proven better bet. `scripts/alert-checks.mjs` builds the data in each deploy for every tracked NBA and NFL line.
+| | Season agrees | Season in between | Season disagrees |
+|---|---|---|---|
+| 🟢 Matchup toward | ⭐ PERFECT (✅ GOOD if recent games lag or the player is questionable) | ✅ GOOD | ➖ MIXED |
+| ⚪ Matchup even | ➖ MIXED | ➖ MIXED | ⚠️ CONFLICT |
+| 🔴 Matchup against | ➖ MIXED | ⚠️ CONFLICT | ⚠️ CONFLICT |
+
+The season is compared with the chance the price needs to break even (+300 needs 25%, -150 needs 60%). It agrees when the line hit at least that often this season, and disagrees when it hit 10 points or more less often. Longshots are not marked down just for missing most nights. ❔ NO SEASON DATA means too few games or an untracked line; the matchup still shows when there is one.
+
+In GOING's tests neither the season nor the matchup improved on the price (`research/parlay-v2/RESULTS.md`), so a perfect match is not a proven better bet. `scripts/alert-checks.mjs` builds the data in each deploy.
 
 A play must pass every check in `site/quote-core.mjs`, be 2 to 10 points below Kalshi, and tip in 60 minutes or more (the rule Book Lag was tested with). NFL games count from three days before kickoff, and an NFL play is sent once two checks in a row have seen it, because about a third are gone within a minute.
 
