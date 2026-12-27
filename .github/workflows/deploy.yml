@@ -402,6 +402,7 @@ jobs:
           node scripts/nfl-prop-pattern.mjs || echo "::warning::NFL prop pattern could not refresh; keeping the last board."
           node scripts/best-bets.mjs || echo "::warning::Best bets could not refresh; keeping the last board."
           node scripts/quote-book.mjs || echo "::warning::Quote book could not refresh; keeping the last board."
+          node scripts/alert-checks.mjs || echo "::warning::Alert season data could not refresh; keeping the last file."
           node scripts/auto-tickets.mjs || echo "::warning::Auto tickets could not refresh; keeping the last board."
 
       - name: Build evidence levels

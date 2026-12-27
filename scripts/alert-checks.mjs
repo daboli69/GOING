@@ -1,0 +1,42 @@
+// Season data for the Book Lag alerts, NBA and NFL: one short record per tracked player line, whether or not a book was pricing it when
+// the site was built. The quote book only has lines a book offered at that moment, so most new plays had no season data to show.
+// Written to site/data/alert-checks.json; scripts/book-lag-alerts.mjs reads the published copy.
+//   node scripts/alert-checks.mjs
+import {readFile,writeFile,rename} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {join} from 'node:path';
+import {RULES,dataCheck,indexRows} from '../site/data-check.mjs';
+import {trackerFiles} from '../site/tracker-layout.mjs';
+
+const data=process.env.GOING_DATA||fileURLToPath(new URL('../site/data/',import.meta.url));
+const readJson=p=>readFile(p,'utf8').then(JSON.parse).catch(()=>null);
+const dayET=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
+const NFL={Receiving:'Receiving yards',Rushing:'Rushing yards',Passing:'Passing yards',Receptions:'Receptions','Anytime TD':'Anytime TD'};
+// An NFL season is 17 games, so half as many are enough, and the tracker keeps the last 8 instead of the last 10.
+export const nflRules={...RULES,minGames:8};
+export const nflRow=r=>!NFL[r.stat]?null:{...r,stat:NFL[r.stat],form:{...r.form,last10:r.form?.last8},
+  context:{position:r.context?.role,posRank:r.context?.defense?.rank,absences:r.context?.absences}};
+
+export function checks(sport,rows,today){
+  const nfl=sport==='nfl', wanted=(rows||[]).filter(r=>nfl?r.date>=today:r.date===today).map(r=>nfl?nflRow(r):r).filter(Boolean), out={};
+  for(const [key,row] of indexRows(wanted)){
+    const c=dataCheck(row,nfl?{rules:nflRules}:{});
+    if(c.verdict==='No data')continue;
+    out[key]={verdict:c.verdict,season:[c.season.hits,c.season.n],recent:c.last10==null?null:+c.last10.toFixed(3),recentN:nfl?8:10,
+      opp:c.opp,position:c.position,rank:c.defense?.rank??null,of:c.defense?.total??null};
+  }
+  return out;
+}
+async function main(){
+  const now=Date.now(), today=dayET(now), days=[0,1,2,3].map(i=>dayET(now+i*864e5)), out={updated:new Date(now).toISOString(),day:today};
+  for(const [sport,prefix] of [['nba','parlay-legs'],['nfl','nfl-parlay-legs']]){
+    const index=await readJson(join(data,'tracker',prefix+'-index.json')), rows=[];
+    for(const f of (index?.parts&&trackerFiles(index,prefix)||[]).filter(f=>days.some(d=>f.key.startsWith(d))))
+      rows.push(...await readJson(join(data,'tracker',f.stem+'.json'))||[]);
+    out[sport]=checks(sport,rows,today);
+  }
+  const file=join(data,'alert-checks.json');
+  await writeFile(file+'.tmp',JSON.stringify(out));await rename(file+'.tmp',file);
+  console.log(`Alert checks: ${Object.keys(out.nba).length} NBA and ${Object.keys(out.nfl).length} NFL lines with season data.`);
+}
+if(process.argv[1]===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message);process.exit(1);});

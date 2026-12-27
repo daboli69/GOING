@@ -7,7 +7,7 @@ The prices need the repository secret `PROPLINE_API_KEY` (PropLine dashboard, AP
 
 1. Discord, in a server you own: channel settings, Integrations, Webhooks, New Webhook, Copy Webhook URL.
 2. GitHub: https://github.com/daboli69/GOING/settings/secrets/actions/new. Name `DISCORD_WEBHOOK_URL`, value the URL you copied.
-3. Test: https://github.com/daboli69/GOING/actions/workflows/book-lag-alerts.yml, Run workflow, leave the sample box ticked. A green NFL card and an orange NBA card should land within a minute.
+3. Test: https://github.com/daboli69/GOING/actions/workflows/book-lag-alerts.yml, Run workflow, leave the sample box ticked. A green NFL card and an orange NBA card should land within a minute, with one made-up play for each label.
 
 Optional phone push: install the ntfy app, subscribe to a topic name nobody would guess, and save that name as a second secret, `NTFY_TOPIC`.
 
@@ -16,7 +16,19 @@ The webhook URL works like a password: anyone who has it can post to the channel
 ## What is sent
 Football comes as a green 🏈 card and basketball as an orange 🏀 card, never mixed. The line above the card is what a phone notification shows.
 
-Each new play once: book and price, player and line, Kalshi's fair chance, the gap in points, the season data check when the site has one, and the start time. A play is sent again only if it was gone for 45 minutes. If ten checks in a row fail, or keep missing a stat, you get one warning, and one note when they are back.
+Each new play once: book and price, player and line, Kalshi's fair chance, the gap in points, how well the season data matches, and the start time. A play is sent again only if it was gone for 45 minutes. If ten checks in a row fail, or keep missing a stat, you get one warning, and one note when they are back.
+
+Every play starts with one label, and the best matches are listed first:
+
+| Label | Meaning |
+|---|---|
+| ⭐ PERFECT MATCH | A good match that also hit in 55%+ of recent games, faces a defense in the easiest third for that side, and is not questionable |
+| ✅ GOOD MATCH | Hit in 55%+ of this season's games, the average is on the right side of the line, and recent games agree |
+| ➖ MIXED | Neither clearly for nor against |
+| ⚠️ CONFLICT | Hit in under 40% of games, or under half with the average on the wrong side |
+| ❔ NO SEASON DATA | Too few games, or the line is not tracked |
+
+The label says whether the season data agrees with the play. In GOING's tests it did not improve on the price (`research/parlay-v2/RESULTS.md`), so a perfect match is not a proven better bet. `scripts/alert-checks.mjs` builds the data in each deploy for every tracked NBA and NFL line.
 
 A play must pass every check in `site/quote-core.mjs`, be 2 to 10 points below Kalshi, and tip in 60 minutes or more (the rule Book Lag was tested with). NFL games count from three days before kickoff, and an NFL play is sent once two checks in a row have seen it, because about a third are gone within a minute.
 

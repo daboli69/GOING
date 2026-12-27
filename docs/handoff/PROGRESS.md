@@ -432,3 +432,4 @@ Newest checkpoint last. Template fields follow the owner's brief.
 ## 2026-12-27 (evening) | Claude (cloud session): Discord cards
 
 - Book Lag alerts are Discord embeds, one card per sport (`CARDS` and `messages` in `scripts/book-lag-alerts.mjs`). The manual test run sends one sample card per sport.
+- Every play has a label (`GRADES`, `grade`, `why`): perfect match, good match, mixed, conflict or no season data, best first. `scripts/alert-checks.mjs` publishes the season data for every tracked NBA and NFL line (`alert-checks.json`); the quote book it replaces here had only lines priced at build time, and no NFL. The label is not a tested edge.

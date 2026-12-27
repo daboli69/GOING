@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {combine,openPlays,newPlays,remember,messages,active,sender,tracker,watch,playKey,RULES} from '../scripts/book-lag-alerts.mjs';
+import {combine,openPlays,newPlays,remember,messages,active,sender,tracker,watch,grade,why,samples,GRADES,RULES} from '../scripts/book-lag-alerts.mjs';
+import {checks} from '../scripts/alert-checks.mjs';
 
 const now=Date.parse('2026-12-23T22:00:00Z'), minute=60000;
 const q=(o={})=>({status:'ok',player:'A Player',market:'Points',line:19.5,side:'Over',book:'Fanatics',american:105,fair:.56,gap:.045,tip:'2026-12-24T00:30:00Z',flags:[],...o});
@@ -21,10 +22,29 @@ test('a play is announced once, stays quiet while open, and is announced again a
   assert.equal(newPlays(open,state,now+(120+45)*minute).length,1);
   assert.deepEqual(remember(state,[],[],now+4*864e5),{},'old plays are forgotten');
 });
+const key='nba|a player|Points|19.5|Over', check=(o={})=>({verdict:'Supports',season:[20,30],recent:.7,recentN:10,opp:'BBB',position:'SG',rank:28,of:30,...o});
 test('the message carries price, fair chance, gap, season data and a questionable tag',()=>{
-  const [m]=messages([q({flags:['questionable']})],new Map([[playKey(q()),'Supports']])), [field]=m.embeds[0].fields, card=field.name+' '+field.value+' '+m.embeds[0].footer.text;
-  for(const text of [card,m.text])for(const part of [/Fanatics \+105/,/A Player Over 19.5 pts/,/Kalshi fair 56%/,/4.5 pts/,/Supports/,/questionable/i,/Check the line and price/])assert.match(text,part);
-  assert.match(m.content,/A Player Over 19.5 pts · Fanatics \+105/,'the phone notification names the play');
+  const [m]=messages([q({flags:['questionable']})],new Map([[key,check()]])), [field]=m.embeds[0].fields, card=field.name+' '+field.value+' '+m.embeds[0].footer.text;
+  for(const text of [card,m.text])for(const part of [/Fanatics \+105/,/A Player Over 19.5 pts/,/Kalshi fair 56%/,/4.5 pts/,/GOOD MATCH/,/20 of 30/,/easy matchup/,/questionable/i,/Check the line and price/])assert.match(text,part);
+  assert.match(m.content,/GOOD MATCH · A Player Over 19.5 pts · Fanatics \+105/,'the phone notification names the play');
+});
+test('every play carries one clear label, best match first',()=>{
+  assert.equal(grade(q(),check()),'perfect');
+  for(const weaker of [{recent:.5},{recent:null},{rank:15},{rank:3},{rank:null}])assert.equal(grade(q(),check(weaker)),'good',JSON.stringify(weaker));
+  assert.equal(grade(q({flags:['questionable']}),check()),'good');
+  assert.equal(grade(q({side:'Under'}),check({rank:2})),'perfect');assert.equal(grade(q({side:'Under'}),check()),'good');
+  assert.equal(grade(q(),check({verdict:'Neutral'})),'mixed');assert.equal(grade(q(),check({verdict:'Conflicts'})),'conflict');assert.equal(grade(q()),'none');
+  assert.match(why(q(),check({rank:29})),/easy matchup \(BBB allows 2nd most of 30 to SG\)/);assert.match(why(q(),check({rank:3})),/tough matchup \(BBB allows 3rd least of 30/);
+  const [m]=messages([q({player:'B'}),q({player:'C'}),q()],new Map([[key,check()],['nba|c|Points|19.5|Over',check({verdict:'Conflicts'})]]));
+  assert.deepEqual(m.embeds[0].fields.map(f=>f.name.split(' · ')[0]),['⭐ PERFECT MATCH','⚠️ CONFLICT','❔ NO SEASON DATA']);
+  assert.match(m.content,/3 new NBA plays: ⭐ 1 perfect match · ⚠️ 1 conflict · ❔ 1 no season data/);
+  for(const m of samples(now))assert.equal(m.embeds[0].fields.length,Object.keys(GRADES).length);
+});
+test('season data covers both sports, only for today’s opponents',()=>{
+  const row=(o={})=>({date:'2026-12-23',name:'A Player',stat:'Points',side:'Over',line:19.5,avg:22,opp:'BBB',capturedAt:'x',form:{season:{hits:20,n:30,rate:.667},last10:{n:10,rate:.7}},context:{position:'SG',posRank:{rank:28,total:30}},...o});
+  assert.deepEqual(checks('nba',[row(),row({date:'2026-12-22',line:9.5})],'2026-12-23'),{'a player|Points|19.5|Over':check()});
+  const nfl=row({date:'2026-12-27',stat:'Receiving',form:{season:{hits:9,n:14,rate:.643},last8:{n:8,rate:.625}},context:{role:'WRs',defense:{rank:{rank:30,total:32}}}});
+  assert.deepEqual(checks('nfl',[nfl,{...nfl,stat:'First TD'}],'2026-12-23'),{'a player|Receiving yards|19.5|Over':check({season:[9,14],recent:.625,recentN:8,position:'WRs',rank:30,of:32})});
 });
 test('each sport gets its own card, with its own color and icon',()=>{
   const plays=[q({sport:'NFL',player:'F'}),q({sport:'NBA',player:'B'}),q({sport:'NFL',player:'G'})], [nba,nfl]=messages(plays);
@@ -55,7 +75,7 @@ test('no secret means no sender; a message cannot ping anyone; a rate limit is r
 
 async function run({quotes,unread=()=>[],sendOk=()=>true,minutes=20,track}){
   let t=now, saved={}, passes=0;const sent=[];
-  await watch({source:{slate:async()=>[{iso:'2026-12-24T00:30:00Z'}],quotes:async()=>{const i=passes++;return {quotes:quotes(i),unread:unread(i)};},verdicts:()=>new Map()},
+  await watch({source:{slate:async()=>[{iso:'2026-12-24T00:30:00Z'}],quotes:async()=>{const i=passes++;return {quotes:quotes(i),unread:unread(i)};},checks:()=>new Map()},
     send:async m=>{const ok=sendOk(sent.length);sent.push(m.text??m);return ok;},load:async()=>saved,save:async s=>{saved=s;},
     minutes,now:()=>t,sleep:async ms=>{t+=ms;},log:()=>{},track});
   return {sent,saved,passes};
@@ -90,8 +110,8 @@ test('"20+" and "Over 19.5" at one book are one play, at the better price',()=>{
   assert.deepEqual(openPlays([q({gap:.03}),q({gap:.05,american:110})],now).map(x=>x.american),[110]);
 });
 test('one sport failing does not hold back the other; both failing is a failed pass',async()=>{
-  const games=[{iso:'2026-12-24T00:30:00Z'}], ok={sport:'nba',slate:async()=>games,quotes:async()=>({quotes:[q()],unread:[]}),verdicts:()=>new Map()};
-  const down={sport:'nfl',slate:async()=>games,quotes:async()=>{throw new Error('down');},verdicts:()=>new Map()};
+  const games=[{iso:'2026-12-24T00:30:00Z'}], ok={sport:'nba',slate:async()=>games,quotes:async()=>({quotes:[q()],unread:[]}),checks:()=>new Map()};
+  const down={sport:'nfl',slate:async()=>games,quotes:async()=>{throw new Error('down');},checks:()=>new Map()};
   const both=combine([ok,down]);await both.slate(now);
   const r=await both.quotes(games,now);
   assert.equal(r.quotes.length,1);assert.deepEqual(r.unread,['NFL: down']);
@@ -128,7 +148,7 @@ test('phone success cannot mask Discord rejection',async()=>{
 test('a runner handoff preserves the warning and recovery state',async()=>{
   let saved={},t=now;const messages=[];
   for(const down of [true,true,false]){
-    await watch({source:{slate:async()=>[{iso:'2026-12-24T00:30:00Z'}],quotes:async()=>{if(down)throw Error('down');return {quotes:[],unread:[]};},verdicts:()=>new Map()},
+    await watch({source:{slate:async()=>[{iso:'2026-12-24T00:30:00Z'}],quotes:async()=>{if(down)throw Error('down');return {quotes:[],unread:[]};},checks:()=>new Map()},
       send:async text=>{messages.push(text);return true;},load:async()=>saved,save:async s=>{saved=s;},minutes:12,now:()=>t,sleep:async ms=>{t+=ms;},log:()=>{}});
   }
   assert.equal(messages.length,2);
