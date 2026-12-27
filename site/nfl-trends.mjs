@@ -1,7 +1,7 @@
 // GOING LONG Trends page: this week's situational trends, last week's graded trends, the out-of-sample record and a
 // Trend Builder that counts any set of conditions against every NFL game since 1999.
 import {current as S,box,empty,esc,logo,team,tools,toggle,select,table,metric,grid,badge,dataURL,get,dateLabel,action} from './ui.mjs';
-import {ATOMS,ATOM_SECTIONS,MARKETS,atomById,buildIndex,describe,record} from './nfl-trends-core.mjs';
+import {ATOMS,ATOM_SECTIONS,MARKETS,atomById,backs,buildIndex,describe,record} from './nfl-trends-core.mjs';
 
 const VIEWS=['This Week','Last Week','Track Record','Trend Builder'];
 const pctText=(w,l)=>w+l?Math.round(100*w/(w+l))+'%':'—';
@@ -40,13 +40,14 @@ function tally(games){
 const resultBadge=r=>r==null?'':r>0?badge('Hit','g'):r<0?badge('Miss','r'):badge('Push');
 
 function trendRow(t,g,i,withGames){
-  const m=MARKETS[t.market],back=t.w>=t.l;
-  const pctBack=back?pctText(t.w,t.l):pctText(t.l,t.w);
+  const m=MARKETS[t.market],back=backs(t), priced=t.market==='su'&&t.expected!=null;
   let line=`<strong>${rec(t.w,t.l)} ${m.short}</strong> <span class="subtle">(${pctText(t.w,t.l)})</span>`;
   if(t.market==='su'&&t.expected!=null)line+=` <span class="subtle">· market expected ${Math.round(100*t.expected)}%</span>`;
   if(t.market==='su'&&t.units!=null&&t.mlGames)line+=` <span class="subtle">· ${signed(t.units)} units on the moneyline since 2006</span>`;
   const recent=t.recent&&t.recent.w+t.recent.l?`<span class="subtle">Since ${t.recentFrom}: ${rec(t.recent.w,t.recent.l)}</span>`:'';
-  const why=back?'':`<span class="tiny">Fade: these teams went ${pctBack.replace('%','')}% the other way.</span>`;
+  const why=back?(priced&&t.w<t.l?'<span class="tiny">Longshot: these teams lost more than they won, but won more often than the odds implied.</span>':'')
+    :priced?'<span class="tiny">Fade: these teams won less often than the odds implied.</span>'
+    :`<span class="tiny">Fade: these teams went ${pctText(t.l,t.w).replace('%','')}% the other way.</span>`;
   const samples=withGames&&t.games?.length?`<details class="nfl-trend-games"><summary class="tiny">Latest matching games</summary>${sampleTable(t.games)}</details>`:'';
   return `<li class="nfl-trend">
     <div class="nfl-trend-top">${badge(t.pick)} ${resultBadge(t.result)}

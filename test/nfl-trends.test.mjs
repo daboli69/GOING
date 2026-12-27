@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseCsv,compactGames,teamRows,buildIndex,before,record,describe,mine,pick,gameTrends,slateWeeks,verdict,grade,ATOMS,atomById} from '../site/nfl-trends-core.mjs';
+import {parseCsv,compactGames,teamRows,buildIndex,before,record,describe,mine,pick,gameTrends,slateWeeks,verdict,grade,backs,ATOMS,atomById} from '../site/nfl-trends-core.mjs';
 
 const head='game_id,season,game_type,week,gameday,weekday,gametime,away_team,away_score,home_team,home_score,location,result,total,overtime,old_game_id,gsis,nfl_detail_id,pfr,pff,espn,ftn,away_rest,home_rest,away_moneyline,home_moneyline,spread_line,away_spread_odds,home_spread_odds,total_line,under_odds,over_odds,div_game,roof,surface,temp,wind,away_qb_id,home_qb_id,away_qb_name,home_qb_name,away_coach,home_coach,referee,stadium_id,stadium';
 // season,type,week,date,time,away,as,home,hs,arest,hrest,aml,hml,spread(home margin),total,div,location
@@ -119,4 +119,22 @@ test('previews the earliest week with unplayed games and grades the one before i
   assert.deepEqual(recent.map(g=>g.home),['B']);
   const next=slateWeeks(idx,'2026-12-08');
   assert.deepEqual(next.upcoming.map(g=>g.home),['NE']);
+});
+
+test('a moneyline trend backs the side that beats its price, not the side that wins more often', ()=>{
+  const row={t:'ARI',o:'NO',line:7.5,done:true,win:1,cover:1,over:1};
+  const longshot={market:'su',w:35,l:74,expected:.203};
+  assert.equal(backs(longshot),true);
+  assert.equal(verdict(longshot,row).side,'ARI');
+  assert.equal(grade(longshot,row),1);
+  // Favorites that win most games but fewer than their price implied are a fade.
+  const favorite={market:'su',w:70,l:30,expected:.82};
+  assert.equal(verdict(favorite,row).side,'NO');
+  assert.equal(grade(favorite,row),-1);
+  // Ordinary cases, spreads and totals keep the winning-record rule.
+  assert.equal(verdict({market:'su',w:45,l:13,expected:.57},row).side,'ARI');
+  assert.equal(verdict({market:'su',w:13,l:30,expected:.58},row).side,'NO');
+  assert.equal(verdict({market:'ats',w:60,l:40},row).text,'ARI +7.5');
+  assert.equal(verdict({market:'ats',w:40,l:60},row).text,'NO -7.5');
+  assert.equal(verdict({market:'ou',w:40,l:60},row).bet,'Under');
 });

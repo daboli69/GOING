@@ -5,6 +5,10 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
+  {version:'2026.12.27',date:'2026-12-27',title:'Moneyline trends point to the right team',items:[
+    ['Fix','On NFL Trends, moneyline trends about longshots named the wrong team. A longshot that wins more often than its odds imply is now a reason to back it, not its opponent. Past weeks are graded again with the right pick.','long/trends.html'],
+    ['Fix','The same moneyline fix applies to FBS Trends.','fbs/trends.html'],
+  ]},
   {version:'2026.12.23',date:'2026-12-23',title:'Matchup ranks by game, Jackpot fixes, First Basket for phones',items:[
     ['GOING LONG','The Fanatics TD Jackpot was refit after failing its first test. Touchdown chances now use Kalshi’s price as it is instead of shaving it down. The warning about same-team stacks is gone, because it came from the same error. A new test counts games from December 24.','long/fanatics-td-jackpot.html'],
     ['GOING UP','Open any NBA prop and the game-by-game chart now shows how each opponent ranked against that position going into the game, and how often the line hit against defenses that allow the least, the middle and the most.','up/all-props.html'],
