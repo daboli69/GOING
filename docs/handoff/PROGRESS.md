@@ -414,3 +414,8 @@ Newest checkpoint last. Template fields follow the owner's brief.
 ## 2026-12-23 | Claude (cloud session): Fanatics TD Jackpot refit
 
 - `research/td-jackpot-v2` (rules committed before the fit). Anytime TD chances use the Kalshi ask as it is (`marketMargin.nflTd`), the joint model is unchanged, and the forward tests restart December 24 with errors clustered by game and pairs judged after scaling single chances.
+
+## 2026-12-27 | Claude (cloud session): moneyline trend side
+
+- `backs` in `site/nfl-trends-core.mjs`: a straight-up trend is judged against the market's expected win rate, not 50%. Before, a longshot trend that beat its price was published and graded as a bet on the opponent (4 graded NFL picks). NFL and FBS Trends share it.
+- `TRENDS_VERSION` is 3, so the first deploy grades every stored week again for both leagues.

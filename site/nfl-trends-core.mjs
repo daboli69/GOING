@@ -7,7 +7,7 @@
 // rest days, the season record so far and the previous game of the same season.
 
 // Bump when the conditions or the mining rules change, so the publisher re-grades past weeks.
-export const TRENDS_VERSION=2;
+export const TRENDS_VERSION=3;
 // Compact game columns, written by the publisher and read by the page.
 export const COLS=['season','week','type','date','time','away','home','as','hs','neutral','spread','total','aml','hml','arest','hrest','div','roof'];
 // Relocated franchises keep one history.
@@ -330,9 +330,12 @@ export function pick(candidates,limit=MINE.perGame){
   return chosen;
 }
 
+// Does the trend favor its own team (or the Over)? Spreads and totals: a winning record. Moneylines: winning more often
+// than the prices implied, so underdogs that won 32% when priced at 20% are a reason to back the underdog.
+export const backs=c=>c.market==='su'&&c.expected!=null?c.w/(c.w+c.l)>=c.expected:c.w>=c.l;
 // What a trend says to bet in this game.
 export function verdict(c,row){
-  const back=c.w>=c.l;
+  const back=backs(c);
   const side=back?row.t:row.o;
   if(c.market==='ou')return {bet:back?'Over':'Under',text:(back?'Over':'Under')+(row.total!=null?' '+row.total:''),side:null};
   if(c.market==='ats'){
@@ -344,7 +347,7 @@ export function verdict(c,row){
 // Did a trend's bet win? 1 win, 0 push, -1 loss, null not graded yet.
 export function grade(c,row){
   if(!row.done)return null;
-  const back=c.w>=c.l;
+  const back=backs(c);
   const v=c.market==='su'?row.win:c.market==='ats'?row.cover:row.over;
   if(v==null)return null;
   return back?v:-v;
@@ -368,7 +371,7 @@ export function gameTrends(index,games,opts={}){
       screened+=candidates.length;
       for(const c of pick(candidates,opts.perSide??4))picks.push({c,row});
     }
-    picks.sort((a,b)=>b.c.score-a.c.score||(b.c.w>=b.c.l)-(a.c.w>=a.c.l));
+    picks.sort((a,b)=>b.c.score-a.c.score||backs(b.c)-backs(a.c));
     // The two sides of a game often describe the same games from opposite ends (a home team's trend mirrors its
     // opponent's). Keep one, and drop a trend that bets against a stronger one in the same market.
     const kept=[];
