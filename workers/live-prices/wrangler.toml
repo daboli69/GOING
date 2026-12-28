@@ -1,0 +1,16 @@
+# GOING live prices: keeps the latest NBA live file and hands it to the page. Deployed by .github/workflows/live-worker.yml.
+# The write key is made from the CLOUDFLARE_API_TOKEN secret (scripts/live-key.mjs), so there is only one secret to add.
+name = "going-live-prices"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+routes = [{ pattern = "live.goingplaybook.com", custom_domain = true }]
+
+[[durable_objects.bindings]]
+name = "BOARD"
+class_name = "Board"
+
+# The SQLite kind is the one the free plan includes.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Board"]

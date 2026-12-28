@@ -89,11 +89,11 @@ export const legIn=(sport,game,market,outcome)=>gameLine(marketId(market))?gameL
 const goneAfter=2*60000;
 // Some books put a first-half or quarter prop under the full-game stat's name; only the text says so.
 export const periodProp=market=>!!market.period||/\b(half|quarter|1st|2nd|[1-4]q|[12]h)\b/i.test(market.description??'');
-export function propOffers(sport,events,now=Date.now(),{lines=false}={}){
+export function propOffers(sport,events,now=Date.now(),{lines=false,live=false}={}){
   const out=[];
   for(const event of events){
     const game=gameOf(sport,event);
-    if(!game||event.live||event.is_outright||!(Date.parse(game.iso)>now))continue;
+    if(!game||event.is_outright||(live?!event.live:event.live||!(Date.parse(game.iso)>now)))continue;
     for(const book of event.bookmakers||[])for(const market of book.markets||[]){
       const line=lines&&gameLine(marketId(market));
       if(market.suspended_at||!line&&(periodProp(market)||!market.key?.startsWith('player_')))continue;
