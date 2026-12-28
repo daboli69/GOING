@@ -64,7 +64,7 @@ test('deployment rejects a timestamp regression and a broken tracker or bundle',
 test('tracker timestamps cannot hide a grading backlog for confirmed finals',()=>{
   const rows=[{game:'done',start:ago(500)},{game:'not-final',start:ago(500)},{game:'new',start:ago(60)},{game:'future',start:ago(-60)}];
   const backlog=confirmedBacklog(rows,p=>p.game!=='not-final',now);
-  assert.deepEqual(backlog,{count:1,games:1});
+  assert.deepEqual(backlog,{count:1,games:1,stuck:0});
   const keys=healthProblems({live:{updated:ago(5)},tdBoard:{updated:ago(5),gradingBacklog:backlog}},now).map(x=>x.key);
   assert.ok(keys.includes('grading:TD Board log'));
   assert.ok(!keys.includes('TD Board log'));
@@ -79,4 +79,12 @@ test('a transient market transport error is retried before cached quotes are nee
   }});
   assert.equal(attempts,2);
   assert.deepEqual(failures,[]);
+});
+
+test('records older than a week without a result are reported, and quiet trackers are watched',()=>{
+  const now=Date.parse('2026-12-28T12:00:00Z'), old={game:'g',tip:'2026-12-10T00:00:00Z'};
+  assert.equal(confirmedBacklog([old,{...old,tip:'2026-12-27T00:00:00Z'}],()=>false,now).stuck,1);
+  const problems=healthProblems({parlays:{updated:new Date(now).toISOString(),gradingBacklog:{count:0,games:0,stuck:1430}},feeds:{}},now);
+  assert.ok(problems.some(p=>/NBA parlay leg tracker: 1430 records/.test(p.text)));
+  for(const name of ['Alert season data','Alert record','Auto tickets','NBA closing lines'])assert.ok(problems.some(p=>p.key===name),name);
 });

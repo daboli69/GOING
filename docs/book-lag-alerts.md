@@ -16,7 +16,7 @@ The webhook URL works like a password: anyone who has it can post to the channel
 ## What is sent
 Football comes as a green 🏈 card and basketball as an orange 🏀 card, never mixed. The line above the card is what a phone notification shows.
 
-Each new play once: book and price, player and line, Kalshi's fair chance, the gap in points, how well the season data matches, and the start time. A play is sent again only if it was gone for 45 minutes. If ten checks in a row fail, or keep missing a stat, you get one warning, and one note when they are back.
+Each new play once: book and price, player and line, Kalshi's fair chance, the gap in points, how well the season data matches, and the start time. One alert covers one idea: a player, stat and side in one game. The best price leads, up to four other open lines are listed under it, and that idea is not sent again for that game. If the other side of the same prop also qualified, the card says so, because the market is moving. If ten checks in a row fail, or keep missing a stat, you get one warning, and one note when they are back.
 
 Every play says which way the matchup leans, in color: 🟢 toward the play, 🔴 against it, ⚪ even. The matchup is what tonight's opponent allows to that position in that stat. The easiest third of teams for the play's side leans toward it, the hardest third against it. The season record at the line comes after it, in the same colors.
 
@@ -32,7 +32,10 @@ The season is compared with the chance the price needs to break even (+300 needs
 
 In GOING's tests neither the season nor the matchup improved on the price (`research/parlay-v2/RESULTS.md`), so a perfect match is not a proven better bet. `scripts/alert-checks.mjs` builds the data in each deploy.
 
-A play must pass every check in `site/quote-core.mjs`, be 2 to 10 points below Kalshi, and tip in 60 minutes or more (the rule Book Lag was tested with). NFL games count from three days before kickoff, and an NFL play is sent once two checks in a row have seen it, because about a third are gone within a minute.
+A play must pass every check in `site/quote-core.mjs`, be 2 to 10 points below Kalshi, have a price of 10% or more, have a gap at least as wide as Kalshi's own bid-ask spread, and tip in 60 minutes or more (the rule Book Lag was tested with). NFL games count from three days before kickoff, and an NFL play is sent once two checks in a row have seen it, because about a third are gone within a minute.
+
+## Checking the alerts
+Each alert is saved with what it said (label, matchup, season, gap, price age) and the last Kalshi chance seen before the game. `scripts/alert-record.mjs` joins that to the result in `tracker/alert-record.json`, so after a few hundred alerts we can see whether the labels or the gap size mean anything. The most common reasons quotes were dropped are printed in the workflow log every half hour.
 
 ## Switches (repository variables)
 * `NFL_ALERTS` = `off`: NBA plays only.

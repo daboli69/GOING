@@ -23,6 +23,7 @@ export const UPDATES=[
     ['Fix','DraftKings NBA legs on players who sat out are now voided a day after the game. 1,430 legs had been stuck as pending. NBA results also follow the league’s next-day box score corrections.','up/parlay-tracker.html'],
     ['Fix','NBA prices now match players listed under two names, such as Alex and Alexandre Sarr or Bones and Nah’Shon Hyland.','up/all-props.html'],
     ['Site','The daily tickets in Payout Builder’s forward record use each player once per sportsbook a night, and count for the night their games are played.','payout-builder.html'],
+    ['Fix','The daily tickets’ forward record stays on Payout Builder late at night, when no prices are posted.','payout-builder.html'],
     ['Fix','NFL Book Lag compares a price only with Kalshi’s price for the same game. A player with lines up for two weeks could be compared with the wrong one.','long/book-lag.html'],
   ]},
   {version:'2026.12.27',date:'2026-12-27',title:'NFL Book Lag, Price Finder and a trends fix',items:[

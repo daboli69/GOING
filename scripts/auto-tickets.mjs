@@ -105,7 +105,8 @@ export function record(log){
 
 async function main(){
   const qb=await readJson(join(data,'quote-book.json'));
-  if(!qb?.quotes?.length){console.log('Auto tickets: no quote book; nothing built.');return;}
+  if(!qb?.updated||!Array.isArray(qb.quotes)){console.log('Auto tickets: no quote book; nothing built.');return;}
+  // Late at night no price is live. The record is still graded and published, with no tickets.
   const {date,quotes}=nextNight(qb.quotes,qb.updated);
   const tickets=makeTickets(quotes,{requireData:true});
   await mkdir(tracker,{recursive:true});

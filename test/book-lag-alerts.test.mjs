@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {combine,openPlays,newPlays,remember,messages,active,sender,tracker,watch,grade,matchup,record,samples,season,GRADES,RULES} from '../scripts/book-lag-alerts.mjs';
+import {combine,openPlays,newPlays,remember,logAlerts,messages,active,sender,tracker,watch,grade,matchup,record,samples,season,GRADES,RULES} from '../scripts/book-lag-alerts.mjs';
+import {judged,mergeBets,mergeLog} from '../scripts/alert-record.mjs';
 import {checks,matchups} from '../scripts/alert-checks.mjs';
 
 const now=Date.parse('2026-12-23T22:00:00Z'), minute=60000;
@@ -13,14 +14,39 @@ test('a play passes the gates, is 2 to 10 points below Kalshi and tips in an hou
   assert.deepEqual(openPlays([q({gap:.03}),q({gap:.06,player:'B'})],now).map(x=>x.gap),[.06,.03]);
   assert.equal(RULES.minLeadMin,60,'the lead time Book Lag was tested with');
 });
-test('a play is announced once, stays quiet while open, and is announced again after 45 minutes away',()=>{
-  const open=[q()];let state={};
-  assert.equal(newPlays(open,state,now).length,1);
-  state=remember(state,open,open,now);
-  for(let t=2;t<=120;t+=2){assert.equal(newPlays(open,state,now+t*minute).length,0);state=remember(state,open,[],now+t*minute);}
-  assert.equal(newPlays(open,state,now+(120+44)*minute).length,0);
-  assert.equal(newPlays(open,state,now+(120+45)*minute).length,1);
-  assert.deepEqual(remember(state,[],[],now+4*864e5),{},'old plays are forgotten');
+test('one alert covers a player, stat and side for the game; other lines are listed under it and later ones stay quiet',()=>{
+  const open=[q({gap:.06}),q({line:17.5,gap:.05,american:-140}),q({book:'DraftKings',gap:.03}),q({side:'Under',line:22.5,gap:.03}),q({player:'B',gap:.02})];
+  const fresh=newPlays(open,{},now);
+  assert.deepEqual(fresh.map(x=>[x.player,x.side,x.also.length,x.opposite]),[['A Player','Over',2,true],['A Player','Under',0,true],['B','Over',0,false]]);
+  const [m]=messages(fresh);
+  assert.match(m.text,/Also open: Over 17.5 Fanatics -140 \(5.0 pts\), Over 19.5 DraftKings \+105 \(3.0 pts\)/);
+  assert.match(m.text,/other side of this prop also qualified/);
+  const state=remember({},open,[fresh[0]],now);
+  assert.deepEqual(newPlays(open,state,now+5*36e5).map(x=>x.player+x.side),['A PlayerUnder','BOver'],'a new line hours later is the same idea');
+  assert.equal(newPlays([q({side:'Under'})],state,now)[0].opposite,true);
+  assert.equal(newPlays([q({tip:'2026-12-26T00:30:00Z'})],state,now).length,1,'the next game is a new idea');
+  assert.deepEqual(remember(state,[],[],now+6*864e5),{},'old plays are forgotten');
+});
+test('a longshot needs a 10% price, and a gap wider than Kalshi’s spread',()=>{
+  assert.equal(openPlays([q({american:950,gap:.03})],now).length,0);
+  assert.equal(openPlays([q({american:850,gap:.03})],now).length,1);
+  assert.equal(openPlays([q({gap:.03,spread:.04})],now).length,0);
+  assert.equal(openPlays([q({gap:.04,spread:.04})],now).length,1);
+});
+test('what an alert said is kept with it, with the last Kalshi chance before the game, and joins its result',()=>{
+  const sent=newPlays([q({ageMin:2})],{},now), checks=new Map([[key,check()]]);
+  let log=logAlerts([],sent,[q()],checks,now);
+  assert.deepEqual([log[0].grade,log[0].matchupLean,log[0].season,log[0].gap,log[0].ageMin],['perfect','for','agrees',.045,2]);
+  log=logAlerts(log,[],[q({fair:.58,status:'dropped'})],checks,now+36e5);
+  assert.equal(log[0].last,.58);
+  assert.equal(logAlerts(log,[],[q({fair:.9})],checks,Date.parse(q().tip)+minute)[0].last,.58,'nothing counts after the game starts');
+  assert.equal(logAlerts(log,[],[],checks,now+11*864e5).length,0);
+  const bet={ref:log[0].ref,created_at:'2026-12-23T22:00:01Z',price:105,status:'settled',result:'won',profit:1.05,legs:[{sport_key:'basketball_nba',selection:'A Player',market:'m',side:'Over',point:19.5}]};
+  let rows=mergeLog(mergeBets([],[bet]),log);
+  assert.equal(rows.length,1);assert.equal(rows[0].said.grade,'perfect');assert.equal(rows[0].result,'won');
+  rows=mergeBets(rows,[bet]);assert.equal(rows[0].said.last,.58,'a later refresh keeps it');
+  assert.deepEqual(judged(rows),{logged:1,gapSent:.045,gapLast:.065,withLast:1,grades:{perfect:{n:1,won:1,needed:.52}}});
+  assert.equal(mergeLog([],log)[0].status,'untracked');
 });
 const key='nba|a player|Points|19.5|Over', check=(o={})=>({season:[20,30],recent:.7,recentN:10,opp:'BBB',position:'SG',rank:28,of:30,...o});
 test('the message carries price, fair chance, gap, season data and a questionable tag',()=>{
@@ -97,7 +123,7 @@ async function run({quotes,unread=()=>[],sendOk=()=>true,minutes=20,track}){
 }
 test('the loop checks every minute and sends a new play once',async()=>{
   const r=await run({quotes:i=>i<3?[]:[q()]});
-  assert.equal(r.passes,20);assert.equal(r.sent.length,1);assert.equal(Object.keys(r.saved).length,1);
+  assert.equal(r.passes,20);assert.equal(r.sent.length,1);assert.equal(Object.keys(r.saved).length,2);assert.equal(r.saved._log.length,1);
 });
 test('a message that was refused is tried again on the next pass',async()=>{
   const r=await run({quotes:()=>[q()],sendOk:i=>i>0});
@@ -112,7 +138,7 @@ test('the workflow is read-only and the deploy does not send a second copy',asyn
   const [alerts,deploy]=await Promise.all([read('book-lag-alerts.yml'),read('deploy.yml')]);
   assert.match(alerts,/permissions:\n  contents: read\n\n/);
   assert.match(alerts,/cancel-in-progress: false/);
-  assert.doesNotMatch(deploy,/notify-book-lag|book-lag-alerts/);
+  assert.doesNotMatch(deploy,/notify-book-lag|scripts\/book-lag-alerts/);
 });
 test('an NFL play is sent once two checks in a row have seen it, an NBA play at once',async()=>{
   const nfl=q({sport:'NFL',player:'B'}), blink=await run({quotes:i=>i%2?[]:[nfl]});
@@ -150,10 +176,10 @@ test('with one stat unreadable the other plays are still sent, then one warning 
   assert.equal(r.sent.length,2);assert.match(r.sent[0],/A Player/);assert.match(r.sent[1],/Threes/);
 });
 
-test('a refused or deferred re-alert stays eligible after a 45 minute gap',()=>{
-  const plays=[q()], before=remember({},plays,plays,now);
-  const later=now+46*minute;
-  assert.deepEqual(newPlays(plays,remember(before,plays,[],later),later+2*minute),plays);
+test('an alert that was refused, or left for the next pass, is still sent later',()=>{
+  const plays=Array.from({length:12},(_,i)=>q({player:'P'+i})), first=newPlays(plays,{},now);
+  assert.equal(first.length,10);
+  assert.deepEqual(newPlays(plays,remember({},plays,first.slice(1),now),now+minute).map(p=>p.player),['P0','P10','P11']);
 });
 test('phone success cannot mask Discord rejection',async()=>{
   const send=sender({DISCORD_WEBHOOK_URL:'https://discord.test/hook',NTFY_TOPIC:'test'},async url=>new Response(null,{status:url.includes('discord.test')?403:204}));
