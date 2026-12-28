@@ -38,8 +38,8 @@ const prices={module:'priceFinder',load:'loadPriceFinder',page:'priceFinderPage'
 const weather={module:'nflWeather',load:'loadWeather',key:'nflWeatherPage',name:'GOING LONG Weather',every:minutes,stamp:x=>x.week.updated};
 export const views={
   'nba-trends':{module:'nbaTrends',load:'loadNbaTrends',page:'nbaTrendsPage',key:'nbaTrends',name:'GOING UP Trends'},
-  'nba-book-lag':{module:'bookLag',load:'loadBookLag',page:'bookLagPage',key:'bookLag',name:'Book Lag',every:minutes,stamp:x=>x.updated},
-  'nfl-book-lag':{module:'bookLag',load:'loadNflBookLag',page:'nflBookLagPage',key:'nflBookLag',name:'Book Lag',every:minutes,stamp:x=>x.updated},
+  'nba-book-lag':{module:'bookLag',load:'loadBookLag',page:'bookLagPage',key:'bookLag',name:'Book Lag',every:minutes,stamp:x=>x.updated+x.checked},
+  'nfl-book-lag':{module:'bookLag',load:'loadNflBookLag',page:'nflBookLagPage',key:'nflBookLag',name:'Book Lag',every:minutes,stamp:x=>x.updated+x.checked},
   'nba-injury-news':{module:'injuryNews',load:'loadInjuryNews',page:'injuryNewsPage',key:'injuryNews',name:'Injury News',every:3*60000,stamp:x=>x.checked},
   'nba-price-finder':{...prices,pageArgs:['nba']},
   'nfl-price-finder':{...prices,pageArgs:['nfl']},

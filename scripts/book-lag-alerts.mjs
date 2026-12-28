@@ -225,7 +225,9 @@ export function tracker(read,{handle=process.env.PROPLINE_RECORD_HANDLE?.trim(),
 
 // What each alert said when it was sent, and the last Kalshi chance seen for it, so the record can compare the two and the labels can be
 // checked against results. Kept with the state; scripts/alert-record.mjs copies it to the tracker.
-export const alertRef=q=>alertPrefix+createHash('sha256').update(playId(q)).digest('hex').slice(0,20);
+// The last letter is the book, which the provider does not keep with a bet.
+export const alertBooks={f:'Fanatics',d:'DraftKings'};
+export const alertRef=q=>alertPrefix+createHash('sha256').update(playId(q)).digest('hex').slice(0,20)+'-'+(Object.entries(alertBooks).find(([,b])=>b===q.book)?.[0]??'x');
 const sameLine=q=>[normName(q.player),q.market,Number(q.line),q.side,q.tip].join('|');
 export function logAlerts(entries,sent,quotes,checks,now,rules=RULES){
   const at=new Date(now).toISOString(), fair=new Map(quotes.filter(q=>q.fair!=null).map(q=>[sameLine(q),q.fair]));

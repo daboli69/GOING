@@ -165,7 +165,7 @@ test('only delivered alerts are tracked, one unit each, and a tracking failure n
   assert.equal(calls.length,1);
   const [[path,[bet,...rest]]]=calls;
   assert.equal(path,'bets');assert.equal(rest.length,0);
-  assert.match(bet.ref,/^going-[0-9a-f]{20}$/);
+  assert.match(bet.ref,/^going-[0-9a-f]{20}-[fdx]$/);
   assert.deepEqual({...bet,ref:0},{ref:0,stake:1,sport_key:'football_nfl',event_id:12,market:'player_rush_yds',selection:'A Player',side:'Over',point:19.5,price:105});
   await tracker(async()=>{throw new Error('down');},{handle:'',log:()=>{}})([play]);
   const tracked=[];await run({quotes:()=>[q()],sendOk:i=>i>0,track:async p=>{tracked.push(...p);}});

@@ -6,6 +6,8 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
+    ['GOING UP','Book Lag now lists every pick on today’s games that will be graded, with hits and misses filled in as games are settled.','up/book-lag.html'],
+    ['GOING LONG','NFL Book Lag now lists the alerts that are waiting to be graded.','long/book-lag.html'],
     ['New','Differences in chance are now written as extra wins per 100 bets instead of “points”, on Book Lag, Price Finder, the Tracker, the TD and First Basket boards, and in the Discord alerts. “Points” now means points scored, spreads and totals.','up/book-lag.html'],
     ['GOING UP','Book Lag now also covers points+rebounds+assists, steals, blocks, double-doubles, triple-doubles, moneylines, spreads, totals, team totals, and first-half and first-quarter lines. These are new and still being tested.','up/book-lag.html'],
     ['GOING LONG','NFL Book Lag now also covers 2+ touchdowns, first touchdown, moneylines, spreads, totals, team totals, and first-half and first-quarter lines. These are new and still being tested.','long/book-lag.html'],

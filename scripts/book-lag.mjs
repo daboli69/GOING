@@ -116,6 +116,11 @@ export function record(flags){
   return {flags:flags.length,takeable:take.length,clv:t(take,f=>f.clv),outcome:t(take,f=>f.result==null?null:f.result-f.price)};
 }
 
+// The day being played: a late West Coast game still belongs to it, so it turns over at 6 AM Eastern.
+export const slateDay=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(ms-6*36e5);
+// Every flag on that day's games, before and after tip, exactly as it will be graded.
+export const todayFlags=(flags,ms)=>flags.filter(f=>f.date===slateDay(ms)).sort((a,b)=>a.tip.localeCompare(b.tip)||a.name.localeCompare(b.name));
+
 async function main(){
   const now=arg('--now')?Date.parse(arg('--now'))/60000:Date.now()/60000;
   const names=await readdir(tracker).catch(()=>[]);
@@ -144,10 +149,12 @@ async function main(){
       const p=imp(board_), gap=f.now.kalshiMid-p;
       return gap>=GAP?{...f,takeable:true,firstAmerican:f.american,firstGap:f.gap,american:board_,price:p,kalshiMid:f.now.kalshiMid,gap,onBoard:true}:null;
     }).filter(Boolean).sort((a,b)=>b.gap-a.gap);
+  const today=todayFlags(flags,now*60000), listed=new Set(today.map(f=>f.id));
   const out={updated:new Date(now*60000).toISOString(),since:FIRST,rule:{gap:GAP,spread:SPREAD,leadMinutes:LEAD},
     backtest:{draftkings:{flags:138,games:47,clv:.0396,t:7.38},fanatics:{flags:49,games:14,clv:.0299,t:2.78},
       holdout:{flags:125,games:23,clv:.0316,t:8.08,outcome:.0578,outcomeT:1.52}},
-    open,record:record(flags.filter(f=>Date.parse(f.tip)/60000<=now)),recent:flags.filter(f=>Date.parse(f.tip)/60000<=now).sort((a,b)=>b.tip.localeCompare(a.tip)).slice(0,60)};
+    open,today:today.map(({id,name,stat,side,line,book,american,price,gap,tip,flaggedAt,takeable,result})=>({id,name,stat,side,line,book,american,price,gap,tip,flaggedAt,takeable,result})),
+    record:record(flags.filter(f=>Date.parse(f.tip)/60000<=now)),recent:flags.filter(f=>Date.parse(f.tip)/60000<=now&&!listed.has(f.id)).sort((a,b)=>b.tip.localeCompare(a.tip)).slice(0,60)};
   await writeFile(join(data,'book-lag.json.tmp'),JSON.stringify(out));await rename(join(data,'book-lag.json.tmp'),join(data,'book-lag.json'));
   console.log(`Book lag: ${open.length} open flags, forward ${out.record.takeable} takeable flags graded`);
 }
