@@ -38,6 +38,7 @@ export const nbaEstimateSource=leg=>leg.kalshiFair!=null?'kalshi':noVigChance(le
 // A price more than 3.5 points above Kalshi's fair chance is a bad price: those DraftKings legs lost 6.6 points to their price
 // (3,853 legs priced at the same moment, the same in both halves), against 0.7 for the rest.
 export const kalshiGapMax=.035;
+export const kalshiSpreadMax=.06;
 export const nbaTicketWindow={min:.655,max:.875};
 export const inTicketWindow=leg=>{
   const p=implied(leg.price);
@@ -79,6 +80,10 @@ export function assess(row,side,cfg,context){
   check('Total',row.total==null?'Game total unavailable':row.total<cfg.total?'Minimum total':null);
   check('Availability',row.out?'Player listed out':null);
   if(row.uncertain)leg.flags.push(row.uncertain);
+  if(player.newTeam)leg.flags.push('New team: no game for '+player.team+' yet, so his numbers are from his old team');
+  if(row.daysOff>=8)leg.flags.push('First game in '+row.daysOff+' days: players back this long averaged '+(row.daysOff>=28?7:row.daysOff>=14?4:2)+' fewer minutes than before');
+  if(prob<.5&&(stat==='Rebounds'&&over||stat==='Assists'&&!over)&&quote.provider==='DraftKings')
+    leg.flags.push('Plus-money '+stat+' '+side+': these lost 7 to 8 points to their price this season');
   if(!row.injuryReport)leg.flags.push('Player injury report unavailable');
   const captured=Date.parse(leg.capturedAt);
   if(!Number.isFinite(captured)||captured>context.now)leg.flags.push('Quote time unknown');
@@ -87,6 +92,10 @@ export function assess(row,side,cfg,context){
     'Quote older than two hours or untimestamped':null);
 
   check('Price vs Kalshi',!cfg.frozen&&quote.provider==='DraftKings'&&leg.kalshiFair!=null&&prob-leg.kalshiFair>kalshiGapMax?'Price well above Kalshi’s':null);
+  // Kalshi legs quoted with the two sides more than 6 cents over a dollar lost 3.5 to 7.9 points to
+  // their price, against about 1 under 4 cents and 2.3 between (38,898 legs, December).
+  const spread=quote.provider==='Kalshi'&&leg.pairedPrice?prob+implied(leg.pairedPrice)-1:null;
+  check('Kalshi spread',!cfg.frozen&&spread>kalshiSpreadMax?'Kalshi spread wider than 6 cents':null);
   check('Season average',avg==null?'Season average unavailable':null);
   let matchup=0;
   let typeEdge=null;

@@ -52,10 +52,13 @@ const type=id=>profile(id).letter||'—';
 const typeLabel=id=>[type(id),profile(id).lean].filter(Boolean).join(' / ');
 function players(){
   const m=reset();if(m.players)return m.players;
+  // Past slates keep the team he played for then.
+  const moved=source().roster?.day<=S.day?source().roster.players:null;
   return m.players=Object.entries(source().players||{}).map(([id,[name,pos,img,team]])=>{
     const l=played(source().pg?.[id]||[]),a=mean(l,x=>x[8]),reb=mean(l,x=>x[9]);
     const position=pos==='G'?a>=3.2?'PG':'SG':pos==='F'?reb>=5?'PF':'SF':pos;
-    return {id,name,pos:position,rawPos:pos,img,team:l.at(-1)?.[2]||team,logs:l,gp:l.length,min:mean(l,x=>x[5])};
+    const last=l.at(-1)?.[2]||team, now=moved?.[id]||last;
+    return {id,name,pos:position,rawPos:pos,img,team:now,...(now!==last?{newTeam:true}:{}),logs:l,gp:l.length,min:mean(l,x=>x[5])};
   }).filter(p=>p.gp);
 }
 const scheduled=(all=false)=>players().filter(p=>all||gamesFor(p.team));
@@ -694,8 +697,9 @@ export function parlayData(quotes=S.odds){
       const lineup=teammateSplits(player.id,player.team,logs.map(r=>({...logGame(r),value:r[key]})),rotations.get(player.team));
       // Match the prop board's read inputs, including the position average per player appearance.
       const gameLog=logs.map(r=>({date:r[1]}));
+      const daysOff=logs.length>=5?Math.round((Date.parse(S.day)-Date.parse(logs.at(-1)[1]))/864e5):null;
       return matches.map(quote=>({date:S.day,player,game,opp,stat,quote,kalshiOver:kalshiOver(kalshiQuotes,quote.line),spread:spread==null?null:Math.abs(spread),
-        total:gameNumber(game.odds?.total),avg,gameLog,form:{season,last5,last10,home,away,venue:game.h===player.team?home:away},
+        total:gameNumber(game.odds?.total),avg,gameLog,daysOff,form:{season,last5,last10,home,away,venue:game.h===player.team?home:away},
         reads:[mean(last5),mean(last10),avg,mean(home),mean(away),mean(vs.samples.get(opp)||[])].filter(x=>x!=null),
         assistResearch:assistContext,
         type:pType,typeDeltas:needsType&&pType!=='—'?defense.deltas.get(opp)||[]:[],typeRank:needsType?defense.rank.get(opp):null,posRank:vs.rank.get(opp),

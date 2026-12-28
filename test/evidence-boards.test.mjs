@@ -50,6 +50,14 @@ test('a teaser ticket uses one leg per game and is judged at the bettor’s pric
   S.f={teaserPrice:'-120'};assert.match(teaserPage(board),/2 legs at -120/);
   S.f={teaserPrice:'12'};assert.match(teaserPage(board),/Enter American odds/);
 });
+test('underdogs and favorites keep their own teaser record, and underdogs are used first',()=>{
+  const rows=[g(2020,'A','B',20,10,8),g(2020,'A','B',20,19,8),g(2020,'C','D',30,20,2)];
+  assert.equal(classicRecord(rows,2018,'favorites').n+classicRecord(rows,2018,'dogs').n,classicRecord(rows,2018).n);
+  const leg=(game,line)=>({game,line,classic:true}), spots={dogs:{rate:.774,low:.73},favorites:{rate:.705,low:.64}};
+  const t=n=>teaserTicket([leg('F',-8),leg('D1',2),leg('D2',2.5)],{teams:n,price:-120,rate:.75,low:.7,spots});
+  assert.deepEqual(t(2).legs.map(l=>l.game),['D1','D2']);assert.ok(Math.abs(t(2).chance-.774**2)<1e-9);
+  assert.ok(Math.abs(t(3).chance-.774**2*.705)<1e-9);
+});
 test('teaser legs drop games that have kicked off, by Eastern time',()=>{
   assert.equal(new Date(startsAt({date:'2026-12-24',time:'20:15'})).toISOString(),'2026-12-25T01:15:00.000Z');
   assert.equal(new Date(startsAt({date:'2026-09-13',time:'13:00'})).toISOString(),'2026-09-13T17:00:00.000Z');

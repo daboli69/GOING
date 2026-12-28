@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { ESPN,sportPath,scoreboard,nhlSlate,compactInjuries } from '../site/feeds.mjs';
 import { lineupUrl,parseLineups } from './lineups.mjs';
+import { nbaRosters } from './nba-rosters.mjs';
 import { publicQuotes } from './market-data.mjs';
 import { readDraftKingsLines } from './nba-book-lines.mjs';
 import { recentLines } from './lines-data.mjs';
@@ -91,6 +92,23 @@ await Promise.all(days.map(async d=>{
     await save(nhlFile,slates.nhl[d]);
   }else slates.nhl[d]=await backup(nhlFile,'slate nhl '+d);
 }));
+
+// Current NBA rosters, re-read every three hours and written into the season archive, so every page and tracker that reads the
+// archive puts a traded player on his new team before his first game there.
+{
+  const file='nba-rosters.json', year=seasonFor('nba',today), archive=await read(`nba-${year}.json`), old=await read('live/'+file);
+  let rosters=old;
+  if(archive?.teams&&!(Date.now()-Date.parse(old?.checked)<3*3600000)){
+    const players=await nbaRosters(json,new Set(Object.keys(archive.teams)));
+    if(players)rosters={checked:new Date().toISOString(),day:today,players};
+    else note.push('NBA rosters');
+  }
+  // Rosters more than two days old are dropped: box scores are the better guide by then.
+  if(rosters?.players&&Date.now()-Date.parse(rosters.checked)<2*86400000){
+    await save(file,rosters,rosters===old?'kept':'fresh');
+    if(archive)await writeFile(join(data,`nba-${year}.json`),JSON.stringify({...archive,roster:{day:rosters.day,players:rosters.players}}));
+  }
+}
 
 // Capture the paired prices the standard NFL and MLB schedule feeds omit.
 // A league whose request fails keeps its last copy, with that copy's own time.
