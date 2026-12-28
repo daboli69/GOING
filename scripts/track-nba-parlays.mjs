@@ -11,7 +11,7 @@ import {confirmedBacklog} from './health.mjs';
 import {defaults,nbaLegEstimate,nbaTicketRank} from '../site/nba-parlay-engine.mjs';
 import {appendRevision,menuRevision} from '../site/decision-archive.mjs';
 import {readLegTracker,saveLegTracker} from './leg-tracker-storage.mjs';
-import {applyNbaInactiveBackfill,correctNbaInactiveProvenance} from './nba-inactive-backfill.mjs';
+import {applyNbaInactiveBackfill,correctNbaInactiveProvenance,absentSource,voidAbsentPlayer} from './nba-inactive-backfill.mjs';
 import {seasonFor} from '../site/season.mjs';
 
 const data=fileURLToPath(new URL('../site/data/',import.meta.url)), out=join(data,'tracker');
@@ -31,7 +31,8 @@ for(const date of [today,dateAdd(today,1)]){
   coverage[date]={games:games?.length??null,prices:(main||alternates)?(main?.length||0)+(alternates?.length||0)+(milestones?.length||0):null,
     legs:0,archive:!!archive};
   if(!archive||!games?.length||!(main?.length||alternates?.length))continue;
-  Object.assign(S,{route:{sport:'nba'},day:date,data:{...archive,shots:shots||{}},games,odds:main||[],injuries:injuries||{}});
+  Object.assign(S,{route:{sport:'nba'},day:date,data:{...archive,shots:shots||{}},games,odds:main||[],injuries:injuries||{},
+    f:{...S.f,nbaPriceBoard:{comparisonQuotes:alternates||[]}}});
   const official=parlayData().rows;
   const playerMarket=r=>[r.game.id,r.player.id,r.stat].join('|');
   const lines=new Map(official.filter(r=>r.quote.provider==='DraftKings').map(r=>[playerMarket(r),r.quote.line]));
@@ -77,11 +78,13 @@ const dueAt=([game,legs])=>{
 const games=[...candidates].filter(game=>now-dueAt(game)>=hourMs).sort((a,b)=>dueAt(a)-dueAt(b)).slice(0,32);
 const finals=await loadNbaFinals(games.map(([game])=>game),{refresh:true});
 const unresolved=[];
+let absent=0;
 for(const [game,legs] of games){
   const box=finals.get(game);
   if(now-Date.parse(legs[0].tip)<weekMs)checks[game]={...checks[game],checkedAt:now,confirmed:!!box||!!checks[game]?.confirmed};
   for(const leg of legs){
-    const updated=reconcileNbaParlayLeg(leg,box,now);
+    const updated=voidAbsentPlayer(reconcileNbaParlayLeg(leg,box,now),box,now);
+    if(updated.resultSource===absentSource&&leg.resultSource!==absentSource)absent++;
     if(updated!==leg){store.set(leg.k,updated);changed.add(leg.date);}
     if(box&&!updated.result&&updated.provider==='Kalshi')unresolved.push(updated);
   }
@@ -104,4 +107,5 @@ await saveLegTracker(out,state,{updated:new Date(now).toISOString(),coverage,fil
 console.log(`NBA parlay tracker: ${store.size} distinct legs, ${games.length} final box scores checked, ${marketGrades} legs graded from finalized Kalshi contracts.`);
 if(provenanceFixes)console.log(`NBA parlay tracker: ${provenanceFixes} inactive-void check times corrected (see each leg's corrections).`);
 if(inactiveGrades)console.log(`NBA parlay tracker: ${inactiveGrades} DraftKings legs voided from verified NBA inactive reports.`);
+if(absent)console.log(`NBA parlay tracker: ${absent} DraftKings legs voided because the player is not in the complete final box score.`);
 if(failed.size)console.log(`NBA prop settlements: lookup incomplete for ${failed.size} games. Pending legs will retry on the next refresh.`);

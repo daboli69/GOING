@@ -25,14 +25,19 @@ export function noVigChance(price,pairedPrice){
   const p=implied(price),q=implied(pairedPrice);
   return p>0&&p<1&&q>0&&q<1?p/(p+q):null;
 }
-export const nbaLegEstimate=leg=>noVigChance(leg.price,leg.pairedPrice)??marketChance(leg.price,marketMargin.nba)??nbaLegChance(leg);
-// Which method produced nbaLegEstimate, for labels: 'no-vig' (both sides quoted by the same book), 'price-less-margin'
+// Kalshi's fair chance at the same line comes first. On 7,961 DraftKings legs priced at the same moment it beat DraftKings' own
+// no-vig chance in both halves of the season so far.
+export const nbaLegEstimate=leg=>leg.kalshiFair??noVigChance(leg.price,leg.pairedPrice)??marketChance(leg.price,marketMargin.nba)??nbaLegChance(leg);
+// Which method produced nbaLegEstimate, for labels: 'kalshi' (Kalshi's fair chance at the same line), 'no-vig' (both sides quoted by the same book), 'price-less-margin'
 // (one side only; an estimate, not an exact no-vig chance) or 'hit-rate' (no usable price).
-export const nbaEstimateSource=leg=>noVigChance(leg.price,leg.pairedPrice)!=null?'no-vig':
+export const nbaEstimateSource=leg=>leg.kalshiFair!=null?'kalshi':noVigChance(leg.price,leg.pairedPrice)!=null?'no-vig':
   marketChance(leg.price,marketMargin.nba)!=null?'price-less-margin':'hit-rate';
 // Legs priced from -700 to -190 (66% to 87.5% implied) lose about the bookmaker's margin like the rest: -4.5% over 7,139
 // graded DraftKings legs (95% range -6.1% to -2.8%). They are used because they hit more often, not for an edge. Tickets fill
 // from that window first, most likely to hit first, and reach outside it only when needed.
+// A price more than 3.5 points above Kalshi's fair chance is a bad price: those DraftKings legs lost 6.6 points to their price
+// (3,853 legs priced at the same moment, the same in both halves), against 0.7 for the rest.
+export const kalshiGapMax=.035;
 export const nbaTicketWindow={min:.655,max:.875};
 export const inTicketWindow=leg=>{
   const p=implied(leg.price);
@@ -56,6 +61,7 @@ export function assess(row,side,cfg,context){
     ...(implied(quote[over?'under':'over'])?{pairedPrice:quote[over?'under':'over']}:{}),
     ...(quote.milestone!=null?{milestone:quote.milestone}:{}),
     capturedAt:quote.capturedAt||null,reasons:[],flags:[],score:0};
+  if(row.kalshiOver!=null&&quote.provider!=='Kalshi')leg.kalshiFair=over?row.kalshiOver:1-row.kalshiOver;
   const checks={};
   const check=(rule,reason)=>{checks[rule]=reason;};
   const overlap=context.taken.has(legKey(leg));
@@ -80,6 +86,7 @@ export function assess(row,side,cfg,context){
   check('Quote freshness',!Number.isFinite(captured)||captured>context.now||context.now-captured>quoteAge(cfg,leg.provider)?
     'Quote older than two hours or untimestamped':null);
 
+  check('Price vs Kalshi',!cfg.frozen&&quote.provider==='DraftKings'&&leg.kalshiFair!=null&&prob-leg.kalshiFair>kalshiGapMax?'Price well above Kalshi’s':null);
   check('Season average',avg==null?'Season average unavailable':null);
   let matchup=0;
   let typeEdge=null;
@@ -114,11 +121,13 @@ export function assess(row,side,cfg,context){
   if(!checks['Venue split'])leg.reasons.push((game.h===leg.team?'Home':'Away')+' '+percent(venue.rate)+' ('+venue.hits+'/'+venue.n+')');
 
   if(!typed(stat)){
-    check('Defense vs position',favorable(row.posRank,over)?null:'Defense rank vs position');
-    if(!checks['Defense vs position']){
+    // Context, not a filter: of the legs that passed every other check, those with a favorable rank lost 3.3 points to their
+    // DraftKings price and the rest 3.5 (4,822 legs).
+    if(favorable(row.posRank,over)){
       leg.reasons.push(row.opp+' ranks '+row.posRank.rank+'/'+row.posRank.total+' vs '+player.pos);
       matchup=1;
-    }
+    }else if(cfg.frozen)check('Defense vs position','Defense rank vs position');
+    else if(row.posRank)leg.flags.push(row.opp+' ranks '+row.posRank.rank+'/'+row.posRank.total+' vs '+player.pos+' (not a favorable matchup)');
   }
 
   const assistResearch=row.assistResearch;

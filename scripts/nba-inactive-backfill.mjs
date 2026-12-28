@@ -42,6 +42,15 @@ export function correctNbaInactiveProvenance({store,changed},now){
   return count;
 }
 
+// The rule that replaced typing players into this list: a day after tip-off, a DraftKings leg on someone missing from the complete
+// box score is void. ESPN lists everyone who dressed, so he was inactive. Kalshi legs wait for their contract instead.
+export const absentSource='Not in the final box score';
+export function voidAbsentPlayer(leg,box,now){
+  if(leg.result||leg.provider!=='DraftKings'||!(now-Date.parse(leg.tip)>24*3600000)||!(box?.players?.size>=16))return leg;
+  if(leg.team!==box.a&&leg.team!==box.h||box.players.has(String(leg.player)))return leg;
+  return {...leg,result:'void',value:null,graded:new Date(now).toISOString(),resultSource:absentSource};
+}
+
 export function applyNbaInactiveBackfill({store,changed},now){
   let count=0;
   for(const leg of store.values()){

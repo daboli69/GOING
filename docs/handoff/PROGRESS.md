@@ -460,3 +460,16 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Nicknames in `nflName`: Gainwell, Knight and Carter failed the snap-count match and would have been voided.
 - Tested and not changed: the defense-against-position ranks. The audit asked to drop the running back receiving rank as noise, but legs the rank favors beat legs it opposes against the price (all positions -0.5 against -3.0 points; RB receiving +0.7 against -5.3).
 - Forward test registered: `research/nfl-favored-unders`.
+
+## 2026-12-28 | Claude (cloud session): audit fixes, part 3 (NBA)
+
+- `voidAbsentPlayer` (`scripts/nba-inactive-backfill.mjs`) voids a DraftKings leg a day after tip when the player is missing from the complete box score. It settles all 1,430 stuck legs. The typed list stays for its history; nothing needs adding to it.
+- `track.mjs` checks graded NBA props against the season archive each run and corrects the ones the league changed (128 of 23,527 values; the old value is kept in `corrections`).
+- Kalshi's fair chance at the same line is the NBA leg estimate when the quote is tight (`kalshiOver`). Same-moment test on 7,961 DraftKings legs: log loss 0.6816 against 0.6823 for DraftKings no-vig, better in both halves. A price more than 3.5 points above it is cut (`kalshiGapMax`): -6.6 points against -0.7.
+- Defense by position no longer cuts a leg: -3.3 with a favorable rank, -3.5 without, among legs passing everything else.
+- The Fanatics Jackpot keeps its registered checks (`frozen` in `jackpotScreening`), because its forward test restarted on December 24. The Kalshi gap has not been tested on Fanatics prices.
+- First Basket `benchFloor` is 0.11 (was 0.03). Starters scored first in 88% of live games; the model gave them 96%.
+- NBA nicknames live in `site/nba-names.mjs`; every name comparison uses it.
+- Auto tickets: one use per player, book and night; dated by tip-off. The seven tickets built early on December 24 are graded with December 25 results.
+- Checked, no change needed: NBA tracking stats older than three days are already hidden. `ticketLegRatio` is not used by any page.
+- Not done: a traded player keeps his old team until his first game for the new one. The site has no current-roster feed.

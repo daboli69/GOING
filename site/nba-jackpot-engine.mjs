@@ -20,7 +20,8 @@ export const jackpotTarget=23;
 // A Fanatics price older than this is not used. The provider's updates are 30 to 60 minutes apart and the page adds up to 20 more.
 // At four hours, 30 of 35 tickets fell under +2000.
 export const fanaticsQuoteMaxAge=90*60000;
-const jackpotScreening={...defaults,spread:14.5,skipTickets:false,minOdds:1,maxOdds:Number.MAX_VALUE,quoteAge:{[fanatics]:fanaticsQuoteMaxAge}};
+// frozen: keep the checks its forward test registered (research/jackpot-v2), including the defense-by-position filter.
+const jackpotScreening={...defaults,frozen:true,spread:14.5,skipTickets:false,minOdds:1,maxOdds:Number.MAX_VALUE,quoteAge:{[fanatics]:fanaticsQuoteMaxAge}};
 export const fanaticsQuoteRecent=(stamp,now)=>{
   const age=now-Date.parse(stamp);
   return age>=0&&age<=fanaticsQuoteMaxAge;

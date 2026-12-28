@@ -20,6 +20,15 @@ export function quoteHold(price,other){
 }
 export const marketCap=(chance,fair)=>chance==null||fair==null?chance:Math.min(chance,fair);
 
+// Kalshi's fair chance of the Over at one line, from a tight two-sided quote (4% margin or less), or null.
+export function kalshiOver(quotes,line){
+  for(const q of quotes||[]){
+    if(q?.provider!=='Kalshi'||Number(q.line)!==Number(line))continue;
+    const hold=quoteHold(q.over,q.under);
+    if(hold!=null&&hold>-.02&&hold<=.04)return implied(q.over)/(implied(q.over)+implied(q.under));
+  }
+  return null;
+}
 // nflTd: Kalshi's Anytime TD price is used as it is. Shaving 0.10 off its log-odds ran 1.6 points low on 1,694 graded legs, against 0.2 points
 // without it (research/td-jackpot-v2, rule written before the fit).
 export const marketMargin={nba:.05,nfl:.10,nflTd:0};

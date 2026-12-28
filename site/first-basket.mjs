@@ -9,7 +9,7 @@
 // first 16 possessions), shot rows tagged with the team possession number, and box-score logs.
 
 export const settings={tipPrior:6,possPrior:20,shareGames:8,earlyPossessions:8,firstShotWeight:.25,
-  playerShotPrior:40,defenseShotPrior:200,edgeCap:.15,benchFloor:.03};
+  playerShotPrior:40,defenseShotPrior:200,edgeCap:.15,benchFloor:.11};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const shotGroup=s=>s[6]===3?'three':['Drive','Cut','Lob','Putback','Inside'].includes(s[8])||s[5]<6?'rim':'mid';
 
@@ -125,7 +125,8 @@ export function blendShare({games,early,firstShot},usage){
 }
 
 // P(scorer | team scores first) for each starter. candidates: [{id, share, make (FG chance), ftShare, ftScore}].
-// The bench keeps whatever share the starters leave (at least 3%).
+// The bench keeps whatever share the starters leave (at least 11%: over 450 replayed games and 292 live ones, someone
+// other than the ten projected starters scored first 12% to 15% of the time).
 export function scorerShares(candidates,earlyMake){
   let total=candidates.reduce((a,c)=>a+c.share,0);
   const scale=total>1-settings.benchFloor?(1-settings.benchFloor)/total:1;

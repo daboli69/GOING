@@ -27,7 +27,7 @@ const findings=[
   ['Rejected','Price momentum',
     'Legs whose price moved toward the bet before tip-off did no better against the final price than legs that held still.'],
   ['Rejected','A proven edge in the Suggested Parlays price range',
-    'Legs priced −190 to −700 looked like the best range at first. Over 7,139 graded DraftKings legs they returned −4.5% (95% range −6.1% to −2.8%), about what the bookmaker’s margin takes. Tickets still fill from that range because those legs hit more often, not because they pay.'],
+    'Legs priced −190 to −700 looked like the best range at first. Over the first 7,139 graded DraftKings legs (through mid-December) they returned −4.5% (95% range −6.1% to −2.8%), about what the bookmaker’s margin takes. Tickets still fill from that range because those legs hit more often, not because they pay.'],
   ['Testing','DraftKings slow to follow Kalshi',
     'At first, DraftKings prices that Kalshi rated 3+ points better returned +12% on 694 bets. Using only Kalshi prices that existed at the moment of the DraftKings price, the gap disappeared (−5.3% ±3.8): the first result had leaked later news. Every tracked price change is now saved, and the test below repeats this honestly.'],
   ['Testing','Player-type longshots',
