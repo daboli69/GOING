@@ -48,6 +48,14 @@ test('a board that cannot be read reports every market as failed, so the last go
   assert.deepEqual((await readDraftKingsLines([],{key:''})).main,{quotes:[],failed:[]});
 });
 
+test('the night before, an answer with no props yet is an empty board; close to a game it is a failure',async()=>{
+  const tomorrow={...game,iso:'2026-11-18T23:10Z',date:'2026-11-18'};
+  const early=await readDraftKingsLines([tomorrow],{read:async()=>[],now:()=>now});
+  assert.deepEqual([early.main,early.milestones],[{quotes:[],failed:[]},{quotes:[],failed:[]}]);
+  assert.equal((await readDraftKingsLines([tomorrow,game],{read:async()=>[],now:()=>now})).main.failed.length,4);
+  assert.equal((await readDraftKingsLines([tomorrow],{read:async()=>{throw new Error('503');},now:()=>now})).main.failed.length,4,'no answer is still a failure');
+});
+
 test('the site never contacts the sportsbook itself',async()=>{
   for(const dir of ['site','scripts'])for(const f of await readdir(new URL('../'+dir+'/',import.meta.url)))
     if(f.endsWith('.mjs'))assert.doesNotMatch(await readFile(new URL('../'+dir+'/'+f,import.meta.url),'utf8'),/sportsbook[\w-]*\.draftkings/,f);

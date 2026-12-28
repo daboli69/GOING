@@ -21,6 +21,8 @@ export function calibratedOver(p,market,cfg=PATTERN){
   return p+(raw-p)*cfg.shrink;
 }
 // rows: Kalshi prop rows {player,market,line,over,under,a,h,date}. One pick per player and market: the main line (closest to even).
+// While the forward test is losing to the price, the plays stay on their own page (still logged) and off Best Bets and the builder.
+export const patternBehind=record=>record?.n>=30&&record.edge<0;
 export function patternPicks(rows,cfg=PATTERN){
   const groups=new Map();
   for(const r of rows){

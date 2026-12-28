@@ -38,7 +38,7 @@ function kalshiFair(rows,now){
   for(const r of rows||[]){
     const market=MARKETS[String(r.market).toLowerCase()]??r.market, o=imp(r.over), u=imp(r.under);
     if(o==null||u==null)continue;
-    m.set([normName(r.player),market,Number(r.line)].join('|'),{mid:(o+1-u)/2,spread:o+u-1,age:minutes(now,r.capturedAt),capturedAt:r.capturedAt});
+    m.set([r.game??'',normName(r.player),market,Number(r.line)].join('|'),{mid:(o+1-u)/2,spread:o+u-1,age:minutes(now,r.capturedAt),capturedAt:r.capturedAt});
   }
   return m;
 }
@@ -48,7 +48,7 @@ function dkFair(rows,now){
   for(const r of rows||[]){
     const market=MARKETS[String(r.market).toLowerCase()]??r.market, o=imp(r.over), u=imp(r.under);
     if(o==null||u==null)continue;
-    m.set([normName(r.player),market,Number(r.line)].join('|'),{over:o/(o+u),age:minutes(now,r.capturedAt)});
+    m.set([r.game??'',normName(r.player),market,Number(r.line)].join('|'),{over:o/(o+u),age:minutes(now,r.capturedAt)});
   }
   return m;
 }
@@ -107,7 +107,8 @@ export function gate(quotes,{now,kalshi,dkMain,injuries,boardChecked={},limits=L
     for(let i=1;i<list.length;i++)if(imp(list[i].american)>imp(list[i-1].american)+limits.ladderTol){broken.add(list[i]);broken.add(list[i-1]);}
   }
   return quotes.map(q=>{
-    const why=[], key=[normName(q.player),q.market,q.line].join('|'), k=K.get(key), d=D.get(key), p=imp(q.american);
+    // Rows that name their game are only compared with that game. A 7-day NFL board holds one player's lines for two weeks.
+    const why=[], key=[normName(q.player),q.market,q.line].join('|'), k=K.get(q.game+'|'+key)??K.get('|'+key), d=D.get(q.game+'|'+key)??D.get('|'+key), p=imp(q.american);
     const tip=q.tip||(tipByGame?tipByGame[q.date+'|'+q.matchup]:tipByPlayer[normName(q.player)]), age=minutes(now,q.checked);
     let fair=null, fairSrc=null, spread=null;
     if(boardStale[q.book])why.push('book snapshot is stale');

@@ -1,6 +1,6 @@
 import {href} from './config.mjs';
 import {current as S,action,badge,box,btn,cell,dateLabel,dialog,esc,pct,round,slate,table,tools} from './ui.mjs';
-import {correlation,markets,tdMarkets,weights,yardMarkets} from './nfl-parlay-engine.mjs';
+import {PRIOR,correlation,markets,tdMarkets,ticketChance,weights,yardMarkets} from './nfl-parlay-engine.mjs';
 import {buildSameGame,comparableLimit,defenseMatchMetrics,evaluateSameGame,sgpDefaults} from './nfl-sgp-engine.mjs';
 import {legKey} from './parlay-core.mjs';
 import {outcome} from './track-core.mjs';
@@ -92,6 +92,8 @@ const sgp=createParlays({
   nav:()=>slate()+tools((S.game?`<strong>${esc(name(S.game))}</strong> <a class="pill" href="${href('long/game-previews.html?game='+encodeURIComponent(S.game.id))}">Game Preview</a>`:'')+
     btn('Check for updates','nflParlayCheck','')),
   intro:'<p class="subtle">Choose a matchup to rank its priced player props on both sides. Saved tickets and their results stay in SGP ticket history on this browser.</p>',
+  prior:PRIOR,chance:ticketChance,
+  chanceNote:'Season rates shrunk toward 50% (toward the quoted chance for touchdowns), never above what the price allows',
   afterTicket:evidence,recent:{key:'last8',label:'L8'},legText,
   noRows:'No current player-prop prices are available for this matchup.',
   hints:{'Last 8 hit rate':'Try your preferred stat types or a lower hit-rate floor.',

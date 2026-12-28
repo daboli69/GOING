@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {sample,legRecord,teaserLegs,teaserTicket,classicSpot,classicRecord,startsAt,breakeven,decimal,TEASER_PRICES} from '../site/teaser-core.mjs';
 import {noVigOver,calibratedOver,patternPicks,implied,PATTERN} from '../site/prop-pattern-core.mjs';
 import {buildTargets,neededDecimal,toAmerican,worsen} from '../site/payout-core.mjs';
-import {fbsEarly,build,isBowl} from '../scripts/best-bets.mjs';
+import {fbsEarly,build,impliedChance,isBowl} from '../scripts/best-bets.mjs';
 import {testingStrip} from '../site/home.mjs';
-import {teaserPage} from '../site/evidence-boards.mjs';
+import {propPatternPage,teaserPage} from '../site/evidence-boards.mjs';
 import {current as S} from '../site/ui.mjs';
 
 const g=(season,home,away,hs,as,spread,total=42)=>({season,type:'REG',home,away,hs,as,neutral:0,spread,total});
@@ -74,6 +74,20 @@ test('prop pattern: no-vig, calibration direction and the picks list',()=>{
   const picks=patternPicks(rows);
   assert.deepEqual(picks.map(p=>[p.player,p.side,p.line]).sort(),[['QB One','Over',250.5],['RB One','Under',17.5]]);
   assert.ok(picks.every(p=>p.edge>=PATTERN.minEdge&&p.chance>p.fair));
+});
+
+test('a prop pattern that is losing its forward test leaves Best Bets, the builder and the home strip',()=>{
+  const picks=[{player:'RB One',key:'Rush Attempts',market:'Rush Attempts',side:'Under',line:17.5,game:'A@B',date:'2026-12-28',price:'-110',fair:.52,chance:.58,after:.04}];
+  const at=record=>build({pattern:{picks,record}},new Date('2026-12-28T17:00Z'));
+  const losing=at({n:77,edge:-.12}), early=at({n:12,edge:-.12}), winning=at({n:77,edge:.03});
+  assert.deepEqual([losing.tierB.length,losing.legs.length,losing.held],[0,0,['Prop pattern']]);
+  assert.deepEqual([early.tierB.length,winning.tierB.length,winning.held],[1,1,[]]);
+  assert.doesNotMatch(testingStrip(losing),/Prop Pattern/);assert.match(testingStrip(winning),/NFL Prop Pattern: 1 open/);
+  const page=propPatternPage({pattern:{capturedAt:'2026-12-28T15:00Z',offsets:{},evidence:{},picks:[],record:{since:'2026-12-22',decision:300,pending:0,n:77,won:34,hit:.44,paid:.565,edge:-.123,low:-.23,high:-.01,verdict:'open'}}});
+  assert.ok(page.indexOf('losing its forward test')<page.indexOf('Tier B evidence')&&page.indexOf('34 of 77')<page.indexOf('No plays'));
+});
+test('a missing or impossible price has no implied chance',()=>{
+  assert.deepEqual([null,'',0,50,-200].map(impliedChance),[null,null,null,null,2/3]);
 });
 
 test('payout target: FanCash pays winnings only, so $75 to $500 needs +567 not +567 plus the stake',()=>{

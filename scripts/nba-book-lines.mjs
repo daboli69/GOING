@@ -32,15 +32,20 @@ export function draftKingsLines(matched,offers){
 
 // Both boards for the given slate games. If the provider cannot be read, every market is reported as failed, so callers keep the
 // last complete board.
+const postedBy=8*3600_000;
 export async function readDraftKingsLines(games,{key=process.env.PROPLINE_API_KEY,read,now=()=>Date.now()}={}){
-  const none={quotes:[],failed:[]};
-  if(!games.length)return {main:none,milestones:none};
+  const none=()=>({main:{quotes:[],failed:[]},milestones:{quotes:[],failed:[]}});
+  if(!games.length)return none();
   const failed=markets.map(market=>({market})), bad={main:{quotes:[],failed},milestones:{quotes:[],failed}};
   if(!read&&!key){console.warn('DraftKings NBA lines: '+keyMissing+'.');return bad;}
   try{
     const at=now(), events=await readBoard(read??proplineReader(key),'nba',Object.keys(nbaStats),'draftkings'), matched=joinNba(games,events,at);
     if(matched.size<games.length)console.warn('Odds provider matched '+matched.size+' of '+games.length+' NBA games.');
-    if(!matched.size)throw new Error('no scheduled game was matched');
+    if(!matched.size){
+      // Books post player props on the morning of a game. Late at night, with only tomorrow left, an empty board is the right answer.
+      if(Math.min(...games.map(g=>Date.parse(g.iso)))-at>=postedBy){console.log('DraftKings has not posted props for the next NBA games yet.');return none();}
+      throw new Error('no scheduled game was matched');
+    }
     const {quotes,alternates}=draftKingsLines(matched,propOffers('nba',events,at));
     return {main:{quotes,failed:[]},milestones:{quotes:alternates,failed:[]}};
   }catch(e){console.warn('DraftKings NBA lines unavailable: '+e.message);return bad;}
