@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {edge,gameClock,kalshiChance,liveProjection} from '../site/nba-live-core.mjs';
-import {boxOf,closingLines,pass,RULES,watch} from '../scripts/nba-live.mjs';
+import {boxOf,closingLines,idlePlayers,liveGame,pass,RULES,watch} from '../scripts/nba-live.mjs';
 import {liveKey} from '../scripts/live-key.mjs';
 import {handle} from '../workers/live-prices/index.mjs';
-import {bestGap,loadNbaLive,nbaLivePage,playerRows} from '../site/nba-live-page.mjs';
+import {bestGap,betterPrices,loadNbaLive,nbaLivePage,playerRows} from '../site/nba-live-page.mjs';
 import {current as S} from '../site/ui.mjs';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' is not '+b);
@@ -40,8 +40,8 @@ const reader=async path=>path.includes('closing')?closing:[liveEvent];
 test('one pass: box score, pregame line, live prices and Kalshi side by side',async()=>{
   const {file}=await pass({read:reader,get:getter(),memory:{},now}), [g]=file.games, p=g.players.find(x=>x.stat==='Points');
   assert.deepEqual([g.a,g.h,g.sa,g.sh,g.left],['NO','TOR',50,55,1440]);
-  assert.deepEqual([p.have,p.pre,p.min,p.pf,p.usual],[6,14.5,16,2,32]);assert.equal(p.at.prices.Fanatics,150);near(p.at.chance,+kalshiChance(113,-117).toFixed(3));
-  assert.deepEqual(p.now.map(x=>[x.line,x.prices.Fanatics,x.under.Fanatics]),[[12.5,-110,-120]]);
+  assert.deepEqual([p.have,p.pre,p.min,p.pf,p.usual],[6,14.5,16,2,32]);assert.equal(p.at.over.prices.Fanatics,150);near(p.at.over.chance,+kalshiChance(113,-117).toFixed(3));near(p.at.under.chance,1-p.at.over.chance);assert.equal(p.at.over.age,20);assert.deepEqual(p.at.over.apart,[]);
+  assert.deepEqual(p.now.map(x=>[x.line,x.over.prices.Fanatics,x.under.prices.Fanatics]),[[12.5,-110,-120]]);
   assert.deepEqual(g.lines.map(l=>[l.market,l.team,l.line,l.prices.Fanatics]),[['Spread','NO',4.5,-130],['Spread','TOR',-4.5,100]],'the locked moneyline is left out');
   assert.ok(g.lines[1].chance>.5&&g.lines[1].chance<.56);assert.deepEqual(file.problems,[]);
 });
@@ -51,12 +51,41 @@ test('a pregame board is remembered, so the closing prices are not asked for',as
   assert.deepEqual((await pass({read:async()=>[pre],get:getter('pre'),memory,now:early})).file.games,[]);assert.deepEqual(memory.pre.e1,{'a player|Points':{line:14.5,book:'Fanatics'}});
   let asked=0;await pass({read:async p=>{if(p.includes('closing'))asked++;return [liveEvent];},get:getter(),memory,now});assert.equal(asked,0);
 });
-test('a price nobody has confirmed for 15 minutes is left out',async()=>{
-  const {file}=await pass({read:reader,get:getter(),memory:{},now:now+16*60000});assert.deepEqual(file.games[0].lines,[]);assert.equal(file.games[0].players[0].have,6);
+test('a price nobody has confirmed for three minutes is left out',async()=>{
+  const {file}=await pass({read:reader,get:getter(),memory:{},now:now+4*60000});assert.deepEqual(file.games[0].lines,[]);assert.equal(file.games[0].players[0].have,6);
 });
 test('the odds provider failing still sends scores, and says what is missing',async()=>{
   const {file}=await pass({read:async()=>{throw new Error('down');},get:getter(),memory:{pre:{e1:{'a player|Points':{line:14.5}}}},now});
-  assert.equal(file.games[0].players[0].have,6);assert.deepEqual(file.games[0].players[0].at.prices,{});assert.deepEqual(file.problems,['down']);
+  assert.equal(file.games[0].players[0].have,6);assert.deepEqual(file.games[0].players[0].at.over.prices,{});assert.deepEqual(file.problems,['down']);
+});
+const bare={game:{id:'e1',event:'9',a:'NO',h:'TOR',iso},box:{status:'LIVE',period:3,clock:'6:00',sa:50,sh:55,players:[]},pre:{},projections:{},now};
+const offer=(book,market,player,side,line,american,checked=at,kind='over_under')=>({game:{id:'9'},book,market,player,side,line,american,checked,kind});
+test('without Kalshi the lines nearest even at the book are shown, the same for both sides, and the newest price wins',()=>{
+  const total=(l,over,under)=>[offer('draftkings','totals','Total','Over',l,over),offer('draftkings','totals','Total','Under',l,under)];
+  const g=liveGame({...bare,offers:[...total(208.5,-475,340),...total(209.5,-450,320),...total(221.5,-120,-105),...total(222.5,-112,-112),...total(223.5,-105,-120),offer('draftkings','totals','Total','Over',222.5,150,new Date(now-150000).toISOString())]});
+  assert.deepEqual(g.lines.map(l=>[l.side,l.line]),[['Under',221.5],['Under',222.5],['Under',223.5],['Over',221.5],['Over',222.5],['Over',223.5]]);
+  assert.equal(g.lines[4].prices.DraftKings,-112);assert.equal(g.lines[4].chance,null);
+});
+test('two prices seen more than 90 seconds apart are not compared',()=>{
+  const late=new Date(now-150000).toISOString(), k=['Over','Under'].map((s,i)=>offer('kalshi','totals','Total',s,222.5,[-104,100][i]));
+  const g=liveGame({...bare,offers:[...k,offer('fanatics','totals','Total','Over',222.5,140,late),offer('draftkings','totals','Total','Over',222.5,120)]}), over=g.lines.find(l=>l.side==='Over');
+  assert.deepEqual(over.apart,['Fanatics']);assert.equal(over.age,150);assert.equal(bestGap(over).book,'DraftKings');
+});
+test('a player who played and has not been back for ten game minutes is idle; one who never came in is not',()=>{
+  const seen={}, box=(clock,min)=>({period:3,clock,players:[{id:'1',min},{id:'2',min:0}]});
+  assert.equal(idlePlayers(seen,'g',box('12:00',16)).size,0);assert.equal(idlePlayers(seen,'g',box('3:00',16)).size,0);assert.deepEqual([...idlePlayers(seen,'g',box('1:00',16))],['1']);assert.equal(idlePlayers(seen,'g',box('0:30',17)).size,0);
+});
+test('no player stats: the score, clock and last stats stay up',async()=>{
+  const memory={}, noBox=async u=>{if(u.includes('summary'))throw new Error('down');return u.includes('scoreboard')?board('in',{}):projections;};
+  const withClock=async u=>{const j=await noBox(u);if(j.events)Object.assign(j.events[0].status,{period:3,displayClock:'6:00'});return j;};
+  let {file}=await pass({read:reader,get:withClock,memory,now});assert.equal(file.games.length,1);assert.deepEqual([file.games[0].sh,file.games[0].left,file.games[0].players.length],[55,1080,0]);assert.match(file.problems[0],/player stats/);
+  await pass({read:reader,get:getter(),memory,now});({file}=await pass({read:reader,get:withClock,memory,now}));assert.equal(file.games[0].players[0].have,6);assert.equal(file.games[0].left,1080);
+});
+test('a postponed game is not starting soon, and a file left by an earlier run is cleared',async()=>{
+  const off=async()=>{const b=board('post');b.events[0].status.type.completed=false;return b;};
+  assert.equal((await pass({read:reader,get:off,memory:{},now:Date.parse(iso)+36e5})).file,null);
+  const puts=[];await watch({read:reader,get:async()=>board('post'),put:async f=>puts.push(f),load:async()=>({updated:new Date(now-9e6).toISOString(),games:[{id:'e1'}],pre:{}}),minutes:5,now:()=>now,sleep:async()=>{},log:()=>{}});
+  assert.deepEqual(puts.map(f=>f.games),[[]]);
 });
 test('the loop sends each pass, clears the page after the last game, then stops',async()=>{
   let t=now, n=0;const puts=[];
@@ -76,12 +105,14 @@ test('the Worker: anyone reads, only the key writes',async()=>{
   assert.equal((await handle(new Request(url+'x'),env)).status,404);assert.equal((await handle(new Request(url,{method:'DELETE'}),env)).status,405);
   assert.equal((await handle(new Request(url,{method:'PUT',body:'{"games":[]}',headers:{authorization:'Bearer '}}),{...env,WRITE_KEY:undefined})).status,401);assert.equal(liveKey(''),null);
 });
-test('the page: live rows, filters, an old file and no game',async()=>{
-  S.f={};S.route={sport:'nba',id:'nba-live'};const {file}=await pass({read:reader,get:getter(),memory:{},now}), d={...file,updated:new Date(now).toISOString()}, html=nbaLivePage(d,now);
-  assert.match(html,/A Player/);assert.match(html,/\+150/);assert.match(html,/Halftime/);assert.doesNotMatch(html,/undefined|NaN|null/);assert.doesNotMatch(html,/numbers are old/);
+test('the page: scores, players, filters, an old file, a failed feed and no game',async()=>{
+  S.f={};S.route={sport:'nba',id:'nba-live'};const {file}=await pass({read:reader,get:getter(),memory:{},now}), d={...file,updated:new Date(now-40000).toISOString()}, html=nbaLivePage(d,now);
+  assert.match(html,/A Player/);assert.match(html,/\+150/);assert.match(html,/NO 50–55 TOR/);assert.match(html,/40 sec ago/);assert.doesNotMatch(html,/undefined|NaN|null/);assert.doesNotMatch(html,/numbers are old/);
   assert.match(nbaLivePage(d,now+4*60000),/numbers are old/);
-  assert.equal(bestGap(d.games[0].players[0].at).book,'Fanatics');assert.equal(playerRows(d,{liveStat:'Points',liveShow:'Behind their line'}).length,1);assert.equal(playerRows(d,{liveStat:'Threes'}).length,0);
+  assert.equal(bestGap(d.games[0].players[0].at.over).book,'Fanatics');assert.match(betterPrices(d)[0].bet,/A Player Over 14.5 points/);
+  assert.equal(playerRows(d,{liveStat:'Points',liveShow:'At half their line or less'}).length,1);assert.equal(playerRows(d,{liveStat:'Threes'}).length,0);
+  S.f={liveGame:'LAL at BOS'};assert.match(nbaLivePage(d,now),/A Player/,'a filter on a finished game falls back to all games');S.f={};
   assert.match(nbaLivePage({games:[],soon:[],updated:null}),/No NBA game is being played/);
-  S.nbaLive=null;assert.match(nbaLivePage(await loadNbaLive(async()=>{throw 0;})),/not connected/);
+  S.nbaLive=null;const down=nbaLivePage(await loadNbaLive(async()=>{throw 0;}));assert.match(down,/can’t be loaded/);assert.doesNotMatch(down,/No NBA game/);
   assert.equal((await loadNbaLive(async()=>d,now+4*60000)).late,true);
 });

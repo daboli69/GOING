@@ -3,6 +3,7 @@ import {dateKey,esc} from './ui.mjs';
 
 // Everyday words people type that no page title uses.
 const words=[
+  [/^nba-live$/,'live betting in game in-game ingame halftime score scores scoreboard box score right now tonight prices'],
   [/^(td|nfl-best|nfl-tdboard|endzone|nfl-td-jackpot|nfl-parlays)$/,'touchdown touchdowns anytime td scorer'],
   [/(-models|-ensemble)$|^(market-watch|college-slate|college-lines|nfl-models)$/,'moneyline spread total winner odds lines picks predictions'],
   [/^(nfl-preview|nhl-preview|keys|nba-roles|nba-injury-news|nhl-lines)$/,'injury injuries lineup lineups who is out'],

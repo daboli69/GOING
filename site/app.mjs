@@ -3,7 +3,9 @@ import {menus,menuEntries,routes,sections,christmasLadder,christmasOpen,BASE,hre
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,store,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {switchGame} from './arena.mjs';
-import {homeLoad,homePage,refreshLiveNow,tickHomeClocks} from './home.mjs';
+import {homeLoad,homePage,tickHomeClocks} from './home.mjs';
+import {drawLiveNow,refreshLiveNow,tickLiveAge} from './live-now.mjs';
+import {tickArena} from './arena.mjs';
 import {updatesPage,showUpdatesOnce} from './updates.mjs';
 import {placeEvidence} from './evidence.mjs';
 import {isCollege} from './college-core.mjs';
@@ -59,7 +61,7 @@ function header(){
   const day=dateKey(),toolMenu=[['Payout Builder','payout-builder.html'],['GOING Ladders','ladders/'],
     ...(christmasOpen(day)?[['Christmas Ladder',christmasLadder.path]]:[])];
   const bestBets=`<a class="navbutton ${S.route.id==='best-bets'?'active':''}" href="${href('best-bets.html')}" ${S.route.id==='best-bets'?'aria-current="page"':''}>Best Bets</a>`;
-  const nav=(sec&&menus[s]?Object.entries(menus[s]).map(([k,items])=>menuHTML(k,menuEntries(items))).join('')+menuHTML('Sports',sportMenu):
+  const nav=(sec&&menus[s]?Object.entries(menus[s]).map(([k,items])=>k==='Live'?`<a class="navbutton ${S.route.id===items[0][2]?'active':''}" href="${href(items[0][1])}" ${S.route.id===items[0][2]?'aria-current="page"':''}>${esc(items[0][0])}</a>`:menuHTML(k,menuEntries(items))).join('')+menuHTML('Sports',sportMenu):
     Object.entries(sections).filter(([k,x])=>x.home&&!isCollege(k)&&inSeason(x)).map(([,x])=>`<a class="navbutton" href="${href(x.home)}">${x.league}</a>`).join('')+
     menuHTML('College',Object.entries(sections).filter(([k])=>isCollege(k)).map(([,x])=>[x.name+' · '+x.sport,x.home])))+bestBets+menuHTML('Tools',toolMenu);
   $('#site-header').innerHTML=`<a class="brand" href="${href('')}" aria-label="${sec?`${esc(sec.name)} | `:''}GOING home"><svg aria-hidden="true" class="brand-glyph" viewBox="0 0 40 36" fill="currentColor"><path d="M0 31L12 5H20L8 31ZM13 31L25 5H40L34 19L31 14L21 31Z"/></svg>${sec?`<span class="brand-chip">${sec.league}</span>`:''}${sec?sportWordmark(sec,''):`<img class="going-wordmark brand-main" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="">`}</a><nav id="tools-nav" class="nav" aria-label="${sec?esc(sec.name)+' tools':'Sports'}">${nav}<a class="navbutton ${S.route.id==='tracker'?'active':''}" href="${href('tracker.html')}">Tracker</a><a class="navbutton ${S.route.id==='myplays'?'active':''}" href="${href('plays.html')}">My Plays</a></nav><div class="head-actions"><button class="explore" type="button" aria-label="Explore all GOING tools and display settings" ${action('explore','')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Explore<kbd>${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button type="button" class="icon" aria-label="Switch light/dark theme" title="Switch light/dark theme" ${action('theme','')}>${document.documentElement.dataset.theme==='light'?'☾':'☼'}</button>
@@ -365,7 +367,10 @@ function start(){
   document.title=S.route.id==='home'?'GOING':(sec?sec.name:'GOING')+' · '+S.route.title;
   if(!$('#quick-nav'))$('#site-header').insertAdjacentHTML('afterend','<nav id="quick-nav" aria-label="Quick links"></nav>');
   $('#quick-nav').innerHTML=mobileNav(S.route);
+  if(!$('#live-strip'))$('#main').insertAdjacentHTML('beforebegin','<div id="live-strip"></div>');
+  drawLiveNow(S.route);
   header();render();load();
+  void tickLiveNow();
 }
 // Offline, a page fails only when this device has never opened it (its code or data was never saved), so say that.
 const failed=msg=>navigator.onLine?msg:'You are offline, and this page has not been opened on this device before. It loads once you are back online.';
@@ -396,7 +401,6 @@ async function load(){
   const token=++req,{sport:s,id}=S.route;
   loadEvidence();
   if(id==='home'){
-    void refreshLiveNow();
     try{await homeLoad();}catch(e){console.error(e);}
     if(token!==req)return;S.loaded=true;render();return;
   }
@@ -1138,6 +1142,11 @@ const isEditing=()=>{
   const input=document.activeElement;
   return input?.matches('main input[type=number], main input[type=text], main textarea')&&input.value!==input.defaultValue;
 };
+// An open list closes when the page redraws, so a live redraw waits while one is in use, up to a minute.
+let choosing=0;
+for(const start of ['pointerdown','keydown'])document.addEventListener(start,e=>{choosing=e.target.matches?.('main select')?Date.now():0;});
+for(const end of ['change','focusout'])document.addEventListener(end,()=>{choosing=0;});
+const isChoosing=()=>Date.now()-choosing<60000&&document.activeElement?.matches('main select');
 const readLive=file=>readSnapshot('live/'+file);
 async function tickNbaInputs(force=false){
   const token=req,state=S.f,d=S.day,now=Date.now();
@@ -1323,6 +1332,13 @@ async function tickModels(s,token){
 
 // A visibility change can arrive during a timer tick. Share one refresh per open view.
 let ticking=null;
+async function tickLiveNow(){
+  if(!S.route||!navigator.onLine||document.visibilityState!=='visible'||!await refreshLiveNow(S.route))return;
+  drawLiveNow(S.route);
+  if(S.route.id==='home')tickArena(Date.now());
+}
+setInterval(tickLiveNow,60000);
+document.addEventListener('visibilitychange',tickLiveNow);
 async function tickScores(){
   if(document.visibilityState!=='visible'||!S.route||ticking===req)return;
   const s=S.route.sport,token=req;
@@ -1373,10 +1389,10 @@ async function tickOpenView(s,token){
   }
   const view=views[S.route.id];
   if(view?.load){
-    if(!view.every||!navigator.onLine||Date.now()<(S.f.viewNext??0)||isEditing())return;
-    S.f.viewNext=Date.now()+view.every;
+    if(!view.every||!navigator.onLine&&!view.offline||Date.now()<(S.f.viewNext??0)||isEditing()||isChoosing())return;
+    S.f.viewNext=Date.now()+view.every-1000;
     const next=await M[view.module][view.load](...view.args||[]).catch(()=>null);
-    if(token===req&&next&&view.stamp(next)!==(S[view.key]&&view.stamp(S[view.key]))){S[view.key]=next;render({keepPosition:true});}
+    if(token===req&&next&&!isChoosing()&&view.stamp(next)!==(S[view.key]&&view.stamp(S[view.key]))){S[view.key]=next;render({keepPosition:true});}
     return;
   }
   if(S.route.id==='going-ladders'){
@@ -1445,6 +1461,7 @@ async function tickOpenView(s,token){
   }
 }
 setInterval(tickScores,60000);
+setInterval(()=>{if(views[S.route?.id]?.every<60000&&document.visibilityState==='visible')void tickScores();if(S.route?.id==='nba-live'&&M.nbaLive)tickLiveAge(M.nbaLive.ageText);},5000);   // pages that ask for a faster check
 document.addEventListener('visibilitychange',tickScores);
 addEventListener('storage',e=>{
   if(!S.loaded||!nbaTicketView(S.route.id)||e.key!=='suite:'+M.nbaResults?.nbaTicketsKey)return;

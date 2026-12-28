@@ -6,8 +6,8 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
-    ['New','A red LIVE banner shows at the top of the homepage while NBA games are being played. Tap it to open the Live page.','up/live.html'],
-    ['GOING UP','New Live page: NBA scores, each player against their pregame line, and live Fanatics and DraftKings prices next to Kalshi, about once a minute during games. It is for tracking while we test live betting.','up/live.html'],
+    ['New','A red LIVE banner shows on the homepage and every NBA page while NBA games are being played. Tap it to open the Live page.','up/live.html'],
+    ['GOING UP','New NBA Live page: scores, each player against his pregame line, and live Fanatics and DraftKings prices next to Kalshi, about once a minute during games. It has its own spot in the GOING UP menu. It is for tracking while we test live betting.','up/live.html'],
     ['GOING UP','Every pick in the Book Lag list now has a label (Perfect Match, Good Match, Mixed, Conflict and the rest), including picks that were never sent to Discord.','up/book-lag.html'],
     ['GOING LONG','NFL Book Lag picks and alerts now use a player’s full season for big lines too. Those often said “no season data” before.','long/book-lag.html'],
     ['GOING UP','Book Lag now shows a win record for each Discord label (Perfect Match, Good Match, Mixed, Conflict and the rest), next to how the same label did in past games.','up/book-lag.html'],

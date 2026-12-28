@@ -1,6 +1,7 @@
 import {esc,logo,logoURL,color,dateKey,teamName} from './ui.mjs';
 import {href} from './config.mjs';
 import {kickoff} from './nfl-availability.mjs';
+import {liveScore} from './live-now.mjs';
 
 const paths={nfl:'long/game-previews.html',nba:'up/matchup-keys.html',nhl:'goal/'};
 const time=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
@@ -47,6 +48,14 @@ export function tickArena(now){
   if(!counter)return;
   const start=Number(counter.dataset.arenaStart);
   counter.textContent=startLabel(start,now);
+  // An NBA game that is being played shows its score and opens NBA Live.
+  const live=counter.dataset.arenaTeams&&liveScore(...counter.dataset.arenaTeams.split('|'));
+  if(live){
+    const info=counter.closest('.arena-info'), go=info.querySelector('a');
+    info.querySelector('strong').textContent=`${live.sa}–${live.sh}`;
+    counter.textContent='Live · '+(live.detail||'now');
+    go.href=href('up/live.html');go.innerHTML='Open NBA Live <span aria-hidden="true">↗</span>';
+  }
   if(now>=start)document.querySelector('.arena-field')?.remove();
 }
 function face(g){
@@ -63,7 +72,7 @@ function face(g){
     ${club(a)}<div class="arena-info">
       <small>${s.toUpperCase()}${s==='nfl'&&g.week?' / Week '+esc(g.week):''}</small>
       <strong>${clock}<em> ${period} ET</em></strong>
-      <span class="arena-count" data-arena-start="${start}">${startLabel(start)}</span>
+      <span class="arena-count" data-arena-start="${start}" ${s==='nba'?`data-arena-teams="${esc(a+'|'+h)}"`:''}>${startLabel(start)}</span>
       <a href="${url}" class="pill primary">${s==='nba'?'Matchup keys':'Game preview'} <span aria-hidden="true">↗</span></a>
     </div>${club(h)}
     <div class="arena-venue">${s==='nfl'?`<a class="arena-map" href="${url}&amp;view=map"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 4h12m-6 6h12M1 16h9"/></svg> Matchup map</a>${start>Date.now()?`<a class="arena-field" href="${url}&amp;view=field">Matchup field →</a>`:''}`:''}<span>${esc(g.venue||a+' at '+h)}</span></div>
@@ -102,6 +111,7 @@ export function switchGame(value){
   else selected=value;
   const offset=root.querySelector('.arena-rail').scrollLeft;
   root.innerHTML=content(menu);
+  tickArena(Date.now());
   const rail=root.querySelector('.arena-rail'),item=rail.querySelector('[aria-pressed=true]');
   rail.scrollLeft=offset;
   if(item.offsetLeft<rail.scrollLeft||item.offsetLeft+item.offsetWidth>rail.scrollLeft+rail.clientWidth)

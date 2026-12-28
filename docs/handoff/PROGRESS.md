@@ -561,3 +561,4 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - It is separate from the alert loop: no alert rule or message changed. It keeps 350 of the day's odds requests for the alerts.
 - Tracking only. The live rules are being tested in `research/live-halftime` on branch `claude/live-halftime-study`.
 - Homepage: a red LIVE banner (`liveBanner` in `site/home.mjs`) shows while ESPN has an NBA game in progress and links to the Live page.
+- Live audit fixes: prices older than three minutes are dropped and two prices seen more than 90 seconds apart are not compared; no green badge until a rule passes the test; scores stay up when ESPN's player stats fail; the page keeps checking its own age; NBA Live has its own menu entry; the red banner (`site/live-now.mjs`) is on every NBA page. Left alone on purpose: the blowout cut in the projection, because it is the formula under test and the evidence against it is ten games.

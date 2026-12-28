@@ -5,7 +5,7 @@ import {menus,menuEntries,routes,tabGroups,tabsFor} from '../site/config.mjs';
 import {directoryLinks} from '../site/directory.mjs';
 import {grid} from '../site/ui.mjs';
 
-const order=['Forecasts','Matchups','Props','Parlays','Promos','Record'];
+const order=['Live','Forecasts','Matchups','Props','Parlays','Promos','Record'];
 test('every sport uses the same menu order',()=>{
   for(const [sport,menu] of Object.entries(menus)){
     const at=Object.keys(menu).map(k=>order.indexOf(k));
@@ -23,7 +23,7 @@ test('grouped pages are real, appear once in the menu, and every page stays reac
 });
 test('Explore finds everyday words and lists the current sport first',()=>{
   const finds=q=>[...directoryLinks().matchAll(/data-find="([^"]*)"/g)].some(m=>m[1].includes(q));
-  for(const q of ['touchdown','moneyline','injuries','home run','sgp'])assert.ok(finds(q),q);
+  for(const q of ['touchdown','moneyline','injuries','home run','sgp','halftime','live betting'])assert.ok(finds(q),q);
   assert.match(directoryLinks('nhl'),/^<section><h3>GOING GOAL/);
 });
 test('a team banner and its table share one grid cell',()=>{

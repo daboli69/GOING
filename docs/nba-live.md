@@ -7,7 +7,7 @@
 2. It sends one file to the Worker in `workers/live-prices` at `https://live.goingplaybook.com/nba`. The Worker keeps only the latest file.
 3. The page reads that file every 30 seconds while it is open, and warns when the file is more than three minutes old.
 
-The homepage shows a red LIVE banner while ESPN's scoreboard has an NBA game in progress (`liveBanner` in `site/home.mjs`). It does not need
+The homepage shows a red LIVE banner while ESPN's scoreboard has an NBA game in progress (`site/live-now.mjs`). It does not need
 the Worker.
 
 ## One-time setup
@@ -22,6 +22,6 @@ Without the secret both workflows stop quietly and the page says live prices are
 ## Limits
 
 - Cloudflare's free plan: 100,000 requests a day. One page open for five hours makes about 600.
-- Prices are 1 to 2 minutes old. A live price can change in seconds.
+- Prices are usually 1 to 2 minutes old; one older than three minutes is dropped, and two prices seen more than 90 seconds apart are not compared. A live price can change in seconds.
 - The odds provider allows showing prices on a site, not passing on its feed, so the file holds only what the page shows.
 - No play is called a play here. The rules under test are in `research/live-halftime` (branch `claude/live-halftime-study`).

@@ -33,5 +33,5 @@ jobs:
           cd workers/live-prices
           npx --yes wrangler@4.177.0 deploy
           node ../../scripts/live-key.mjs | npx --yes wrangler@4.177.0 secret put WRITE_KEY
-          for i in 1 2 3 4 5 6; do curl -fsS https://live.goingplaybook.com/nba | head -c 80 && exit 0; sleep 10; done
+          for i in 1 2 3 4 5 6; do curl -fsS -o /dev/null https://live.goingplaybook.com/nba && exit 0; sleep 10; done
           echo "::warning::The Worker is deployed, but live.goingplaybook.com does not answer yet. A new address can take a few minutes."
