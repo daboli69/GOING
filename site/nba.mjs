@@ -6,6 +6,8 @@ import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanne
 import {courtDefense,courtField,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
 import {propQuotes} from './ui.mjs';
+import {nbaName} from './nba-names.mjs';
+import {kalshiOver} from './market-chance.mjs';
 import {nbaFairChain,verdictText} from './fair-price.mjs';
 import {nbaFairEvidence} from './nba-fair-evidence.mjs';
 import {allowedRanks,markets} from './nba-parlay-engine.mjs';
@@ -547,7 +549,6 @@ function typePage(){
     tools(toggles(['Tonight','The 12 Types','Every Player','Defense vs Type'],'view'))+body;
 }
 
-const nbaName=name=>String(name||'').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
 function nbaInjuryReport(team){
   const report=S.injuries?.[teamName(team)];
   return Array.isArray(report)?report.filter(row=>row&&typeof row.name==='string'):[];
@@ -653,13 +654,15 @@ export function parlayData(quotes=S.odds){
   const memo=reset(), cacheKey=quotes===S.odds?'parlayData':quotes===S.f?.nbaPriceBoard?.builderQuotes?'builderData':
     quotes===S.f?.nbaJackpotQuotes?'jackpotData':null;
   const previous=cacheKey&&memo[cacheKey];
-  if(previous&&previous.games===S.games&&previous.odds===quotes&&previous.injuries===S.injuries)return previous;
+  const exchange=S.f?.nbaPriceBoard?.comparisonQuotes;
+  if(previous&&previous.games===S.games&&previous.odds===quotes&&previous.injuries===S.injuries&&previous.exchange===exchange)return previous;
   const byPlayer=new Map();
   for(const quote of Array.isArray(quotes)?quotes:[]){
     if(!quote||(quote.id==null&&!quote.player))continue;
     const key=quote.id==null?'name:'+nbaName(quote.player):'id:'+quote.id, list=byPlayer.get(key)||[];
     list.push(quote);byPlayer.set(key,list);
   }
+  const kalshi=[...(exchange||[]),...(S.f?.nbaPriceBoard?.exchangeAlternates||[])].filter(q=>q?.provider==='Kalshi');
   const roster=scheduled();
   const byTeam=new Map();
   for(const p of roster){
@@ -679,6 +682,7 @@ export function parlayData(quotes=S.odds){
       const matches=propQuotes(player,stat,[...byPlayer.get('id:'+player.id)||[],...byPlayer.get('name:'+nbaName(player.name))||[]])
         .filter(quote=>quote.game==null||String(quote.game)===String(game.id));
       if(!matches.length)return [];
+      const kalshiQuotes=kalshi.length?propQuotes(player,stat,kalshi):[];
       const key=nbaKeys[stat], logs=player.logs.filter(r=>r[5]>0&&Number.isFinite(r[key]));
       const season=logs.map(r=>r[key]), home=logs.filter(r=>r[4]==='home').map(r=>r[key]),
         away=logs.filter(r=>r[4]==='away').map(r=>r[key]);
@@ -690,7 +694,7 @@ export function parlayData(quotes=S.odds){
       const lineup=teammateSplits(player.id,player.team,logs.map(r=>({...logGame(r),value:r[key]})),rotations.get(player.team));
       // Match the prop board's read inputs, including the position average per player appearance.
       const gameLog=logs.map(r=>({date:r[1]}));
-      return matches.map(quote=>({date:S.day,player,game,opp,stat,quote,spread:spread==null?null:Math.abs(spread),
+      return matches.map(quote=>({date:S.day,player,game,opp,stat,quote,kalshiOver:kalshiOver(kalshiQuotes,quote.line),spread:spread==null?null:Math.abs(spread),
         total:gameNumber(game.odds?.total),avg,gameLog,form:{season,last5,last10,home,away,venue:game.h===player.team?home:away},
         reads:[mean(last5),mean(last10),avg,mean(home),mean(away),mean(vs.samples.get(opp)||[])].filter(x=>x!=null),
         assistResearch:assistContext,
@@ -703,7 +707,7 @@ export function parlayData(quotes=S.odds){
         }))}));
     });
   });
-  const data={rows,roster,games:S.games,odds:quotes,injuries:S.injuries};
+  const data={rows,roster,games:S.games,odds:quotes,injuries:S.injuries,exchange};
   if(cacheKey)memo[cacheKey]=data;
   return data;
 }

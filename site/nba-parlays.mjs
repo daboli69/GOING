@@ -108,10 +108,10 @@ const nba=createParlays({
     poolRecordBox(S.jackpotRecord),
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Tip time'),
   chance:nbaLegEstimate,
-  chanceNote:'From leg prices with the book’s margin removed',
+  chanceNote:'From Kalshi’s price at the same line, or the leg’s own price, with the margin removed',
   recent:{key:'last10',label:'L10'},
   noRows:noRowsText,
-  hints:{'Maximum spread':'Raise maximum spread toward 14.5.','Minimum total':'Lower the minimum game total.',
+  hints:{'Price well above Kalshi’s':'Try the same bet at another book: Kalshi rates this price too expensive.','Maximum spread':'Raise maximum spread toward 14.5.','Minimum total':'Lower the minimum game total.',
     'Type sample':'Try a smaller type-edge sample.','Season or L10 hit rate':'Try a lower minimum hit rate.',
     'Quote older than two hours or untimestamped':'Check again after the next price refresh.'},
 });

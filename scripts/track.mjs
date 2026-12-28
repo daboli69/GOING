@@ -332,6 +332,15 @@ for(const p of store.values()){
   const again=nflSnapGrade(p,await archive('nfl',seasonFor('nfl',p.date)));
   if(again?.result==='void'){Object.assign(p,again,{graded:nowIso});corrected++;}
 }
+// The league sometimes corrects a box score the next day. A graded NBA prop follows the season archive once it has the game.
+for(const p of store.values()){
+  if(p.sport!=='nba'||p.kind!=='prop'||!['won','lost','push'].includes(p.result))continue;
+  const arch=await archive('nba',seasonFor('nba',p.date));if(!arch)continue;
+  if(S.data!==arch){S.data=arch;S.route={sport:'nba'};}
+  let value=null;try{value=nbaResult(p);}catch{}
+  if(value==null||value===+p.value)continue;
+  Object.assign(p,{corrections:[...(p.corrections||[]),{from:p.value,result:p.result,at:nowIso}],value,result:outcome(value,p.line,p.side),graded:nowIso});corrected++;
+}
 for(const p of store.values()){
   const collegeFinal=isCollege(p.sport)?collegeResults.get(p.sport+'|'+p.game):null;
   if(p.result||Date.parse(p.start)>now-(p.sport==='ufc'?0:2*3600_000)&&!collegeScheduleChange(p,collegeFinal))continue;

@@ -9,6 +9,7 @@
 //
 // A quote is one side of one line at one book, with the market's fair chance for that side attached. A quote's `status` is 'ok'
 // only if it passed every gate; anything else is kept (so the health report can say what was dropped) but never used in a ticket.
+import {commonName} from './nba-names.mjs';
 export const LIMITS={
   maxAgeMin:30,        // a row (or the Kalshi price it is compared with) older than this, at build time, is not "now"
   boardStaleMin:45,    // a whole book snapshot older than this means the capture is failing: nothing from it is used
@@ -28,8 +29,8 @@ export const imp=a=>{
 };
 export const dec=a=>{const n=Number(String(a).replace('+',''));return n>0?1+n/100:1+100/-n;};
 export const toAmerican=p=>p>=.5?String(Math.round(-100*p/(1-p))):'+'+Math.round(100*(1-p)/p);
-export const normName=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
-  .replace(/[.'’`]/g,'').replace(/\b(jr|sr|ii|iii|iv|v)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+export const normName=s=>commonName(String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  .replace(/[.'’`]/g,'').replace(/\b(jr|sr|ii|iii|iv|v)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim());
 const minutes=(a,b)=>(Date.parse(a)-Date.parse(b))/60000;
 
 // Kalshi strike -> {mid, spread, age}. over/under are the Yes and No asks of one strike (cents as American odds).

@@ -5,7 +5,7 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
-  {version:'2026.12.28',date:'2026-12-28',title:'NFL fixes from a full audit',items:[
+  {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
     ['Fix','NFL picks on players who were on the field but caught nothing are now graded as a zero. They used to be voided, which hid some losses. Three old losses on players who never played are now voids.','tracker.html'],
     ['GOING LONG','NFL Prop Pattern plays are off Best Bets and out of the Payout Builder, because the rule is losing its forward test. The page now shows that record first.','long/prop-pattern.html'],
     ['Fix','Same-Game Parlays no longer pull a touchdown leg’s chance toward 50%.','long/same-game-parlays.html'],
@@ -17,6 +17,12 @@ export const UPDATES=[
     ['Fix','NFL passing and rushing numbers now match the official box score: kneel-downs, spikes and two-point tries are counted the way sportsbooks count them.','long/player-props.html'],
     ['Fix','A winner forecast no longer counts when the quarterback it assumed is out or replaced. The page says who changed.','long/'],
     ['GOING LONG','The Fanatics TD Jackpot opens on the next contest day, Thursday or Sunday.','long/fanatics-td-jackpot.html'],
+    ['GOING UP','NBA Suggested Parlays now skips a DraftKings price that is more than 3.5 points worse than Kalshi’s for the same line. Those legs lost about 6.6 points to their price, against 0.7 for the rest (7,961 legs). Each leg’s chance now starts from Kalshi’s price when there is one.','up/suggested-parlays.html'],
+    ['GOING UP','How a defense ranks against a position is now shown as context on NBA parlay legs instead of removing them. It made no difference to results over 4,822 legs.','up/suggested-parlays.html'],
+    ['GOING UP','First Basket chances for starters came down a little. Bench players and late lineup changes take the first basket more often than we assumed (12% to 15% of games, not 3%).','up/first-basket.html'],
+    ['Fix','DraftKings NBA legs on players who sat out are now voided a day after the game. 1,430 legs had been stuck as pending. NBA results also follow the league’s next-day box score corrections.','up/parlay-tracker.html'],
+    ['Fix','NBA prices now match players listed under two names, such as Alex and Alexandre Sarr or Bones and Nah’Shon Hyland.','up/all-props.html'],
+    ['Site','The daily tickets in Payout Builder’s forward record use each player once per sportsbook a night, and count for the night their games are played.','payout-builder.html'],
     ['Fix','NFL Book Lag compares a price only with Kalshi’s price for the same game. A player with lines up for two weeks could be compared with the wrong one.','long/book-lag.html'],
   ]},
   {version:'2026.12.27',date:'2026-12-27',title:'NFL Book Lag, Price Finder and a trends fix',items:[

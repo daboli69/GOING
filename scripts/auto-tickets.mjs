@@ -26,13 +26,23 @@ export const filterLegs=(quotes,book,{requireData=true}={})=>eligibleLegs(quotes
 export function makeTickets(quotes,{requireData=true,top=3}={}){
   const out=[];
   for(const book of BOOKS){
-    const legs=filterLegs(quotes,book,{requireData});
-    for(const p of PRESETS){
-      const tickets=buildTickets(legs,{minDecimal:p.minDecimal,maxLegs:p.maxLegs,top,stake:1,fanCash:false,groupOf:q=>q.matchup});
-      tickets.forEach((t,i)=>out.push({preset:p.id,book,rank:i+1,requireData,...t}));
+    const legs=filterLegs(quotes,book,{requireData}), used=new Set();
+    // Each player is used once per book and night, so one bad game cannot sink most of the tickets.
+    for(let rank=1;rank<=top;rank++)for(const p of PRESETS){
+      const [t]=buildTickets(legs.filter(q=>!used.has(q.player)),{minDecimal:p.minDecimal,maxLegs:p.maxLegs,top:1,stake:1,fanCash:false,groupOf:q=>q.matchup});
+      if(!t)continue;
+      for(const l of t.legs)used.add(l.player);
+      out.push({preset:p.id,book,rank,requireData,...t});
     }
   }
   return out;
+}
+// Tickets belong to the night their games tip off. Late in the evening the board already holds tomorrow's games.
+const easternDay=at=>new Date(at).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
+export function nextNight(quotes,updated){
+  const day=q=>q.tip?easternDay(q.tip):q.date??easternDay(updated);
+  const date=quotes.map(day).filter(Boolean).sort()[0]??easternDay(updated);
+  return {date,quotes:quotes.filter(q=>day(q)===date)};
 }
 const setKey=t=>[t.date,t.book,t.preset].join('|');
 // The first set of the day per book and odds level. Also shrinks a log written before this rule existed.
@@ -64,7 +74,7 @@ export function gradeLog(log,results){
   for(const t of log){
     let lost=false,pending=false,d=1;
     for(const l of t.legs){
-      const r=results.get(t.date+'|'+l.key);
+      const r=results.get((t.night??t.date)+'|'+l.key);
       if(r!==undefined)l.result=r;
       if(l.result===undefined||l.result===null)pending=true;else if(l.result===false)lost=true;else if(l.result===true)d*=dec(l.american);
     }
@@ -96,8 +106,8 @@ export function record(log){
 async function main(){
   const qb=await readJson(join(data,'quote-book.json'));
   if(!qb?.quotes?.length){console.log('Auto tickets: no quote book; nothing built.');return;}
-  const date=new Date(qb.updated).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
-  const tickets=makeTickets(qb.quotes,{requireData:true});
+  const {date,quotes}=nextNight(qb.quotes,qb.updated);
+  const tickets=makeTickets(quotes,{requireData:true});
   await mkdir(tracker,{recursive:true});
   const logPath=join(tracker,'auto-tickets-log.json');
   const log=freezeSets((await readJson(logPath))||[]);
@@ -107,7 +117,9 @@ async function main(){
     log.push({id,date,createdAt:qb.updated,preset:t.preset,book:t.book,rank:t.rank,chance:t.chance,decimal:t.decimal,american:t.american,status:'pending',
       legs:t.legs.map(l=>{const q=qb.quotes.find(x=>legKey(x)===l.id);return {key:dataKey(l.player,l.market,l.line,l.side),label:l.label,american:l.american,fair:l.fair,matchup:l.matchup,verdict:q?.check?.verdict||'No data'};})});
   }
-  const days=[...new Set(log.filter(t=>t.status==='pending').map(t=>t.date))];
+  // Tickets built late on December 24 from the next day's games were filed under the 24th and could never be graded.
+  for(const t of log)if(t.status==='pending'&&t.date==='2026-12-24')t.night='2026-12-25';
+  const days=[...new Set(log.filter(t=>t.status==='pending').map(t=>t.night??t.date))];
   const results=resultIndex(days.length?await recentLegs(days):[]);
   gradeLog(log,results);
   // Keep the log bounded: graded tickets older than 60 days drop out.

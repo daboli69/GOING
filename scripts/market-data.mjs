@@ -1,4 +1,5 @@
 import {american} from '../site/math.mjs';
+import {commonName} from '../site/nba-names.mjs';
 export const host='https://external-api.kalshi.com/trade-api/v2/';
 export const series={
   nfl:{Receiving:'KXNFLRECYDS',Rushing:'KXNFLRSHYDS',Passing:'KXNFLPASSYDS','Anytime TD':'KXNFLTD','First TD':'KXNFLFIRSTTD',
@@ -8,7 +9,7 @@ export const series={
 };
 const months='JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
 const aliases={nfl:{LA:['LA','LAR'],WAS:['WAS','WSH'],JAX:['JAX','JAC']},nba:{WSH:['WAS','WSH'],UTAH:['UTA','UTAH'],GS:['GS','GSW'],NY:['NY','NYK'],SA:['SA','SAS'],NO:['NO','NOP']},nhl:{TBL:['TB','TBL'],LAK:['LA','LAK'],NJD:['NJ','NJD'],SJS:['SJ','SJS'],UTA:['UTA','UTAH']}};
-export const marketName=t=>String(t||'').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
+export const marketName=t=>commonName(String(t||'').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase());
 export function eventSuffixes(s,g){
   const [y,m,d]=g.date.split('-'),codes=t=>aliases[s]?.[t]||[t];
   return codes(g.a).flatMap(a=>codes(g.h).map(h=>y.slice(2)+months[+m-1]+d+a+h));

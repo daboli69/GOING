@@ -199,7 +199,12 @@ test('type filters, Reads and positional rank gate the correct markets and sides
   assert.ok(evaluateRows([row({typeDeltas:[4,4,4,4]})]).cuts.has('Type sample'));
   assert.ok(evaluateRows([row({typeRank:lows})]).cuts.has('Defense rank vs type'));
   assert.ok(evaluateRows([row({reads:[3,4,9]})]).cuts.has('Reads favor the other side'));
-  assert.ok(evaluateRows([row({stat:'Assists',posRank:lows})]).cuts.has('Defense rank vs position'));
+  const plain=evaluateRows([row({stat:'Assists',posRank:lows})]);
+  assert.ok(!plain.cuts.has('Defense rank vs position'));
+  assert.ok(evaluateRows([row({stat:'Assists',posRank:lows})],{...defaults,frozen:true}).cuts.has('Defense rank vs position'),'the Jackpot keeps its registered checks');
+  const dear=(kalshiOver,provider='DraftKings')=>evaluateRows([row({kalshiOver,quote:{...row().quote,provider}})]).cuts.has('Price well above Kalshi’s');
+  assert.deepEqual([dear(.3),dear(.99),dear(null),dear(.3,'Fanatics')],[true,false,false,false]);
+  assert.ok(plain.screened.some(leg=>leg.flags.some(x=>/not a favorable matchup/.test(x))));
   assert.equal(evaluateRows([row({stat:'Rebounds',typeDeltas:[]})]).eligible.length,1);
   const sample=[1,2,3,4,2,3,4,5,4,5];
   const under=row({avg:3.3,form:{season:sample,last10:sample,last5:sample.slice(-5),venue:sample,home:sample,away:[]},
