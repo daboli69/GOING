@@ -1,4 +1,5 @@
 // One finished game's stored prices -> compact rows for analyze.py. Rules: PREREG.md.
+// TIGHT=novig holds Novig to Kalshi's 4-cent limit (added after the first read, as a fairness check).
 //   node research/sharp-books/extract.mjs RAW_DIR OUT_DIR SHARD SHARDS
 // props: fair Over chance per source at 60 and 180 minutes and at the start, with the result.
 // plays: Fanatics and DraftKings prices 2 to 10 points below each source's fair chance.
@@ -11,7 +12,7 @@ const [raw,out,shard='0',shards='1']=process.argv.slice(2);
 const sources=['pinnacle','novig','kalshi','draftkings','fanduel'], sharp=['pinnacle','novig','kalshi'];
 const fairFrom=(over,under,source)=>{
   const a=imp(over),b=imp(under);if(a==null||b==null)return null;
-  const s=a+b;return s>=.98&&s<=(source==='kalshi'?1.0401:1.12)?a/s:null;
+  const s=a+b;return s>=.98&&s<=(source==='kalshi'||source===process.env.TIGHT?1.0401:1.12)?a/s:null;
 };
 const round=x=>x==null?null:+x.toFixed(4);
 const mean=l=>l.length?l.reduce((s,x)=>s+x,0)/l.length:null;
