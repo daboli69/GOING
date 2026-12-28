@@ -20,13 +20,14 @@ import {normName} from '../site/quote-core.mjs';
 import {dataKey} from '../site/data-check.mjs';
 import {gameOf,proplineReader,readBoard,sportKey} from './propline.mjs';
 import {joinNba} from './nba-book-lines.mjs';
-import {bookQuotes,booksRead,stats} from './propline-quotes.mjs';
+import {bookQuotes,booksRead,marketsOf,stats} from './propline-quotes.mjs';
+import {betName,more} from '../site/book-lag-names.mjs';
 
 const site='https://goingplaybook.com', minute=60000;
-export const RULES={minGap:.02,maxGap:.10,minChance:.10,minLeadMin:60,maxPerPass:10,keepDays:5,logDays:10,everyMin:1,nflDays:3,slateEveryMin:10,startHourET:9,failuresBeforeWarning:10};
+export const RULES={minGap:.02,moreGap:.03,maxGap:.10,minChance:.10,minLeadMin:60,maxPerPass:10,keepDays:5,logDays:10,everyMin:1,nflDays:3,slateEveryMin:10,startHourET:9,failuresBeforeWarning:10};
 export const alertPrefix='going-';
 const SHORT={Points:'pts',Rebounds:'reb',Assists:'ast',Threes:'3PM','Passing yards':'pass yds','Rushing yards':'rush yds','Receiving yards':'rec yds',Receptions:'catches','Passing TDs':'pass TDs'};
-const prop=q=>q.market==='Anytime TD'?q.player+(q.side==='Over'?' to score a TD':' not to score a TD'):`${q.player} ${q.side} ${q.line} ${SHORT[q.market]||q.market}`;
+const prop=q=>q.more?betName(q):q.market==='Anytime TD'?q.player+(q.side==='Over'?' to score a TD':' not to score a TD'):`${q.player} ${q.side} ${q.line} ${SHORT[q.market]||q.market}`;
 const odds=n=>(Number(n)>0?'+':'')+Number(n);
 const et=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'})+' ET';
 const dayET=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
@@ -34,8 +35,9 @@ const hourET=t=>Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_Yo
 export const playKey=q=>[normName(q.player),q.market,Number(q.line),q.side,q.book].join('|');
 const playId=q=>[dayET(Date.parse(q.tip)),playKey(q)].join('|');
 
-// Every quote that is a Book Lag play right now, biggest gap first. "20+" and "Over 19.5" at one book are the same play.
-export const openPlays=(quotes,now,rules=RULES)=>onePerPlay(quotes.filter(q=>q.status==='ok'&&q.tip&&q.gap>=rules.minGap&&q.gap<=rules.maxGap&&
+// Every quote that is a Book Lag play right now, biggest gap first. The bet types added on December 28 (`more`) need a 3-point gap: in the
+// replay of 140 games, smaller ones barely beat the closing price (research/book-lag-more). "20+" and "Over 19.5" at one book are the same play.
+export const openPlays=(quotes,now,rules=RULES)=>onePerPlay(quotes.filter(q=>q.status==='ok'&&q.tip&&q.gap>=(q.more?rules.moreGap:rules.minGap)-1e-9&&q.gap<=rules.maxGap&&
   // A longshot needs a price of 10% or more and a gap wider than Kalshi's own bid-ask spread, or the gap may only be the spread.
   needs(q)>=rules.minChance&&q.gap>=(q.spread??0)&&(Date.parse(q.tip)-now)/minute>=rules.minLeadMin).sort((a,b)=>b.gap-a.gap));
 const onePerPlay=list=>[...new Map(list.toReversed().map(q=>[playId(q),q])).values()].toReversed();
@@ -62,7 +64,7 @@ export const active=(games,now,rules=RULES)=>hourET(now)>=rules.startHourET&&gam
 // with the chance the price needs to break even, not a flat hit rate: a +300 line that hits in 30% of games beats its price, and a -300
 // line that hits in 60% does not. It agrees at or above that chance and disagrees 10 points or more below it, about the noise in 25 games. None of this has shown a better chance to win than the price.
 export const GRADES={perfect:{icon:'⭐',label:'PERFECT MATCH'},good:{icon:'✅',label:'GOOD MATCH'},mixed:{icon:'➖',label:'MIXED'},
-  conflict:{icon:'⚠️',label:'CONFLICT'},none:{icon:'❔',label:'NO SEASON DATA'}};
+  conflict:{icon:'⚠️',label:'CONFLICT'},none:{icon:'❔',label:'NO SEASON DATA'},more:{icon:'🆕',label:'NEW TYPE, STILL TESTING'}};
 export const lean=(q,c)=>!c?.rank||!c.of?'unknown':c.rank>c.of*2/3?(q.side==='Over'?'for':'against'):c.rank<=c.of/3?(q.side==='Over'?'against':'for'):'even';
 export const needs=q=>Number(q.american)>0?100/(Number(q.american)+100):-Number(q.american)/(100-Number(q.american));
 export function record(q,c){
@@ -71,6 +73,7 @@ export function record(q,c){
   return over>=0?'agrees':over<=-.10?'disagrees':'close';
 }
 export function grade(q,c){
+  if(q.more)return 'more';
   const way=lean(q,c), says=record(q,c);
   if(says==='unknown')return 'none';
   if(way==='for'&&says!=='disagrees')return says==='agrees'&&c.recent!=null&&c.recent>=needs(q)&&!q.flags?.includes('questionable')?'perfect':'good';
@@ -95,9 +98,17 @@ export const CARDS={NBA:{icon:'🏀',color:0xff8a2a,tag:'basketball',page:'up/bo
 const footer='A match means the matchup and season agree with the play, not a better chance to win. Check the line and price on your slip before betting.';
 const checkKey=q=>(q.sport==='NFL'?'nfl':'nba')+'|'+dataKey(q.player,q.market,q.line,q.side);
 const matchupKey=q=>[q.sport==='NFL'?'nfl':'nba',normName(q.player),q.market].join('|');
+// Pts+Reb+Ast and double-doubles have no saved lines, so the season record is counted from the player's games, newest first.
+export function said(q,checks){
+  const games=q.more?checks.get(matchupKey(q))?.games:null;
+  if(!games)return checks.get(checkKey(q))??(q.more?undefined:checks.get(matchupKey(q)));
+  if(games.length<10)return undefined;
+  const hit=list=>list.filter(v=>(v>q.line)===(q.side==='Over')).length, last=games.slice(0,10);
+  return {season:[hit(games),games.length],recent:hit(last)/last.length,recentN:last.length};
+}
 const plain=s=>String(s).replace(/([*_~`|\\>])/g,'\\$1');
 export function messages(plays,checks=new Map(),perCard=10){
-  const out=[], names=Object.keys(GRADES), graded=plays.map(q=>{const c=checks.get(checkKey(q))??checks.get(matchupKey(q));return {q,c,grade:grade(q,c)};})
+  const out=[], names=Object.keys(GRADES), graded=plays.map(q=>{const c=said(q,checks);return {q,c,grade:grade(q,c)};})
     .sort((a,b)=>names.indexOf(a.grade)-names.indexOf(b.grade));
   for(const [sport,card] of Object.entries(CARDS)){
     const all=graded.filter(({q})=>(q.sport==='NFL'?'NFL':'NBA')===sport);
@@ -105,14 +116,14 @@ export function messages(plays,checks=new Map(),perCard=10){
       const held=all.slice(i,i+perCard), title=`${sport} Book Lag: ${held.length} new play${held.length===1?'':'s'}`;
       const tally=names.map(k=>[k,held.filter(h=>h.grade===k).length]).filter(([,n])=>n).map(([k,n])=>`${GRADES[k].icon} ${n} ${GRADES[k].label.toLowerCase()}`).join(' · ');
       const rows=held.map(({q,c,grade:g})=>{
-        return {bet:prop(q),mark:GRADES[g].icon+' '+GRADES[g].label,matchup:matchup(q,c),season:season(q,c),price:`${q.book} ${odds(q.american)}`,gap:(q.gap*100).toFixed(1),fair:Math.round(q.fair*100),
+        return {bet:prop(q),mark:GRADES[g].icon+' '+GRADES[g].label,matchup:q.more?'New bet type: these beat the closing price in our test, but have not shown a profit yet':matchup(q,c),season:q.more&&!c?.season?'':season(q,c),price:`${q.book} ${odds(q.american)}`,gap:(q.gap*100).toFixed(1),fair:Math.round(q.fair*100),
           also:q.also?.length?'Also open: '+q.also.slice(0,4).map(o=>`${o.side} ${o.line} ${o.book} ${odds(o.american)} (${(o.gap*100).toFixed(1)} pts)`).join(', '):'',
           more:[q.matchup,et(q.tip),Number.isFinite(q.ageMin)&&(q.ageMin<1?'price under a minute old':`price ${q.ageMin} min old`),q.fairAgeMin>=3&&`Kalshi price ${q.fairAgeMin} min old`,q.opposite&&'⚠️ The other side of this prop also qualified: the market is moving, so check both prices',q.flags?.includes('questionable')&&'Listed questionable'].filter(Boolean).join(' · ')};});
       out.push({plays:held.map(h=>h.q),tag:card.tag,
         content:held.length===1?`${card.icon} ${rows[0].mark} · ${plain(rows[0].bet)} · ${rows[0].price}`:`${card.icon} ${held.length} new ${sport} plays: ${tally}`,
         embeds:[{title:`${card.icon} ${title}`,url:site+'/'+card.page,color:card.color,footer:{text:footer},
-          fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`,value:`**${r.price}** · gap **${r.gap} pts** · Kalshi fair ${r.fair}%\n**${plain(r.matchup)}**\n${plain(r.season)}\n${r.also?plain(r.also)+'\n':''}${plain(r.more)}`}))}],
-        text:`${title}\n${rows.map(r=>`${r.mark}: ${r.bet}, ${r.price}. Gap ${r.gap} pts, Kalshi fair ${r.fair}%. ${r.matchup}. ${r.season}. ${r.also?r.also+'. ':''}${r.more}`).join('\n')}\n${footer}`});
+          fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`,value:`**${r.price}** · gap **${r.gap} pts** · Kalshi fair ${r.fair}%\n**${plain(r.matchup)}**\n${r.season?plain(r.season)+'\n':''}${r.also?plain(r.also)+'\n':''}${plain(r.more)}`}))}],
+        text:`${title}\n${rows.map(r=>`${r.mark}: ${r.bet}, ${r.price}. Gap ${r.gap} pts, Kalshi fair ${r.fair}%. ${r.matchup}. ${r.season?r.season+'. ':''}${r.also?r.also+'. ':''}${r.more}`).join('\n')}\n${footer}`});
     }
   }
   return out;
@@ -153,7 +164,7 @@ export function sportSource(sport,read,{rules=RULES,get=json}={}){
     slow={at:now,date,slate:sport==='nba'?scoreboard(board,'nba').map(g=>({...g,date})):board.map(e=>gameOf('nfl',e)).filter(Boolean).map(g=>({...g,status:'FUT'})),
       injuries:compactInjuries(injuries),
       // Yesterday's file describes yesterday's opponents, so it is not used.
-      checks:new Map(published?.day===date?Object.entries({...published[sport+'Matchups'],...published[sport]}).map(([k,c])=>[sport+'|'+k,c]):[])};
+      checks:new Map(published?.day===date?Object.entries({...published[sport+'Matchups'],...Object.fromEntries(Object.entries(published[sport+'Games']||{}).map(([k,games])=>[k,{games}])),...published[sport]}).map(([k,c])=>[sport+'|'+k,c]):[])};
   };
   return {
     sport,
@@ -162,10 +173,12 @@ export function sportSource(sport,read,{rules=RULES,get=json}={}){
     checks:()=>slow?.checks??new Map(),
     async quotes(games,now){
       const wanted=games.filter(g=>(Date.parse(g.iso)-now)/minute>=rules.minLeadMin);
-      const events=await readBoard(read,sport,Object.keys(stats[sport]),booksRead);
+      // One request covers every bet type. If the large answer fails, the original stats are read alone.
+      const table={...stats[sport],...more[sport]};
+      const events=await readBoard(read,sport,marketsOf(table),booksRead,'all').catch(()=>readBoard(read,sport,Object.keys(stats[sport]),booksRead));
       const matched=sport==='nba'?joinNba(wanted,events,now):new Map(wanted.map(g=>[g.id,g]));
       if(!matched.size)throw new Error('the odds provider matched none of '+wanted.length+' '+sport.toUpperCase()+' games');
-      const checked=bookQuotes(sport,events,{now:Date.now(),injuries:slow.injuries,games:matched});
+      const checked=bookQuotes(sport,events,{now:Date.now(),injuries:slow.injuries,games:matched,table});
       // Kalshi opens some NFL stats days after the books do, so a missing one is not a failure. On game day, none at all is.
       const none=sport==='nfl'&&checked.quotes.length>0&&!checked.quotes.some(q=>q.fairSrc)&&checked.unread.length>=new Set(checked.quotes.map(q=>q.market)).size;
       const today=wanted.some(g=>Date.parse(g.iso)-now<12*36e5);
@@ -194,10 +207,13 @@ export function combine(sources,rules=RULES){
 
 // Every alert that was sent is registered with the provider as a one-unit bet. It settles them, so the page can show how the
 // alerts did (scripts/alert-record.mjs). With a record handle set, they also go to the public verified record.
+const moreBet=q=>q.source.selection?{selection:q.source.selection,...(/^(Over|Under)$/.test(q.source.selection)?{side:q.source.selection}:{}),
+  ...(q.source.point==null?{}:{point:q.source.point}),...(q.source.period?{period:q.source.period}:{}),...(q.source.team?{team:q.source.team}:{})}:
+  /double|_td$/.test(q.source.market)?{selection:q.player,side:q.side==='Over'?'Yes':'No'}:{selection:q.player,side:q.side,point:q.line};
 export function tracker(read,{handle=process.env.PROPLINE_RECORD_HANDLE?.trim(),log=console.log}={}){
   return async plays=>{
     const bets=plays.filter(q=>q.source).map(q=>({ref:alertRef(q),stake:1,sport_key:sportKey[q.sport.toLowerCase()],
-      event_id:Number(q.source.event),market:q.source.market,selection:q.player,side:q.side,point:q.line,price:Number(q.american)}));
+      event_id:Number(q.source.event),market:q.source.market,...(q.more?moreBet(q):{selection:q.player,side:q.side,point:q.line}),price:Number(q.american)}));
     if(!bets.length)return;
     for(const path of ['bets',...(handle?['record/picks']:[])])try{
       const answer=await read(path,{},bets), rejected=(answer.bets||answer.picks||[]).filter(b=>b.status==='rejected');
@@ -216,7 +232,7 @@ export function logAlerts(entries,sent,quotes,checks,now,rules=RULES){
     const last=Date.parse(e.tip)>now?fair.get(sameLine(e)):null;
     return last==null?e:{...e,last:+last.toFixed(4),lastAt:at};
   });
-  return [...kept,...sent.map(q=>{const c=checks.get(checkKey(q))??checks.get(matchupKey(q));
+  return [...kept,...sent.map(q=>{const c=said(q,checks);
     return {ref:alertRef(q),at,sport:q.sport,matchup:q.matchup,tip:q.tip,player:q.player,market:q.market,line:Number(q.line),side:q.side,book:q.book,american:Number(q.american),
       fair:+q.fair.toFixed(4),gap:+q.gap.toFixed(4),ageMin:q.ageMin??null,fairAgeMin:q.fairAgeMin??null,grade:grade(q,c),matchupLean:lean(q,c),season:record(q,c),also:q.also?.length??0,opposite:!!q.opposite};})];
 }
@@ -231,8 +247,9 @@ export async function watch({source,send,load,save,minutes,track=async()=>{},rul
       const games=await source.slate(started);
       if(!active(games,started,rules)){log('No game to watch right now.');return entries.length?{...state,_log:entries}:state;}
       const {quotes,unread}=await source.quotes(games,started), open=openPlays(quotes,now(),rules), sent=[];
-      // About a third of NFL plays are gone within a minute, so an NFL play is sent once two checks in a row have seen it.
-      const fresh=newPlays(open.filter(q=>q.sport!=='NFL'||before.has(playId(q))),state,now(),rules);
+      // About a third of NFL plays are gone within a minute, and as many of the added bet types, so those are sent once two checks in a row
+      // have seen them.
+      const fresh=newPlays(open.filter(q=>q.sport!=='NFL'&&!q.more||before.has(playId(q))),state,now(),rules);
       before=new Set(open.map(playId));
       // A message that fails is not remembered, so its plays are tried again on the next pass.
       let refused=0;
@@ -265,8 +282,8 @@ export const samples=now=>{
   const base={side:'Over',american:105,fair:.52,gap:.032,book:'Fanatics',matchup:'AAA@BBB',tip:new Date(now+3*36e5).toISOString()}, checks=new Map();
   const plays=[['NBA','Points',19.5],['NFL','Rushing yards',59.5]].flatMap(([sport,market,line])=>[
     ['perfect',{season:[20,30],recent:.7,rank:29}],['good',{season:[13,30],recent:.5,rank:27}],
-    ['mixed',{season:[20,30],recent:.7,rank:4}],['conflict',{season:[9,30],recent:.3,rank:3}],['no data',{rank:28}]].map(([name,c])=>{
-      const q={...base,sport,market,line,player:`SAMPLE, not a play (${name})`};
+    ['mixed',{season:[20,30],recent:.7,rank:4}],['conflict',{season:[9,30],recent:.3,rank:3}],['no data',{rank:28}],['new type',{games:[]}]].map(([name,c])=>{
+      const isNew=name==='new type', q={...base,sport,market:isNew?'Total':market,line,...(isNew?{more:true}:{}),player:`SAMPLE, not a play (${name})`};
       checks.set(checkKey(q),{...c,recentN:10,opp:'BBB',position:sport==='NBA'?'SG':'RBs',of:30});
       return q;}));
   return messages(plays,checks);

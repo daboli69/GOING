@@ -532,3 +532,10 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Kept as they are until their tests end: `nbaPriceRatio` (longshots look too generous: +1000 and longer hit 0.45 of the price's chance against 0.632 assumed), the Carlton/Bub Carrington name match, and `rotationFor` for teams missing from the injury report. All three change the Fanatics Jackpot.
 - Favored Unders: when that test ends, also report it without Week 18.
 - Owner's decision on Dec 28: leave the NBA.com tracking columns on Role Changes.
+
+## 2026-12-28 (later): Book Lag for more bet types
+
+- `site/book-lag-names.mjs` lists the added markets and writes a play in words. `gameLeg` in `scripts/propline.mjs` turns a spread, moneyline or total into a player-style line (a spread is the home margin over or under a number), so `quote-core`, the replay and the alerts work on it unchanged.
+- The alerts ask for every market and period in the same single request. If that answer fails, the original stats are read alone. Added types need a 3-point gap, two sightings, and are labelled 🆕.
+- `scripts/book-lag-more.mjs` (deploy, at most every 30 minutes: 4 requests, plus 2 per finished game) writes the page data and the forward record. The older NBA and NFL records are untouched, and `alert-record.json` counts the added types as `nbaMore` and `nflMore`.
+- Replay before launch and the forward rule: `research/book-lag-more`.

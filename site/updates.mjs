@@ -6,6 +6,8 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
+    ['GOING UP','Book Lag now also covers points+rebounds+assists, steals, blocks, double-doubles, triple-doubles, moneylines, spreads, totals, team totals, and first-half and first-quarter lines. These are new and still being tested.','up/book-lag.html'],
+    ['GOING LONG','NFL Book Lag now also covers 2+ touchdowns, first touchdown, moneylines, spreads, totals, team totals, and first-half and first-quarter lines. These are new and still being tested.','long/book-lag.html'],
     ['Fix','The NFL forecast board lists games still to be played first, ahead of finished games and next week’s estimates.','long/'],
     ['Fix','TD Board, King of the Endzone and Weather Plays put games still to be played first and no longer rank players whose game is over.','long/td-board.html'],
     ['Fix','The NBA forecast board now marks the same winner the record grades. In 18 finished games the two had disagreed.','up/'],

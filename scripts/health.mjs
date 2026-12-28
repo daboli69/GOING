@@ -66,7 +66,7 @@ const inSeason=(from,to)=>now=>{const m=dateKey(new Date(now)).slice(5);return f
 export const watched=[
   ['best-bets.json','updated','Best Bets',3],['nfl-prop-pattern.json','updated','NFL Prop Pattern',3,inSeason('09-05','02-15')],
   ['nfl-teasers.json','updated','Teaser Finder',3,inSeason('09-05','02-15')],['quote-book.json','updated','Parlay price book',3],
-  ['book-lag.json','updated','Book Lag',3],['price-finder.json','updated','Price Finder',4],['best-estimate.json','updated','Best estimate',3],
+  ['book-lag.json','updated','Book Lag',3],['book-lag-more.json','updated','Book Lag, added bets',4],['price-finder.json','updated','Price Finder',4],['best-estimate.json','updated','Best estimate',3],
   // Each sport has its own time: when the odds provider's daily requests run low, one can stop while the file still looks new.
   ['price-finder.json',x=>x?.nba?.updated,'Price Finder NBA prices',6,inSeason('10-22','06-20')],['price-finder.json',x=>x?.nfl?.updated,'Price Finder NFL prices',6,inSeason('09-05','02-15')],
   ['best-estimate.json',x=>x?.read?.nba??x?.updated,'Best estimate NBA prices',6,inSeason('10-22','06-20')],['best-estimate.json',x=>x?.read?.nfl??x?.updated,'Best estimate NFL prices',6,inSeason('09-05','02-15')],

@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {normName} from '../site/quote-core.mjs';
 import {RULES,dataCheck,indexRows} from '../site/data-check.mjs';
 import {trackerFiles} from '../site/tracker-layout.mjs';
+import {seasonFor} from '../site/season.mjs';
 
 const data=process.env.GOING_DATA||fileURLToPath(new URL('../site/data/',import.meta.url));
 const readJson=p=>readFile(p,'utf8').then(JSON.parse).catch(()=>null);
@@ -43,6 +44,20 @@ export function checks(sport,rows,today){
   }
   return out;
 }
+// Season games for the added NBA bet types: each player's points + rebounds + assists, newest first, and whether he had 10 or more of
+// two (or three) of them. A double-double with steals or blocks is not seen, so the record can be a little low.
+export function gameValues(archive,least=10){
+  const out={};
+  for(const [id,rows] of Object.entries(archive?.pg||{})){
+    const name=normName(archive.players?.[id]?.[0]??''), games=[...rows].filter(r=>r[5]>0).sort((a,b)=>b[1].localeCompare(a[1]));
+    if(!name||games.length<least)continue;
+    const tens=games.map(r=>[r[6],r[8],r[9]].filter(v=>v>=10).length);
+    out[name+'|Pts+Reb+Ast']=games.map(r=>r[6]+r[8]+r[9]);
+    if(tens.some(n=>n>=2))out[name+'|Double-double']=tens.map(n=>n>=2?1:0);
+    if(tens.some(n=>n>=3))out[name+'|Triple-double']=tens.map(n=>n>=3?1:0);
+  }
+  return out;
+}
 async function main(){
   const now=Date.now(), today=dayET(now), days=[0,1,2,3].map(i=>dayET(now+i*864e5)), out={updated:new Date(now).toISOString(),day:today};
   for(const [sport,prefix] of [['nba','parlay-legs'],['nfl','nfl-parlay-legs']]){
@@ -51,6 +66,7 @@ async function main(){
       rows.push(...await readJson(join(data,'tracker',f.stem+'.json'))||[]);
     out[sport]=checks(sport,rows,today);out[sport+'Matchups']=matchups(sport,rows,today);
   }
+  out.nbaGames=gameValues(await readJson(join(data,`nba-${seasonFor('nba',today)}.json`)));
   const file=join(data,'alert-checks.json');
   await writeFile(file+'.tmp',JSON.stringify(out));await rename(file+'.tmp',file);
   console.log(`Alert checks: ${Object.keys(out.nba).length} NBA and ${Object.keys(out.nfl).length} NFL lines with season data, ${Object.keys(out.nbaMatchups).length} and ${Object.keys(out.nflMatchups).length} matchups.`);

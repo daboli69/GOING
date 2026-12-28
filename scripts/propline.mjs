@@ -46,8 +46,8 @@ export function proplineReader(key,{fetchImpl=fetch,reserve=0,tries=3,timeout=30
   read.usage=null;
   return read;
 }
-export async function readBoard(read,sport,markets,bookmakers){
-  const events=await read('sports/'+sportKey[sport]+'/odds',{markets,bookmakers});
+export async function readBoard(read,sport,markets,bookmakers,period){
+  const events=await read('sports/'+sportKey[sport]+'/odds',{markets,bookmakers,period});
   if(!Array.isArray(events))throw new Error('the odds provider’s answer was unexpected');
   return events;
 }
@@ -65,25 +65,45 @@ export function gameOf(sport,event){
   return a&&h&&Number.isFinite(Date.parse(event.commence_time))?{id:String(event.id),a,h,iso:event.commence_time,date:dayET(event.commence_time)}:null;
 }
 
+// Which stat a market is: its key, ':team' for a team total, ':h1' or ':q1' for part of the game.
+export const marketId=market=>market.key+(market.key==='totals'&&market.team?':team':'')+(market.period?':'+market.period:'');
+export const gameLine=id=>/^(h2h|spreads|totals)(:|$)/.test(id);
+// A game line as a player line, so every check in quote-core works on it. A spread or moneyline is the home team's winning margin over
+// or under a number (home -4.5 is Over 4.5, away +4.5 is Under 4.5, a moneyline is over or under 0), a total belongs to "AWAY@HOME".
+export function gameLeg(sport,game,market,outcome){
+  if(market.key==='totals'){
+    const about=market.team?teamOf(sport,market.team):game.a+'@'+game.h;
+    if(!about||market.team&&![game.a,game.h].includes(about)||!['Over','Under'].includes(outcome.name)||!Number.isFinite(outcome.point))return null;
+    return {player:about,side:outcome.name,line:outcome.point,kind:'over_under'};
+  }
+  const team=teamOf(sport,outcome.name), point=market.key==='h2h'?0:outcome.point;
+  if(![game.a,game.h].includes(team)||!Number.isFinite(point))return null;
+  return {player:game.h,side:team===game.h?'Over':'Under',line:(team===game.h?-point:point)||0,kind:'over_under'};
+}
+// "2+ touchdowns" comes as a plain Yes or a bare name, so the number has to come from the market.
+const propLeg=(market,outcome)=>{const leg=legOf(outcome), n=market.key?.match(/^player_(\d)plus_td$/)?.[1];return leg&&n?{...leg,line:n-.5}:leg;};
+export const legIn=(sport,game,market,outcome)=>gameLine(marketId(market))?gameLeg(sport,game,market,outcome):periodProp(market)?null:propLeg(market,outcome);
+
 // Player prices a book is showing now for games that have not started. A market the book has pulled, a period market and an
 // outcome that was missing from the book's latest board are left out.
 const goneAfter=2*60000;
 // Some books put a first-half or quarter prop under the full-game stat's name; only the text says so.
 export const periodProp=market=>!!market.period||/\b(half|quarter|1st|2nd|[1-4]q|[12]h)\b/i.test(market.description??'');
-export function propOffers(sport,events,now=Date.now()){
+export function propOffers(sport,events,now=Date.now(),{lines=false}={}){
   const out=[];
   for(const event of events){
     const game=gameOf(sport,event);
     if(!game||event.live||event.is_outright||!(Date.parse(game.iso)>now))continue;
     for(const book of event.bookmakers||[])for(const market of book.markets||[]){
-      if(market.suspended_at||periodProp(market)||!market.key?.startsWith('player_'))continue;
+      const line=lines&&gameLine(marketId(market));
+      if(market.suspended_at||!line&&(periodProp(market)||!market.key?.startsWith('player_')))continue;
       const board=Date.parse(market.last_update);
       for(const o of market.outcomes||[]){
-        const leg=legOf(o), price=american(o.price), seen=Date.parse(o.last_seen_at??market.last_update);
+        const leg=line?gameLeg(sport,game,market,o):propLeg(market,o), price=american(o.price), seen=Date.parse(o.last_seen_at??market.last_update);
         if(!leg||price==null||!(seen<=now+2*60000)||board-seen>goneAfter)continue;
         const team=teamOf(sport,o.player_team);
         if(team&&![game.a,game.h].includes(team))continue;
-        out.push({...leg,game,book:book.key,market:market.key,american:price,team,playerId:o.player_id??null,checked:new Date(Math.min(seen,now)).toISOString()});
+        out.push({...leg,game,book:book.key,market:line?marketId(market):market.key,american:price,team,...(line?{bet:{selection:o.name,point:o.point??null,period:market.period??null,team:market.team??null}}:{}),playerId:o.player_id??null,checked:new Date(Math.min(seen,now)).toISOString()});
       }
     }
   }
