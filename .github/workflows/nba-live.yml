@@ -1,0 +1,38 @@
+name: NBA Live
+# During NBA games, sends live scores and prices to the NBA Live page once a minute (scripts/nba-live.mjs). Every finished deploy queues a
+# run, so one is always waiting to take over. With no game on or about to start it stops in seconds.
+on:
+  workflow_run:
+    workflows: ['Refresh and deploy']
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-live
+  cancel-in-progress: false
+
+jobs:
+  live:
+    if: github.repository == 'daboli69/GOING'
+    runs-on: ubuntu-latest
+    timeout-minutes: 175
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Send live prices
+        env:
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/nba-live.mjs

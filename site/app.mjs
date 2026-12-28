@@ -374,7 +374,7 @@ const failed=msg=>navigator.onLine?msg:'You are offline, and this page has not b
 let freshness,freshAt=0;
 function placeFreshness(main){
   const sport=S.route.sport;
-  if(!['nba','nfl','nhl'].includes(sport))return;
+  if(!['nba','nfl','nhl'].includes(sport)||S.route.id==='nba-live')return;   // NBA Live shows its own time
   const put=x=>{
     if(!x||S.route.sport!==sport||main.querySelector('.freshness'))return;
     const at=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',...(dateKey(new Date(t))===dateKey()?{}:{month:'short',day:'numeric'})});
