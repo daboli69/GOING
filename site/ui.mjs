@@ -1,3 +1,4 @@
+import {bet as slipBet,bookMark} from './bet-slip.mjs';
 import {nbaName} from './nba-names.mjs';
 import { footers,nflTeams,nhlColors,mlbTeams,sections,BASE } from './config.mjs';
 import {round,pct} from './math.mjs';
@@ -173,7 +174,7 @@ export function notes(){
 }
 export const playKey=p=>[p.sport,p.date,p.game,p.id,p.market,p.side,p.line].join('|');
 export const playCheck=p=>`<input type="checkbox" aria-label="Save ${esc(p.title)}" title="Save to My Plays" data-play="${esc(JSON.stringify(p))}" ${local('plays',[]).some(x=>playKey(x)===playKey(p))?'checked':''}>`;
-export const market=(label,p)=>`<span class="market"><button class="line" ${action('line',JSON.stringify(p))}>${esc(label)}${p.provider&&p.odds!=null?` <small class="muted" title="${esc(p.provider)}">${esc(p.provider==='Kalshi'?'K':p.provider)}</small>`:''}</button>${playCheck(p)}</span>`;
+export const market=(label,p)=>`<span class="market"><button class="line" ${action('line',JSON.stringify(p))}>${esc(label)}${p.provider&&p.odds!=null?` ${bookMark(p.provider)}`:''}</button>${playCheck(p)}${p.line!=null&&p.odds!=null?slipBet({sport:p.sport,player:String(p.title).split(' · ')[0],market:p.market,side:p.side||'Over',line:p.line,day:p.date}):''}</span>`;
 export const basePlay=(p,m,g=gamesFor(p.team),od={})=>({id:p.id,title:p.name+' · '+m,market:m,sport:current.route.sport,date:current.route.sport==='nfl'?gameDay(g):current.day,game:g?.id,team:p.team,provider:propOdds(p,m)?.provider,...od});
 // For matching a quote to a player. Each name is worked out once.
 const plainNames=new Map();

@@ -1,3 +1,4 @@
+import {startBetSlips} from './bet-slip.mjs';
 import {directory,dressPage,mobileNav} from './platform.mjs';
 import {menus,menuEntries,routes,sections,christmasLadder,christmasOpen,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,inSeason} from './config.mjs';
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,store,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
@@ -1338,6 +1339,7 @@ async function tickLiveNow(){
   if(S.route.id==='home')tickArena(Date.now());
 }
 setInterval(tickLiveNow,60000);
+startBetSlips();
 document.addEventListener('visibilitychange',tickLiveNow);
 async function tickScores(){
   if(document.visibilityState!=='visible'||!S.route||ticking===req)return;

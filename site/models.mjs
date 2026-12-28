@@ -1,5 +1,6 @@
 // Ensemble model views for GOING LONG (NFL lab feed) and GOING UP (NBA Game Center export).
 // Both feeds are published from the local labs by publishers/publish_models.py; nothing here is computed from betting prices.
+import {gameBets} from './bet-slip.mjs';
 import {nflWeekName} from './season.mjs';
 import {changedQuarterbacks} from './nfl-forecast.mjs';
 import {winStrip} from './visuals.mjs';
@@ -140,6 +141,11 @@ function nflGames(){
   S.game=S.games.find(g=>g.status!=='FINAL')||S.games[0]||null;
 }
 const gameCell=x=>cell(`<button type="button" class="row-open" data-act="game" data-v="${esc(x.id)}">${team(x.a)} <span class="muted">@</span> ${team(x.h)}</button>`);
+// Games still to come, with the lines both books have now.
+const bookLines=()=>{
+  const open=S.games.filter(x=>x.status==='FUT'&&Date.parse(x.iso)>Date.now()).slice(0,16);
+  return open.length?box('Bet these games',open.map(x=>`<div class="game-bet-block"><strong>${esc(x.a)} at ${esc(x.h)}</strong> <span class="tiny">${when(x.iso)}</span>${gameBets(S.route.sport,x.a,x.h,{tip:x.iso})}</div>`).join(''),'The lines Fanatics and DraftKings have up now. These are links, not picks.'):'';
+};
 function nflPage(){
   const f=S.model,list=S.games;
   const head=`<h1>Ensemble Forecasts ${info('The champion is the lab’s frozen ensemble of six models (logistic regression, XGBoost, decision tree, random forest and two neural networks). They read the same inputs, so 6-0 agreement is not six independent confirmations.')}</h1>`+
@@ -164,7 +170,7 @@ function nflPage(){
   });
   const board=box(nflWeekName(S.mweek%100)+' board',table(['Game','Kickoff',...(show?['Best estimate']:[]),'Champion pick','Projected margin','Vote','Market at forecast','Model − market','Final','Pick'],rows,{wrap:'box'}),
     'Click a row for the full forecast. '+estimateInfo+' Market at forecast is the no-vig price when the forecast’s data was refreshed. Model − market is for the team picked: minus means the market likes that team more. A difference from the market is not a proven edge.');
-  return head+(open.length?'':estimateBoard())+slate({period:nflWeekName(S.mweek%100)})+board+(open.length?estimateBoard():'')+nflAccuracyPanel(S.nflModelAccuracy||nflModelAccuracy(f))+(S.game?nflDetail(S.game)+nflRecord(f):'');
+  return head+(open.length?'':estimateBoard())+slate({period:nflWeekName(S.mweek%100)})+board+bookLines()+(open.length?estimateBoard():'')+nflAccuracyPanel(S.nflModelAccuracy||nflModelAccuracy(f))+(S.game?nflDetail(S.game)+nflRecord(f):'');
 }
 function nflAccuracyPanel(summary){
   const sample=summary?.[S.f.nflAccuracyWindow]||summary?.all;
@@ -221,7 +227,7 @@ function nflDetail(x){
   const moved=changedQuarterbacks(g);
   const notice=moved.length?'<div class="callout">'+esc(moved.map(m=>'This forecast assumed '+m.was+' starts for '+teamName(m.team)+(m.now?'. '+m.now+' is now expected':'. He is now listed out')).join('. '))+
     '. Do not use the numbers below for this game.</div>':'';
-  return hero(x,true)+notice+(best?winStrip(x,best.p,best):moved.length?'':winStrip(x,p))+(moved.length?'':estimateNote(x,best,p))+metrics+
+  return hero(x,true)+notice+(best?winStrip(x,best.p,best):moved.length?'':winStrip(x,p))+gameBets('nfl',x.a,x.h,{tip:x.iso})+(moved.length?'':estimateNote(x,best,p))+metrics+
     grid(2,[box('Six models',models,'Each model’s chance for each side. The champion row is the combined forecast the lab saves; heat marks how far each number leans from a coin flip.'),
       box('Forecast history',stages+'<h3 class="section-label">Challengers</h3>'+challengers,'Forecasts are frozen at fixed stages before kickoff. Challengers are tracked prospectively and are not promoted until they meet a pre-registered standard.')])+
     box('Availability',grid(2,[side('away',x.a),side('home',x.h)])+`<p class="tiny">${esc(g.player_intel?.lineup_note||'')}</p>`)+
@@ -315,7 +321,7 @@ function nbaPage(){
   });
   return head+record+picker+slate({period:dateLabel(S.mday,true)})+box(dateLabel(S.mday)+' board',table(['Game','Tip',...(show?['Best estimate']:[]),'Model pick','Vote','Score model spread','Total','Final','Pick'],rows,{wrap:'box'}),
     'Click a row for the full forecast. '+estimateInfo+' The model pick is the side the six models favor; its chance is rescaled on earlier games. Spread and total come from a separate score model, not a sportsbook.')+
-    nbaGameMarkets()+(S.game?nbaDetail(S.game,details[S.game.id],fit):'')+leaderboard+(m.reality_check?`<div class="callout">${esc(m.reality_check)}</div>`:'');
+    bookLines()+nbaGameMarkets()+(S.game?nbaDetail(S.game,details[S.game.id],fit):'')+leaderboard+(m.reality_check?`<div class="callout">${esc(m.reality_check)}</div>`:'');
 }
 function nbaDetail(x,d,fit){
   const best=estimateOf(x),lead=estimateMetrics(x,best);
@@ -334,7 +340,7 @@ function nbaDetail(x,d,fit){
   const form=t=>{const mu=d.matchup?.[t];return `<div>${teamBanner(t,mu?.record||d.records?.[t]||'')}`+
     (mu?`<p class="subtle">Scores ${round(mu.pf,1)} · allows ${round(mu.pa,1)} · last ${mu.last?.length||0}: ${(mu.last||[]).map(r=>badge(r,r==='W'?'g':'r')).join(' ')}</p>`:'')+
     ((d.injuries?.teams?.[t]||[]).length?`<div class="chips">${d.injuries.teams[t].map(i=>badge(i.player+' · '+i.status,i.tone==='red'?'r':'')).join('')}</div>`:'<span class="tiny">No injury entries saved.</span>')+'</div>';};
-  return hero(x,true)+(best?winStrip(x,best.p,best):winStrip(x,h.p_home,e))+estimateNote(x,best,h.p_home)+metrics+
+  return hero(x,true)+(best?winStrip(x,best.p,best):winStrip(x,h.p_home,e))+gameBets('nba',x.a,x.h,{tip:x.iso})+estimateNote(x,best,h.p_home)+metrics+
     grid(2,[box('Six models',models,'Each model’s chance for each side. Several agreeing is expected because they see the same inputs.'),
       box('Score model range',marginChart(d,x)+research,'Bars show how often each final margin happens in the score model’s saved range. The shaded band holds 8 in 10 outcomes.')])+
     box('Teams and injuries',grid(2,[form(x.a),form(x.h)])+`<p class="tiny">Injury list retrieved ${ago(d.injuries?.retrieved)}. ${esc(d.forecast_warning||'')}</p>`);

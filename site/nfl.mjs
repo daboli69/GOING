@@ -1,7 +1,8 @@
+import {bet as slipBet,gameBets} from './bet-slip.mjs';
 import {nflWeekName,restWarning} from './season.mjs';
 import {href,nflTeams} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,american,implied,signed,seasonLimit,poissonTail} from './math.mjs';
-import {current as S,dateKey,esc,box,grid,card,metric,logo,color,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,notes,person,market,basePlay,propOdds,gameDay,final,local,dialog,badge,playCheck,propQuotes,store} from './ui.mjs';
+import {current as S,dateKey,esc,box,grid,card,metric,logo,color,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,notes,person,market,basePlay,gamesFor,propOdds,gameDay,final,local,dialog,badge,playCheck,propQuotes,store} from './ui.mjs';
 import {allowedRanks,clamp,format as fmt} from './parlay-core.mjs';
 import {markets as parlayMarkets,tdMarkets,badWeather} from './nfl-parlay-engine.mjs';
 import {bucket,isRush,offenseTd,bucketRates,impliedPoints,impliedTds,rushShare,anytime,firstTdChance,shrink,log5,tdRegression,tdSettings} from './nfl-td.mjs';
@@ -224,13 +225,13 @@ function nflPreview(){
     const score=((y.ppg-x.ppg)*weights.Offense+(scheme(a,true).ppg-scheme(h,true).ppg)*weights.Defense+(mean(pool(h).slice(-3),q=>q.h===h?q.sh-q.sa:q.sa-q.sh)-mean(pool(a).slice(-3),q=>q.h===a?q.sh-q.sa:q.sa-q.sh))*weights['Recent form']+2.5*weights['Home field'])/w;
     return top+header+box('Build Your Model',`<p class="subtle">Set the weights used for this matchup. The projection uses season scoring, points allowed, recent margin, and home field.</p>`+grid(2,Object.entries(weights).map(([k,val])=>card(esc(k),`<label class="field"><input type="range" min="0" max="100" value="${val}" data-weight="${esc(k)}" aria-label="${esc(k)}"> <output>${val}</output></label>`)))+`<p>${metric('Projected home margin',signed(score,1),teamName(h))}</p>`)+statsBox+picks+notes();
   }
-  if(v==='Summary')return top+header+box('Game Summary',tools(btn('Save image','export','NFL Game Preview','primary'))+grid(3,[metric('Spread',esc(o.spread)),metric('Total',esc(o.total)),metric('Moneyline',esc(o.ml))]))+statsBox+notes();
+  if(v==='Summary')return top+header+box('Game Summary',tools(btn('Save image','export','NFL Game Preview','primary'))+grid(3,[metric('Spread',esc(o.spread)),metric('Total',esc(o.total)),metric('Moneyline',esc(o.ml))])+gameBets('nfl',a,h,{day:g.date}))+statsBox+notes();
   const film=pregame?pageCode['nfl-preview'].fieldRoom(g,{roster:footballPlayers(teamCode),games:logs(teamCode),
     angles:previewDefense(S.data,g).teams.get(teamCode===a?h:a)?.angles||[],
     data:nflSuggestedData(),board:tdBoardData().games.find(x=>x.g.id===g.id)}):'';
   return top+header+film+map()+box('Injuries','<p class="subtle">Latest ESPN injury report and reported game-day inactives.</p>'+
     grid(2,[a,h].map(t=>card(t,injuryList(t,gameInjuries(g,t).filter(r=>outNow(r.status)||/questionable|doubtful/i.test(r.status||'')))))))+
-    box('Odds',grid(3,[metric('Spread',esc(o.spread)),metric('Total',esc(o.total)),metric('Moneyline',esc(o.ml))]))+
+    box('Odds',grid(3,[metric('Spread',esc(o.spread)),metric('Total',esc(o.total)),metric('Moneyline',esc(o.ml))])+gameBets('nfl',a,h,{day:g.date}))+
     targets()+box('Recent Games',grid(2,[teamBanner(a)+recent(a),teamBanner(h)+recent(h)]))+statsBox+picks+notes();
 }
 function pickTracker(g,o){
@@ -338,7 +339,7 @@ function endzone(){
   const history=allGames().filter(g=>g.week<S.week&&S.data.events?.[g.id]&&final(g)).map(g=>[g,[...S.data.events[g.id].filter(p=>p[8])].sort((a,b)=>tdDist(b)-tdDist(a))[0]]).filter(x=>x[1]).sort((a,b)=>b[0].date.localeCompare(a[0].date));
   return tools(btn('King of the Endzone','noop','','on'))+`<h1>King of the Endzone</h1><p class="lede">Compare long-touchdown upside using past touchdown lengths, explosive plays, target depth, and opponent allowances. Defense and special teams touchdowns count.</p>`+slate({multi:true})+
     tools(btn('All games','allmulti','')+btn('Clear','clearmulti','')+select('Position','position',['All',...skills,'DST'])+btn('Save image','export','King of the Endzone','primary right'))+
-    table(['#','Player','Opp','Upside','Longest TD','20+ / G','40+ / G','ADOT','Opp 20+ / G'],rows.slice(0,S.f.more?250:48).map(({p,long,explosive,big,air,allow,opp,value},i)=>[i+1,person(p),team(opp),cell(pct((rows.length-i)/rows.length),heat(value,.55,.22)),long,round(explosive,2),round(big,2),round(air),round(allow)]),{sort:'endzone',cls:'compact'})+
+    table(['#','Player','TD bet','Opp','Upside','Longest TD','20+ / G','40+ / G','ADOT','Opp 20+ / G'],rows.slice(0,S.f.more?250:48).map(({p,long,explosive,big,air,allow,opp,value},i)=>[i+1,person(p),(p.pos==='DST'?'':slipBet({sport:'nfl',player:p.name,market:'Anytime TD',day:gameDay(gamesFor(p.team))}))||'—',team(opp),cell(pct((rows.length-i)/rows.length),heat(value,.55,.22)),long,round(explosive,2),round(big,2),round(air),round(allow)]),{sort:'endzone',cls:'compact'})+
     tools(btn(S.f.more?'Show less':'Show all','flip','more'))+box('Winners',table(['Date','Matchup','Player','Longest TD'],history.slice(0,40).map(([g,p])=>[esc(g.date),versus(g),person(getPlayer(p[9],p[8]),false),tdDist(p)+' yd']),{sort:'endzonehistory'}));
 }
 // ---- Suggested Parlays: one row per priced player prop, with every input nfl-parlay-engine.mjs reads. ----

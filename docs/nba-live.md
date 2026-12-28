@@ -25,3 +25,4 @@ Without the secret both workflows stop quietly and the page says live prices are
 - Prices are usually 1 to 2 minutes old; one older than three minutes is dropped, and two prices seen more than 90 seconds apart are not compared. A live price can change in seconds.
 - The odds provider allows showing prices on a site, not passing on its feed, so the file holds only what the page shows.
 - No play is called a play here. The rules under test are in `research/live-halftime` (branch `claude/live-halftime-study`).
+- Fanatics and DraftKings prices link to a filled-in slip: `docs/bet-slips.md`.

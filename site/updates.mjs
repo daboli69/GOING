@@ -6,6 +6,10 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
+    ['New','Tap a price to open that bet, already filled in, at Fanatics or DraftKings. It works on props, Book Lag, Price Finder, First Basket, the TD Board and game lines on GOING UP and GOING LONG. If the book moved the line or took the bet down, the page says so.','up/book-lag.html'],
+    ['New','Parlays have an “Open this parlay” button that fills in every leg in one tap: Suggested Parlays, same-game parlays, Target Odds, the Payout Builder and the TD Board.','payout-builder.html'],
+    ['New','Fanatics Jackpot tickets, NBA and TD, open at Fanatics in one tap. Check that the promo shows on the slip before you place it.','up/fanatics-nba-jackpot.html'],
+    ['New','Bets now show the logo of the sportsbook the price comes from.',null],
     ['New','A red LIVE banner shows on the homepage and every NBA page while NBA games are being played. Tap it to open the Live page.','up/live.html'],
     ['GOING UP','New NBA Live page: scores, each player against his pregame line, and live Fanatics and DraftKings prices next to Kalshi, about once a minute during games. It has its own spot in the GOING UP menu. It is for tracking while we test live betting.','up/live.html'],
     ['GOING UP','Every pick in the Book Lag list now has a label (Perfect Match, Good Match, Mixed, Conflict and the rest), including picks that were never sent to Discord.','up/book-lag.html'],

@@ -1,5 +1,6 @@
 // GOING UP Book Lag: sportsbook NBA props priced below Kalshi's fair chance for the same line (research/edge-v3).
 // The one edge in GOING's research that passed its pre-registered test. Data: data/book-lag.json (scripts/book-lag.mjs).
+import {bet,bookPrice} from './bet-slip.mjs';
 import {restWarning} from './season.mjs';
 import {betName,GRADES} from './book-lag-names.mjs';
 import {per100,moreTimes,luck,luckNote,howToRead} from './plain-chance.mjs';
@@ -41,18 +42,20 @@ export function todayBox(d,start='Tip'){
   const plays=todayPlays(d), n=r=>plays.filter(f=>f.result===r).length, waiting=plays.filter(f=>!f.result).length, nfl=start!=='Tip';
   const said={won:badge('Hit','g'),lost:badge('Miss','r'),push:'Push',void:'No action'};
   return box(nfl?'Picks waiting to be graded':'Today’s picks',(plays.length?`<p><strong>${plays.length} pick${plays.length===1?'':'s'}</strong>: ${waiting} waiting, ${n('won')} hit, ${n('lost')} missed${n('push')+n('void')?`, ${n('push')+n('void')} push or no action`:''}.</p>`+
-    table(['Bet','Result','Price','Book','Label','Extra wins',start],plays.map(f=>[esc(betName({...f,player:f.name,market:f.stat})),said[f.result]??(f.open?badge('Open now','g'):'Waiting'),esc(signed(f.american)),esc(f.book??'—'),esc(labelText(GRADES[f.label]?f.label:'none')),f.gap==null?'—':per100(f.gap),esc(when(f.tip))]),{cls:'compact'}):
+    table(['Bet','Result','Price','Label','Extra wins',start],plays.map(f=>[esc(betName({...f,player:f.name,market:f.stat})),said[f.result]??(f.open?badge('Open now','g'):'Waiting'),f.result||!f.book?f.book?bookPrice(f.book,f.american):esc(signed(f.american)):slip(f,start),esc(labelText(GRADES[f.label]?f.label:'none')),f.gap==null?'—':per100(f.gap),esc(when(f.tip))]),{cls:'compact'}):
     '<p class="subtle">No picks yet. They are added here as soon as they are found.</p>')+
     `<p class="tiny">${nfl?'Every alert sent to Discord for an NFL game that is today or still to come. “Open now” means the price was still there at the last check; those come first.':'Every play found for today’s games, including ones no longer open, at the price when it was found. “Open now” means the price was still there at the last check; those come first. Every pick has a label by the same rule. The ones sent to Discord keep the label from their alert. Several lines on one player count separately.'} New picks and results are added about every 20 to 30 minutes.${nfl?'':' The list starts over at 6 AM ET, and graded picks move to the forward test below.'}</p>`);
 }
 // The bet types added on December 28. They keep their own record and are marked as unproven.
+// The price with its book's logo. A tap opens the bet there. `start` is the word a page uses for the start of a game, so it also names the sport.
+const slip=(f,start)=>bet({sport:start==='Tip'?'nba':'nfl',player:f.name,market:f.stat,side:f.side,line:f.line,tip:f.tip,game:f.matchup??f.game,book:f.book,price:f.american});
 export function moreBox(m,start='Tip'){
   if(!m)return '';
-  const bet=f=>betName({player:f.name,market:f.stat,side:f.side,line:f.line,matchup:f.matchup}), b=m.backtest, r=m.record;
+  const said=f=>betName({player:f.name,market:f.stat,side:f.side,line:f.line,matchup:f.matchup}), b=m.backtest, r=m.record;
   const kinds=start==='Tip'?'Points+rebounds+assists, steals, blocks, double-doubles, triple-doubles, moneylines, spreads, totals, team totals, and first-half and first-quarter lines'
     :'2+ touchdowns, first touchdown, moneylines, spreads, totals, team totals, and first-half and first-quarter lines';
-  const open=m.open?.length?table(['Bet','Extra wins','Price','Book','Price needs','Kalshi’s chance','Game',start],m.open.map(f=>[esc(bet(f))+(f.flags?.includes('questionable')?' '+badge('Questionable'):''),
-    badge(per100(f.gap),f.gap>=.03-1e-9?'g':''),esc(signed(f.american)),esc(f.book),pctx(f.price),pctx(f.kalshiMid),esc(f.matchup),esc(when(f.tip))]),{cls:'compact'}):'<p class="subtle">None open at the last check.</p>';
+  const open=m.open?.length?table(['Bet','Extra wins','Price','Price needs','Kalshi’s chance','Game',start],m.open.map(f=>[esc(said(f))+(f.flags?.includes('questionable')?' '+badge('Questionable'):''),
+    badge(per100(f.gap),f.gap>=.03-1e-9?'g':''),slip(f,start),pctx(f.price),pctx(f.kalshiMid),esc(f.matchup),esc(when(f.tip))]),{cls:'compact'}):'<p class="subtle">None open at the last check.</p>';
   const test=table(['Bet type','Plays','Against the final price','Wins against what the price needed','Final price since '+monthDay(m.since)],b.types.map(t=>{const now=r.types.find(x=>x.stat===t.stat);
     return [esc(t.stat),t.n,t.clv==null?'—':per100(t.clv),t.outcome==null?'—':per100(t.outcome),now?.clv.n?per100(now.clv.mean)+' on '+now.clv.n+' plays':'—'];}),{cls:'compact'});
   return box('More bet types: still being tested',`<p class="callout"><strong>No profit shown yet.</strong> In a replay of ${b.games} past games, Kalshi’s final price said these bets should win ${moreTimes(b.all.clv)} than their prices needed (${luckNote(b.all.clvT)}). They actually won ${moreTimes(b.all.outcome)} than needed, which ${luck(b.all.outcomeT)}. Treat them as tips to check, not as proven bets.</p>`+
@@ -86,14 +89,14 @@ export function bookLagPage(d){
   const b=d.backtest, r=d.record;
   const evidence='<p class="evidence-badge" data-level="2"><span class="badge">Evidence 2 of 4: Profit record</span></p>'+explain(how+'<p class="tiny subtle">'+(r?.outcome?.mean!=null?'So far these bets have won '+moreTimes(r.outcome.mean)+' than their prices needed, which '+luck(r.outcome.t)+'. ':'No results yet. ')+forwardLine(r,d)+' Part of that is simply the cheap price that puts a bet on this page, so it overstates the real advantage. In the first test (Dec 10–18) the final price said '+moreTimes(b.draftkings.clv)+' at DraftKings and '+moreTimes(b.fanatics.clv)+' at Fanatics.</p>');
   const open=d.open||[];
-  const openTable=open.length?table(['Prop','Extra wins','Price','Book','Price needs','Kalshi’s chance','Flagged','Tip'],open.map(f=>[esc(prop(f)),badge(per100(f.gap),'g'),
-    esc(signed(f.american)),esc(f.book),pctx(f.price),pctx(f.kalshiMid),esc(when(f.flaggedAt)),esc(when(f.tip))]),{cls:'compact'}):
+  const openTable=open.length?table(['Prop','Extra wins','Price','Price needs','Kalshi’s chance','Flagged','Tip'],open.map(f=>[esc(prop(f)),badge(per100(f.gap),'g'),
+    slip(f,'Tip'),pctx(f.price),pctx(f.kalshiMid),esc(when(f.flaggedAt)),esc(when(f.tip))]),{cls:'compact'}):
     '<p class="subtle">No open flags right now. They appear an hour or more before tip when a book falls behind Kalshi; the board refreshes every 15 minutes, and a flag can disappear when the book moves.</p>';
   const rec=grid(4,[metric('Forward flags',r.takeable,'still posted 15 minutes later · since '+d.since),
     metric('Against the final price',per100(r.clv.mean),r.clv.t==null?'graded after tip':luckNote(r.clv.t)+' · '+r.clv.games+' games'),
     metric('Wins against what the price needed',per100(r.outcome.mean),r.outcome.t==null?'graded after the game':luckNote(r.outcome.t)),
     metric('Verdict',r.clv.games>=20&&r.clv.t>=3&&r.clv.mean>0?'Beats the final price':r.clv.games>=20&&r.clv.mean<=0?'Not confirmed':'Collecting','needs 20+ games and a result very unlikely to be luck. Profit is a separate question')]);
-  const recent=(d.recent||[]).length?table(['Prop','Book','Price','Kalshi’s final chance','Against the final price','Result'],d.recent.slice(0,40).map(f=>[esc(prop(f)),esc(f.book),esc(signed(f.american)),
+  const recent=(d.recent||[]).length?table(['Prop','Price','Kalshi’s final chance','Against the final price','Result'],d.recent.slice(0,40).map(f=>[esc(prop(f)),bookPrice(f.book,f.american),
     pctx(f.close),f.clv==null?'—':badge(per100(f.clv),f.clv>0?'g':'r'),f.result==null?'pending':f.result?'Hit':'Miss']),{cls:'compact'}):'';
   return head+evidence+todayBox(d)+box('Open flags',openTable+howToRead+'<p class="tiny">Take the book’s price only while it is still posted; confirm it in the book before betting. Books may limit accounts that keep beating their lines.</p>')+labelBox(d.labels)+moreBox(d.more)+
     box('Forward test',rec+recent+'<p class="tiny">Every flag since Dec 19 is recorded from GOING’s price logs the moment it appears, graded against Kalshi’s last midpoint before tip and against the result. Each game counts once.</p>')+sentBox(d.sent);
@@ -106,14 +109,14 @@ export function nflBookLagPage(d){
   const b=d.backtest, r=d.record, n=r.clv.games||0;
   const evidence=`<p class="evidence-badge" data-level="1"><span class="badge">Evidence: promising, not confirmed</span></p>`+explain(how+`<p class="tiny subtle">Test on ${b.games} games, ${esc(monthDay(b.from))} to ${esc(monthDay(b.through))}: for plays still open after a minute, Kalshi’s final price said they should win ${moreTimes(b.clv)} than the prices needed (${luckNote(b.t)}). They actually won ${moreTimes(b.outcome)} than needed, which ${luck(b.outcomeT)}. That is one month of one season, and part of it is simply the cheap price that puts a play on this page.</p>`);
   const open=d.open||[];
-  const openTable=open.length?table(['Prop','Extra wins','Price','Book','Price needs','Kalshi’s chance','Game','Kickoff'],open.map(f=>[esc(prop(f))+(f.flags?.includes('questionable')?' '+badge('Questionable'):''),badge(per100(f.gap),'g'),
-    esc(signed(f.american)),esc(f.book),pctx(f.price),pctx(f.kalshiMid),esc(f.game),esc(when(f.tip))]),{cls:'compact'}):
+  const openTable=open.length?table(['Prop','Extra wins','Price','Price needs','Kalshi’s chance','Game','Kickoff'],open.map(f=>[esc(prop(f))+(f.flags?.includes('questionable')?' '+badge('Questionable'):''),badge(per100(f.gap),'g'),
+    slip(f,'Kickoff'),pctx(f.price),pctx(f.kalshiMid),esc(f.game),esc(when(f.tip))]),{cls:'compact'}):
     '<p class="subtle">Nothing was open at the last check. That is normal: in the test about a third of the plays were gone within a minute.</p>';
   const rec=grid(4,[metric('Playable plays',r.takeable,'open a minute or more · games from '+monthDay(d.since)),
     metric('Against the final price',per100(r.clv.mean),r.clv.t==null?'graded after each game':luckNote(r.clv.t)+' · '+n+' games'),
     metric('Wins against what the price needed',per100(r.outcome.mean),r.outcome.t==null?'graded after each game':luckNote(r.outcome.t)),
     metric('Verdict',n>=20&&r.clv.t>=3&&r.clv.mean>0?'Beats the final price':n>=20&&r.clv.mean<=0?'Not confirmed':'Collecting','needs 20+ games and a result very unlikely to be luck. Profit is a separate question')]);
-  const recent=(d.recent||[]).length?table(['Prop','Book','Price','Open for','Against the final price','Result'],d.recent.slice(0,40).map(f=>[esc(prop(f)),esc(f.book),esc(signed(f.american)),
+  const recent=(d.recent||[]).length?table(['Prop','Price','Open for','Against the final price','Result'],d.recent.slice(0,40).map(f=>[esc(prop(f)),bookPrice(f.book,f.american),
     f.openMin>=60?'60+ min':f.openMin+' min',f.clv==null?'—':badge(per100(f.clv),f.clv>0?'g':'r'),f.result==null?'—':f.result==='push'?'Push':f.result==='won'?'Hit':'Miss']),{cls:'compact'}):'';
   return head+restWarning(d.week)+evidence+todayBox(d,'Kickoff')+box('Open at the last check',openTable+howToRead+`<p class="tiny">Checked ${esc(when(d.updated))} ET. This page updates about every 20 minutes and these prices move faster than that, so confirm the price in the book. The alerts check every minute.</p>`)+labelBox(d.labels)+moreBox(d.more,'Kickoff')+
     box('Forward test',rec+recent+'<p class="tiny">After each game, the stored prices are replayed minute by minute with the rule above. A play counts as playable if it stayed open for at least one minute. Each game counts once.</p>')+sentBox(d.sent)+

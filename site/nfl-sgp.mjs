@@ -1,3 +1,4 @@
+import {bet} from './bet-slip.mjs';
 import {nflWeekName} from './season.mjs';
 import {href} from './config.mjs';
 import {current as S,action,badge,box,btn,cell,dateLabel,dialog,esc,pct,round,slate,table,tools} from './ui.mjs';
@@ -5,13 +6,12 @@ import {PRIOR,correlation,markets,tdMarkets,ticketChance,weights,yardMarkets} fr
 import {buildSameGame,comparableLimit,defenseMatchMetrics,evaluateSameGame,sgpDefaults} from './nfl-sgp-engine.mjs';
 import {legKey} from './parlay-core.mjs';
 import {outcome} from './track-core.mjs';
-import {createParlays} from './parlay-ui.mjs';
+import {createParlays,slipLeg} from './parlay-ui.mjs';
 import {quarterbackBoard} from './nfl-quarterback-ui.mjs';
 
 const name=game=>game.a+' @ '+game.h;
 const legText=leg=>tdMarkets.has(leg.stat)?leg.stat+': '+(leg.side==='Over'?'Yes':'No'):
   leg.side+' '+leg.line+' '+leg.stat+(yardMarkets.has(leg.stat)?' yds':'');
-const quoteText=leg=>(Number(leg.price)>0?'+':'')+Number(leg.price);
 
 function comparisonSummary(leg){
   const {comparable,games}=leg.sgp;
@@ -31,7 +31,7 @@ function evidence(data,report,ticket){
   const intro='<p class="subtle">Select the similar-defense record to see each game and compare its defensive stats with this matchup. Games need enough prior defensive data to qualify.</p>';
   return quarterbacks+box('Matchup evidence',intro+table(['Player','Leg','Similar defenses','Quote','Projection','Opponent rank','Decision'],rows.map(l=>{
     const rank=l.context.defense?.rank;
-    return [esc(l.name+' · '+l.team),esc(legText(l)),comparisonSummary(l),esc(quoteText(l)),round(l.projection,1),
+    return [esc(l.name+' · '+l.team),esc(legText(l)),comparisonSummary(l),{html:bet(slipLeg(l)),value:Number(l.price)},round(l.projection,1),
       rank?esc(l.opp+' '+rank.rank+'/'+rank.total+' · '+l.context.role):'—',
       esc(l.cut||(selected.has(legKey(l))?'On draft':'Eligible'))];
   }),{sort:'nfl-sgp-evidence',wrap:'box',cls:'sgp-evidence'}),'Opponent rank 1 allows the least. Similar-defense games use only defensive stats available before each matchup.');

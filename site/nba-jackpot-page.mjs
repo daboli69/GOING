@@ -1,3 +1,4 @@
+import {bet,ticket as slipTicket} from './bet-slip.mjs';
 import {current as S,copyTicket,box,empty,esc,grid,metric,slate,tools,btn,local,keep,toast,table} from './ui.mjs';
 import {american,pct} from './math.mjs';
 import {timeLabel} from './parlay-ui.mjs';
@@ -9,6 +10,7 @@ import {spotText} from './nba-schedule-spots.mjs';
 export {nbaJackpotQuotes} from './nba-jackpot-engine.mjs';
 
 const oddsText=price=>Number(price)>0?'+'+Number(price):String(price);
+const slip=l=>({sport:'nba',player:l.name,market:l.stat,side:l.side,line:l.line,milestone:l.milestone,...(l.tip?{tip:l.tip}:{day:S.day}),book:l.provider,price:l.price,at:'Fanatics'});
 const label=leg=>leg.name+' '+leg.side+' '+leg.line+' '+leg.stat;
 const matchup=leg=>leg.team+' vs '+leg.opp;
 const isAlternate=leg=>leg.milestone!=null;
@@ -149,7 +151,7 @@ export function matchupBoard(legs,onTicketKeys=new Set()){
   };
   const row=({l,reads})=>'<details class="mb-row"><summary>'+
     '<span class="mb-player">'+esc(l.name)+(l.stud?' <span class="badge g">Stud</span>':'')+(l.b2b?' '+b2bTag:'')+'<small>'+esc(l.team+' vs '+l.opp)+'</small></span>'+
-    '<span>'+esc(prop(l))+'</span><span>'+esc(oddsText(l.price)+' '+l.provider)+'</span><span class="mb-chance">'+pct(l.chance,1)+'</span>'+
+    '<span>'+esc(prop(l))+'</span><span>'+bet(slip(l))+'</span><span class="mb-chance">'+pct(l.chance,1)+'</span>'+
     '<span class="mb-reads">'+esc(reads.join(', '))+'</span><span class="mb-spot">'+esc(spotShort(l))+'</span><span>'+(onTicketKeys.has(l.key)?'On a ticket':'')+'</span>'+
     '</summary><div class="mb-detail">'+legDetail(l)+'</div></details>';
   const head='<div class="mb-head"><span>Player</span><span>Prop</span><span>Book odds</span><span>Hit chance</span><span>Favorable reads</span><span>Back-to-back or rest at this line</span><span>Tickets</span></div>';
@@ -195,7 +197,7 @@ export function studsBox(candidates,rows,tickets,state){
       for(const l of shown){
         const m=l.modeled;
         out.push([first?esc(name)+(l.b2b?' '+b2bTag:'')+'<br><small>'+esc(team+' vs '+l.opp)+'</small>':'',esc(l.milestone!=null?l.milestone+'+ '+stat.toLowerCase():l.side+' '+l.line+' '+stat.toLowerCase()),
-          esc(oddsText(l.price)+' '+l.provider)+(l.provider!=='Fanatics'?'<br><small>about '+esc(oddsText(Math.round(americanFromDecimal(l.decimal))))+' at Fanatics</small>':''),
+          bet(slip(l))+(l.provider!=='Fanatics'?'<br><small>about '+esc(oddsText(Math.round(americanFromDecimal(l.decimal))))+' at Fanatics</small>':''),
           m?esc(oddsOf(m.chance)+' ('+pct(m.chance,1)+')')+(m.criteria?.met?'<br><small>meets criteria</small>':''):'—',
           pct(l.chance,1),esc(onTicket.has(l.key)?'On a ticket':'Not on a ticket')+spotCell(l)]);
         first=false;
@@ -254,11 +256,11 @@ function ticketCard(ticket){
     references?references+' reference '+(references===1?'leg needs':'legs need')+' Fanatics verification':'Fanatics leg prices'),
     metric('Chance this parlay hits',pct(bookChance(ticket),1),'about 1 in '+Math.round(1/bookChance(ticket))+' by the book’s prices · GOING '+pct(ticket.chance,1)),
     metric('Ticket',ticket.legs.length+' legs',format+(builders?' · '+builders+' builder':''))])+notes+
+    slipTicket(ticket.legs.map(leg=>({...slip(leg),label:label(leg)})),{books:['Fanatics'],name:'parlay',note:'Before you place it, check that the Jackpot promo shows on the slip and that the odds still meet its minimum.'})+
     copyTicket('GOING NBA Jackpot ticket',ticket.legs.map(leg=>label(leg)+', '+matchup(leg)+', '+oddsText(leg.price)+' '+leg.provider))+
     '<ol class="parlay-pool">'+ticket.legs.map(leg=>'<li><div class="parlay-pool-row"><div><strong>'+esc(label(leg))+'</strong>'+(leg.b2b?' '+b2bTag:'')+
-      '<div>'+(leg.stud?'<span class="badge g">Stud</span> ':'')+esc(matchup(leg)+' · '+oddsText(leg.price)+' '+leg.provider+
-        (isBuilder(leg)?' · Builder milestone':isAlternate(leg)?' · Plus-money alternate':'')+
-        (leg.provider!=='Fanatics'?' · Fanatics has not posted this price; about '+oddsText(Math.round(americanFromDecimal(leg.decimal)))+' expected there':''))+'</div></div>'+
+      '<div>'+(leg.stud?'<span class="badge g">Stud</span> ':'')+esc(matchup(leg)+' · ')+bet(slip(leg))+esc((isBuilder(leg)?' · Builder milestone':isAlternate(leg)?' · Plus-money alternate':'')+
+        (leg.provider!=='Fanatics'?' · No Fanatics price at the last update; about '+oddsText(Math.round(americanFromDecimal(leg.decimal)))+' expected there':''))+'</div></div>'+
       '<strong>'+pct(leg.priceChance??leg.chance,1)+'</strong></div>'+
       legDetail(leg)+
       tools(legEvidenceButton(leg)+btn('Block leg','nbaJackpotBlockLeg',JSON.stringify([leg.key,label(leg)]),'outline')+

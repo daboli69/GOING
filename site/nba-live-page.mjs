@@ -1,5 +1,6 @@
 // NBA Live: scores, players against their pregame lines, and live book prices next to Kalshi. The file comes from GOING's live Worker
 // (workers/live-prices), written once a minute during games by scripts/nba-live.mjs.
+import {bet,bookMark,bookPrice,teamBet} from './bet-slip.mjs';
 import {action,btn,current as S,badge,box,cell,empty,esc,et,select,table,team,toggles,tools} from './ui.mjs';
 import {readJson} from './pro-refresh.mjs';
 import {howToRead} from './plain-chance.mjs';
@@ -23,7 +24,14 @@ const nameOf=g=>g.a+' at '+g.h;
 const state=g=>g.detail||[g.period&&'Q'+g.period,g.clock].filter(Boolean).join(' ')||'Live';
 const lineBet=l=>l.market==='Moneyline'?l.team+' to win':l.market==='Spread'?`${l.team} ${l.line>0?'+'+l.line:l.line}`:`${l.side} ${l.line} total`;
 const old=o=>o?.age>90?` <small class="muted">${ageText(o.age*1000)}</small>`:'';
-const price=(o,b,mark)=>o?.prices?.[b]==null?'—':mark?`<strong>${esc(odds(o.prices[b]))}</strong>`:esc(odds(o.prices[b]));
+// `q` says which bet it is, so a tap can open it at that book.
+const price=(o,b,mark,q,bare)=>{
+  if(o?.prices?.[b]==null)return '—';
+  const chip=bet({...q,sport:'nba',book:b,price:o.prices[b],bare});
+  return mark?`<strong>${chip}</strong>`:chip;
+};
+const propBet=(p,g,side,line)=>({player:p.name,market:p.stat,side,line,game:g.a+'@'+g.h});
+const lineOf=(l,g)=>l.market==='Total'?{player:g.a+'@'+g.h,market:'Total',side:l.side,line:l.line,game:g.a+'@'+g.h}:teamBet({team:l.team,a:g.a,h:g.h,market:l.market,line:l.line??0,sport:'nba'});
 
 export function playerRows(d,f={}){
   return d.games.filter(g=>g.status!=='FINAL'&&(!f.liveGame||f.liveGame==='All games'||f.liveGame===nameOf(g))).flatMap(g=>g.players.map(p=>({...p,g})))
@@ -34,15 +42,15 @@ export function playerRows(d,f={}){
 export function betterPrices(d){
   const out=[];
   for(const g of d.games.filter(g=>g.status!=='FINAL')){
-    for(const l of g.lines)out.push({bet:lineBet(l),g,o:l});
+    for(const l of g.lines)out.push({bet:lineBet(l),g,o:l,q:lineOf(l,g)});
     for(const p of g.players)for(const at of [p.at,...p.now].filter(Boolean))for(const side of ['over','under'])
-      out.push({bet:`${p.name} ${side==='over'?'Over':'Under'} ${at.line} ${p.stat.toLowerCase()}`,note:`has ${p.have}`,g,o:at[side]});
+      out.push({bet:`${p.name} ${side==='over'?'Over':'Under'} ${at.line} ${p.stat.toLowerCase()}`,note:`has ${p.have}`,g,o:at[side],q:propBet(p,g,side==='over'?'Over':'Under',at.line)});
   }
   return out.map(x=>({...x,best:bestGap(x.o)})).filter(x=>x.best?.gap>=WORTH).sort((a,b)=>b.best.gap-a.best.gap);
 }
-const offerLine=(label,o)=>{
+const offerLine=(label,o,q)=>{
   const best=bestGap(o);
-  return `<div class="live-offer"><span>${esc(label)}</span>${books.map(b=>`<span><small>${b}</small> ${price(o,b,best?.gap>0&&best.book===b)}</span>`).join('')}${o?.chance==null?'':`<span><small>Kalshi</small> ${pct(o.chance)}</span>`}${best?`<span><small>Extra wins</small> ${extra(best.gap)}</span>`:''}${old(o)}</div>`;
+  return `<div class="live-offer"><span>${esc(label)}</span>${books.map(b=>o?.prices?.[b]==null?'':`<span>${price(o,b,best?.gap>0&&best.book===b,q)}</span>`).join('')}${o?.chance==null?'':`<span><small>Kalshi</small> ${pct(o.chance)}</span>`}${best?`<span><small>Extra wins</small> ${extra(best.gap)}</span>`:''}${old(o)}</div>`;
 };
 const card=(p,all)=>{
   const passed=p.pre!=null&&p.have>p.pre, unit=all?' '+p.stat.toLowerCase():'';
@@ -50,7 +58,7 @@ const card=(p,all)=>{
   const offers=[...(p.at?[['pregame line',p.at]]:[]),...p.now.map(x=>['new line',x])];
   return `<article class="live-player"><header><strong>${esc(p.name)}</strong> <span class="muted">${esc(p.team)} · ${esc(state(p.g))}</span> ${tags}</header>
     <p><b>${p.have}</b>${p.pre==null?unit:` of ${p.pre}${unit}`}${p.heading==null?'':` <span class="muted">· projected</span> ${p.heading}`} <span class="muted">· ${p.min} min${p.going==null?'':' · ours before tip '+p.going}</span></p>
-    ${offers.map(([what,x])=>offerLine('Over '+x.line,x.over)+(Object.keys(x.under.prices).length?offerLine('Under '+x.line,x.under):'')).join('')||(passed?'':'<p class="subtle">No live price right now.</p>')}</article>`;
+    ${offers.map(([what,x])=>offerLine('Over '+x.line,x.over,propBet(p,p.g,'Over',x.line))+(Object.keys(x.under.prices).length?offerLine('Under '+x.line,x.under,propBet(p,p.g,'Under',x.line)):'')).join('')||(passed?'':'<p class="subtle">No live price right now.</p>')}</article>`;
 };
 function gameBox(g){
   const near=m=>[...new Set(g.lines.filter(l=>l.market===m).map(l=>Math.abs(l.line??0)))];
@@ -60,7 +68,7 @@ function gameBox(g){
     const keys=near(m), pick=keys.some(l=>even(l)<.49)?[...keys].sort((a,b)=>even(a)-even(b))[0]:keys[Math.floor(keys.length/2)];
     for(const k of keys)(k===pick?main:more).push(...rows.filter(x=>Math.abs(x.line??0)===k));
   }
-  const rows=list=>table([{t:'Bet',cls:'player-cell'},...books,'Kalshi','Extra wins'],list.map(l=>{const b=bestGap(l);return [cell(esc(lineBet(l))+old(l),'left player-cell'),...books.map(k=>price(l,k,b?.gap>0&&b.book===k)),pct(l.chance),b?extra(b.gap):'—'];}),{cls:'compact',wrap:'box'});
+  const rows=list=>table([{t:'Bet',cls:'player-cell'},...books.map(b=>bookMark(b)),bookMark('Kalshi'),'Extra wins'],list.map(l=>{const b=bestGap(l);return [cell(esc(lineBet(l))+old(l),'left player-cell'),...books.map(k=>price(l,k,b?.gap>0&&b.book===k,lineOf(l,g),true)),pct(l.chance),b?extra(b.gap):'—'];}),{cls:'compact',wrap:'box'});
   return box(`${team(g.a)} ${g.sa} <span class="muted">at</span> ${team(g.h)} ${g.sh} <span class="muted">· ${esc(state(g))}</span>`,
     main.length?rows(main)+(more.length?`<details class="live-more"><summary>${g.a} at ${g.h}: ${more.length} more spreads and totals</summary>${rows(more)}</details>`:''):empty('No open game lines right now.'));
 }
@@ -78,7 +86,7 @@ export function nbaLivePage(d,now=Date.now()){
   const chip=(v,html)=>`<button type="button" class="live-chip ${game===v?'on':''}" aria-pressed="${game===v}" ${action('set','liveGame:'+v)}>${html}</button>`;
   const chips=`<div class="live-chips" role="group" aria-label="Pick a game">${live.length>1?chip('All games','<b>All games</b>'):''}${live.map(g=>chip(nameOf(g),`<b>${esc(g.a)} ${g.sa}–${g.sh} ${esc(g.h)}</b><small>${esc(state(g))}</small>`)).join('')}</div>`;
   const good=betterPrices({games:shown}), most=6;
-  const better=box('Better than Kalshi right now',(good.length?`<ul class="live-better">${good.slice(0,most).map(x=>`<li><span><strong>${esc(x.bet)}</strong> <small class="muted">${esc(nameOf(x.g))}${x.note?' · '+esc(x.note):''}</small></span><span>${esc(x.best.book)} <strong>${esc(odds(x.o.prices[x.best.book]))}</strong> <small class="muted">${extra(x.best.gap)} per 100</small></span></li>`).join('')}</ul>${good.length>most?`<p class="tiny">${good.length-most} more below, with the better price in bold.</p>`:''}`:empty('No live price beats Kalshi right now.'))+
+  const better=box('Better than Kalshi right now',(good.length?`<ul class="live-better">${good.slice(0,most).map(x=>`<li><span><strong>${esc(x.bet)}</strong> <small class="muted">${esc(nameOf(x.g))}${x.note?' · '+esc(x.note):''}</small></span><span>${price(x.o,x.best.book,true,x.q)} <small class="muted">${extra(x.best.gap)} per 100</small></span></li>`).join('')}</ul>${good.length>most?`<p class="tiny">${good.length-most} more below, with the better price in bold.</p>`:''}`:empty('No live price beats Kalshi right now.'))+
     '<p class="tiny">Not proven. In the past games we replayed, player bets like these lost a little money.</p>','A price is listed when Kalshi’s chance is higher than the price needs. Prices seen more than 90 seconds apart are not compared.');
   const limit=f.liveAll==='yes'?Infinity:24;
   const players=box('Players',tools(toggles(stats,'liveStat'))+tools(select('Show','liveShow',['Everyone','At half their line or less','Already passed their line']))+

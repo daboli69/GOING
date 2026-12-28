@@ -22,6 +22,8 @@ import {gameOf,proplineReader,readBoard,sportKey} from './propline.mjs';
 import {joinNba} from './nba-book-lines.mjs';
 import {bookQuotes,booksRead,marketsOf,stats} from './propline-quotes.mjs';
 import {betName,GRADES,more} from '../site/book-lag-names.mjs';
+import {bookLetter,slipLink} from '../site/bet-links.mjs';
+import {slipSender} from './bet-slips.mjs';
 export {GRADES};
 
 const site='https://goingplaybook.com', minute=60000;
@@ -117,22 +119,33 @@ export function checksOf(published,sport){
 }
 const tenth=x=>(100*x).toFixed(1)+'%', extraWins=gap=>{const n=Math.round(gap*100);return n+' extra win'+(n===1?'':'s');};
 const plain=s=>String(s).replace(/([*_~`|\\>])/g,'\\$1');
+// A tap opens the bet in the book's app, filled in. Discord allows 6,000 characters a card and these links are long, so a card with links holds fewer plays.
+const slipOf=q=>q.slip?slipLink(bookLetter(q.book),[q.slip]):null;
+function cards(all,perCard,room=5000){
+  const out=[];let size=Infinity;
+  for(const h of all){
+    const n=430+45*Math.min(4,h.q.also?.length??0)+(slipOf(h.q)?.length??0);
+    if(size+n>room&&size!==0||out.at(-1)?.length>=perCard){out.push([]);size=0;}
+    out.at(-1).push(h);size+=n;
+  }
+  return out;
+}
 export function messages(plays,checks=new Map(),perCard=10){
   const out=[], names=Object.keys(GRADES), graded=plays.map(q=>{const c=said(q,checks);return {q,c,grade:grade(q,c)};})
     .sort((a,b)=>names.indexOf(a.grade)-names.indexOf(b.grade));
   for(const [sport,card] of Object.entries(CARDS)){
     const all=graded.filter(({q})=>(q.sport==='NFL'?'NFL':'NBA')===sport);
-    for(let i=0;i<all.length;i+=perCard){
-      const held=all.slice(i,i+perCard), title=`${sport} Book Lag: ${held.length} new play${held.length===1?'':'s'}`;
+    for(const held of cards(all,perCard)){
+      const title=`${sport} Book Lag: ${held.length} new play${held.length===1?'':'s'}`;
       const tally=names.map(k=>[k,held.filter(h=>h.grade===k).length]).filter(([,n])=>n).map(([k,n])=>`${GRADES[k].icon} ${n} ${GRADES[k].label.toLowerCase()}`).join(' · ');
       const rows=held.map(({q,c,grade:g})=>{
-        return {bet:prop(q),mark:GRADES[g].icon+' '+GRADES[g].label,matchup:q.more?'New bet type: in our test these got better prices than the final line, but have not shown a profit yet':matchup(q,c),season:q.more&&!c?.season?'':season(q,c),price:`${q.book} ${odds(q.american)}`,extra:extraWins(q.gap),fair:tenth(q.fair),need:tenth(needs(q)),
+        return {bet:prop(q),book:q.book,slip:slipOf(q),mark:GRADES[g].icon+' '+GRADES[g].label,matchup:q.more?'New bet type: in our test these got better prices than the final line, but have not shown a profit yet':matchup(q,c),season:q.more&&!c?.season?'':season(q,c),price:`${q.book} ${odds(q.american)}`,extra:extraWins(q.gap),fair:tenth(q.fair),need:tenth(needs(q)),
           also:q.also?.length?'Also open: '+q.also.slice(0,4).map(o=>`${o.side} ${o.line} ${o.book} ${odds(o.american)} (${extraWins(o.gap)} per 100)`).join(', '):'',
           more:[q.matchup,et(q.tip),Number.isFinite(q.ageMin)&&(q.ageMin<1?'price under a minute old':`price ${q.ageMin} min old`),q.fairAgeMin>=3&&`Kalshi price ${q.fairAgeMin} min old`,q.opposite&&'⚠️ The other side of this prop also qualified: the market is moving, so check both prices',q.flags?.includes('questionable')&&'Listed questionable'].filter(Boolean).join(' · ')};});
       out.push({plays:held.map(h=>({...h.q,grade:h.grade})),tag:card.tag,
         content:held.length===1?`${card.icon} ${rows[0].mark} · ${plain(rows[0].bet)} · ${rows[0].price}`:`${card.icon} ${held.length} new ${sport} plays: ${tally}`,
         embeds:[{title:`${card.icon} ${title}`,url:site+'/'+card.page,color:card.color,footer:{text:footer},
-          fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`,value:`**${r.price}** · ➕ about **${r.extra} per 100 bets**\nKalshi’s chance ${r.fair} · price needs ${r.need}\n**${plain(r.matchup)}**\n${r.season?plain(r.season)+'\n':''}${r.also?plain(r.also)+'\n':''}${plain(r.more)}`}))}],
+          fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`,value:`**${r.price}** · ➕ about **${r.extra} per 100 bets**\nKalshi’s chance ${r.fair} · price needs ${r.need}\n**${plain(r.matchup)}**\n${r.season?plain(r.season)+'\n':''}${r.also?plain(r.also)+'\n':''}${plain(r.more)}${r.slip?`\n🎟️ [Open this bet at ${r.book}](${r.slip})`:''}`}))}],
         text:`${title}\n${rows.map(r=>`${r.mark}: ${r.bet}, ${r.price}. About ${r.extra} per 100 bets: Kalshi’s chance is ${r.fair}, the price needs ${r.need}. ${r.matchup}. ${r.season?r.season+'. ':''}${r.also?r.also+'. ':''}${r.more}`).join('\n')}\n${footer}`});
     }
   }
@@ -163,7 +176,7 @@ export function sender(env=process.env,post=fetch){
 const json=async(url,ms=10000)=>{const r=await fetch(url,{signal:AbortSignal.timeout(ms)});if(!r.ok)throw new Error(new URL(url).host+' HTTP '+r.status);return r.json();};
 
 // Live prices of one sport. The schedule, injuries and the site's data checks change slowly and are re-read every ten minutes.
-export function sportSource(sport,read,{rules=RULES,get=json}={}){
+export function sportSource(sport,read,{rules=RULES,get=json,slips=null}={}){
   let slow=null;
   const refresh=async now=>{
     const date=dayET(now), [board,injuries,published]=await Promise.all([
@@ -185,7 +198,9 @@ export function sportSource(sport,read,{rules=RULES,get=json}={}){
       const wanted=games.filter(g=>(Date.parse(g.iso)-now)/minute>=rules.minLeadMin);
       // One request covers every bet type. If the large answer fails, the original stats are read alone.
       const table={...stats[sport],...more[sport]};
-      const events=await readBoard(read,sport,marketsOf(table),booksRead,'all').catch(()=>readBoard(read,sport,Object.keys(stats[sport]),booksRead));
+      let asked={markets:marketsOf(table),period:'all'};
+      const events=await readBoard(read,sport,asked.markets,booksRead,'all',true).catch(()=>{asked={markets:Object.keys(stats[sport])};return readBoard(read,sport,asked.markets,booksRead,undefined,true);});
+      slips?.(sport,events,asked);   // not waited for: the bet slip links never hold back an alert
       const matched=sport==='nba'?joinNba(wanted,events,now):new Map(wanted.map(g=>[g.id,g]));
       if(!matched.size)throw new Error('the odds provider matched none of '+wanted.length+' '+sport.toUpperCase()+' games');
       const checked=bookQuotes(sport,events,{now:Date.now(),injuries:slow.injuries,games:matched,table});
@@ -312,10 +327,11 @@ async function main(){
     console.log('Test message sent.');return;
   }
   const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:0}), file=process.env.STATE_FILE||'.alerts/state.json';
+  const slips=dry?null:slipSender();
   const sports=['nba',...(process.env.NFL_ALERTS?.trim().toLowerCase()==='off'?[]:['nfl'])];
   // A run that ends with alerts failing and no warning delivered is marked failed, because Discord cannot report its own outage.
   let health=null;
-  await watch({source:combine(sports.map(s=>sportSource(s,read))),send,minutes:dry?Number(process.env.LOOP_MINUTES)||.01:Number(process.env.LOOP_MINUTES)||170,
+  await watch({source:combine(sports.map(s=>sportSource(s,read,{slips}))),send,minutes:dry?Number(process.env.LOOP_MINUTES)||.01:Number(process.env.LOOP_MINUTES)||170,
     track:dry?undefined:tracker(read),
     load:()=>readFile(file,'utf8').then(JSON.parse).catch(()=>({})),
     save:async state=>{health=state._health;if(dry)return;await mkdir(dirname(file),{recursive:true});await writeFile(file+'.tmp',JSON.stringify(state));await rename(file+'.tmp',file);}});

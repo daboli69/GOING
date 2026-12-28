@@ -24,7 +24,7 @@ export function bookQuotes(sport,events,{now=Date.now(),injuries,games=null,tabl
     const book=bookName[o.book], pair=o.kind==='over_under'?pairs.get(key(o))?.[o.side==='Over'?'Under':'Over']?.american??null:null;
     if(!(boardChecked[book]>o.checked))boardChecked[book]=o.checked;
     return {sport:sport.toUpperCase(),book,game:o.game.id,tip:o.game.iso,matchup:o.game.a+'@'+o.game.h,team:o.team,player:o.player,market:table[o.market],...(more[sport][o.market]?{more:true}:{}),
-      line:o.line,side:o.side,american:o.american,checked:o.checked,kind:o.kind,pair,source:{event:o.game.id,market:o.market.split(':')[0],...o.bet}};
+      line:o.line,side:o.side,american:o.american,checked:o.checked,kind:o.kind,pair,source:{event:o.game.id,market:o.market.split(':')[0],...o.bet},...(o.ids?{slip:o.ids}:{})};
   });
   const have=new Set(kalshi.map(k=>k.market)), wanted=new Set(raw.filter(q=>!q.more).map(q=>q.market));
   return {quotes:gate(raw,{now:new Date(now).toISOString(),kalshi,dkMain:lines('draftkings'),injuries,boardChecked,limits,teamCode:name=>teamOf(sport,name)}),unread:[...wanted].filter(m=>!have.has(m))};

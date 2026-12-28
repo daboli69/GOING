@@ -1,5 +1,6 @@
 // GOING LONG TD Board: anytime and first touchdown, from opportunity. nfl.mjs builds the data (tdBoardData); this file
 // draws the board, the picks with their reasons, the ticket, regression, the model check and calibration.
+import {bet,ticket as slipTicket} from './bet-slip.mjs';
 import {nflWeekName,restWarning} from './season.mjs';
 import {kickoff} from './nfl-availability.mjs';
 import {current as S,esc,box,grid,card,table,cell,tools,btn,select,empty,badge,person,dialog,et,round,pct} from './ui.mjs';
@@ -15,6 +16,7 @@ const priceKey=(market,id)=>market+'|'+id;
 const tdPricesNow=()=>{try{return JSON.parse(localStorage.getItem('suite:td-prices:'+S.year+'-'+S.week))||{};}catch{return {};}};
 const updated=iso=>iso&&Number.isFinite(Date.parse(iso))?new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'}):'—';
 
+const tdBet=a=>({sport:'nfl',player:a.r.p.name,market:a.market,day:a.x.g.date,game:a.x.g.a+'@'+a.x.g.h});
 // Every candidate in both markets, with its price check, reason tags and written reasons.
 // GOING's measured error by probability band, from the saved boards graded after the games (live and backtest).
 let errorMemo={log:null,bands:null};
@@ -157,7 +159,7 @@ export function tdBoardPage(data){
     const r=a.r;
     return [i+1,cell(person(r.p).html+(r.status?' '+badge(r.status,'r'):''),'player-cell'),esc(a.market),esc(r.team+' vs '+r.opp+' · '+et(a.x.g)),round(r.lambda,2),
       cell(pct(a.model,1),heat(a.model,a.market==='First TD'?.06:.3,a.market==='First TD'?.03:.12)),
-      `<input class="fb-price" type="text" inputmode="numeric" placeholder="+250" aria-label="${esc(a.market)} price for ${esc(r.p.name)}" data-td-price="${esc(a.market+'|'+r.id)}" value="${esc(a.price)}">`,
+      `<input class="fb-price" type="text" inputmode="numeric" placeholder="+250" aria-label="${esc(a.market)} price for ${esc(r.p.name)}" data-td-price="${esc(a.market+'|'+r.id)}" value="${esc(a.price)}">${bet(tdBet(a))}`,
       a.fair==null?'—':pct(a.fair,1),a.edge==null?'—':cell((a.edge>=0?'+':'')+pct(a.edge,1),heat(a.edge,0,.03)),
       esc(a.tags.join(' · ')||'—'),esc(a.manual?'Your price':updated(a.quoteTime)),btn('Why','tdWhy',a.market+'|'+r.id,'outline')+btn('Scratch','tdOut',r.id,'outline')];
   }),{wrap:'box',cls:'compact',empty:'No players pass these filters.'});
@@ -169,7 +171,7 @@ export function tdBoardPage(data){
   const stacked=legs.some((a,i)=>legs.some((b,j)=>j>i&&a.x.g.id===b.x.g.id));
   const ticketBox=box('Ticket',tools(`<label class="field">Legs <input type="number" min="1" max="8" data-field="tdLegs" value="${esc(f.tdLegs)}"></label>`+
       select('One leg per game','tdPerGame',['Yes','No'])+select('QB with his receiver (stack)','tdStack',['No','Yes']))+
-    (legs.length?table(['Leg','Model','Price','Edge'],legs.map(a=>[esc(a.r.p.name+' · '+a.market+' · '+a.r.team+' vs '+a.r.opp),pct(a.model,1),esc(a.price),pct(a.edge,1)]),{wrap:'box',cls:'compact'})+
+    (legs.length?table(['Leg','Model','Price','Edge'],legs.map(a=>[esc(a.r.p.name+' · '+a.market+' · '+a.r.team+' vs '+a.r.opp),pct(a.model,1),esc(a.price)+' '+bet(tdBet(a)),pct(a.edge,1)]),{wrap:'box',cls:'compact'})+slipTicket(legs.map(a=>({...tdBet(a),label:a.r.p.name+' '+a.market})),{name:'parlay'})+
       `<p class="subtle">Model chance ${pct(legModel,2)} (${americanFrom(legModel)}) against ${americanFrom(legPrice)} combined. Legs are treated as independent${stacked?'; this ticket stacks a QB with his receiver, whose TDs go together, so the true chance is higher than shown':''}. First-TD legs never share a game, since only one player scores it.</p>`
       :empty('No legs clear the edge filters yet.')));
   const watch=all.filter(a=>a.market==='Anytime TD'&&a.r.regression.kind).sort((a,b)=>a.r.regression.diff-b.r.regression.diff);

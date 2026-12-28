@@ -46,8 +46,9 @@ export function proplineReader(key,{fetchImpl=fetch,reserve=0,tries=3,timeout=30
   read.usage=null;
   return read;
 }
-export async function readBoard(read,sport,markets,bookmakers,period){
-  const events=await read('sports/'+sportKey[sport]+'/odds',{markets,bookmakers,period});
+// `ids` also asks for the books' own numbers of each bet, which the bet slip links need (site/bet-slip.mjs).
+export async function readBoard(read,sport,markets,bookmakers,period,ids){
+  const events=await read('sports/'+sportKey[sport]+'/odds',{markets,bookmakers,period,includeBookIds:ids?'true':null});
   if(!Array.isArray(events))throw new Error('the odds provider’s answer was unexpected');
   return events;
 }
@@ -103,7 +104,8 @@ export function propOffers(sport,events,now=Date.now(),{lines=false,live=false}=
         if(!leg||price==null||!(seen<=now+2*60000)||board-seen>goneAfter)continue;
         const team=teamOf(sport,o.player_team);
         if(team&&![game.a,game.h].includes(team))continue;
-        out.push({...leg,game,book:book.key,market:line?marketId(market):market.key,american:price,team,...(line?{bet:{selection:o.name,point:o.point??null,period:market.period??null,team:market.team??null}}:{}),playerId:o.player_id??null,checked:new Date(Math.min(seen,now)).toISOString()});
+        out.push({...leg,game,book:book.key,market:line?marketId(market):market.key,american:price,team,...(line?{bet:{selection:o.name,point:o.point??null,period:market.period??null,team:market.team??null}}:{}),playerId:o.player_id??null,
+          ...(o.book_outcome_id?{ids:[o.book_outcome_id,o.book_market_id??null,book.book_event_id??null]}:{}),checked:new Date(Math.min(seen,now)).toISOString()});
       }
     }
   }

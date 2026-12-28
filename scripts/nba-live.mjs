@@ -15,6 +15,7 @@ import {opportunityMeans} from '../site/nba-opportunity.mjs';
 import {gameClock,kalshiChance,liveProjection,liveStats,statKey} from '../site/nba-live-core.mjs';
 import {dayET,gameOf,legOf,propOffers,proplineReader,readBoard} from './propline.mjs';
 import {liveKey} from './live-key.mjs';
+import {slipSender} from './bet-slips.mjs';
 
 export const RULES={everySec:60,beforeMin:12,startWithinMin:45,minutes:165,reserve:350,lineSpread:3,oldPriceMin:3,pairedSec:90,idleSec:600};
 const site='https://goingplaybook.com', code=t=>teamCode('nba',t), books={fanatics:'Fanatics',draftkings:'DraftKings'};
@@ -133,7 +134,7 @@ const json=async(url,ms=12000)=>{const r=await fetch(url,{signal:AbortSignal.tim
 const same=(a,b)=>code(a.a)===code(b.a)&&code(a.h)===code(b.h)&&Math.abs(Date.parse(a.iso)-Date.parse(b.iso))<3*36e5;
 
 // One pass. `memory` carries pregame lines and projections from pass to pass.
-export async function pass({read,get=json,memory,now=Date.now(),rules=RULES}){
+export async function pass({read,get=json,slips=null,memory,now=Date.now(),rules=RULES}){
   const days=[dayET(now-6*36e5),dayET(now)].filter((d,i,l)=>l.indexOf(d)===i);
   const slate=(await Promise.all(days.map(d=>get(`${ESPN}/${sportPath.nba}/scoreboard?dates=${d.replaceAll('-','')}`)))).flatMap(j=>{
     const raw=new Map((j.events||[]).map(e=>[e.id,e.status]));
@@ -144,7 +145,8 @@ export async function pass({read,get=json,memory,now=Date.now(),rules=RULES}){
   if(!live.length&&!soon.length)return {file:null,next};
   memory.pre??={};memory.tried??={};memory.box??={};
   if(!Object.keys(memory.projections??{}).length)memory.projections=projectionMap(await get(site+'/data/models/nba-opportunity.json',30000).catch(()=>null));
-  const problems=[], events=await readBoard(read,'nba',markets,bookmakers).catch(e=>{problems.push(e.message);return [];});
+  const problems=[], events=await readBoard(read,'nba',markets,bookmakers,undefined,true).catch(e=>{problems.push(e.message);return [];});
+  slips?.('nba',events,{markets});   // keeps the bet slip links current during games
   const eventOf=new Map();
   for(const e of events){const g=gameOf('nba',e), m=g&&slate.find(x=>same(x,g));if(m)eventOf.set(m.id,{...g,live:e.live});}
   const before=propOffers('nba',events,now), offers=propOffers('nba',events,now,{lines:true,live:true}).filter(o=>now-Date.parse(o.checked)<rules.oldPriceMin*6e4);
@@ -166,7 +168,7 @@ export async function pass({read,get=json,memory,now=Date.now(),rules=RULES}){
   return {file:{updated:new Date().toISOString(),games:games.sort((a,b)=>a.iso.localeCompare(b.iso)),soon:soon.map(g=>({a:g.a,h:g.h,iso:g.iso})),problems},next};
 }
 
-export async function watch({read,get=json,put,load=async()=>null,minutes=RULES.minutes,now=()=>Date.now(),sleep=wait,rules=RULES,log=console.log}){
+export async function watch({read,get=json,slips=null,put,load=async()=>null,minutes=RULES.minutes,now=()=>Date.now(),sleep=wait,rules=RULES,log=console.log}){
   const end=now()+minutes*6e4, kept=await load().catch(()=>null), memory={pre:kept?.pre??{}};
   // Lines of games that ended days ago are not carried along.
   for(const k of Object.keys(memory.pre))if(!kept?.games?.some(g=>g.id===k)&&!(now()-Date.parse(kept?.updated)<4*36e5))delete memory.pre[k];
@@ -174,7 +176,7 @@ export async function watch({read,get=json,put,load=async()=>null,minutes=RULES.
   while(now()<end){
     const started=now();
     try{
-      const {file,next}=await pass({read,get,memory,now:started,rules});
+      const {file,next}=await pass({read,get,slips,memory,now:started,rules});
       if(file){
         await put({...file,pre:memory.pre});sent++;
         log(`${file.updated} · ${file.games.length} live games · ${file.games.reduce((n,g)=>n+g.players.length,0)} player lines · ${Math.round((now()-started)/1000)}s`+(file.problems.length?' · missing: '+file.problems.join('; '):''));
@@ -194,7 +196,7 @@ async function main(){
   if(once>0){const {file,next}=await pass({read,memory:{}});if(file)await writeFile(process.argv[once+1],JSON.stringify(file));console.log(file?file.games.length+' live games written':'No live game. Next: '+new Date(next).toISOString());return;}
   const key=liveKey(process.env.CLOUDFLARE_API_TOKEN), url=process.env.LIVE_URL?.trim()||'https://live.goingplaybook.com/nba';
   if(!key){console.log('NBA Live is off: add the CLOUDFLARE_API_TOKEN repository secret. See docs/nba-live.md.');return;}
-  await watch({read,load:()=>json(url),put:async file=>{
+  await watch({read,slips:slipSender(),load:()=>json(url),put:async file=>{
     const r=await fetch(url,{method:'PUT',redirect:'error',signal:AbortSignal.timeout(15000),headers:{authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(file)});
     if(!r.ok)throw new Error('the live Worker answered HTTP '+r.status);
   }});
