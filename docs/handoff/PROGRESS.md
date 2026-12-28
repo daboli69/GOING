@@ -502,3 +502,10 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - The ensembles, their records and the NBA winner shadow trial are untouched. Pinnacle is not mixed in: the best model weight beside it was about zero (`research/sharp-books/RESULTS.md`).
 - A gap of ten or more points shows "Check the news". In 60 such games the results did not favor the model.
 - Lab feed `spread_home` is the home margin (positive = home favored), not a betting line. The page showed it as a betting line until now.
+
+## 2026-12-28: NBA Injury News
+
+- `up/injury-news.html` (`site/nba-injury-news.mjs`): the browser reads ESPN's injury report every three minutes and falls back to the copy from the last deploy. No key and no new capture job.
+- The forecast pages' "Check the news" note names NBA players whose entry changed in the last seven days, for the team the model likes more. The model's numbers do not change.
+- ESPN's `date` is the last change to an entry, not the day the player got hurt.
+- Not built: the league's own report (a PDF every 15 minutes; `research/market-first/capture_injury.py` reads it on the lab server).

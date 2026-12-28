@@ -46,7 +46,7 @@ export const menus={
   },
   nba:{
     Forecasts:[['Ensemble Forecasts','up/','nba-models'],['Market Watch','up/market-watch.html','market-watch'],['Schedule Spots','up/schedule-spots.html','nba-spots']],
-    Matchups:[['Slate Standouts','up/standouts.html','standouts'],['Matchup Keys','up/matchup-keys.html','keys'],['Role Changes','up/role-changes.html','nba-roles'],['Zone Matchup Targets','up/zones.html','zones'],['Player Types','up/types.html','types'],['Shot Charts','up/shot-charts.html','shotcharts'],['Trends','up/trends.html','nba-trends'],['League Stats Chart','up/league.html','league']],
+    Matchups:[['Injury News','up/injury-news.html','nba-injury-news'],['Slate Standouts','up/standouts.html','standouts'],['Matchup Keys','up/matchup-keys.html','keys'],['Role Changes','up/role-changes.html','nba-roles'],['Zone Matchup Targets','up/zones.html','zones'],['Player Types','up/types.html','types'],['Shot Charts','up/shot-charts.html','shotcharts'],['Trends','up/trends.html','nba-trends'],['League Stats Chart','up/league.html','league']],
     Props:[['Book Lag','up/book-lag.html','nba-book-lag'],['Price Finder','up/price-finder.html','nba-price-finder'],['All Props','up/all-props.html','nba-props'],['Points','up/points.html','nba-props'],['Threes','up/threes.html','nba-props'],['Assists','up/assists.html','nba-props'],['Rebounds','up/rebounds.html','nba-props'],['Assist Spots','up/assist-spots.html','nba-props'],['1st Basket','up/first-basket.html','basket']],
     Parlays:[['Suggested Parlays','up/suggested-parlays.html','nba-parlays'],['Same-Game Pricer','up/same-game-pricer.html','nba-sgp']],
     Promos:[['King of the Court','up/promo-tools.html','court'],['Fanatics NBA Jackpot','up/fanatics-nba-jackpot.html','nba-jackpot']],
@@ -123,6 +123,7 @@ export const viewDefaults={
   'nba-models':{nbaAccuracyWindow:'all',nbaMarketView:'All games'},
   'nfl-models':{nflAccuracyWindow:'all'},
   'nba-parlays':{nbaMilestoneStat:'Points',nbaFullContext:'All eligible',nbaFullSample:'3'},
+  'nba-injury-news':{injuryStatus:'All',injuryTeams:'All teams'},
   'nba-roles':{nbaRoleView:'Workload',nbaRoleWindow:'5',nbaRoleGame:'all',nbaInjuryFilter:'All',nbaRoleStat:'PRA'},
   'nfl-td-jackpot':{jackpotDay:'Sunday',jackpotDefense:'rush',jackpotOpp:'',jackpotMinChance:'0',jackpotQuestionable:'No',jackpotExposure:'2'},
   'nfl-trends':{trendsView:'This Week',trendsFrom:'1999',trendIds:''},

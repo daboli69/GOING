@@ -70,5 +70,7 @@ test('NFL and NBA pages show the estimate beside an unchanged model',()=>{
   setModelFeed('nba',{generated_at:checked,meta:{},days:{[day]:[row]},games:{1:{away:'CLE',home:'BOS',has_forecast:true,headline:{p_home:.70,p_favored:.70,favored:'BOS'}}}},'1');
   S.bestEstimates=est(.78);assert.ok(modelPage().includes('78.0%')&&!modelPage().includes('Check the news.'));
   S.bestEstimates=est(.85);assert.ok(modelPage().replace(/<img[^>]*>\s*/g,'').includes('gives CLE 15 points more'));
-  S.route=route;
+  S.nbaReport={checked,injuries:{'Cleveland Cavaliers':[{name:'Donovan Mitchell',status:'Out',date:checked},{name:'Evan Mobley',status:'Day-To-Day',date:checked}]}};
+  assert.ok(modelPage().includes('Listed for CLE in the last week, out: Donovan Mitchell; questionable: Evan Mobley.'));
+  S.nbaReport=null;S.route=route;
 });
