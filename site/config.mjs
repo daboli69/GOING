@@ -70,7 +70,10 @@ export const menus={
 // ownTabs: the page already draws its tabs, so only the menu entry is shared.
 export const tabGroups=[
   {label:'Player Props',paths:['long/player-props.html#receiving','long/player-props.html#rushing','long/player-props.html#passing'],ownTabs:true},
-  {label:'Suggested Parlays',paths:['long/suggested-parlays.html','long/target-odds.html']},
+  {label:'Suggested Parlays',paths:['long/suggested-parlays.html','long/target-odds.html','long/same-game-parlays.html']},
+  {label:'Book Lag & Prices',paths:['long/book-lag.html','long/price-finder.html']},
+  {label:'Book Lag & Prices',paths:['up/book-lag.html','up/price-finder.html']},
+  {label:'Parlays',paths:['up/suggested-parlays.html','up/same-game-pricer.html']},
   {label:'Weather',paths:['long/weather.html','long/weather-research.html']},
   {label:'Player Props',paths:['up/all-props.html','up/points.html','up/threes.html','up/rebounds.html','up/assists.html','up/assist-spots.html'],ownTabs:true},
   {label:'Shot Matchups',paths:['up/zones.html','up/types.html','up/shot-charts.html']},

@@ -73,8 +73,11 @@ export function parlayBuilderPage(d){
     (Object.keys(rec.legsByVerdict||{}).length?table(['Data check','Legs graded','Market chance','Hit rate'],Object.entries(rec.legsByVerdict).map(([k,v])=>[k,v.n,pct(v.fair,1),pct(v.hit,1)]),{cls:'compact'}):'')+
     `<p class="tiny">${rec.pending} tickets waiting on results. Tickets from one night share legs, so ranges count nights, not tickets, and appear after five nights. A hit rate near the chance means GOING’s numbers are honest; it is not a profit claim.</p>`:
     empty('The log started today. Tickets are graded the morning after the games.')):'';
+  const near=d.auto?.recordTip, nearBox=near&&(near.tickets||near.pending)?box('Forward record, tickets built near tip-off',near.tickets?
+    table(['Odds level','Tickets graded','Nights','GOING’s chance','Hit rate','Return on $1'],Object.entries(near.perPreset).filter(([,v])=>v.n).map(([k,v])=>[k,v.n,v.nights??'—',pct(v.chance,1),pct(v.hit,1),(v.roi>=0?'+':'')+(v.roi*100).toFixed(0)+'%']),{cls:'compact'}):
+    empty('Waiting on results.'),'A second set is saved in the 90 minutes before the night’s first game, after most injury news. The first set is usually built overnight.'):'';
   return head+`<p class="subtle">Build the parlay most likely to hit that still pays what you need. Every price comes from a book’s current board, is compared with Kalshi’s fair chance at the same line, and is checked against the player’s whole season and tonight’s matchup. ${fan?'FanCash pays winnings only, so $'+stake+' must win $'+target+' ('+toAmerican(need)+' or better).':'A cash bet returns the stake with the winnings.'}</p>`+
     stale+box('Settings',form)+cards+
     `<p class="callout"><strong>What the data check is.</strong> It reads a leg’s full-season record against the line, last 10 games, venue, average versus the line, the opponent’s defense against the position, pace and who is out. It does not change the chance shown, because across 135,000 graded legs those facts added nothing beyond Kalshi’s price, and where the season record disagreed with the price the price was usually right. “Hide legs where the data disagrees” removes legs that clear the line in under 40% of games or whose average sits on the wrong side, because a price gap with nothing behind it deserves a second look. The forward record below tests that choice. No parlay is a sure thing; most tickets lose.</p>`+
-    health+recBox;
+    health+recBox+nearBox;
 }

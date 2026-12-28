@@ -39,13 +39,14 @@ export function legRecord(rows,spot){
 // week-by-week backtest from 2018 using only earlier games, they covered about 75% and every other spot covered less than
 // a leg needs, including legs this page once rated "Strong" from their own past record.
 export const classicSpot=line=>(line>=1.5&&line<=2.5)||(line>=-8.5&&line<=-7.5);
-export function classicRecord(rows,since){
+// kind: 'dogs' or 'favorites' for one of the two spots, nothing for both.
+export function classicRecord(rows,since,kind){
   let n=0,wins=0,pushes=0;
   for(const g of rows){
     if(g.season<since||g.hs==null||g.as==null||g.spread==null||g.neutral)continue;
     for(const side of [1,-1]){
       const line=-side*g.spread;
-      if(!classicSpot(line))continue;
+      if(!classicSpot(line)||kind&&(line>0?'dogs':'favorites')!==kind)continue;
       const v=side*(g.hs-g.as)+line+TEASER_POINTS;
       n++;if(v>0)wins++;else if(v===0)pushes++;
     }
@@ -77,12 +78,16 @@ export function teaserLegs(rows,slate,{today,now}={}){
   }
   return legs;
 }
-// One teaser at the bettor's price: one classic leg per game, each at the classic spots' combined rate. Legs are not ranked
-// by their own small records, because that ranking did not hold up.
-export function teaserTicket(legs,{teams,price,rate,low}){
+// One teaser at the bettor's price: one classic leg per game, underdogs first, each at its own spot's rate (`spots` holds the
+// records of the two spots; without them both use `rate`). Legs are not ranked by their own small records, because that
+// ranking did not hold up.
+export function teaserTicket(legs,{teams,price,rate,low,spots}){
   const byGame=new Map();
   for(const l of legs)if(l.classic&&!byGame.has(l.game))byGame.set(l.game,l);
-  const ev=p=>Math.pow(p,teams)*decimal(price)-1;
-  return {teams,price,available:byGame.size,legs:byGame.size>=teams?[...byGame.values()].slice(0,teams):null,
-    chance:Math.pow(rate,teams),needs:Math.pow(breakeven(price),1/teams),ev:ev(rate),evLow:ev(low)};
+  const spot=l=>spots?.[l.line>0?'dogs':'favorites']??{rate,low};
+  const picked=[...byGame.values()].sort((a,b)=>spot(b).rate-spot(a).rate).slice(0,teams), full=picked.length>=teams;
+  const product=key=>full?picked.reduce((p,l)=>p*spot(l)[key],1):Math.pow(key==='rate'?rate:low,teams);
+  const chance=product('rate'), pays=decimal(price);
+  return {teams,price,available:byGame.size,legs:full?picked:null,
+    chance,needs:Math.pow(breakeven(price),1/teams),ev:chance*pays-1,evLow:product('low')*pays-1};
 }

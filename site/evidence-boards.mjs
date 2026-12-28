@@ -43,13 +43,15 @@ export function teaserPage(d){
   const teams=Math.min(6,Math.max(2,Number(S.f.teaserTeams)||2));
   const typed=Number(String(S.f.teaserPrice??'').replace('+','').trim()),usable=Number.isFinite(typed)&&Math.abs(typed)>=100;
   const price=usable?typed:(t.prices||TEASER_PRICES)[teams];
-  const k=teaserTicket(legs,{teams,price,rate:c.rate,low:c.low});
+  const spots=t.spots?{dogs:t.spots.dogs.y2018,favorites:t.spots.favorites.y2018}:null;
+  const k=teaserTicket(legs,{teams,price,rate:c.rate,low:c.low,spots});
   const signed=x=>(x>=0?'+':'−')+Math.abs(x*100).toFixed(0)+'%';
-  const verdict=k.ev<=0?`<p><strong>No bet at ${esc(odds(price))}.</strong> Each leg has to cover ${pct(k.needs,1)} of the time, and these spots have covered ${pct(c.rate,1)}.</p>`:
+  const verdict=k.ev<=0?`<p><strong>No bet at ${esc(odds(price))}.</strong> Each leg has to cover ${pct(k.needs,1)} of the time, and ${k.legs?`these have covered about ${pct(Math.pow(k.chance,1/teams),1)}`:`these spots have covered ${pct(c.rate,1)}`}.</p>`:
     `<p><strong>${k.legs?`${teams} legs at ${esc(odds(price))}`:`Not enough legs for ${teams} teams this week.`}</strong>${k.legs?'':` ${plural(k.available,'game')} ${k.available===1?'has':'have'} a leg in these spots.`}</p>`+
-      (k.legs?`<ul>${k.legs.map(l=>`<li>${esc(l.text)} → <strong>${esc(l.teased)}</strong> <span class="muted">${esc(l.game)}</span></li>`).join('')}</ul><p>Chance every leg covers: ${pct(k.chance,1)}. Expected return ${signed(k.ev)}, or ${signed(k.evLow)} if the true rate is at the low end of its range (${pct(c.low,1)} a leg).</p>`:'');
+      (k.legs?`<ul>${k.legs.map(l=>`<li>${esc(l.text)} → <strong>${esc(l.teased)}</strong> <span class="muted">${esc(l.game)}</span></li>`).join('')}</ul><p>Chance every leg covers: ${pct(k.chance,1)}. Expected return ${signed(k.ev)}, or ${signed(k.evLow)} if the true rates are at the low end of their ranges.</p>`:'');
   const rows=legs.map(l=>[cell(esc(l.game),'left'),cell(`<strong>${esc(l.text)}</strong> → ${esc(l.teased)}`,'left'),...['y2010','y2018','y2022'].map(y=>rate(l.record[y].rate)+` <span class="tiny">(${l.record[y].n})</span>`)]);
   return head+`<p class="subtle">${esc(t.week)} · updated ${esc(stamp(t.updated))}. A 6-point teaser moves each line 6 points in your favor. This page lists only the two spots that cross both 3 and 7, the most common NFL margins: underdogs of 1.5 to 2.5 and favorites of 7.5 to 8.5. They have covered ${pct(c.rate,1)} of the time since 2018 (${c.n} legs) and ${pct(recent.rate,1)} since 2022 (${recent.n}).</p>`+
+    (t.spots?`<p class="callout"><strong>The underdogs have done better.</strong> Since 2018 they covered ${pct(spots.dogs.rate,1)} (${spots.dogs.n} legs) and the favorites ${pct(spots.favorites.rate,1)} (${spots.favorites.n}). Since 2022 it is ${pct(t.spots.dogs.y2022.rate,1)} and ${pct(t.spots.favorites.y2022.rate,1)}. Part of that gap may be luck, but a two-team teaser at −135 needs 75.8% a leg. Tickets below take underdogs first.</p>`:'')+
     box('Check your price',tools(select('Teams','teaserTeams',[2,3,4,5,6].map(n=>[String(n),n+' teams']),String(teams))+`<label class="field">Your book’s price <input type="text" name="teaser-price" data-field="teaserPrice" value="${esc(S.f.teaserPrice??'')}" placeholder="${esc(odds((t.prices||TEASER_PRICES)[teams]))}" autocomplete="off" size="7"></label>`)+
       (S.f.teaserPrice&&!usable?'<p role="alert">Enter American odds such as −120 or +160. Showing DraftKings’ listed price for now.</p>':'')+verdict+
       `<p class="tiny">${esc(t.source)} Teasers cannot be mixed with straight legs, and a push drops the ticket one level. Chances assume the games are independent.</p>`)+

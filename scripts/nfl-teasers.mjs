@@ -15,7 +15,8 @@ export async function build(now=new Date()){
   const legs=teaserLegs(rows,trends.slate.games,{today,now:now.getTime()});
   return {updated:now.toISOString(),week:trends.slate.label,season:trends.slate.season,points:TEASER_POINTS,prices:TEASER_PRICES,
     source:'DraftKings 6-point NFL teaser prices (house rules, Oct 2026). Fanatics does not publish its chart: check your slip.',
-    games:rows.filter(r=>r.hs!=null).length,legs,classic:{y2018:classicRecord(rows,2018),y2022:classicRecord(rows,2022)}};
+    games:rows.filter(r=>r.hs!=null).length,legs,classic:{y2018:classicRecord(rows,2018),y2022:classicRecord(rows,2022)},
+    spots:Object.fromEntries(['dogs','favorites'].map(k=>[k,{y2018:classicRecord(rows,2018,k),y2022:classicRecord(rows,2022,k)}]))};
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const out=await build();

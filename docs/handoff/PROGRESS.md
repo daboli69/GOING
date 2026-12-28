@@ -483,3 +483,14 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - The daily NBA projection archive keeps the last copy before the first tip. It used to keep the first of the day.
 - `auto-tickets.mjs` publishes its record when no price is live. It used to skip, and the file was missing from the site at night.
 - Not changed: NFL alerts still start three days before kickoff, and the price rule is the tested one (2 to 10 points, 60 minutes). Unmapped provider markets are still not recorded.
+
+## 2026-12-28 | Claude (cloud session): audit leftovers
+
+- `scripts/nba-rosters.mjs`: current rosters from ESPN's team feed, read by `live.mjs` every three hours and written into the season archive as `roster`. `players()` in `site/nba.mjs` uses it from that day on; past slates keep the old team. An incomplete read (any team missing) changes nothing. Checked with a made-up trade on all 27 GOING UP pages.
+- Tested, not adopted: the 3.5-point Kalshi gap on Fanatics NBA prices. At 60 minutes before tip, legs over it lost 5.0 points and legs under it 4.4 (5,524 legs, Dec 16 to 27). Fanatics' margin is wider, so the cut would drop two thirds of its legs. Over 8 points the loss is 16, but on 70 legs.
+- Kalshi NBA legs: a two-sided cost over 6 cents is cut (`kalshiSpreadMax`), skipped when `cfg.frozen`. Results minus price: under 2 cents -0.6, 2 to 4 -1.3, 4 to 6 -2.3, 6 to 10 -3.5, over 10 -7.9.
+- Layoffs: against the model's own minutes average, players were 2.3, 4.2 and 7.4 minutes short in the first game after 8, 14 and 28 days off (2026), and 3.1, 3.0 and 8.6 in 2027. The legs are only flagged: first-game Overs lost 8.8 points against 4.0 normally, which is within luck (532 legs, 44 games). The C1-D projection is unchanged because running forward tests froze it.
+- Teaser spots keep separate records; the ticket uses each leg's own.
+- Auto tickets: a second set (`set:'tip'`) in the last 90 minutes before the first tip. `record` still covers only the first set; `recordTip` is the new one.
+- Dropped: excluding old quotes from the headline records. Two of about 171,000 graded legs were stale.
+- `nbaPriceRatio` was not refit: the Fanatics Jackpot reads it, and changing it would change that running forward test.

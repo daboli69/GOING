@@ -1,5 +1,6 @@
 // Auto tickets: the day's best parlays at fixed odds levels, built only from the quote book (live, validated prices), plus a forward log that
-// grades every ticket and every leg against what actually happened. One set is kept per day, book and odds level: the first one built.
+// grades every ticket and every leg against what actually happened. Two sets are kept per day, book and odds level: the
+// first one built (usually overnight, before most injury news) and the first one built in the last 90 minutes before the first tip.
 // Logging every 15-minute rebuild would count one night's opinion dozens of times.
 //   node scripts/auto-tickets.mjs
 // Writes site/data/auto-tickets.json (today's tickets and the forward record) and site/data/tracker/auto-tickets-log.json (kept on the tracker branch).
@@ -44,7 +45,12 @@ export function nextNight(quotes,updated){
   const date=quotes.map(day).filter(Boolean).sort()[0]??easternDay(updated);
   return {date,quotes:quotes.filter(q=>day(q)===date)};
 }
-const setKey=t=>[t.date,t.book,t.preset].join('|');
+const setKey=t=>[t.date,t.book,t.preset,...(t.set?[t.set]:[])].join('|');
+// 'tip' in the last 90 minutes before the night's first game, when lineups and injuries are mostly known.
+export const nearTip=(quotes,updated)=>{
+  const first=Math.min(...quotes.map(q=>Date.parse(q.tip)).filter(Number.isFinite)), left=(first-Date.parse(updated))/60000;
+  return left>0&&left<=90;
+};
 // The first set of the day per book and odds level. Also shrinks a log written before this rule existed.
 export function freezeSets(log){
   const first=new Map();
@@ -59,7 +65,7 @@ export function nightRange(rows,value){
   const m=rows.reduce((s,t)=>s+value(t),0)/N,se=Math.sqrt(G/(G-1)*[...nights.values()].reduce((s,[x,n])=>s+(x-m*n)**2,0))/N;
   return [m-1.96*se,m+1.96*se];
 }
-const ticketId=(date,t)=>[date,t.book,t.legs.map(l=>l.id).sort().join('+')].join('#');
+const ticketId=(date,t)=>[date,t.book,t.legs.map(l=>l.id).sort().join('+'),...(t.set?[t.set]:[])].join('#');
 
 // Result of a leg from tracker rows: true | false | 'void' | undefined (not graded yet). Rows are keyed by date and the same data key.
 export function resultIndex(rows){
@@ -113,9 +119,9 @@ async function main(){
   const logPath=join(tracker,'auto-tickets-log.json');
   const log=freezeSets((await readJson(logPath))||[]);
   const seen=new Set(log.map(t=>t.id)), frozen=new Set(log.map(setKey));
-  for(const t of tickets){
+  for(const t of [...tickets,...(nearTip(quotes,qb.updated)?tickets.map(t=>({...t,set:'tip'})):[])]){
     const id=ticketId(date,t);if(seen.has(id)||frozen.has(setKey({...t,date})))continue;seen.add(id);
-    log.push({id,date,createdAt:qb.updated,preset:t.preset,book:t.book,rank:t.rank,chance:t.chance,decimal:t.decimal,american:t.american,status:'pending',
+    log.push({id,date,...(t.set?{set:t.set}:{}),createdAt:qb.updated,preset:t.preset,book:t.book,rank:t.rank,chance:t.chance,decimal:t.decimal,american:t.american,status:'pending',
       legs:t.legs.map(l=>{const q=qb.quotes.find(x=>legKey(x)===l.id);return {key:dataKey(l.player,l.market,l.line,l.side),label:l.label,american:l.american,fair:l.fair,matchup:l.matchup,verdict:q?.check?.verdict||'No data'};})});
   }
   // Tickets built late on December 24 from the next day's games were filed under the 24th and could never be graded.
@@ -127,7 +133,7 @@ async function main(){
   const cutoff=new Date(Date.now()-60*864e5).toISOString().slice(0,10);
   const kept=log.filter(t=>t.date>=cutoff);
   await save(logPath,kept);
-  await save(join(data,'auto-tickets.json'),{updated:qb.updated,date,presets:PRESETS,tickets,record:record(kept),health:qb.health,note:'Built from live, validated prices only.'});
-  console.log(`Auto tickets: ${tickets.length} tickets for ${date}; forward log ${kept.length} tickets (${record(kept).tickets} graded).`);
+  await save(join(data,'auto-tickets.json'),{updated:qb.updated,date,presets:PRESETS,tickets,record:record(kept.filter(t=>!t.set)),recordTip:record(kept.filter(t=>t.set==='tip')),health:qb.health,note:'Built from live, validated prices only.'});
+  console.log(`Auto tickets: ${tickets.length} tickets for ${date}; forward log ${kept.length} tickets (${record(kept).tickets} graded, ${kept.filter(t=>t.set==='tip').length} from near tip).`);
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e);process.exit(1);});

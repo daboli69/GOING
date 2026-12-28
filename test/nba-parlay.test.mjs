@@ -82,7 +82,7 @@ test('prop history treats whole-number pushes as neither wins nor losses',()=>{
 
 test('Builder Legs use only alternate overs below the main line and keep the matchup and form checks',()=>{
   const main=row({quote:{...row().quote,provider:'DraftKings'}});
-  const alt=(line,price)=>row({quote:{...row().quote,line,over:price,under:price}});
+  const alt=(line,price)=>row({quote:{...row().quote,line,over:price,under:'+'+-price}});
   const underSample=Array(10).fill(6);
   const under={...alt(9.5,-300),typeRank:lows,typeDeltas:[-1,-2,-2,-1,-2],avg:6,reads:[6,7],
     form:{season:underSample,last10:underSample,last5:underSample.slice(-5),venue:underSample,home:underSample,away:[]}};
@@ -111,7 +111,7 @@ test('Full List ranks the entire eligible pool by price-based hit chance, even w
   const sample=[4,4,...Array(18).fill(9)];
   const main=row({player:{...row().player,id:'short',name:'Short sample'},quote:{...row().quote,provider:'DraftKings'},
     form:{...row().form,season:Array(10).fill(9)}});
-  const alternate={...main,quote:{...main.quote,line:5.5,over:-220,provider:'Kalshi'}};
+  const alternate={...main,quote:{...main.quote,line:5.5,over:-220,under:'+210',provider:'Kalshi'}};
   const rows=[main,
     ...Array.from({length:13},(_,i)=>row({player:{...row().player,id:'long'+i,name:'Long sample '+i},
       form:{...row().form,season:sample},quote:{...row().quote,over:'+120'}})),
