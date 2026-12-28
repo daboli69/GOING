@@ -6,7 +6,7 @@
 // player, stat, line, side and book counts. The first price is only counted as playable if the play was still open one minute
 // later, about the time a one-minute alert needs.
 import {normName,imp} from '../site/quote-core.mjs';
-import {legOf,periodProp,sportKey} from './propline.mjs';
+import {gameLine,gameOf,legIn,marketId,sportKey} from './propline.mjs';
 
 export const RULE={minGap:.02,maxGap:.10,spread:.04,leadMin:60,dispute:.08,days:7};
 export const nflStats={player_pass_yds:'Passing yards',player_rush_yds:'Rushing yards',player_reception_yds:'Receiving yards',
@@ -21,18 +21,18 @@ export function at(path,t){
   return lo?path[lo-1][1]:null;
 }
 // History answer -> 'book|stat|player|side|line' -> path. A book's main line moves, so one outcome can cover several lines.
-export function pricePaths(event){
-  const start=mins(event.commence_time), paths=new Map(), names=new Map();
+export function pricePaths(event,sport='nfl'){
+  const game=gameOf(sport,event)??{}, start=mins(event.commence_time), paths=new Map(), names=new Map();
   for(const book of event.bookmakers||[])for(const market of book.markets||[]){
-    if(market.period)continue;
+    const id=marketId(market);if(market.period&&!gameLine(id))continue;
     const pulled=(market.suspensions||[]).map(s=>[mins(s.suspended_at),s.reopened_at?mins(s.reopened_at):Infinity]);
     for(const o of market.outcomes||[]){
-      const line=point=>legOf({name:o.name,description:o.description,point}), rows=[];
+      const line=point=>legIn(sport,game,market,{name:o.name,description:o.description,point}), rows=[];
       for(const s of o.snapshots||[]){
         const leg=s.price==null?null:line(s.point??null), t=mins(s.recorded_at);
         if(!leg||t>start)continue;
         names.set(normName(leg.player),leg.player);
-        rows.push([t,['',market.key,normName(leg.player),leg.side,leg.line].join('|'),s.price]);
+        rows.push([t,['',id,normName(leg.player),leg.side,leg.line].join('|'),s.price]);
       }
       if(!rows.length)continue;
       rows.sort((a,b)=>a[0]-b[0]);
@@ -53,12 +53,14 @@ export function pricePaths(event){
 }
 // Results answer -> 'stat|player' -> the player's full-game number, or 'void' when he sat out. Lines are graded from the number:
 // a line that moved before kickoff has no stored grade, and first-half props share the stat's name (their `period` is set).
-export function finals(event){
-  const out=new Map();
+export function finals(event,sport='nfl'){
+  const out=new Map(), game=gameOf(sport,event)??{};
   for(const book of event?.bookmakers||[])for(const market of book.markets||[])for(const o of market.outcomes||[]){
-    const leg=!periodProp(market)&&legOf(o);
+    const id=marketId(market), leg=legIn(sport,game,market,o);
     if(!leg||!o.resolution)continue;
-    const key=market.key+'|'+normName(leg.player), old=out.get(key), value=o.resolution==='void'||o.actual_value==null?'void':o.actual_value;
+    // These are graded side by side: their stored number is missing or counts something else.
+    if(/^(h2h|spreads|player_1st_td|player_double_double|player_triple_double)/.test(id)){out.set([id,normName(leg.player),leg.side,leg.line].join('|'),o.resolution);continue;}
+    const key=id+'|'+normName(leg.player), old=out.get(key), value=o.resolution==='void'||o.actual_value==null?'void':o.actual_value;
     if(old===undefined)out.set(key,value);
     else if(old!==value)out.set(key,old==='void'||value==='void'?'void':null);   // two different numbers: not graded
   }
@@ -69,8 +71,8 @@ export function grade(value,side,line){
   if(!Number.isFinite(value))return null;
   return value===line?'push':(value>line)===(side==='Over')?'won':'lost';
 }
-export function replay(event,results,{stats=nflStats,rule=RULE}={}){
-  const {start,paths,names}=pricePaths(event), done=finals(results), plays=[];
+export function replay(event,results,{stats=nflStats,rule=RULE,sport='nfl'}={}){
+  const {start,paths,names}=pricePaths(event,sport), done=finals(results,sport), plays=[];
   for(const [key,path] of paths){
     const [book,stat,player,side,lineText]=key.split('|'), line=Number(lineText);
     if(!bookName[book]||!stats[stat])continue;
@@ -92,7 +94,7 @@ export function replay(event,results,{stats=nflStats,rule=RULE}={}){
     for(const t of times){
       const p=play(t);if(!p)continue;
       let open=0;while(open<60&&play(t+open+1))open++;
-      const close=kalshi(start), result=grade(done.get(stat+'|'+player),side,line);
+      const close=kalshi(start), result=done.get([stat,player,side,line].join('|'))??grade(done.get(stat+'|'+player),side,line);
       const r=x=>x==null?null:+x.toFixed(4);
       plays.push({game:String(event.id),tip:event.commence_time,name:names.get(player),stat:stats[stat],side,line,book:bookName[book],
         flaggedAt:new Date(t*60000).toISOString(),american:p.american,price:r(p.price),kalshiMid:r(p.mid),gap:r(p.gap),openMin:open,
@@ -104,9 +106,10 @@ export function replay(event,results,{stats=nflStats,rule=RULE}={}){
 }
 
 export async function replayGame(read,sport,event,stats=nflStats){
-  const base='sports/'+sportKey[sport]+'/events/'+event.id, markets=Object.keys(stats);
-  const results=await read(base+'/results',{markets,bookmakers:'draftkings,fanatics,kalshi'});
-  if(!finals(results).size)return null;   // not graded yet
-  const history=await read(base+'/odds/history',{markets,bookmakers:'draftkings,fanatics,kalshi',relative_from:'-168h',relative_to:'0',interval:'1m',changes_only:'true'});
-  return replay(history,results,{stats});
+  const base='sports/'+sportKey[sport]+'/events/'+event.id, markets=[...new Set(Object.keys(stats).map(k=>k.split(':')[0]))],
+    period=Object.keys(stats).some(k=>/:[hq]\d$/.test(k))?'all':undefined;
+  const results=await read(base+'/results',{markets,bookmakers:'draftkings,fanatics,kalshi',period});
+  if(!finals(results,sport).size)return null;   // not graded yet
+  const history=await read(base+'/odds/history',{markets,bookmakers:'draftkings,fanatics,kalshi',relative_from:'-168h',relative_to:'0',interval:'1m',changes_only:'true',period});
+  return replay(history,results,{stats,sport});
 }

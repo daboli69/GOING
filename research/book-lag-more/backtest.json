@@ -1,0 +1,253 @@
+{
+ "from": "2026-11-28",
+ "through": "2026-12-27",
+ "nba": {
+  "games": 90,
+  "all": {
+   "n": 791,
+   "clv": 0.0106,
+   "clvT": 2.9,
+   "games": 88,
+   "outcome": -0.0072,
+   "outcomeT": -0.2
+  },
+  "alerts": {
+   "n": 177,
+   "clv": 0.0212,
+   "clvT": 3.2,
+   "games": 57,
+   "outcome": -0.0282,
+   "outcomeT": -0.6
+  },
+  "types": [
+   {
+    "stat": "Spread",
+    "n": 199,
+    "clv": 0.0059,
+    "clvT": 0.7,
+    "games": 59,
+    "outcome": 0.032,
+    "outcomeT": 0.6
+   },
+   {
+    "stat": "Pts+Reb+Ast",
+    "n": 166,
+    "clv": 0.0131,
+    "clvT": 2,
+    "games": 58,
+    "outcome": -0.004,
+    "outcomeT": -0.1
+   },
+   {
+    "stat": "Team total",
+    "n": 117,
+    "clv": 0.0105,
+    "clvT": 1,
+    "games": 46,
+    "outcome": 0.0319,
+    "outcomeT": 0.7
+   },
+   {
+    "stat": "Total",
+    "n": 94,
+    "clv": 0.0076,
+    "clvT": 1.3,
+    "games": 38,
+    "outcome": -0.0716,
+    "outcomeT": -0.8
+   },
+   {
+    "stat": "Steals",
+    "n": 58,
+    "clv": 0.0104,
+    "clvT": 2.1,
+    "games": 29,
+    "outcome": 0.0234,
+    "outcomeT": 0.3
+   },
+   {
+    "stat": "Blocks",
+    "n": 38,
+    "clv": 0.0156,
+    "clvT": 1.6,
+    "games": 24,
+    "outcome": -0.0649,
+    "outcomeT": -0.7
+   },
+   {
+    "stat": "1st quarter total",
+    "n": 37,
+    "clv": 0.0042,
+    "clvT": 0.5,
+    "games": 19,
+    "outcome": -0.058,
+    "outcomeT": -0.5
+   },
+   {
+    "stat": "1st half total",
+    "n": 35,
+    "clv": 0.035,
+    "clvT": 3.5,
+    "games": 20,
+    "outcome": -0.0855,
+    "outcomeT": -0.7
+   },
+   {
+    "stat": "1st quarter spread",
+    "n": 15,
+    "clv": 0.0025,
+    "clvT": 0.6,
+    "games": 8,
+    "outcome": -0.061,
+    "outcomeT": -0.4
+   },
+   {
+    "stat": "Moneyline",
+    "n": 14,
+    "clv": 0.0241,
+    "clvT": 1.8,
+    "games": 9,
+    "outcome": -0.0194,
+    "outcomeT": -0.2
+   },
+   {
+    "stat": "1st half spread",
+    "n": 11,
+    "clv": 0.0013,
+    "clvT": 0.1,
+    "games": 4,
+    "outcome": -0.1051,
+    "outcomeT": -0.5
+   },
+   {
+    "stat": "Double-double",
+    "n": 7,
+    "clv": 0.0175,
+    "clvT": 1.3,
+    "games": 6,
+    "outcome": 0.0283,
+    "outcomeT": 0.2
+   }
+  ]
+ },
+ "nfl": {
+  "games": 50,
+  "all": {
+   "n": 97,
+   "clv": 0.0125,
+   "clvT": 1.5,
+   "games": 38,
+   "outcome": 0.0072,
+   "outcomeT": 0.1
+  },
+  "alerts": {
+   "n": 16,
+   "clv": 0.0098,
+   "clvT": 0.6,
+   "games": 14,
+   "outcome": -0.0269,
+   "outcomeT": -0.2
+  },
+  "types": [
+   {
+    "stat": "Spread",
+    "n": 29,
+    "clv": 0.0015,
+    "clvT": 0.1,
+    "games": 15,
+    "outcome": -0.2308,
+    "outcomeT": -2.6
+   },
+   {
+    "stat": "Moneyline",
+    "n": 25,
+    "clv": 0.0147,
+    "clvT": 0.9,
+    "games": 17,
+    "outcome": -0.0739,
+    "outcomeT": -0.8
+   },
+   {
+    "stat": "Total",
+    "n": 17,
+    "clv": 0.027,
+    "clvT": 1.1,
+    "games": 9,
+    "outcome": 0.2814,
+    "outcomeT": 2.5
+   },
+   {
+    "stat": "Team total",
+    "n": 8,
+    "clv": -0.006,
+    "clvT": -0.3,
+    "games": 7,
+    "outcome": 0.2264,
+    "outcomeT": 1.3
+   },
+   {
+    "stat": "2+ TDs",
+    "n": 5,
+    "clv": 0.0546,
+    "clvT": 2,
+    "games": 5,
+    "outcome": 0.4186,
+    "outcomeT": 1.6
+   },
+   {
+    "stat": "First TD",
+    "n": 4,
+    "clv": 0.0074,
+    "clvT": 1,
+    "games": 4,
+    "outcome": -0.1514,
+    "outcomeT": -5.7
+   },
+   {
+    "stat": "1st half team total",
+    "n": 3,
+    "clv": 0.0052,
+    "clvT": 0.4,
+    "games": 3,
+    "outcome": 0.4672,
+    "outcomeT": 21.3
+   },
+   {
+    "stat": "1st quarter spread",
+    "n": 2,
+    "clv": -0.0082,
+    "clvT": -0.2,
+    "games": 2,
+    "outcome": 0.5919,
+    "outcomeT": 5.1
+   },
+   {
+    "stat": "1st quarter total",
+    "n": 2,
+    "clv": -0.0033,
+    "clvT": -0.2,
+    "games": 2,
+    "outcome": -0.6332,
+    "outcomeT": -21.1
+   },
+   {
+    "stat": "1st half total",
+    "n": 1,
+    "clv": 0.0771,
+    "clvT": null,
+    "games": 1,
+    "outcome": 0.3922,
+    "outcomeT": null
+   },
+   {
+    "stat": "1st half spread",
+    "n": 1,
+    "clv": 0.0198,
+    "clvT": null,
+    "games": 1,
+    "outcome": -0.5556,
+    "outcomeT": null
+   }
+  ]
+ }
+}

@@ -395,12 +395,13 @@ jobs:
       # Replays finished NFL games into the tracker, settles the alerts that were sent, and finds the best current prices.
       # The alerts run in their own workflow; these steps leave them enough of the day's requests.
       - name: NFL Book Lag, alert record and Price Finder
-        timeout-minutes: 6
+        timeout-minutes: 8
         env:
           PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
           PROPLINE_RECORD_HANDLE: ${{ vars.PROPLINE_RECORD_HANDLE }}
         run: |
           node scripts/nfl-book-lag.mjs || echo "::warning::NFL Book Lag could not refresh; the previous board stays published."
+          node scripts/book-lag-more.mjs || echo "::warning::The added Book Lag bets could not refresh; the previous board stays published."
           node scripts/alert-record.mjs || echo "::warning::The alert record could not refresh; the previous one stays published."
           node scripts/best-estimate.mjs || echo "::warning::The best estimate could not refresh; the previous one stays published."
           node scripts/price-finder.mjs || echo "::warning::Price Finder could not refresh; the previous board stays published."
