@@ -21,7 +21,7 @@ export function bestEstimate(sport,game,{board,markets,now=Date.now()}={}){
   const book=row.books?.find(b=>/^draft\s*kings$/i.test(b?.name))??row.books?.[0];
   return {p:row.noVig,margin:Number.isFinite(book?.spread)?0-book.spread:null,total:number(book?.total),source:row.count>1||!book?'Sportsbooks':book.name,checked:markets.checked};
 }
-// A gap this wide often means the model missed news. In 60 such games (research/sharp-books) results did not favor the model.
+// A gap this wide can mean the model missed news. In 60 such games (research/sharp-books) results did not favor the model.
 export const newsGap=(estimate,model)=>estimate&&Number.isFinite(model)&&Math.abs(model-estimate.p)>=checkNews-1e-9?model-estimate.p:null;
 // Upcoming games that have odds and no game in `shown` (the forecast board), soonest first: [{a,h,iso,estimate}].
 export function withoutForecast(sport,shown,{board,markets,now=Date.now()}={}){

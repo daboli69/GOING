@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
+    ['Fix','The “Check the news” note on NBA forecasts now compares Pinnacle with the six-model pick, not the calibrated number, which sits closer to 50% on purpose and set the note off too often.','up/'],
     ['GOING UP','NBA Ensemble Forecasts now lead with a Best estimate: the win chance, point spread and total from Pinnacle, a sportsbook known for sharp odds, with its margin removed from the win chance. It has been closer to the results than our models, which stay beside it unchanged. When the two are 10 or more points apart, the page says to check the news.','up/'],
     ['Fix','On NFL forecast pages, the saved market spread named the favorite as the underdog (DET +6 when Detroit was favored by 6). It now reads “DET by 6”.','long/'],
     ['GOING LONG','NFL Ensemble Forecasts have the same Best estimate for every upcoming game with odds posted.','long/'],

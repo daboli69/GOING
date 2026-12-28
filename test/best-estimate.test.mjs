@@ -65,5 +65,10 @@ test('NFL and NBA pages show the estimate beside an unchanged model',()=>{
   S.bestEstimates=null;
   const without=modelPage();
   assert.ok(without.includes('No price')&&!without.includes('Check the news.')&&!without.includes('odds, margin removed'));
+  S.route={sport:'nba'};S.nbaMarkets=null;S.nbaModelAccuracy=null;
+  const day=iso.slice(0,10), row={gid:'1',away:'CLE',home:'BOS',tipoff_utc:iso,p_home:.70}, est=p=>({nba:[{a:'CLE',h:'BOS',iso,p,margin:9,total:220,checked}]});
+  setModelFeed('nba',{generated_at:checked,meta:{},days:{[day]:[row]},games:{1:{away:'CLE',home:'BOS',has_forecast:true,headline:{p_home:.70,p_favored:.70,favored:'BOS'}}}},'1');
+  S.bestEstimates=est(.78);assert.ok(modelPage().includes('78.0%')&&!modelPage().includes('Check the news.'));
+  S.bestEstimates=est(.85);assert.ok(modelPage().replace(/<img[^>]*>\s*/g,'').includes('gives CLE 15 points more'));
   S.route=route;
 });
