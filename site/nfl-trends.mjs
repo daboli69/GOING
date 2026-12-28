@@ -2,6 +2,7 @@
 // Trend Builder that counts any set of conditions against every NFL game since 1999.
 import {current as S,box,empty,esc,logo,team,tools,toggle,select,table,metric,grid,badge,dataURL,get,dateLabel,action} from './ui.mjs';
 import {ATOMS,ATOM_SECTIONS,MARKETS,atomById,backs,buildIndex,describe,record} from './nfl-trends-core.mjs';
+import {linePick} from './bet-slip.mjs';
 
 const VIEWS=['This Week','Last Week','Track Record','Trend Builder'];
 const pctText=(w,l)=>w+l?Math.round(100*w/(w+l))+'%':'—';
@@ -39,7 +40,11 @@ function tally(games){
 }
 const resultBadge=r=>r==null?'':r>0?badge('Hit','g'):r<0?badge('Miss','r'):badge('Push');
 
-function trendRow(t,g,i,withGames){
+// Kickoff times in the file are New York time. A price during the game is a different bet, so none is shown then.
+const nowET=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',dateStyle:'short',timeStyle:'short'}).format(new Date());
+const oddsFor=(t,g,league)=>league==='nfl'&&g.as==null&&g.date+' '+(g.time||'23:59')>nowET()?
+  linePick('nfl',g.away,g.home,{market:t.market,pick:t.side||(/^over/i.test(t.pick)?'Over':'Under'),day:g.date}):'';
+function trendRow(t,g,i,withGames,league){
   const m=MARKETS[t.market],back=backs(t), priced=t.market==='su'&&t.expected!=null;
   let line=`<strong>${rec(t.w,t.l)} ${m.short}</strong> <span class="subtle">(${pctText(t.w,t.l)})</span>`;
   if(t.market==='su'&&t.expected!=null)line+=` <span class="subtle">· market expected ${Math.round(100*t.expected)}%</span>`;
@@ -50,7 +55,7 @@ function trendRow(t,g,i,withGames){
     :`<span class="tiny">Fade: these teams went ${pctText(t.l,t.w).replace('%','')}% the other way.</span>`;
   const samples=withGames&&t.games?.length?`<details class="nfl-trend-games"><summary class="tiny">Latest matching games</summary>${sampleTable(t.games)}</details>`:'';
   return `<li class="nfl-trend">
-    <div class="nfl-trend-top">${badge(t.pick)} ${resultBadge(t.result)}
+    <div class="nfl-trend-top">${badge(t.pick)} ${resultBadge(t.result)} ${oddsFor(t,g,league)}
       <button type="button" class="pill nfl-trend-open" ${action('trendsOpen',t.ids.join(','))}>Open in Builder</button></div>
     <p class="nfl-trend-text">${team(t.team)} · ${esc(t.text)}</p>
     <p class="nfl-trend-record">${line}</p>
@@ -62,11 +67,11 @@ function sampleTable(list){
     r.win>0?'W':r.win<0?'L':'T',r.cover==null?'—':r.cover>0?'Cover':r.cover<0?'Miss':'Push',r.over==null?'—':r.over>0?'Over':r.over<0?'Under':'Push'
   ]),{cls:'compact'});
 }
-function gameCard(g,withGames=true){
+function gameCard(g,withGames,league){
   const done=g.as!=null&&g.hs!=null;
   const status=done?`Final · ${esc(g.away)} ${g.as}, ${esc(g.home)} ${g.hs}`:`${dateLabel(g.date,true)} · ${time(g.time)}`;
   const lines=`${esc(g.home)} ${lineText(g.spread==null?null:-g.spread)} · Total ${g.total??'—'} · ML ${esc(g.away)} ${ml(g.aml)} / ${esc(g.home)} ${ml(g.hml)}`;
-  const body=g.trends.length?`<ol class="nfl-trend-list">${g.trends.map((t,i)=>trendRow(t,g,i,withGames)).join('')}</ol>`:
+  const body=g.trends.length?`<ol class="nfl-trend-list">${g.trends.map((t,i)=>trendRow(t,g,i,withGames,league)).join('')}</ol>`:
     empty('No condition set met the sample and strength bars for this game.');
   return `<article class="panel nfl-trend-game"><div class="nfl-trend-head">
     <h2>${logo(g.away)} ${esc(g.away)} <span class="muted">@</span> ${esc(g.home)} ${logo(g.home)}</h2>
@@ -82,7 +87,7 @@ function fullRecord(data){
   const share=x=>rec(x.w,x.l)+' ('+(100*x.w/((x.w+x.l)||1)).toFixed(1)+'%)';
   return t.ats.w+t.ats.l?`<p class="callout"><strong>All graded weeks: ${share(t.ats)} against the spread, ${share(t.ou)} on totals.</strong> A −110 price needs 52.4%, so these trends have not shown an edge.</p>`:'';
 }
-function weekPage(week,{graded}){
+function weekPage(week,{graded,league}){
   if(!week)return box('',empty(graded?'No finished week yet.':'The next week’s lines are not posted yet. Trends appear once the games are listed with a spread.'));
   const t=tally(week.games);
   const head=graded||t.all.w+t.all.l?grid(4,[
@@ -93,7 +98,7 @@ function weekPage(week,{graded}){
   ],'nfl-trend-metrics'):'';
   // Games still to play come first, in kickoff order; finished games follow.
   const order=[...week.games].sort((a,b)=>(a.as!=null)-(b.as!=null)||(a.date+a.time).localeCompare(b.date+b.time));
-  return head+order.map(g=>gameCard(g,true)).join('');
+  return head+order.map(g=>gameCard(g,true,league)).join('');
 }
 
 function recordPage(data){
@@ -174,10 +179,10 @@ export function trendsPage(state,league=state?.league||'nfl'){
   const note=`<p class="subtle">Situational trends mined from ${d.gamesCounted.toLocaleString()} ${L.games} since ${d.first}, from ${L.source},
     through ${esc(d.through??'—')}. Updated ${new Date(d.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} ET.
     Each game shows the strongest condition sets that need at least 25–30 past games and a 60%+ spread or total record, or a straight-up record 10+ points away from what the market expected.
-    Searching thousands of combinations finds strong-looking records by chance, so check the Track Record before betting on them.</p>`;
+    Searching thousands of combinations finds strong-looking records by chance, so check the Track Record before betting on them.${league==='nfl'?' The price beside a trend is Fanatics’ line now, which can differ from the line it was found with; tap it to open the bet.':''}</p>`;
   let body;
-  if(view==='This Week')body=(d.slate?`<h2 class="nfl-trend-week">${esc(d.slate.season+' '+d.slate.label)}</h2>`:'')+fullRecord(d)+weekPage(d.slate,{graded:false});
-  else if(view==='Last Week')body=(d.last?`<h2 class="nfl-trend-week">${esc(d.last.season+' '+d.last.label)} · graded</h2>`:'')+fullRecord(d)+weekPage(d.last,{graded:true});
+  if(view==='This Week')body=(d.slate?`<h2 class="nfl-trend-week">${esc(d.slate.season+' '+d.slate.label)}</h2>`:'')+fullRecord(d)+weekPage(d.slate,{graded:false,league});
+  else if(view==='Last Week')body=(d.last?`<h2 class="nfl-trend-week">${esc(d.last.season+' '+d.last.label)} · graded</h2>`:'')+fullRecord(d)+weekPage(d.last,{graded:true,league});
   else if(view==='Track Record')body=recordPage(d);
   else body=builderPage(state);
   const html=head+note+tabs+body;

@@ -6,6 +6,8 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
+    ['GOING UP','NBA Trends now shows Fanatics’ current line and price beside each trend. Tap it to open the bet at Fanatics.','up/trends.html'],
+    ['GOING LONG','NFL Trends now shows Fanatics’ current line and price beside each trend, too.','long/trends.html'],
     ['New','Tap a price to open that bet, already filled in, at Fanatics or DraftKings. It works on props, Book Lag, Price Finder, First Basket, the TD Board and game lines on GOING UP and GOING LONG. If the book moved the line or took the bet down, the page says so.','up/book-lag.html'],
     ['New','Parlays have an “Open this parlay” button that fills in every leg in one tap: Suggested Parlays, same-game parlays, Target Odds, the Payout Builder and the TD Board.','payout-builder.html'],
     ['New','Fanatics Jackpot tickets, NBA and TD, open at Fanatics in one tap. Check that the promo shows on the slip before you place it.','up/fanatics-nba-jackpot.html'],

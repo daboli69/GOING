@@ -25,4 +25,5 @@ A visitor taps a price and the sportsbook opens with that bet filled in. Fanatic
 ## Adding a bet to a page
 
 `bet({sport,player,market,side,line,tip,book,price})` for a price, `teamBet({...})` for a team line, `ticket(legs,{books})` for a parlay and
-`gameBets(sport,away,home,{day,tip})` for a game's lines. `slipTable(sport)` in `scripts/bet-slips.mjs` lists the bet types that have numbers.
+`gameBets(sport,away,home,{day,tip})` for a game's lines. `linePick(sport,away,home,{market,pick,tip})` is one side at
+Fanatics' main line (Trends), shown before the game starts only. `slipTable(sport)` in `scripts/bet-slips.mjs` lists the bet types that have numbers.
