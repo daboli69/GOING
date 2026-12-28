@@ -29,7 +29,7 @@ const findings=[
   ['Rejected','A proven edge in the Suggested Parlays price range',
     'Legs priced −190 to −700 looked like the best range at first. Over the first 7,139 graded DraftKings legs (through mid-December) they returned −4.5% (95% range −6.1% to −2.8%), about what the bookmaker’s margin takes. Tickets still fill from that range because those legs hit more often, not because they pay.'],
   ['Testing','DraftKings slow to follow Kalshi',
-    'At first, DraftKings prices that Kalshi rated 3+ points better returned +12% on 694 bets. Using only Kalshi prices that existed at the moment of the DraftKings price, the gap disappeared (−5.3% ±3.8): the first result had leaked later news. Every tracked price change is now saved, and the test below repeats this honestly.'],
+    'At first, DraftKings prices that Kalshi rated 3+ extra wins per 100 returned +12% on 694 bets. Using only Kalshi prices that existed at the moment of the DraftKings price, the gap disappeared (−5.3% ±3.8): the first result had leaked later news. Every tracked price change is now saved, and the test below repeats this honestly.'],
   ['Testing','Player-type longshots',
     'Over legs priced under 35% lost heavily on 3-point and transition wings, movement shooters and drivers (types G, C, I) in both halves of the sample, and held up on mid-range scorers and rim-running bigs (F, L). Twelve types were tested, so this could be luck. The test below counts only games from the day it was written down.']
 ];
@@ -41,7 +41,7 @@ export function labPage(lab){
     `<div class="ledger-scroll"><table class="ledger-table"><thead><tr><th>Forward test</th><th class="num">Before ${esc(since)}</th><th class="num">Since ${esc(since)}</th></tr></thead><tbody>`+
     `<tr><td><b>Avoid</b> longshot Overs on types G, C and I</td><td class="num">${roi(lab.types?.avoid?.before)}</td><td class="num">${roi(lab.types?.avoid?.forward)}</td></tr>`+
     `<tr><td><b>Hold</b> longshot Overs on types F and L</td><td class="num">${roi(lab.types?.hold?.before)}</td><td class="num">${roi(lab.types?.hold?.forward)}</td></tr>`+
-    `<tr><td><b>DraftKings 3+ points better than the Kalshi ladder at the same minute</b></td><td class="num">−5.3% <span class="ledger-team">±3.8 · 665 bets</span></td><td class="num">${roi(lab.lag)}</td></tr>`+
+    `<tr><td><b>DraftKings 3+ extra wins per 100 than the Kalshi ladder at the same minute</b></td><td class="num">−5.3% <span class="ledger-team">±3.8 · 665 bets</span></td><td class="num">${roi(lab.lag)}</td></tr>`+
     `<tr><td><b>Correlated vs unrelated pricing</b>, same-player pairs (log loss, lower is better)</td><td class="num">0.387 vs 0.405 <span class="ledger-team">points and threes</span></td>`+
     `<td class="num">${lab.pairs?.forward?.n?`${lab.pairs.forward.copula.toFixed(4)} vs ${lab.pairs.forward.independent.toFixed(4)} <span class="ledger-team">${count(lab.pairs.forward.n)} combinations</span>`:'<span class="ledger-empty">No games yet</span>'}</td></tr>`+
     `</tbody></table></div><p class="ledger-note">ROI is the average return per $1 bet at the price taken. The ± figure is one standard error: a result smaller than about twice it could be luck. A rule passes only if it holds up in the forward column.</p>`;
