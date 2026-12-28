@@ -1,6 +1,7 @@
 // GOING LONG Weather section. Weather Plays: this week's games with lines, the forecast, the total play and player leans
 // the research supports, and the forward record. Weather Research: the published study's findings beside GOING's own
 // check (research/nfl-weather).
+import {bet,gameBets} from './bet-slip.mjs';
 import {nflWeekName} from './season.mjs';
 import {get,dataURL,box,grid,metric,table,badge,logo,esc,et} from './ui.mjs';
 import {WEATHER_EFFECTS} from './nfl-weather-effects.mjs';
@@ -78,6 +79,7 @@ function gameCard(g,rows){
   const fav=spread==null?'':spread>0?g.h+' −'+Math.abs(spread):spread<0?g.a+' −'+Math.abs(spread):'Pick’em';
   lines.push('<div class="wx-lines"><span>Spread <b>'+esc(fav||'—')+'</b></span><span>Total <b>'+esc(total??'—')+'</b></span>'+
     (play&&total!=null?'<span>Weather-adjusted total <b>'+(total+play.points).toFixed(1)+'</b></span>':'')+'</div>');
+  if(!g.final)lines.push(gameBets('nfl',g.a,g.h,{tip:g.kick}));
   if(roof==='retractable')lines.push('<p class="tiny">Retractable roof: open or closed is decided on game day, so no outdoor effect is applied. If it is open, check the forecast above.</p>');
   if(play)lines.push('<div class="wx-play '+(play.strength==='Play'?'strong':'')+'"><b>'+esc(play.strength+': '+play.side+' '+(total??''))+'</b> '+
     badge(play.label,play.side==='Under'?'r':'g')+'<p class="tiny">'+esc(play.evidence)+'</p></div>');
@@ -88,7 +90,7 @@ function gameCard(g,rows){
   const notes=trendNotes(g,leans);
   if(notes)lines.push(notes);
   if(leans.length)lines.push('<div class="tiny"><b>Player prop leans</b>'+table(['Player','Prop','Projects','Why'],leans.map(l=>[
-    esc(l.name+' '+l.pos),esc(l.side+' '+l.line+' '+MARKET_LABEL[l.stat])+(l.price!=null?' <span class="subtle">'+esc(fmtLine(l.price)+' '+(l.provider||''))+'</span>':''),
+    esc(l.name+' '+l.pos),esc(l.side+' '+l.line+' '+MARKET_LABEL[l.stat])+(l.price!=null?' '+bet({sport:'nfl',player:l.name,market:l.stat,side:l.side,line:l.line,tip:g.kick,book:l.provider,price:l.price}):''),
     esc(l.projection.toFixed(1)+' (was '+l.before.toFixed(1)+')'),esc(l.label+' '+signedPct(l.effect))+(l.flips?' · '+badge('weather flips it'):'')]),{cls:'compact'})+'</div>');
   const calls=fantasyCalls(rows,g);
   if(calls.length)lines.push('<p class="tiny"><b>Fantasy</b> '+calls.map(c=>esc(c.p.name+' ('+c.p.pos+')')+' '+badge(signedPct(c.e.effect),tone(c.e.effect))).join(' · ')+

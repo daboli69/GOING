@@ -1,3 +1,4 @@
+import {bet,ticket as slipTicket} from './bet-slip.mjs';
 import {per100} from './plain-chance.mjs';
 import {current as S,copyTicket,box,btn,cell,dateLabel,dialog,empty,esc,grid,keep,local,person,select,slate,table,team,toast,tools} from './ui.mjs';
 import {american,pct,round,signed} from './math.mjs';
@@ -19,6 +20,7 @@ export function jackpotFailures(r){
   return `<p class="callout"><strong>Refit December 23. The new version has not proved itself yet.</strong> The first test failed: players scored ${pct(a.actual,1)} of the time against ${pct(a.stated,1)} stated. TD chances now use Kalshi’s price as it is, which fixes part of that. The rest looks like two high-scoring weeks. The new test counts games from December 24 (${f.legs?.games||0} of 40 so far).</p>`;
 }
 const odds=value=>value>0?'+'+value:String(value);
+const slip=row=>({sport:'nfl',at:'Fanatics',player:row.p.name,market:'Anytime TD',day:row.game?.date,game:row.game?row.game.a+'@'+row.game.h:null});
 const priceText=quote=>quote?odds(Number(quote.over)):'—';
 let profileMemo;
 function defense(){
@@ -183,7 +185,7 @@ export function tdJackpotAction(act,value,data){
   dialog('Swap '+previous.row.p.name,note+'<p class="subtle">'+swapNote+'</p>'+
     table(['Player','Price','Ticket odds','TD chance','Matchup',''],replacements.map(({leg,ticket:next})=>{
       const row=leg.row;
-      return [esc(row.p.name+' · '+row.team),odds(leg.price),american(1/next.decimal),pct(leg.chance,1),esc(reasons(row,profile).slice(0,4).join(' · ')),
+      return [esc(row.p.name+' · '+row.team),bet({...slip(row),book:source==='fanatics'?'Fanatics':'Kalshi',price:leg.price}),american(1/next.decimal),pct(leg.chance,1),esc(reasons(row,profile).slice(0,4).join(' · ')),
         nextAction('Use '+esc(row.p.name),'tdJackpotChoose',[source,key,oldLeg,jackpotLegKey(leg)])];
     }),{wrap:'box',empty:'No new replacement meets the current prices, player rules and '+minimumLabel+' minimum.'}),true);
   return true;
@@ -221,11 +223,11 @@ function tickets(rows,source,profile,prefs){
     '<p class="subtle">'+pct(ticket.chance,1)+' estimated chance all three score'+
       (Number.isFinite(ticket.added)&&ticket.added<ticket.chance-1e-6?' ('+pct(ticket.added,1)+' not already covered by the tickets above)':'')+' · fair odds '+american(ticket.chance)+
       ' · pays '+(ticket.chance*ticket.decimal>=1?pct(ticket.chance*ticket.decimal-1,1)+' more':pct(1-ticket.chance*ticket.decimal,1)+' less')+' than fair</p>'+
-    '<ul class="jackpot-legs">'+ticket.legs.map(({row,price,chance,basis})=>'<li><strong>'+esc(row.p.name)+'</strong> '+odds(price)+
-      (thursday?' Kalshi':'')+' · '+esc(row.team+' vs '+row.opp)+
+    '<ul class="jackpot-legs">'+ticket.legs.map(({row,price,chance,basis})=>'<li><strong>'+esc(row.p.name)+'</strong> '+bet({...slip(row),book:source==='fanatics'?'Fanatics':'Kalshi',price})+' · '+esc(row.team+' vs '+row.opp)+
       '<br><small>'+esc([pct(chance,1)+' TD chance '+basisText(basis),'TD model '+pct(row.anytime,1),priceEdge(chance,price),...reasons(row,profile)].join(' · '))+'</small>'+
       tools(nextAction('Swap '+esc(row.p.name),'tdJackpotSwap',[source,cardKey(ticket),jackpotKey(row)])+
         btn('Block '+esc(row.p.name),'tdJackpotBlock',String(row.id),'outline'),'tight')+'</li>').join('')+'</ul>'+
+    slipTicket(ticket.legs.map(({row})=>({...slip(row),label:row.p.name+' anytime TD'})),{books:['Fanatics'],name:'parlay',note:'Before you place it, check that the Jackpot promo shows on the slip and that the odds still meet its minimum.'})+
     copyTicket('GOING TD Jackpot ticket',ticket.legs.map(({row,price})=>row.p.name+' anytime TD, '+row.team+' vs '+row.opp+', '+odds(price)))+'</div>')));
 }
 

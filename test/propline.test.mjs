@@ -121,6 +121,6 @@ test('the new pages draw with data, with none, and escape names',()=>{
   assert.match(nflBookLagPage({...d,open:[]}),/Nothing was open/);
   assert.match(priceFinderPage(null,'nba'),/not available/);
   const row={...findPrices('nfl',[board()],{now})[0],tip:new Date(Date.now()+36e5).toISOString(),open:null,trend:null};
-  assert.match(priceFinderPage({nfl:{updated:stamp,rows:[row],pairs:[]}},'nfl'),/\+120 DraftKings/);
+  assert.match(priceFinderPage({nfl:{updated:stamp,rows:[row],pairs:[]}},'nfl'),/alt="DraftKings"[^>]*>\+120/);
   assert.match(priceFinderPage({nfl:{updated:stamp,rows:[{...row,tip:stamp}],pairs:[]}},'nfl'),/No DraftKings or Fanatics price/,'a started game is not listed');
 });

@@ -1,3 +1,4 @@
+import {bookMark,gameBets} from './bet-slip.mjs';
 import {current as S,esc,box,table,empty,tools,select,team,espnLogo,dateKey,dateLabel,et,pct,metric,grid} from './ui.mjs';
 import {href,sections} from './config.mjs';
 import {isCollege} from './college-core.mjs';
@@ -72,7 +73,7 @@ export function marketPage(data,models){
   const matchup=(side)=>college?collegeTeam(game[side+'Id'],game[side+'Name']||game[side]):team(game[side]);
   const spread=sport==='nhl'?'Home puck line':sport==='mlb'?'Home run line':'Home spread';
   const books=box('Sportsbooks',table(['Source',esc(game.a)+' ML',esc(game.h)+' ML',spread,'Total'],
-    game.books.map(b=>[esc(b.name),price(b.away),price(b.home),price(b.spread),esc(b.total??'—')]),
+    game.books.map(b=>[bookMark(b.name)+' '+esc(b.name),price(b.away),price(b.home),price(b.spread),esc(b.total??'—')]),
     {wrap:'box',empty:'ESPN has no sportsbook lines for this game.'}),
     'No-vig removes the margin from paired moneylines. The benchmark averages the no-vig probabilities when ESPN provides more than one book. A negative spread means the home side is favored.');
   const exchanges=box('Prediction markets',table(['Source',esc(game.a),esc(game.h),'Captured'],
@@ -82,6 +83,6 @@ export function marketPage(data,models){
     {wrap:'box',empty:game.exchangeNote||'Exchange prices are unavailable for this game.'}),
     'Winner contract prices are shown in cents. An ask is the price offered to buyers, a midpoint is halfway between the bid and ask, and a listed price is indicative. Each is shown as published by its venue.');
   return head+picker+box('',`<h2>${matchup('a')} <span class="muted">vs</span> ${matchup('h')}</h2><p class="subtle">${esc(when(game.iso))} · Pregame</p>`+
-    marketSummary(sport,game,models,stale)+updated)+books+exchanges+
+    marketSummary(sport,game,models,stale)+updated+gameBets(sport,game.a,game.h,{tip:game.iso}))+books+exchanges+
     `<p class="tiny">Market data via <a href="https://github.com/WalrusQuant/sports-leader-mcp" target="_blank" rel="noopener">Sports Leader MCP</a>.</p>`;
 }

@@ -1,3 +1,4 @@
+import {bet as slipBet,gameBets} from './bet-slip.mjs';
 import {per100} from './plain-chance.mjs';
 import {series,rankMeter} from './visuals.mjs';
 import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
@@ -219,7 +220,7 @@ function getSummary(g,w){
 function keys(){
   const g=S.game,w=S.f.window||'Season',v=S.f.view||'Summary',top=slate();
   if(!g)return top+box('Matchup Keys',empty('No matchup selected.'));
-  const heading=tools(`${versus(g)}<span class="right"></span>${badge('Spread  '+(g.odds?.details??'—'))}${badge('Total  '+(g.odds?.total??'—'))}${badge('ML  '+g.a+' '+(g.odds?.am??'—')+' / '+g.h+' '+(g.odds?.hm??'—'))}`)+grid(2,[g.a,g.h].map(t=>card(logo(t)+' '+t+' Injuries',injuryList(t))));
+  const heading=tools(`${versus(g)}<span class="right"></span>${badge('Spread  '+(g.odds?.details??'—'))}${badge('Total  '+(g.odds?.total??'—'))}${badge('ML  '+g.a+' '+(g.odds?.am??'—')+' / '+g.h+' '+(g.odds?.hm??'—'))}`)+gameBets('nba',g.a,g.h,{tip:g.iso})+grid(2,[g.a,g.h].map(t=>card(logo(t)+' '+t+' Injuries',injuryList(t))));
   let body='';
   if(v==='Summary')body=`<div style="max-width:780px;margin:auto">${getSummary(g,w)}</div>`;
   if(v==='Categories')body=grid(2,[g.a,g.h].map(t=>{
@@ -856,7 +857,7 @@ function firstBasketView(){
   // Rows, not a table: on a phone the chance, price and buttons sit under the name instead of off the side of the screen.
   const board1=`<div class="fb-board"><div class="fb-row fb-head" aria-hidden="true"><span>#</span><span>Player</span><span>Scores first</span><span>How it adds up</span><span>Your price</span><span>Edge</span><span>Signals</span><span></span></div><ol>`+
     shown.map(({r,v,score},i)=>`<li class="fb-row"><span class="fb-rank">${i+1}</span>`+
-      `<div class="fb-who">${person(r.p).html}<small>${esc(r.game.a+' @ '+r.game.h)} · ${esc(et(r.game))}</small>${marks(r)}</div>`+
+      `<div class="fb-who">${person(r.p).html}<small>${esc(r.game.a+' @ '+r.game.h)} · ${esc(et(r.game))}</small>${marks(r)}${slipBet({sport:'nba',player:r.p.name,market:'First basket',tip:r.game.iso})}</div>`+
       `<div class="fb-chance"><strong>${pct(r.prob,1)}</strong><small>fair ${esc(americanFrom(r.prob))}</small></div>`+
       `<small class="fb-path">${esc(r.team)} scores first ${pct(r.teamFirst,0)} × his share ${pct(r.given,0)}</small>`+
       `<label class="fb-ask"><span>Your price</span><input class="fb-price" type="text" inputmode="text" placeholder="+600" aria-label="Price for ${esc(r.p.name)}" data-fb-price="${esc(r.p.id)}" value="${esc(priceOf(r))}"></label>`+
@@ -972,8 +973,8 @@ function kotc(){
     tools(btn('Historical Data','history','NBA')+(current?btn('Check injuries','nbaCourtCheck',''):'')+btn('Save image','export','King of the Court','primary right'))+slate({navOnly:true})+
     `<p class="subtle">${rows.length} players in the PRA field. ${coverage} Matchup boosts add up to 1.0 PRA before simulation.</p>`+
     (excluded.length?`<details><summary>${excluded.length} players removed for availability</summary><p class="subtle">${esc(excluded.join(', '))}</p></details>`:'')+
-    table(['#','Player','Lead %','Fair Odds','Proj PRA','Min L'+courtRecentGames,'Matchup Boost','Avg PRA',...thresholds,'Opp','Opp Top PRA','Vs Pos','Total','Spread'],
-      rows.slice(0,cutoff).map((p,i)=>[i+1,person(p),cell(pct(p.lead,1),heat(p.lead,.065,.035)),american(p.lead),cell(round(p.projected),heat(p.projected,26,10)),
+    table(['#','Player','Lead %','Fair Odds','Most PRA bet','Proj PRA','Min L'+courtRecentGames,'Matchup Boost','Avg PRA',...thresholds,'Opp','Opp Top PRA','Vs Pos','Total','Spread'],
+      rows.slice(0,cutoff).map((p,i)=>[i+1,person(p),cell(pct(p.lead,1),heat(p.lead,.065,.035)),american(p.lead),slipBet({sport:'nba',player:p.name,market:'Most PRA',day:S.day})||'—',cell(round(p.projected),heat(p.projected,26,10)),
         cell(round(p.recentMinutes)+minuteTrend(p),Math.abs(p.recentMinutes-p.seasonMinutes)>=2?heat(p.recentMinutes-p.seasonMinutes,0,2):''),
         cell((p.type?'Type '+esc(p.type):'Type unavailable')+(p.matchup.boost?
           `<details class="court-boost"><summary>+${round(p.matchup.boost)} PRA</summary><small class="muted">Base ${round(p.base)} PRA · ${esc(p.matchup.reasons.join(' · '))}</small></details>`:'<br>—')),

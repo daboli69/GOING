@@ -1,0 +1,144 @@
+// Prices that open a filled-in bet slip. bet() is one bet, ticket() a whole parlay, gameBets() a game's main lines. Each draws a small
+// placeholder; once it is on screen, the page asks GOING's Worker which of those bets Fanatics and DraftKings are offering now, and for
+// what price, and turns the answer into links. Without an answer the page's own price stays as it was, without a link.
+import {BASE} from './config.mjs';
+import {BOOKS,betKeys,bookLetter,isLine,slipLink,teamKey} from './bet-links.mjs';
+
+const url='https://live.goingplaybook.com/bets', freshMs=60000, most=60;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pack=x=>esc(JSON.stringify(x,(k,v)=>v??undefined));
+const signed=n=>Number(n)>0?'+'+Number(n):String(Number(n));
+const american=n=>signed(n).replace('-','−');
+const files={fanatics:'fanatics',draftkings:'draftkings',kalshi:'kalshi',fanduel:'fanduel',betmgm:'betmgm',thescore:'thescore'};
+const plain=name=>String(name??'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/(sportsbook|exchange)$/,'');
+// The book's logo. A book without a logo file gets its first letter.
+export function bookMark(name){
+  if(!name)return '';
+  const file=files[plain(name)];
+  return file?`<img class="book-mark" src="${BASE}books/${file}.png" width="18" height="18" alt="${esc(name)}" title="${esc(name)}">`:
+    `<span class="book-mark letter" role="img" aria-label="${esc(name)}" title="${esc(name)}">${esc(String(name)[0])}</span>`;
+}
+export const bookPrice=(name,price,bare)=>`<span class="bet-chip plain">${bare?'':bookMark(name)}${price==null||price===''?'':esc(american(price))}</span>`;
+
+const names=['Points','Rebounds','Assists','Threes','Pts+Reb+Ast','Steals','Blocks','Double-double','Triple-double','First basket','First field goal','Most PRA','Pts+Reb','Pts+Ast',
+  'Reb+Ast','Stl+Blk','Passing yards','Rushing yards','Receiving yards','Receptions','Passing TDs','Anytime TD','2+ TDs','First TD','Rush attempts','Pass attempts','Completions','Interceptions',
+  'Moneyline','Spread','Total','Team total','1st half spread','1st half total','1st quarter spread','1st quarter total','1st half team total'];
+const known=new Map(names.map(n=>[n.toLowerCase(),n]));
+for(const [a,n] of Object.entries({receiving:'Receiving yards',rushing:'Rushing yards',passing:'Passing yards',pra:'Pts+Reb+Ast','points+rebounds+assists':'Pts+Reb+Ast','double double':'Double-double',
+  'triple double':'Triple-double','steals+blocks':'Stl+Blk','1st basket':'First basket','points+rebounds':'Pts+Reb','points+assists':'Pts+Ast','rebounds+assists':'Reb+Ast',
+  points_rebounds_assists:'Pts+Reb+Ast',double_double:'Double-double',triple_double:'Triple-double',steals_blocks:'Stl+Blk'}))known.set(a,n);
+const yes=new Set(['Anytime TD','First TD','First basket','First field goal','Most PRA','Double-double','Triple-double']);
+const dayOf=iso=>Number.isFinite(Date.parse(iso))?new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso)):null;
+const gameKey=(sport,g)=>{const [a,h]=String(g??'').split('@');return a&&h?teamKey(sport,a)+'@'+teamKey(sport,h):null;};
+// {sport, player, market, side, line, milestone, tip or day, game:"AWAY@HOME"} as a question to the Worker. A spread, moneyline or total
+// uses `player` the way Book Lag stores it: the home team (Over is home), or "AWAY@HOME".
+export function ask(b){
+  const sport=String(b?.sport??'').toLowerCase(), market=known.get(String(b?.market??'').toLowerCase()), line=yes.has(market)?.5:market==='2+ TDs'?1.5:market==='Moneyline'?0:b?.line;
+  if(!['nba','nfl'].includes(sport)||!market||!b.player||b.milestone==null&&(line==null||line===''||!Number.isFinite(Number(line))))return null;
+  const player=!isLine(market)?b.player:String(b.player).includes('@')?gameKey(sport,b.player):teamKey(sport,b.player);
+  return {s:sport,m:market,k:betKeys({...b,player,line},market),d:b.tip?dayOf(b.tip):b.day||null,g:gameKey(sport,b.game)};
+}
+// A team's side of the spread or moneyline, from that team's own number ("NO +4.5").
+export const teamBet=({sport,team,a,h,line=0,market='Spread',...rest})=>{
+  const home=teamKey(sport,team)===teamKey(sport,h);
+  return {...rest,sport,market,player:h,side:home?'Over':'Under',line:(home?-line:Number(line))||0,game:a+'@'+h};
+};
+
+// `book` with `price` is the page's own price. If the book is Fanatics or DraftKings only that book's link is shown; a Kalshi price is
+// shown with its logo and then both books. `at` names the book to bet at when the price
+// comes from another one (the Jackpots are Fanatics promos). `bare` leaves the logo out where a column heading has it.
+export function bet(b){
+  const q=ask(b), own=bookLetter(b.at??b.book), start=b.book?bookPrice(b.book,b.price,b.bare):'';
+  return q?`<span class="bet-chips" data-bet="${pack({q,own,book:b.book??null,price:b.price??null,bare:b.bare})}">${start}</span>`:start;
+}
+export function ticket(legs,{books=['Fanatics','DraftKings'],note='',name='bet'}={}){
+  const list=legs.map(l=>({q:ask(l),label:l.label||l.player}));
+  if(!list.some(l=>l.q))return '';
+  return `<div class="bet-ticket" data-ticket="${pack({legs:list,books:books.map(bookLetter).filter(Boolean),name})}"></div>${note?`<p class="tiny bet-note">${esc(note)}</p>`:''}`;
+}
+export function gameBets(sport,a,h,{day=null,tip=null}={}){
+  if(!['nba','nfl'].includes(sport)||!a||!h)return '';
+  return `<div class="game-bets" data-lines="${pack({q:{s:sport,main:true,d:tip?dayOf(tip):day,g:gameKey(sport,a+'@'+h)},a,h})}"></div>`;
+}
+
+const link=(c,row,text,label,cls='')=>{
+  const href=slipLink(c,[[row[1],row[2],row[3]]]);
+  return `<a class="bet-chip ${cls}" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(label)}" title="${esc(label)}">${text}</a>`;
+};
+const gone=(c,x)=>`<span class="bet-chip plain off">${bookMark(BOOKS[c])}${x?.line!=null?'line is now '+esc(x.line):'not up now'}</span>`;
+export function drawBet({own,book,price,bare},r){
+  if(!r)return null;   // the game is not on the Worker: say nothing about it
+  const other=own&&book&&bookLetter(book)!==own;
+  const chip=c=>{
+    const x=r[c];
+    if(!Array.isArray(x))return own===c?(other?bookPrice(book,price):'')+gone(c,x):'';
+    const was=own===c&&!other&&price!=null&&Number(price)!==x[0]?` <small>was ${esc(american(price))}</small>`:'';
+    return link(c,x,(bare?'':bookMark(BOOKS[c]))+esc(american(x[0]))+was,'Open this bet at '+BOOKS[c]+', '+american(x[0]));
+  };
+  return own?chip(own):(book?bookPrice(book,price):'')+chip('f')+chip('d');
+}
+const decimal=a=>a>0?1+a/100:1+100/-a, toAmerican=d=>d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));
+export function drawTicket({legs,books,name},replies){
+  const parts=books.map(c=>{
+    const found=[], missing=[];
+    legs.forEach((l,i)=>{const x=replies[i]?.[c];if(Array.isArray(x))found.push({x,game:replies[i].g});else missing.push(l.label+(x?.line!=null?' (line is now '+x.line+')':''));});
+    const all=!missing.length, book=BOOKS[c], one=legs.length===1;
+    if(!found.length)return `<p class="tiny">${bookMark(book)} ${esc(book)} has ${one?'not posted this bet':'none of these legs up'} right now.</p>`;
+    // Legs from one game are priced together by the book, so only separate games are multiplied.
+    const apart=all&&!one&&new Set(found.map(f=>f.game)).size===found.length, total=apart?' '+american(toAmerican(found.reduce((v,f)=>v*decimal(f.x[0]),1))):one&&all?' '+american(found[0].x[0]):'';
+    const href=slipLink(c,found.map(({x})=>[x[1],x[2],x[3]]));
+    return `<div><a class="bet-button${all?'':' part'}" href="${esc(href)}" target="_blank" rel="noopener">${bookMark(book)}<span>${all?'Open this '+esc(name)+' at '+esc(book)+`<b>${esc(total)}</b>`:`Open ${found.length} of ${legs.length} legs at `+esc(book)}</span></a>`+
+      (all?'':`<p class="tiny">Not up at ${esc(book)} now: ${missing.map(esc).join(', ')}.</p>`)+'</div>';
+  });
+  return parts.join('')+'<p class="tiny">Opens a filled-in slip at your book. Check every leg and the price there before you place it'+(legs.length>1?'; a book can refuse some legs from the same game':'')+'.</p>';
+}
+export function drawLines({a,h},r){
+  if(!r)return null;
+  const rows=['f','d'].filter(c=>r[c]).map(c=>{
+    const x=r[c], one=(row,text)=>row?link(c,row,`<span>${esc(text)}</span> ${esc(american(row[0]))}`,'Open '+text+' at '+BOOKS[c]+', '+american(row[0])):'';
+    return `<div class="game-bet-row">${bookMark(BOOKS[c])}${one(x.away,a+' to win')}${one(x.home,h+' to win')}${x.s==null?'':one(x.sa,a+' '+signed(x.s))+one(x.sh,h+' '+signed(-x.s||0))}${x.t==null?'':one(x.o,'Over '+x.t)+one(x.u,'Under '+x.t)}</div>`;
+  });
+  return rows.length?'<p class="tiny">Lines now. Tap one to open it on your slip.</p>'+rows.join(''):null;
+}
+
+const cache=new Map(), waiting=new Map(), seen=new WeakSet(), onScreen=new Set();
+const keyOf=q=>JSON.stringify(q), fresh=q=>{const x=cache.get(keyOf(q));return x&&Date.now()-x.at<freshMs?x:null;};
+const spec=el=>el.going??=JSON.parse(el.dataset.bet??el.dataset.ticket??el.dataset.lines);
+const questions=el=>{const x=spec(el);return x.legs?x.legs.map(l=>l.q).filter(Boolean):[x.q];};
+function draw(el){
+  const x=spec(el), get=q=>q?cache.get(keyOf(q))?.r??null:null;
+  if(!questions(el).every(q=>cache.has(keyOf(q))))return;
+  const html=x.legs?drawTicket(x,x.legs.map(l=>get(l.q))):el.dataset.lines?drawLines(x,get(x.q)):drawBet(x,get(x.q));
+  if(html!=null&&el.shown!==html){el.innerHTML=html;el.shown=html;}
+}
+let timer=null, failed=0;
+async function flush(){
+  timer=null;
+  const list=[...waiting.values()].slice(0,most);
+  if(!list.length)return;
+  for(const q of list)waiting.delete(keyOf(q));
+  if(waiting.size)timer=setTimeout(flush,50);
+  try{
+    const r=await fetch(url,{method:'POST',body:JSON.stringify(list),signal:AbortSignal.timeout(8000)});   // plain text, so the browser asks only once
+    if(!r.ok)throw 0;
+    const found=await r.json(), at=Date.now();
+    list.forEach((q,i)=>cache.set(keyOf(q),{at,r:found[i]}));
+    failed=0;
+    for(const el of onScreen)if(el.isConnected)draw(el);else onScreen.delete(el);
+  }catch{failed=Date.now();}
+}
+function want(el){
+  for(const q of questions(el))if(!fresh(q))waiting.set(keyOf(q),q);
+  if(waiting.size&&!timer&&Date.now()-failed>15000)timer=setTimeout(flush,60);
+}
+// Watches the page for new prices, and asks again once a minute for the ones on screen.
+export function startBetSlips(){
+  if(typeof IntersectionObserver==='undefined'||typeof MutationObserver==='undefined')return;
+  // A whole table row counts as on screen, so the prices off to the side of a wide table are ready before anyone scrolls to them.
+  const inside=new WeakMap(), rowOf=el=>el.closest('tr,li')??el;
+  const eyes=new IntersectionObserver(list=>{for(const {target,isIntersecting} of list)for(const el of inside.get(target)??[]){if(isIntersecting){onScreen.add(el);draw(el);want(el);}else onScreen.delete(el);}},{rootMargin:'400px'});
+  const look=()=>{for(const el of document.querySelectorAll('[data-bet],[data-ticket],[data-lines]'))if(!seen.has(el)){seen.add(el);draw(el);const row=rowOf(el);inside.set(row,[...inside.get(row)??[],el]);eyes.unobserve(row);eyes.observe(row);}};
+  new MutationObserver(look).observe(document.body,{childList:true,subtree:true});
+  look();
+  setInterval(()=>{if(document.hidden)return;for(const el of onScreen)if(el.isConnected)want(el);else onScreen.delete(el);},freshMs);
+}

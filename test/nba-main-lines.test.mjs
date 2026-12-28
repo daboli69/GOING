@@ -56,9 +56,11 @@ test('the night before, an answer with no props yet is an empty board; close to 
   assert.equal((await readDraftKingsLines([tomorrow],{read:async()=>{throw new Error('503');},now:()=>now})).main.failed.length,4,'no answer is still a failure');
 });
 
+// The bet slip links are for the visitor to tap. Nothing in GOING opens or reads them.
 test('the site never contacts the sportsbook itself',async()=>{
   for(const dir of ['site','scripts'])for(const f of await readdir(new URL('../'+dir+'/',import.meta.url)))
-    if(f.endsWith('.mjs'))assert.doesNotMatch(await readFile(new URL('../'+dir+'/'+f,import.meta.url),'utf8'),/sportsbook[\w-]*\.draftkings/,f);
+    if(f.endsWith('.mjs')&&f!=='bet-links.mjs')assert.doesNotMatch(await readFile(new URL('../'+dir+'/'+f,import.meta.url),'utf8'),/sportsbook[\w-]*\.draftkings/,f);
+  assert.doesNotMatch(await readFile(new URL('../site/bet-links.mjs',import.meta.url),'utf8'),/fetch|XMLHttp|sendBeacon/);
 });
 
 test('NBA prop fallback is scoped to open game markets without a recent exchange quote',()=>{

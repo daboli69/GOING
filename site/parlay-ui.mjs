@@ -1,6 +1,7 @@
 // The Suggested Parlays page shared by GOING UP (nba-parlays.mjs) and GOING LONG (nfl-parlays.mjs): filters, the
 // suggested ticket with lock and swap, ticket math and the saved ticket history. Each sport passes its engine and the
 // filters that apply to it.
+import {bet,bookPrice,ticket as slipTicket} from './bet-slip.mjs';
 import {propArt,historyChart,matchupRead,hitSplits} from './visuals.mjs';
 import {pin} from './pins.mjs';
 import {american,pct,round} from './math.mjs';
@@ -14,6 +15,8 @@ const oddsText=price=>Number(price)>0?'+'+Number(price):String(price);
 export const toAmerican=d=>d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));
 export const fromAmerican=a=>Math.abs(a)<100?2:a>0?1+a/100:1+100/-a;
 const americanText=d=>oddsText(toAmerican(d));
+// A leg as the bet slip links read it.
+export const slipLeg=leg=>({sport:S.route?.sport,player:leg.name,market:leg.stat,side:leg.side,line:leg.line,milestone:leg.milestone,tip:leg.tip,book:leg.provider,price:leg.price});
 // why(leg), when given, replaces the Why it qualifies and Watch lines (GOING LONG's evidence scorecard).
 // When every priced leg was cut only because its quote is too old, say so: the cause is a delayed price update, not
 // the visitor's filters. Returns null otherwise.
@@ -39,7 +42,7 @@ export function parlayPool({eligible},ticket,{data,chance,legText,tag,form,note,
   const rows=ranked.map(({leg,chance})=>{
     const source=sources.get(key(leg.game,leg.player,leg.stat));
     return `<li><div class="parlay-pool-row" data-club="${esc(leg.team)}" data-athlete="${esc(leg.name)}"><div>${source?propArt(leg,source):''}<strong>${esc(leg.name)}</strong> <span class="pool-match">${esc(leg.team+' vs '+leg.opp)}</span>
-    <div>${esc(legText(leg)+' · '+oddsText(leg.price)+' '+leg.provider)} ${badge(esc(tag(leg)))} ${onTicket.has(legKey(leg))?badge('On ticket','g'):''}</div></div>
+    <div>${esc(legText(leg)+' · ')}${bet(slipLeg(leg))} ${badge(esc(tag(leg)))} ${onTicket.has(legKey(leg))?badge('On ticket','g'):''}</div></div>
     <strong class="leg-rate">${pct(chance,1)}<meter aria-label="Estimated hit chance" min="0" max="1" value="${esc(chance)}"></meter></strong></div>
     ${source?matchupRead(leg,source):''}
     <p class="subtle">${esc(form(leg))}</p>
@@ -202,10 +205,10 @@ export function createParlays(opts){
     return table(['Player','Game','Leg','Quote',...(opts.rankByChance?[opts.chanceLabel||'Est. hit chance']:[]),opts.recent.label,sampleLabel,...(evidence?['Evidence']:['Reasons','Flags']),''],ticket.map(leg=>{
       const key=legKey(leg), pinned=locked.includes(key);
       return [(['nba','nfl'].includes(S.route?.sport)?logo(leg.team,S.route.sport):'')+esc(leg.name+' · '+leg.team),esc(leg.team+' vs '+leg.opp+' · '+et({iso:leg.tip})+' ET'),esc(legText(leg)),
-        esc(oddsText(leg.price)+' · '+leg.provider)+`<small class="muted"><br>Last updated ${esc(timeLabel(leg.capturedAt))}</small>`,
+        bet(slipLeg(leg))+`<small class="muted"><br>Last updated ${esc(timeLabel(leg.capturedAt))}</small>`,
         ...(opts.rankByChance?[pct(opts.chance(leg),1)]:[]),pct(leg.form[opts.recent.key]?.rate),pct(leg.form.season.rate),...(evidence?[evidence(leg)]:[tagList(leg.reasons),tagList(leg.flags)]),
         (opts.legAction?.(leg)||'')+btn(pinned?'Unlock':'Lock','parlayLock',key,pinned?'on':'outline')+(pinned?'':btn('Swap','parlaySwap',key,'outline'))];
-    }),{wrap:'box',cls:'ticket-lines'})+copyTicket('GOING ticket',ticket.map(leg=>`${leg.name} (${leg.team}) ${legText(leg)}, ${oddsText(leg.price)} ${leg.provider}`));
+    }),{wrap:'box',cls:'ticket-lines'})+slipTicket(ticket.map(leg=>({...slipLeg(leg),label:leg.name+' '+legText(leg)})),{name:'parlay'})+copyTicket('GOING ticket',ticket.map(leg=>`${leg.name} (${leg.team}) ${legText(leg)}, ${oddsText(leg.price)} ${leg.provider}`));
   }
 
   function mathSummary(ticket){
@@ -253,7 +256,7 @@ export function createParlays(opts){
       if(result==='Hit'||result==='Miss')results.get(key)[result]++;
       const cols=resolveSavedLeg?['Leg','Quote','Result','Actual','Source']:['Leg','Quote','Result'];
       const body=table(cols,entries.map(({leg,index})=>{
-        const base=[esc(leg.name+' · '+legText(leg)),esc(oddsText(leg.price)+' · '+leg.provider)];
+        const base=[esc(leg.name+' · '+legText(leg)),bookPrice(leg.provider,leg.price)];
         const status=savedResult(leg);
         return resolveSavedLeg?[...base,badge(status,status==='Hit'?'g':status==='Miss'?'r':''),esc(leg.value??'—'),esc(leg.resultSource??'Awaiting final stats')]:
           [...base,select('Result for '+leg.name,'result:'+t.id+':'+index,status,outcomes.map(x=>[x,x]))];

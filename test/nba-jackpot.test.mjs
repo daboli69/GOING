@@ -188,7 +188,7 @@ test('the jackpot regenerates after blocking an exact leg or whole player and re
   assert.match(nbaJackpotPage({rows:[],alternates,logs:{}},now),/No current Fanatics prop quotes/);
   assert.match(render(),/8 legs/,'eight -170 legs clear the +2200 target; seven only clear +2000');
   assert.match(render(),/reference legs need Fanatics verification/);
-  assert.match(render(),/Fanatics has not posted this price; about [+-]\d+ expected there/);
+  assert.match(render(),/No Fanatics price at the last update; about [+-]\d+ expected there/);
   assert.match(render(),/Alternative tickets/);
   const [first]=jackpotProps([],alternates,{},now);
   const shown=html=>html.split('Best estimated +2000 parlay')[1];

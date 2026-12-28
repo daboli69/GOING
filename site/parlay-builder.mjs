@@ -1,6 +1,7 @@
 // Payout Builder: tickets built in the browser from the validated quote book (scripts/quote-book.mjs), so every price on the page is
 // one a book was offering within the last half hour at build time, passed the gates in quote-core.mjs, and carries Kalshi's fair chance
 // and the data check (season-wide record, matchup, role) beside it.
+import {bet,ticket as slipTicket} from './bet-slip.mjs';
 import {current as S,esc,tools,select,table,box,empty,pct,cell,copyTicket} from './ui.mjs';
 import {eligibleLegs,buildTickets,needDecimal,decimalToAmerican as toAmerican} from './ticket-core.mjs';
 import {imp} from './quote-core.mjs';
@@ -24,6 +25,7 @@ function nflLegs(pattern,book){
   }).filter(Boolean);
 }
 
+const slip=(l,q)=>({sport:q?.sport??'NBA',player:l.player,market:l.market,side:l.side,line:l.line,tip:q?.tip,game:l.matchup});
 export function parlayBuilderPage(d){
   const head='<h1>Payout Builder</h1>';
   const qb=d?.quotes;
@@ -55,11 +57,12 @@ export function parlayBuilderPage(d){
       const q=pool.find(x=>x.player===l.player&&x.market===l.market&&x.line===l.line&&x.side===l.side)||{};
       const notes=q.check?.verdict==='Pattern'?['NFL prop pattern: rush-attempt Unders and passing-yard Overs. Price is from Kalshi; confirm the line and price at your book.']:checkNotes(q.check,l);
       return [cell(`<strong>${esc(l.label)}</strong><br><span class="tiny">${esc(l.matchup||'')} · ${l.ageMin==null?'price from Kalshi':'price checked '+(l.ageMin+(age||0))+' min ago'}${(l.flags||[]).length?' · '+esc(l.flags.join(', ')):''}</span>`,'left'),
-        esc(odds(l.american)),esc(l.floor?odds(l.floor):'—'),pct(l.fair,0),
+        bet({...slip(l,q),book:q.check?.verdict==='Pattern'?'Kalshi':book,price:l.american,at:book}),esc(l.floor?odds(l.floor):'—'),pct(l.fair,0),
         cell((l.gap>=0?'+':'')+(l.gap*100).toFixed(1),l.gap>=.02?'good heat':l.gap<-.03?'bad heat':''),
         cell(`<details><summary>${esc(q.check?.verdict||'No data')}</summary><ul class="tiny">${notes.map(n=>'<li>'+esc(n)+'</li>').join('')}</ul></details>`,tone[q.check?.verdict]||'')];
     }),{cls:'compact'})+
     `<p class="subtle">${fan?'Pays about $'+t.payout.toFixed(0)+' in winnings':'Returns about $'+t.payout.toFixed(0)} on $${stake}. With every price 3 cents worse it still pays ${esc(t.cushionAmerican)}. Fair odds for these legs together are ${esc(t.fairOdds)}. “Must pay at least” is the worst price each leg can drift to before the ticket falls under your target.</p>`+
+    slipTicket(t.legs.map(l=>({...slip(l,pool.find(x=>x.player===l.player&&x.market===l.market&&x.line===l.line&&x.side===l.side)),label:l.label})),{books:[book],name:'parlay'})+
     copyTicket('GOING ticket, '+book+' '+t.american,t.legs.map(l=>l.label+', '+odds(l.american))))).join('');
   const cards=tickets.length?drawn(tickets):
     box('No ticket reaches that payout',pool.length?`<p class="subtle">No set of at most ${maxLegs} legs from different games pays ${toAmerican(need)} or better from the ${pool.length} verified legs. Raise the leg count, lower the target${needData?', or turn off the data filter':''}.${nearest.length?' The closest ticket is below, and it pays less than you asked for.':''}</p>`:empty('No verified legs match these settings right now.'))+drawn(nearest);

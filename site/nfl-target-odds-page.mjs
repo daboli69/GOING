@@ -1,6 +1,7 @@
+import {bet,ticket as slipTicket} from './bet-slip.mjs';
 import {current as S,copyTicket,action,box,btn,dialog,empty,esc,grid,keep,local,metric,slate,table,tools} from './ui.mjs';
 import {pct,round} from './math.mjs';
-import {fromAmerican,timeLabel,toAmerican} from './parlay-ui.mjs';
+import {fromAmerican,slipLeg,timeLabel,toAmerican} from './parlay-ui.mjs';
 import {tdMarkets,yardMarkets} from './nfl-parlay-engine.mjs';
 import {findTargetTicket,reachesTarget,targetAmerican,targetProps,targetReplacements,targetSlateKey,targetSlates,targetTicket} from './nfl-target-odds.mjs';
 import {upcomingNflGames} from './nfl-availability.mjs';
@@ -57,7 +58,7 @@ function showSwaps(draft,old,available,legs,notice=''){
   dialog('Swap '+selection.name,(notice?'<p role="status">'+esc(notice)+'</p>':'')+
     '<p class="subtle">The rest of your draft stays in place. Swaps that meet your target appear first.</p>'+
     table(['Replacement','Reference price','Ticket odds','Estimated hit chance',''],choices.map(({leg,ticket,meetsTarget})=>[
-      esc(label(leg)),odds(Number(leg.price)),ticketOdds(ticket)+' · '+(meetsTarget?'Meets target':'Below target'),pct(ticket.chance,1),
+      esc(label(leg)),bet(slipLeg(leg)),ticketOdds(ticket)+' · '+(meetsTarget?'Meets target':'Below target'),pct(ticket.chance,1),
       button('Use '+esc(leg.name),'Use',JSON.stringify([old,leg.key]))]),
       {wrap:'box',cls:'compact',empty:'No eligible replacement. You can remove a leg and refill or rebuild the ticket.'}),true);
   return false;
@@ -141,7 +142,7 @@ function legCard(leg){
     w?w.roof==='dome'?'Dome':[w.wind!=null?w.wind+' mph wind':'',w.rain?w.rain+' in rain forecast':''].filter(Boolean).join(', '):'Weather unavailable'];
   const evidence=[...leg.reasons,...leg.flags].filter(Boolean);
   return '<li><div class="parlay-pool-row"><div><strong>'+esc(label(leg))+'</strong><div>'+esc(leg.team+' vs '+leg.opp+
-    ' · '+timeLabel(leg.tip)+' · '+odds(Number(leg.price))+' '+leg.provider)+'</div></div><strong>'+pct(leg.chance,1)+'</strong></div>'+
+    ' · '+timeLabel(leg.tip))+' · '+bet(slipLeg(leg))+'</div></div><strong>'+pct(leg.chance,1)+'</strong></div>'+
     '<p class="subtle">'+esc(history+' · Quote '+timeLabel(leg.capturedAt)+(leg.alternate?' · Reference line '+leg.referenceLine:''))+'</p>'+
     '<details><summary>Why this leg</summary><p>'+esc(conditions.filter(Boolean).join(' · '))+'</p>'+
       '<p class="subtle">'+esc(evidence.join(' · '))+'</p></details>'+quarterbackEvidence(context.quarterback)+
@@ -203,7 +204,7 @@ export function nflTargetPage(data,now=Date.now()){
     hits?'Meets target':legs.length<2?'Needs at least two legs':'Below target'),
     metric('Estimated hit chance',pct(ticket.chance,1),legs.length+(legs.length===1?' leg':' legs'))])+
     (hits?'':tools(button('Refill to target','Refill','','primary')))+
-    copyTicket('GOING ticket',legs.map(leg=>label(leg)+', '+leg.team+' vs '+leg.opp+', '+odds(Number(leg.price))+' '+leg.provider))+
+    slipTicket(legs.map(leg=>({...slipLeg(leg),label:label(leg)})),{name:'parlay'})+copyTicket('GOING ticket',legs.map(leg=>label(leg)+', '+leg.team+' vs '+leg.opp+', '+odds(Number(leg.price))+' '+leg.provider))+
     '<ol class="parlay-pool">'+legs.map(legCard).join('')+'</ol>':
     empty(draft.started?'No complete qualifying draft is available.':'Enter the minimum odds you want to reach.');
   const report=S.nflAvailability?.reportAt?timeLabel(S.nflAvailability.reportAt):null;

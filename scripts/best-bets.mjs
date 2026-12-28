@@ -39,7 +39,7 @@ export function build({bookLag,fbs,teasers,pattern},now=new Date()){
   for(const f of bookLag?.open||[]){
     if(!f.takeable)continue;
     const label=`${f.name} ${f.side} ${f.line} ${f.stat.toLowerCase()}`;
-    B.push({sport:'NBA',kind:'Book Lag',game:f.game,date:f.date,start:f.tip,label,detail:`${f.book} ${f.american>0?'+':''}${f.american} is ${(f.gap*100).toFixed(1)} points below Kalshi's fair ${(f.kalshiMid*100).toFixed(0)}%`,price:f.american,chance:f.kalshiMid,book:f.book});
+    B.push({sport:'NBA',kind:'Book Lag',game:f.game,date:f.date,start:f.tip,label,detail:`${f.book} ${f.american>0?'+':''}${f.american} is ${(f.gap*100).toFixed(1)} points below Kalshi's fair ${(f.kalshiMid*100).toFixed(0)}%`,price:f.american,chance:f.kalshiMid,book:f.book,bet:{player:f.name,market:f.stat,side:f.side,line:f.line}});
     legs.push({id:'bl:'+f.id,label:`${label} (${f.book})`,game:'nba:'+f.game,price:f.american,chance:f.kalshiMid,tier:'B',source:'Book Lag'});
   }
   for(const e of fbsEarly(fbs,now.getTime())){
@@ -50,7 +50,7 @@ export function build({bookLag,fbs,teasers,pattern},now=new Date()){
   const behind=patternBehind(pattern?.record);
   for(const p of (behind?[]:pattern?.picks||[]).filter(p=>p.after==null||p.after>0)){
     const g=p.game;
-    B.push({sport:'NFL',kind:'Prop pattern',game:g,date:p.date,label:`${p.player} ${p.side} ${p.line} ${p.market.toLowerCase()}`,detail:`Kalshi ${p.price}; no-vig ${(p.fair*100).toFixed(0)}%, calibrated ${(p.chance*100).toFixed(0)}%`,price:p.price,chance:p.chance});
+    B.push({sport:'NFL',kind:'Prop pattern',game:g,date:p.date,label:`${p.player} ${p.side} ${p.line} ${p.market.toLowerCase()}`,detail:`Kalshi ${p.price}; no-vig ${(p.fair*100).toFixed(0)}%, calibrated ${(p.chance*100).toFixed(0)}%`,price:p.price,chance:p.chance,book:'Kalshi',bet:{player:p.player,market:p.market,side:p.side,line:p.line,game:g,day:p.date}});
     legs.push({id:'pp:'+g+p.player+p.key,label:`${p.player} ${p.side} ${p.line} ${p.market.toLowerCase()} (${g})`,game:'nfl:'+g,price:Number(String(p.price).replace('+','')),chance:p.chance,tier:'B',source:'NFL prop pattern'});
   }
   const classic=(teasers?.legs||[]).filter(l=>l.classic),rate=teasers?.classic?.y2018?.rate;

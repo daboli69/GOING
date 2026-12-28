@@ -1,5 +1,6 @@
 // GOING UP Same-Game Pricer: fair prices for any line and for same-game combinations, from the Kalshi ladders.
 // The math lives in fair-ladder.mjs; this module builds the ladders from the live price board and draws the page.
+import {bet,bookMark,ticket as slipTicket} from './bet-slip.mjs';
 import {current as S,esc,local,keep,toast,dateLabel,box,slate} from './ui.mjs';
 import {implied} from './math.mjs';
 import {ladderPoints,legOutcomeChances,ladderMedian,fairAmerican,jointChance,correlation,relation} from './fair-ladder.mjs';
@@ -123,19 +124,21 @@ function ladderTable(ladder,desk,side){
     const edge=book?netEv(p,book.price):null;
     const mark=edge==null?'':edge>=.03?'good':edge<=-.08?'poor':'';
     return `<tr${line===Number(S.f.sgpLine)?' class="current"':''}><td class="num">${lineLabel(line,side)}</td>`+
-      num(percent(p?.win))+num(percent(p?.push))+num(oddsText(fairAmerican(fairLeg(p))))+num(oddsText(ask))+num(book?oddsText(book.price):'—')+
+      num(percent(p?.win))+num(percent(p?.push))+num(oddsText(fairAmerican(fairLeg(p))))+num(oddsText(ask))+num(bet(slip(ladder,side,line))||(book?oddsText(book.price):'—'))+
       num(edge==null?'—':signedPercent(edge),mark)+'</tr>';
   }).join('');
-  return `<div class="ledger-scroll"><table class="ledger-table"><thead><tr><th class="num">Line</th><th class="num">Win</th><th class="num">Push</th><th class="num">Fair odds</th><th class="num">Kalshi ask</th><th class="num">DraftKings</th><th class="num">DK vs fair</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="ledger-scroll"><table class="ledger-table"><thead><tr><th class="num">Line</th><th class="num">Win</th><th class="num">Push</th><th class="num">Fair odds</th><th class="num">Kalshi ask</th><th class="num">Bet now</th><th class="num">DK vs fair</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
+// Whole numbers ("15 points") are not a line a book sells, so they get no link.
+const slip=(x,side,line)=>({sport:'nba',player:x.name,market:x.stat,side,line,day:S.day});
 function ticketTable(ticket){
   if(!ticket.legs.length)return '<p class="ledger-empty">No legs yet. Pick a player above, set a line and add it.</p>';
   const rows=ticket.legs.map(leg=>`<tr><td>${esc(leg.name)} <span class="ledger-team">${esc(leg.team||'')}</span></td><td>${esc(leg.stat)}</td>`+
     `<td>${esc(leg.side)} ${leg.line}</td>`+num(percent(leg.chance))+num(percent(leg.outcome?.push))+num(oddsText(fairAmerican(fairLeg(leg.outcome))))+
-    num(leg.book?oddsText(leg.book.price):'—')+num(leg.bookEdge==null?'—':signedPercent(leg.bookEdge),leg.bookEdge>=.03?'good':leg.bookEdge<=-.08?'poor':'')+
+    num(bet(slip(leg,leg.side,leg.line))||(leg.book?oddsText(leg.book.price):'—'))+num(leg.bookEdge==null?'—':signedPercent(leg.bookEdge),leg.bookEdge>=.03?'good':leg.bookEdge<=-.08?'poor':'')+
     `<td>${button('Remove','sgpRemove',leg.key,'quiet')}</td></tr>`).join('');
-  return `<div class="ledger-scroll"><table class="ledger-table"><thead><tr><th>Player</th><th>Stat</th><th>Leg</th><th class="num">Win</th><th class="num">Push</th><th class="num">Fair odds</th><th class="num">DraftKings</th><th class="num">DK vs fair</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="ledger-scroll"><table class="ledger-table"><thead><tr><th>Player</th><th>Stat</th><th>Leg</th><th class="num">Win</th><th class="num">Push</th><th class="num">Fair odds</th><th class="num">Bet now</th><th class="num">DK vs fair</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 export function sgpExpectedReturn(ticket,book){
@@ -200,7 +203,7 @@ export function sgpPage({desk,games,table}){
     `Use it to check what a same-game parlay is really worth before you take the book’s price.</p></header>`+
     `<nav class="ledger-tabs">${gameButtons}</nav>`+
     `<section class="ledger-section"><h2>Build a ticket</h2>${builder}</section>`+
-    `<section class="ledger-section"><h2>Ticket ${legs().length?button('Clear','sgpClear','','quiet'):''}</h2>${ticketTable(ticket)}${verdict(ticket)}</section>`+
+    `<section class="ledger-section"><h2>Ticket ${legs().length?button('Clear','sgpClear','','quiet'):''}</h2>${ticketTable(ticket)}${ticket.legs.length?slipTicket(ticket.legs.map(l=>({...slip(l,l.side,l.line),label:l.name+' '+l.side+' '+l.line+' '+l.stat})),{name:'parlay'}):''}${verdict(ticket)}</section>`+
     `<section class="ledger-section"><h2>${esc(ladder.name)} · ${esc(ladder.stat)} ladder</h2>`+
     `<p class="ledger-note">Every line Kalshi or DraftKings quotes, priced from the ladder.${median} Fair odds are conditional on a win or loss. “DK vs fair” includes refunded stakes on single-leg pushes.</p>`+
     ladderTable(ladder,desk,side)+`</section>`+

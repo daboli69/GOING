@@ -1108,3 +1108,14 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .live-now .game{white-space:nowrap}
 @media(pointer:coarse){:root[data-view=nba-live] main :is(.tools select,.tools .pill){min-height:44px}}
 @media(max-width:480px){.live-games table.board :is(th,td){padding-left:5px;padding-right:5px}.live-games th:last-child{max-width:44px;white-space:normal}.live-games td.player-cell{font-size:13px}}
+/* Sportsbook logos and prices that open a bet slip */
+.book-mark{width:18px;height:18px;border-radius:4px;vertical-align:-4px;flex:none;object-fit:cover}.book-mark.letter{display:inline-grid;place-items:center;background:var(--high);color:var(--fg);font:700 11px/1 var(--body)}
+.bet-chips{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;vertical-align:middle}
+.bet-chip{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:2px 7px 2px 4px;border:1px solid var(--accent-bd);border-radius:7px;background:var(--accent-bg);color:var(--fg);text-decoration:none;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bet-chip small{font-weight:400;color:var(--sub)}a.bet-chip:hover{border-color:var(--accent)}.bet-chip.plain{border-color:transparent;background:none;padding-left:0}.bet-chip.off{color:var(--sub);font-weight:400}
+.bet-ticket{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.bet-ticket>p{flex-basis:100%;margin:0}.bet-ticket>div>p{margin:4px 0 0}
+.bet-button{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:6px 15px 6px 9px;border-radius:11px;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:700}
+.bet-button b{margin-left:6px;font-variant-numeric:tabular-nums}.bet-button .book-mark{width:28px;height:28px;border-radius:7px}.bet-button.part{background:none;color:var(--fg);border:1px solid var(--accent-bd)}
+.game-bets{margin:10px 0}.game-bets p{margin:0 0 4px}.game-bet-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:3px 0}.game-bet-row .bet-chip{padding-left:7px}.game-bet-row .bet-chip span{font-weight:400}
+.market .bet-chips{margin-left:5px}
+@media(pointer:coarse){a.bet-chip{min-height:36px;padding-top:5px;padding-bottom:5px}}

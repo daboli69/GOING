@@ -125,9 +125,9 @@ test('Full List ranks the entire eligible pool by price-based hit chance, even w
     assert.match(html,/data-act="parlayPoolJump"[^>]*data-v="builder"[^>]*>Builder/);
     const mainSection=html.slice(mainStart,builderStart), builderSection=html.slice(builderStart);
     assert.match(mainSection,/Full List · Main Lines/);
-    assert.match(mainSection,/Over 6\.5 Points · -110 DraftKings/);
+    assert.match(mainSection,/Over 6\.5 Points · <span[^>]*><span class="bet-chip plain"><img[^>]*alt="DraftKings"[^>]*>−110/);
     assert.doesNotMatch(mainSection,/Over 5\.5 Points/);
-    assert.match(builderSection,/Over 5\.5 Points · -220 Kalshi/);
+    assert.match(builderSection,/Over 5\.5 Points · <span[^>]*><span class="bet-chip plain"><img[^>]*alt="Kalshi"[^>]*>−220/);
     const pool=/<ol class="parlay-pool">([\s\S]*?)<\/ol>/.exec(mainSection)?.[1];
     assert.ok(pool);
     assert.equal([...pool.matchAll(/<li>/g)].length,14);
@@ -136,7 +136,7 @@ test('Full List ranks the entire eligible pool by price-based hit chance, even w
     const under=row().quote.under;
     assert.ok(pool.includes((noVigChance('+120',under)*100).toFixed(1)+'%'));
     assert.notEqual((noVigChance('+120',under)*100).toFixed(1),(marketChance('+120',marketMargin.nba)*100).toFixed(1));
-    assert.match(pool,/\+120 Kalshi/);
+    assert.match(pool,/alt="Kalshi"[^>]*>\+120/);
     assert.match(pool,/Type A edge/);
     assert.match(pool,/>Type A<\/span>/);
     assert.doesNotMatch(pool,/Cut player/);
@@ -154,7 +154,7 @@ test('the main-line list can be restored when an evidence filter hides all quali
     assert.match(filtered,/Show full main-line pool/);
     assert.match(filtered,/No qualifying legs meet this evidence filter/);
     assert.equal(parlayAction('parlayFullListReset','',data),true);
-    assert.match(parlayPage(data),/Over 6\.5 Points · -110 DraftKings/);
+    assert.match(parlayPage(data),/Over 6\.5 Points · <span[^>]*><span class="bet-chip plain"><img[^>]*alt="DraftKings"[^>]*>−110/);
   }finally{Object.assign(S,{f,route,day});}
 });
 

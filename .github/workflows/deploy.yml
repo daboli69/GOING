@@ -399,7 +399,9 @@ jobs:
         env:
           PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
           PROPLINE_RECORD_HANDLE: ${{ vars.PROPLINE_RECORD_HANDLE }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
+          node scripts/bet-slips.mjs || echo "::warning::The bet slip links could not refresh."
           node scripts/nfl-book-lag.mjs || echo "::warning::NFL Book Lag could not refresh; the previous board stays published."
           node scripts/book-lag-more.mjs || echo "::warning::The added Book Lag bets could not refresh; the previous board stays published."
           node scripts/alert-record.mjs || echo "::warning::The alert record could not refresh; the previous one stays published."

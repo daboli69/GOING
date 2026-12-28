@@ -54,6 +54,7 @@ jobs:
         env:
           PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
           NFL_ALERTS: ${{ vars.NFL_ALERTS }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PROPLINE_RECORD_HANDLE: ${{ vars.PROPLINE_RECORD_HANDLE }}
         run: node scripts/book-lag-alerts.mjs
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
