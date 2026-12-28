@@ -97,6 +97,7 @@ const preload=r=>tree(...core,...sectionCode(r),...(pageFiles[r.id]?[pageFiles[r
 const describe=r=>{
   if(r.id==='christmas-ladder')return 'Roll $40 toward your Christmas payout target with ranked singles, NBA alternate parlays, and a rollover log.';
   if(r.id==='nba-trends')return 'GOING UP: NBA situational trends from every game since 2022-23 with closing lines, graded every night, plus a Trend Builder.';
+  if(r.id==='nba-injury-news')return 'GOING UP Injury News: every NBA injury update, newest first, and the recent absences in the next games.';
   if(r.id==='nba-book-lag')return 'GOING UP Book Lag: NBA props where DraftKings or Fanatics trail Kalshi\'s fair price, with a forward-tested record.';
   if(r.id==='nfl-book-lag')return 'GOING LONG Book Lag: NFL props where DraftKings or Fanatics trail Kalshi\'s price, with a record replayed after every game.';
   if(r.id==='nba-price-finder'||r.id==='nfl-price-finder')return (r.sport==='nba'?'GOING UP':'GOING LONG')+' Price Finder: '+r.sport.toUpperCase()+' props DraftKings or Fanatics pay more for than the other books\' fair chance.';

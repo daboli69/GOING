@@ -12,6 +12,7 @@ import {nbaGameMarkets} from './nba-game-market-view.mjs';
 import {nbaCalibrationReport,applyPlatt} from './nba-calibration.mjs';
 import {nflMarketRecord} from './model-market.mjs';
 import {bestEstimate,newsGap,withoutForecast} from './best-estimate.mjs';
+import {recentAbsences} from './nba-injury-news.mjs';
 import {nbaGaps,nflGaps} from './forecast-gaps.mjs';
 
 const marketLink=sport=>'<a href="'+href((sport==='nba'?'up/':'long/')+'market-watch.html')+'">Market Watch</a>';
@@ -43,8 +44,13 @@ const estimateMetrics=(x,e)=>{if(!e)return [];const [t,p]=favored(e.p,x.h,x.a);
   return [metric('Best estimate',`${logo(t)} ${esc(t)} ${pct(p,1)}`,esc(e.source)+' odds, margin removed · '+ago(e.checked),heat(p,.5,.12).replace(' heat','')),
     ...(e.margin==null&&e.total==null?[]:[metric('Sportsbook line',e.margin==null?'—':esc(byPoints(x,e.margin)),e.total==null?'':'Total '+esc(e.total))])];};
 // Compare the forecast as saved: the NBA calibrated number sits closer to 50% by design, which would flag far more games.
+// Who is newly listed for the team the model likes more. The NBA models read no injuries, so these names often explain the gap.
+const absenceNote=code=>{
+  const {out,maybe}=recentAbsences(S.nbaReport?.injuries,code), list=[out.length&&'out: '+out.join(', '),maybe.length&&'questionable: '+maybe.join(', ')].filter(Boolean);
+  return ' The model does not count current injuries. '+(list.length?`Listed for ${esc(code)} in the last week, ${esc(list.join('; '))}.`:`No one is newly listed for ${esc(code)} in the last week.`);};
 const estimateNote=(x,e,model)=>{const gap=newsGap(e,model);if(gap==null)return '';
-  return `<div class="callout"><strong>Check the news.</strong> The model gives ${esc(gap>0?x.h:x.a)} ${Math.round(Math.abs(gap)*100)} points more than the sportsbook does. The model may be missing an injury or lineup change, so check before you trust it. By itself a gap this wide has not been a reason to bet.</div>`;};
+  const absent=S.route.sport==='nba'&&x.status==='FUT'&&S.nbaReport?.injuries?absenceNote(gap>0?x.h:x.a):'';
+  return `<div class="callout"><strong>Check the news.</strong> The model gives ${esc(gap>0?x.h:x.a)} ${Math.round(Math.abs(gap)*100)} points more than the sportsbook does. ${absent?absent.trim():'The model may be missing an injury or lineup change, so check before you trust it.'} By itself a gap this wide has not been a reason to bet.${absent?` <a href="${href('up/injury-news.html')}">See Injury News</a>`:''}</div>`;};
 const estimateInfo='Best estimate is the sportsbook’s own win chance with its margin removed: Pinnacle’s when posted, otherwise DraftKings’. It has been closer to the results than our models, and mixing the two did not improve it, so our models are shown beside it unchanged.';
 
 // Games with odds that the models have not forecast yet: this morning's NBA slate, next week's NFL games.
