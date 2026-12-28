@@ -60,6 +60,12 @@ export function gameBets(sport,a,h,{day=null,tip=null}={}){
   if(!['nba','nfl'].includes(sport)||!a||!h)return '';
   return `<div class="game-bets" data-lines="${pack({q:{s:sport,main:true,d:tip?dayOf(tip):day,g:gameKey(sport,a+'@'+h)},a,h})}"></div>`;
 }
+// One side of a game at Fanatics' own main line, whatever that line is now. `pick` is a team, "Over" or "Under".
+export function linePick(sport,a,h,{market,pick,day=null,tip=null}){
+  if(!['nba','nfl'].includes(sport)||!a||!h||!pick)return '';
+  const side=/^(over|under)$/i.test(pick)?pick.toLowerCase():teamKey(sport,pick)===teamKey(sport,h)?'home':'away';
+  return `<span class="bet-chips" data-lines="${pack({q:{s:sport,main:true,d:tip?dayOf(tip):day,g:gameKey(sport,a+'@'+h)},a,h,pick:{market,side}})}"></span>`;
+}
 
 const link=(c,row,text,label,cls='')=>{
   const href=slipLink(c,[[row[1],row[2],row[3]]]);
@@ -100,6 +106,12 @@ export function drawLines({a,h},r){
   });
   return rows.length?'<p class="tiny">Lines now. Tap one to open it on your slip.</p>'+rows.join(''):null;
 }
+export function drawPick({a,h,pick:{market,side}},r){
+  if(!r)return null;
+  const x=r.f??{}, home=side==='home', t=home?h:a;
+  const [row,text]=market==='su'?[x[side],t+' to win']:market==='ats'?[home?x.sh:x.sa,x.s==null?'':t+' '+signed(home?-x.s||0:x.s)]:[side==='over'?x.o:x.u,(side==='over'?'Over ':'Under ')+x.t];
+  return row?link('f',row,`${bookMark(BOOKS.f)}<span>${esc(text)}</span> ${esc(american(row[0]))}`,'Open '+text+' at '+BOOKS.f+', '+american(row[0])):gone('f');
+}
 
 const cache=new Map(), waiting=new Map(), seen=new WeakSet(), onScreen=new Set();
 const keyOf=q=>JSON.stringify(q), fresh=q=>{const x=cache.get(keyOf(q));return x&&Date.now()-x.at<freshMs?x:null;};
@@ -108,7 +120,7 @@ const questions=el=>{const x=spec(el);return x.legs?x.legs.map(l=>l.q).filter(Bo
 function draw(el){
   const x=spec(el), get=q=>q?cache.get(keyOf(q))?.r??null:null;
   if(!questions(el).every(q=>cache.has(keyOf(q))))return;
-  const html=x.legs?drawTicket(x,x.legs.map(l=>get(l.q))):el.dataset.lines?drawLines(x,get(x.q)):drawBet(x,get(x.q));
+  const html=x.legs?drawTicket(x,x.legs.map(l=>get(l.q))):x.pick?drawPick(x,get(x.q)):el.dataset.lines?drawLines(x,get(x.q)):drawBet(x,get(x.q));
   if(html!=null&&el.shown!==html){el.innerHTML=html;el.shown=html;}
 }
 let timer=null, failed=0;

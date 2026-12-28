@@ -568,3 +568,4 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Prices and parlays on GOING UP and GOING LONG open a filled-in slip at Fanatics or DraftKings, with the book's logo. Design and rules: `docs/bet-slips.md`. Discord cards have an "Open this bet" link.
 - No alert rule, label or record changed. Discord messages are now split by size as well as by count (6,000 characters is the limit).
 - College football and the other sports have no links.
+- NBA and NFL Trends show Fanatics' current line and price beside each trend (`linePick`). Display only: how trends are found and graded did not change.

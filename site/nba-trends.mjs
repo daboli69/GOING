@@ -3,6 +3,7 @@
 // 2022-23 with closing lines. Data: data/nba-trends.json and data/nba-trends-games.json (scripts/nba-trends.mjs).
 import {current as S,box,empty,esc,logo,tools,toggle,table,metric,grid,badge,dataURL,get,dateLabel,action,btn} from './ui.mjs';
 import {ATOMS,MARKETS,describe,record,teamRows} from './nba-trends-core.mjs';
+import {linePick} from './bet-slip.mjs';
 
 const VIEWS=['Tonight','Yesterday','Track Record','Trend Builder'];
 const pctText=(w,l)=>w+l?Math.round(100*w/(w+l))+'%':'—';
@@ -16,13 +17,14 @@ export async function loadNbaTrends(){
 }
 const resultBadge=r=>r==null?'':r>0?badge('Hit','g'):r<0?badge('Miss','r'):badge('Push');
 
-function trendLine(t,team,withResult){
+function trendLine(t,team,withResult,g){
   const m=MARKETS[t.market], rec=`${t.w}-${t.l}${t.p?'-'+t.p:''}`;
   const subject=t.market==='ou'?`${team.team} games`:team.team;
   const sayRecord=t.market==='ou'?`went over ${rec}`:`${t.market==='su'?'won':'covered'} ${rec}`;
   const back=t.market==='ou'?`Back the ${t.pick.toLowerCase()}`:`Back ${t.pick} ${m.short}`;
   const exp=t.market==='su'&&t.expected!=null?` · market expected ${Math.round(100*t.expected)}%`:'';
-  return `<li><strong>${esc(back)}</strong> ${withResult?resultBadge(t.result):''}<br>`+
+  const odds=!withResult&&Date.parse(g.tip)>Date.now()?linePick('nba',g.a,g.h,{market:t.market,pick:t.pick,tip:g.tip}):'';   // a price during the game is a different bet
+  return `<li><strong>${esc(back)}</strong> ${withResult?resultBadge(t.result):''} ${odds}<br>`+
     `<span class="subtle">${esc(`${subject} ${sayRecord} (${pctText(t.w,t.l)}) when: ${describe(t.ids)}${exp}`)}</span></li>`;
 }
 
@@ -34,7 +36,7 @@ function gameCard(g,withResult){
   const final=home?.final;
   const head=`<h3>${logo(a,'nba')} ${esc(a)} @ ${logo(h,'nba')} ${esc(h)}</h3><p class="subtle">${esc([h+' '+lineText(line),total!=null?'total '+total:null,g.tip?time(g.tip):null,
     final?`final margin ${h} ${final.margin>0?'+':''}${final.margin}`:null].filter(Boolean).join(' · '))}</p>`;
-  const body=teams.map(t=>t.trends.length?`<p><strong>${esc(t.team)}</strong></p><ul class="trend-list">${t.trends.map(x=>trendLine(x,t,withResult)).join('')}</ul>`:
+  const body=teams.map(t=>t.trends.length?`<p><strong>${esc(t.team)}</strong></p><ul class="trend-list">${t.trends.map(x=>trendLine(x,t,withResult,g)).join('')}</ul>`:
     `<p class="subtle">${esc(t.team)}: no situation met the bar (40+ games, 60%+ one way).</p>`).join('');
   return `<div class="card">${head}${body}</div>`;
 }
@@ -42,7 +44,7 @@ function gameCard(g,withResult){
 function tonightPage(d){
   const games=d.tonight?.games||[];
   if(!games.length)return box('Tonight',empty('No games left to start today. Trends for the next slate appear after the next refresh.'));
-  return box('Tonight · '+dateLabel(d.tonight.date),`<p class="subtle">For each team, the strongest situational record it carries into tonight, at most one per market: straight up, against the spread and the total. Records count every regular-season game since 2022-23 with ESPN’s closing line. They are mined from thousands of combinations, so some look strong by chance; the Track Record tab grades every trend published here.</p>`+
+  return box('Tonight · '+dateLabel(d.tonight.date),`<p class="subtle">For each team, the strongest situational record it carries into tonight, at most one per market: straight up, against the spread and the total. Records count every regular-season game since 2022-23 with ESPN’s closing line. They are mined from thousands of combinations, so some look strong by chance. The price beside a trend is Fanatics’ line now, which can differ from the line above it; tap it to open the bet. The Track Record tab grades every trend published here.</p>`+
     grid(2,games.map(g=>gameCard(g,false))));
 }
 function yesterdayPage(d){

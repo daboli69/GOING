@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {slipLink} from '../site/bet-links.mjs';
-import {ask,bet,bookMark,drawBet,drawLines,drawTicket,gameBets,teamBet,ticket} from '../site/bet-slip.mjs';
+import {ask,bet,bookMark,drawBet,drawLines,drawPick,drawTicket,gameBets,linePick,teamBet,ticket} from '../site/bet-slip.mjs';
 import {slipGames,slipSender} from '../scripts/bet-slips.mjs';
 import {messages} from '../scripts/book-lag-alerts.mjs';
 import {find,save} from '../workers/live-prices/slips.mjs';
@@ -50,6 +50,17 @@ test('team bets take the right side, with either spelling of a team',()=>{
   assert.equal(one({sport:'nba',player:'NY@TOR',market:'Total',side:'Under',line:220.5,tip}),'o8');
   const main=find(store,[{s:'nba',main:true,g:'NYK@TOR',d:day}],now)[0], html=drawLines({a:'NY',h:'TOR'},main);
   assert.equal(main.f.s,4.5,'the line nearest an even bet');assert.match(html,/TOR -4\.5<\/span> −110/);assert.match(html,/NY \+4\.5/);assert.match(html,/Over 220\.5/);
+});
+test('a trend shows Fanatics’ own line for the side it backs',()=>{
+  const main=find(filled(),[{s:'nba',main:true,g:'NYK@TOR',d:day}],now)[0], show=(market,pick)=>{
+    const spec=JSON.parse(linePick('nba','NY','TOR',{market,pick,tip}).match(/data-lines="([^"]*)"/)[1].replaceAll('&quot;','"'));
+    assert.equal(spec.q.g,'NYK@TOR');return drawPick(spec,main);};
+  assert.match(show('ats','NY'),/o4.*alt="Fanatics".*NY \+4\.5<\/span> −110/);assert.match(show('ats','TOR'),/TOR -4\.5<\/span> −110/);
+  assert.match(show('su','NY'),/NY to win<\/span> \+130/);assert.match(show('su','TOR'),/TOR to win<\/span> −150/);
+  assert.match(show('ou','Under'),/Under 220\.5<\/span> −112/);assert.match(show('ou','Over'),/Over 220\.5<\/span> −110/);
+  assert.doesNotMatch(show('su','NY'),/DraftKings/);
+  assert.match(drawPick({a:'NY',h:'TOR',pick:{market:'ou',side:'over'}},{at}),/not up now/);assert.equal(drawPick({a:'NY',h:'TOR',pick:{market:'ou',side:'over'}},null),null);
+  assert.equal(linePick('fbs','A','B',{market:'su',pick:'A'}),'');
 });
 test('a bet that is gone, an old board and a finished game give no link',()=>{
   const store=filled();
