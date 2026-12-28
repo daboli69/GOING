@@ -19,3 +19,12 @@ Fair chance at a line: Kalshi and Novig are exchanges, Pinnacle, DraftKings and 
 - Primary: result minus price, clustered by game. Secondary: closing value, measured against the average close of the sources that did not make the flag, so a source cannot grade itself.
 - Key question for the alerts: today's Kalshi plays split by whether Pinnacle or Novig agrees (1 point or more above the price), disagrees (below the price) or has no line.
 - 30 days is short. A better result here is a reason to run a forward test, not proof. NBA and NFL are reported separately. DraftKings is run the same way as a check.
+
+## C. Fanatics game lines (written 2026-12-28, after parts A and B were read and before any Fanatics game-line result was)
+
+- Same 268 games. Moneylines, spreads and totals, full game, main and alternate numbers. The source and Fanatics must quote the same number. Fanatics' implied chance between 10% and 90%.
+- Pinnacle is the source being tested. Kalshi and Novig (both held to 4 cents) and the average of all available (two or more) are shown beside it.
+- A play: Fanatics' price 1 to 10 points below the fair chance, 60 minutes to 24 hours before the start, still there one minute later. Only the first per game, market and side counts, because spreads on the same team win and lose together.
+- Primary: result minus price for Pinnacle, all markets, clustered by game. Pass at t 2 or more. 268 games can only show a large effect, so closing value is the main secondary: the average close of the other sources, and Pinnacle's own close.
+- Also shown: gap of 2 or more, gap above zero, each market, each sport, each half, and the same plays on DraftKings.
+- Who moves: when Pinnacle and Fanatics (margin removed) are 2 or more points apart on the same number three hours out, how far each has moved toward the other by the start.
