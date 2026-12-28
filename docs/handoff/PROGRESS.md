@@ -551,3 +551,4 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Alert references now end in the book's letter (`-f`, `-d`), because the provider does not store the book and the alert log is saved only when a loop ends. No rule or record changed.
 
 - Win record per alert label on both Book Lag pages (`labels` in `alert-record.json`), beside the past-games test in `research/book-lag-labels`. Alert references end with the book and label letters (`-fp`), so the label is known even before the alert log is saved. Alerts sent before December 28 have no saved label and are not counted.
+- Today's picks moved to the top of both Book Lag pages, open plays first; the explanation is behind a tap. On a phone the list had been two screens down.

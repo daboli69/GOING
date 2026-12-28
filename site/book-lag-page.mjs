@@ -24,7 +24,8 @@ export function todayPlays(d){
   for(const f of d.today||[])all.set(sameBet(f),{...f,result:f.result==null?null:f.result?'won':'lost'});
   for(const f of d.alerts||[]){// An alert whose book is not known yet is matched by its price.
     const k=f.book?sameBet(f):[...all].find(([,s])=>Number(s.american)===Number(f.american)&&sameBet({...s,book:null})===sameBet(f))?.[0]??sameBet(f), site=all.get(k);all.set(k,{...site,...f,book:f.book??site?.book??null,gap:f.gap??site?.gap??null,result:f.result??site?.result??null,sent:true});}
-  return [...all.values()].sort((a,b)=>a.tip.localeCompare(b.tip)||a.name.localeCompare(b.name));
+  const open=new Set([...d.open||[],...d.more?.open||[]].map(sameBet));
+  return [...all.values()].map(f=>({...f,open:open.has(sameBet(f))})).sort((a,b)=>b.open-a.open||a.tip.localeCompare(b.tip)||a.name.localeCompare(b.name));
 }
 const labelText=k=>GRADES[k].icon+' '+GRADES[k].label[0]+GRADES[k].label.slice(1).toLowerCase();
 // How each Discord label has done, beside the same label worked out for past plays.
@@ -40,9 +41,9 @@ export function todayBox(d,start='Tip'){
   const plays=todayPlays(d), n=r=>plays.filter(f=>f.result===r).length, waiting=plays.filter(f=>!f.result).length, nfl=start!=='Tip';
   const said={won:badge('Hit','g'),lost:badge('Miss','r'),push:'Push',void:'No action'};
   return box(nfl?'Picks waiting to be graded':'Today’s picks',(plays.length?`<p><strong>${plays.length} pick${plays.length===1?'':'s'}</strong>: ${waiting} waiting, ${n('won')} hit, ${n('lost')} missed${n('push')+n('void')?`, ${n('push')+n('void')} push or no action`:''}.</p>`+
-    table(['Bet','Price','Book','Extra wins',start,'Label','Result'],plays.map(f=>[esc(betName({...f,player:f.name,market:f.stat})),esc(signed(f.american)),esc(f.book??'—'),f.gap==null?'—':per100(f.gap),esc(when(f.tip)),GRADES[f.label]?esc(labelText(f.label)):f.sent?'Sent':'—',said[f.result]??'Waiting']),{cls:'compact'}):
+    table(['Bet','Result','Price','Book','Label','Extra wins',start],plays.map(f=>[esc(betName({...f,player:f.name,market:f.stat})),said[f.result]??(f.open?badge('Open now','g'):'Waiting'),esc(signed(f.american)),esc(f.book??'—'),GRADES[f.label]?esc(labelText(f.label)):f.sent?'Sent':'—',f.gap==null?'—':per100(f.gap),esc(when(f.tip))]),{cls:'compact'}):
     '<p class="subtle">No picks yet. They are added here as soon as they are found.</p>')+
-    `<p class="tiny">${nfl?'Every alert sent to Discord for an NFL game that is today or still to come.':'Every play found for today’s games, including ones no longer open, at the price when it was found. A label means it also went to Discord (“Sent” if the label is not in yet). Several lines on one player count separately.'} New picks and results are added about every 20 to 30 minutes.${nfl?'':' The list starts over at 6 AM ET, and graded picks move to the forward test below.'}</p>`);
+    `<p class="tiny">${nfl?'Every alert sent to Discord for an NFL game that is today or still to come. “Open now” means the price was still there at the last check; those come first.':'Every play found for today’s games, including ones no longer open, at the price when it was found. “Open now” means the price was still there at the last check; those come first. A label means it also went to Discord (“Sent” if the label is not in yet). Several lines on one player count separately.'} New picks and results are added about every 20 to 30 minutes.${nfl?'':' The list starts over at 6 AM ET, and graded picks move to the forward test below.'}</p>`);
 }
 // The bet types added on December 28. They keep their own record and are marked as unproven.
 export function moreBox(m,start='Tip'){
@@ -73,16 +74,17 @@ export function sentBox(sent,title='Alerts sent'){
 }
 
 // The forward sentence is built from the live record, so it stays true as games are graded.
+const explain=html=>'<details><summary>How this works and how it has done</summary>'+html+'</details>';
 function forwardLine(r,d){
   const c=r?.clv;if(!c||c.games==null)return 'The forward test is collecting games.';
   const sig=c.t!=null&&c.t>=3;
   return `Forward test since ${d.since}: Kalshi’s final price says these bets should win ${moreTimes(c.mean)} than the prices needed, over ${c.games} game${c.games===1?'':'s'} (${sig?luckNote(c.t):'not proven yet'})${c.games<20?`; it needs 20 games, ${20-c.games} to go`:''}.`;
 }
 export function bookLagPage(d){
-  const head='<h1>Book Lag</h1><p class="subtle">NBA player props where DraftKings or Fanatics price a line too cheaply. Going by Kalshi’s chance for the same line, the bet should win at least 2 more times per 100 bets than the price needs. Prices are compared an hour or more before tip, while Kalshi’s market is tight (spread 4 cents or less). Kalshi is the sharper market: in GOING’s tests its prices predicted results better and books moved toward it, not the other way. So when a book is behind Kalshi, the book’s price tends to be the better bet.</p>';
+  const head='<h1>Book Lag</h1><p class="subtle">NBA props where DraftKings or Fanatics look too cheap next to Kalshi.</p>', how='<p class="subtle">NBA player props where DraftKings or Fanatics price a line too cheaply. Going by Kalshi’s chance for the same line, the bet should win at least 2 more times per 100 bets than the price needs. Prices are compared an hour or more before tip, while Kalshi’s market is tight (spread 4 cents or less). Kalshi is the sharper market: in GOING’s tests its prices predicted results better and books moved toward it, not the other way. So when a book is behind Kalshi, the book’s price tends to be the better bet.</p>';
   if(!d)return head+box('',`<p class="subtle">Book Lag is not available right now.</p>`);
   const b=d.backtest, r=d.record;
-  const evidence='<p class="evidence-badge" data-level="2"><span class="badge">Evidence 2 of 4: Profit record</span> <span class="tiny subtle">'+(r?.outcome?.mean!=null?'So far these bets have won '+moreTimes(r.outcome.mean)+' than their prices needed, which '+luck(r.outcome.t)+'. ':'No results yet. ')+forwardLine(r,d)+' Part of that is simply the cheap price that puts a bet on this page, so it overstates the real advantage. In the first test (Dec 10–18) the final price said '+moreTimes(b.draftkings.clv)+' at DraftKings and '+moreTimes(b.fanatics.clv)+' at Fanatics.</span></p>';
+  const evidence='<p class="evidence-badge" data-level="2"><span class="badge">Evidence 2 of 4: Profit record</span></p>'+explain(how+'<p class="tiny subtle">'+(r?.outcome?.mean!=null?'So far these bets have won '+moreTimes(r.outcome.mean)+' than their prices needed, which '+luck(r.outcome.t)+'. ':'No results yet. ')+forwardLine(r,d)+' Part of that is simply the cheap price that puts a bet on this page, so it overstates the real advantage. In the first test (Dec 10–18) the final price said '+moreTimes(b.draftkings.clv)+' at DraftKings and '+moreTimes(b.fanatics.clv)+' at Fanatics.</p>');
   const open=d.open||[];
   const openTable=open.length?table(['Prop','Extra wins','Price','Book','Price needs','Kalshi’s chance','Flagged','Tip'],open.map(f=>[esc(prop(f)),badge(per100(f.gap),'g'),
     esc(signed(f.american)),esc(f.book),pctx(f.price),pctx(f.kalshiMid),esc(when(f.flaggedAt)),esc(when(f.tip))]),{cls:'compact'}):
@@ -93,16 +95,16 @@ export function bookLagPage(d){
     metric('Verdict',r.clv.games>=20&&r.clv.t>=3&&r.clv.mean>0?'Beats the final price':r.clv.games>=20&&r.clv.mean<=0?'Not confirmed':'Collecting','needs 20+ games and a result very unlikely to be luck. Profit is a separate question')]);
   const recent=(d.recent||[]).length?table(['Prop','Book','Price','Kalshi’s final chance','Against the final price','Result'],d.recent.slice(0,40).map(f=>[esc(prop(f)),esc(f.book),esc(signed(f.american)),
     pctx(f.close),f.clv==null?'—':badge(per100(f.clv),f.clv>0?'g':'r'),f.result==null?'pending':f.result?'Hit':'Miss']),{cls:'compact'}):'';
-  return head+evidence+box('Open flags',openTable+howToRead+'<p class="tiny">Take the book’s price only while it is still posted; confirm it in the book before betting. Books may limit accounts that keep beating their lines.</p>')+todayBox(d)+labelBox(d.labels)+moreBox(d.more)+
+  return head+evidence+todayBox(d)+box('Open flags',openTable+howToRead+'<p class="tiny">Take the book’s price only while it is still posted; confirm it in the book before betting. Books may limit accounts that keep beating their lines.</p>')+labelBox(d.labels)+moreBox(d.more)+
     box('Forward test',rec+recent+'<p class="tiny">Every flag since Dec 19 is recorded from GOING’s price logs the moment it appears, graded against Kalshi’s last midpoint before tip and against the result. Each game counts once.</p>')+sentBox(d.sent);
 }
 
 // GOING LONG Book Lag. Data: data/nfl-book-lag.json (scripts/nfl-book-lag.mjs).
 export function nflBookLagPage(d){
-  const head='<h1>Book Lag</h1><p class="subtle">NFL player props where DraftKings or Fanatics price a line too cheaply. Going by Kalshi’s chance for the same line, the bet should win 2 to 10 more times per 100 bets than the price needs. Prices are compared an hour or more before kickoff, while Kalshi’s market is tight (spread 4 cents or less). It is the same rule as NBA Book Lag.</p>';
+  const head='<h1>Book Lag</h1><p class="subtle">NFL props where DraftKings or Fanatics look too cheap next to Kalshi.</p>', how='<p class="subtle">NFL player props where DraftKings or Fanatics price a line too cheaply. Going by Kalshi’s chance for the same line, the bet should win 2 to 10 more times per 100 bets than the price needs. Prices are compared an hour or more before kickoff, while Kalshi’s market is tight (spread 4 cents or less). It is the same rule as NBA Book Lag.</p>';
   if(!d)return head+box('','<p class="subtle">Book Lag is not available right now.</p>');
   const b=d.backtest, r=d.record, n=r.clv.games||0;
-  const evidence=`<p class="evidence-badge" data-level="1"><span class="badge">Evidence: promising, not confirmed</span> <span class="tiny subtle">Test on ${b.games} games, ${esc(monthDay(b.from))} to ${esc(monthDay(b.through))}: for plays still open after a minute, Kalshi’s final price said they should win ${moreTimes(b.clv)} than the prices needed (${luckNote(b.t)}). They actually won ${moreTimes(b.outcome)} than needed, which ${luck(b.outcomeT)}. That is one month of one season, and part of it is simply the cheap price that puts a play on this page.</span></p>`;
+  const evidence=`<p class="evidence-badge" data-level="1"><span class="badge">Evidence: promising, not confirmed</span></p>`+explain(how+`<p class="tiny subtle">Test on ${b.games} games, ${esc(monthDay(b.from))} to ${esc(monthDay(b.through))}: for plays still open after a minute, Kalshi’s final price said they should win ${moreTimes(b.clv)} than the prices needed (${luckNote(b.t)}). They actually won ${moreTimes(b.outcome)} than needed, which ${luck(b.outcomeT)}. That is one month of one season, and part of it is simply the cheap price that puts a play on this page.</p>`);
   const open=d.open||[];
   const openTable=open.length?table(['Prop','Extra wins','Price','Book','Price needs','Kalshi’s chance','Game','Kickoff'],open.map(f=>[esc(prop(f))+(f.flags?.includes('questionable')?' '+badge('Questionable'):''),badge(per100(f.gap),'g'),
     esc(signed(f.american)),esc(f.book),pctx(f.price),pctx(f.kalshiMid),esc(f.game),esc(when(f.tip))]),{cls:'compact'}):
@@ -113,7 +115,7 @@ export function nflBookLagPage(d){
     metric('Verdict',n>=20&&r.clv.t>=3&&r.clv.mean>0?'Beats the final price':n>=20&&r.clv.mean<=0?'Not confirmed':'Collecting','needs 20+ games and a result very unlikely to be luck. Profit is a separate question')]);
   const recent=(d.recent||[]).length?table(['Prop','Book','Price','Open for','Against the final price','Result'],d.recent.slice(0,40).map(f=>[esc(prop(f)),esc(f.book),esc(signed(f.american)),
     f.openMin>=60?'60+ min':f.openMin+' min',f.clv==null?'—':badge(per100(f.clv),f.clv>0?'g':'r'),f.result==null?'—':f.result==='push'?'Push':f.result==='won'?'Hit':'Miss']),{cls:'compact'}):'';
-  return head+restWarning(d.week)+evidence+box('Open at the last check',openTable+howToRead+`<p class="tiny">Checked ${esc(when(d.updated))} ET. This page updates about every 20 minutes and these prices move faster than that, so confirm the price in the book. The alerts check every minute.</p>`)+todayBox(d,'Kickoff')+labelBox(d.labels)+moreBox(d.more,'Kickoff')+
+  return head+restWarning(d.week)+evidence+todayBox(d,'Kickoff')+box('Open at the last check',openTable+howToRead+`<p class="tiny">Checked ${esc(when(d.updated))} ET. This page updates about every 20 minutes and these prices move faster than that, so confirm the price in the book. The alerts check every minute.</p>`)+labelBox(d.labels)+moreBox(d.more,'Kickoff')+
     box('Forward test',rec+recent+'<p class="tiny">After each game, the stored prices are replayed minute by minute with the rule above. A play counts as playable if it stayed open for at least one minute. Each game counts once.</p>')+sentBox(d.sent)+
     box('What the test showed','<ul><li>Rushing yards, receptions and receiving yards did best against the final price. Passing yards and passing TDs barely beat it.</li><li>Anytime TD plays beat the final price but have won less often than their prices needed so far.</li><li>Expect many plays per game. They are not independent: one piece of news can move a whole team’s lines.</li></ul>');
 }
