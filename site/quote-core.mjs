@@ -10,6 +10,7 @@
 // A quote is one side of one line at one book, with the market's fair chance for that side attached. A quote's `status` is 'ok'
 // only if it passed every gate; anything else is kept (so the health report can say what was dropped) but never used in a ticket.
 import {commonName} from './nba-names.mjs';
+import {nflNicknames} from './nfl-names.mjs';
 export const LIMITS={
   maxAgeMin:30,        // a row (or the Kalshi price it is compared with) older than this, at build time, is not "now"
   boardStaleMin:45,    // a whole book snapshot older than this means the capture is failing: nothing from it is used
@@ -29,8 +30,9 @@ export const imp=a=>{
 };
 export const dec=a=>{const n=Number(String(a).replace('+',''));return n>0?1+n/100:1+100/-n;};
 export const toAmerican=p=>p>=.5?String(Math.round(-100*p/(1-p))):'+'+Math.round(100*(1-p)/p);
-export const normName=s=>commonName(String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+const plainName=s=>commonName(String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
   .replace(/[.'’`]/g,'').replace(/\b(jr|sr|ii|iii|iv|v)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim());
+export const normName=s=>{const name=plainName(s);return nflNicknames[name]??name;};
 const minutes=(a,b)=>(Date.parse(a)-Date.parse(b))/60000;
 
 // Kalshi strike -> {mid, spread, age}. over/under are the Yes and No asks of one strike (cents as American odds).
@@ -53,15 +55,19 @@ function dkFair(rows,now){
   }
   return m;
 }
-// Injury report -> normalized name -> 'out' | 'questionable'
-export function injuryMap(injuries){
+// Injury report -> level(player, teams): 'out' | 'questionable' | null. Two players can share a name (Vikings WR Justin Jefferson and a
+// Browns linebacker), so with `teamCode` (report team name -> code) and the two teams of the game, a namesake elsewhere is ignored.
+export function injuryLevels(injuries,teamCode=()=>null){
   const m=new Map();
-  for(const list of Object.values(injuries||{}))for(const p of list||[]){
+  for(const [report,list] of Object.entries(injuries||{}))for(const p of list||[]){
     const s=String(p.status||'').toLowerCase();
     const level=/\bout\b|doubtful|suspend|inactive/.test(s)?'out':/question|day|gtd|probable/.test(s)?'questionable':null;
-    if(level&&(m.get(normName(p.name))!=='out'))m.set(normName(p.name),level);
+    if(level){const name=normName(p.name);(m.get(name)??m.set(name,[]).get(name)).push({team:teamCode(report),level});}
   }
-  return m;
+  return (player,teams=[])=>{
+    const found=(m.get(normName(player))||[]).filter(x=>!x.team||!teams.length||teams.includes(x.team));
+    return found.some(x=>x.level==='out')?'out':found[0]?.level??null;
+  };
 }
 
 // One book row -> quotes. milestone N ("N+") is the Over of N-0.5; over_under rows carry both sides.
@@ -96,8 +102,8 @@ export function dkQuotes(main,alt,gameByPlayer={}){
 }
 
 // Gate every quote and attach the market fair chance. Returns quotes in the same order, each with status, why[] and fair.
-export function gate(quotes,{now,kalshi,dkMain,injuries,boardChecked={},limits=LIMITS,tipByPlayer={},tipByGame=null}){
-  const K=kalshiFair(kalshi,now), D=dkFair(dkMain,now), inj=injuryMap(injuries);
+export function gate(quotes,{now,kalshi,dkMain,injuries,boardChecked={},limits=LIMITS,tipByPlayer={},tipByGame=null,teamCode}){
+  const K=kalshiFair(kalshi,now), D=dkFair(dkMain,now), injury=injuryLevels(injuries,teamCode);
   const boardStale=Object.fromEntries(Object.entries(boardChecked).map(([b,t])=>[b,t?minutes(now,t)>limits.boardStaleMin:true]));
   // Milestone ladder coherence per book/player/market: a longer milestone can't be likelier than a shorter one.
   const ladders=new Map();
@@ -111,16 +117,16 @@ export function gate(quotes,{now,kalshi,dkMain,injuries,boardChecked={},limits=L
     // Rows that name their game are only compared with that game. A 7-day NFL board holds one player's lines for two weeks.
     const why=[], key=[normName(q.player),q.market,q.line].join('|'), k=K.get(q.game+'|'+key)??K.get('|'+key), d=D.get(q.game+'|'+key)??D.get('|'+key), p=imp(q.american);
     const tip=q.tip||(tipByGame?tipByGame[q.date+'|'+q.matchup]:tipByPlayer[normName(q.player)]), age=minutes(now,q.checked);
-    let fair=null, fairSrc=null, spread=null;
+    let fair=null, fairSrc=null, spread=null, fairAgeMin=null;
     if(boardStale[q.book])why.push('book snapshot is stale');
     if(!(age<=limits.maxAgeMin))why.push('quote is '+(Number.isFinite(age)?Math.round(age)+' min':'of unknown age')+' old');
     if(tip&&minutes(tip,now)<limits.tipBufferMin)why.push('game is about to start or started');
     if(tipByGame&&!tip)why.push('start time is unknown');
     if(broken.has(q))why.push('milestone ladder is inconsistent');
     if(q.pair!=null&&q.kind==='over_under'){const s=p+imp(q.pair);if(s<limits.overround[0]||s>limits.overround[1])why.push('two-sided margin is not believable');}
-    const level=inj.get(normName(q.player));
+    const level=injury(q.player,teamCode&&q.matchup?q.matchup.split('@'):[]);
     if(level==='out')why.push('listed out or doubtful');
-    if(k&&k.spread<=limits.maxSpread&&k.age<=limits.maxAgeMin){fair=q.side==='Over'?k.mid:1-k.mid;fairSrc='Kalshi';spread=k.spread;}
+    if(k&&k.spread<=limits.maxSpread&&k.age<=limits.maxAgeMin){fair=q.side==='Over'?k.mid:1-k.mid;fairSrc='Kalshi';spread=k.spread;fairAgeMin=Number.isFinite(k.age)?Math.max(0,Math.round(k.age)):null;}
     else if(k)why.push(k.spread>limits.maxSpread?'Kalshi spread too wide':'Kalshi price is stale');
     if(fair!=null&&d&&d.age<=limits.maxAgeMin){
       const dk=q.side==='Over'?d.over:1-d.over;
@@ -130,7 +136,7 @@ export function gate(quotes,{now,kalshi,dkMain,injuries,boardChecked={},limits=L
     const gap=fair==null?null:fair-p;
     if(gap!=null&&Math.abs(gap)>limits.suspectGap)why.push('price is '+Math.round(Math.abs(gap)*100)+' points off the market (stale row or news)');
     const flags=level==='questionable'?['questionable']:[];
-    return {...q,tip:tip||null,bookP:p,fair,fairSrc,spread,gap,ageMin:Number.isFinite(age)?Math.round(age):null,flags,status:why.length?'dropped':'ok',why};
+    return {...q,tip:tip||null,bookP:p,fair,fairSrc,fairAgeMin,spread,gap,ageMin:Number.isFinite(age)?Math.round(age):null,flags,status:why.length?'dropped':'ok',why};
   });
 }
 

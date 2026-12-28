@@ -3,7 +3,7 @@
 import {readFile,writeFile,rename,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {keyMissing,proplineReader} from './propline.mjs';
+import {dayET,keyMissing,proplineReader} from './propline.mjs';
 import {alertPrefix} from './book-lag-alerts.mjs';
 
 const data=process.env.GOING_DATA||fileURLToPath(new URL('../site/data/',import.meta.url));
@@ -37,7 +37,8 @@ export function judged(rows){
 }
 export function summary(rows){
   const one=list=>{const done=list.filter(r=>['won','lost'].includes(r.result));
-    return {sent:list.length,won:done.filter(r=>r.result==='won').length,lost:done.filter(r=>r.result==='lost').length,units:+done.reduce((s,r)=>s+(r.profit||0),0).toFixed(2)};};
+    const need=done.map(r=>Number(r.price)>0?100/(Number(r.price)+100):-Number(r.price)/(100-Number(r.price)));
+    return {sent:list.length,needed:+need.reduce((s,x)=>s+x,0).toFixed(1),since:list.length?list.map(r=>r.at).sort()[0]:null,nights:new Set(done.map(r=>dayET(r.at))).size,won:done.filter(r=>r.result==='won').length,lost:done.filter(r=>r.result==='lost').length,units:+done.reduce((s,r)=>s+(r.profit||0),0).toFixed(2)};};
   return {nba:one(rows.filter(r=>r.sport==='nba')),nfl:one(rows.filter(r=>r.sport==='nfl'))};
 }
 async function main(){

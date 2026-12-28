@@ -4,7 +4,7 @@
 // Prop picks are collected by rendering each tool with the dashboard's own code and reading the plays it
 // offers (the same objects My Plays saves), so a tool is tracked exactly as it appears on the site.
 // Model picks come from the published ensemble feeds. Grading reuses each sport's result function.
-import {gradeLeg} from '../site/nfl-parlay-tracking.mjs';
+import {gradeLeg,lateVoid} from '../site/nfl-parlay-tracking.mjs';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -75,7 +75,8 @@ function upsert(rec){
 }
 function render(sport,id,title,f={},hash=''){
   const r=routes.find(x=>x.sport===sport&&x.id===id&&(!title||x.title===title));
-  S.route=r;S.f={...viewSetup(r,hash),...f};S.sort=null;
+  // Long tables draw only their first rows. The tracker needs every row, or the rest are never recorded.
+  S.route=r;S.f={...viewSetup(r,hash),'rows:nba-props':Infinity,...f};S.sort=null;
   try{return harvest(pages[sport]());}catch(e){console.warn(`Could not render ${sport} ${id} ${title||''}: ${e.message}`);return [];}
 }
 function record(sport,tool,play,games){
@@ -326,6 +327,10 @@ function nflSnapGrade(p,arch){
   return leg.result?{value:leg.value,result:leg.result,resultSource:leg.resultSource}:null;
 }
 let graded=0, corrected=0;
+for(const p of store.values()){
+  const late=p.sport==='nfl'&&p.kind==='prop'&&p.result!=='void'&&Date.parse(p.start)<now?lateVoid(p.at,nflGameById.get(p.game)):null;
+  if(late){Object.assign(p,late,{graded:nowIso});corrected++;}
+}
 // Zeros recorded before snap counts were checked: void the ones whose player was not in the game.
 for(const p of store.values()){
   if(p.sport!=='nfl'||p.kind!=='prop'||p.value!==0||p.resultSource||!['won','lost'].includes(p.result))continue;

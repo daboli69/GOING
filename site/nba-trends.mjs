@@ -84,10 +84,15 @@ export function nbaTrendsPage(state){
   if(!state)return box('GOING UP Trends',empty('Loading trends…'));
   S.f.nbaTrendView??='Tonight';
   const view=S.f.nbaTrendView, d=state.trends;
-  const head='<h1>Trends</h1><p class="subtle">NBA situational trends: rest and back-to-back order, travel and time zones, altitude, favorite or underdog, recent results and streaks, against every game since 2022-23 with closing lines. Updated '+esc(new Date(d.updated).toLocaleString())+'.</p>'+
+  const head='<h1>Trends</h1><p class="subtle">NBA situational trends: rest and back-to-back order, travel and time zones, altitude, favorite or underdog, recent results and streaks, against every game since 2022-23 with closing lines. Updated '+esc(new Date(d.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+' ET.</p>'+
     tools(VIEWS.map(v=>toggle(v,'nbaTrendView',v)).join(''));
   const body=view==='Yesterday'?yesterdayPage(d):view==='Track Record'?recordPage(d):view==='Trend Builder'?builderPage(state):tonightPage(d);
-  return head+body;
+  return head+(view==='Tonight'||view==='Yesterday'?recordLine(d):'')+body;
+}
+// The record leads the picks, as on the NFL Trends page.
+function recordLine(d){
+  const r=d.record?.all, n=(r?.w||0)+(r?.l||0);if(!n)return '';
+  return `<p class="callout"><strong>Every trend graded since ${esc(d.record.since||d.today)}: ${r.w}-${r.l} (${pctText(r.w,r.l)}).</strong> ${r.w/n>.524?'That is a short record, not proof of an edge.':'These trends have not shown an edge. Treat them as background, not picks.'}</p>`;
 }
 
 export function nbaTrendsAction(act,v){

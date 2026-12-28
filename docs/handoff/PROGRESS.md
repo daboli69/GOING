@@ -509,3 +509,26 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - The forecast pages' "Check the news" note names NBA players whose entry changed in the last seven days, for the team the model likes more. The model's numbers do not change.
 - ESPN's `date` is the last change to an entry, not the day the player got hurt.
 - Not built: the league's own report (a PDF every 15 minutes; `research/market-first/capture_injury.py` reads it on the lab server).
+
+## 2026-12-28: NBA pick capture
+
+- `scripts/track.mjs` harvests the rendered All Props table. Since Dec 22 that table has drawn 50 rows at a time (`limit:50` in `site/nba.mjs`), so the Pick Tracker saved about 8 NBA prop picks a game (350 over 43 games, Dec 22 to 27) instead of about 100. It now asks for every row. On the Dec 28 feed: 354 picks captured, 74 before. The lost days cannot be rebuilt exactly; leave them as they are. Any page the tracker harvests must be drawn in full.
+
+## 2026-12-28: fixes for tonight from the weekly audit
+
+- First basket (`firstBasketBoard`): usage divided a traded player's shots for all his teams by his current team's games only, so the .45 cap was hiding inflated values. Each game is now compared with the team he played for. Past logged boards are unchanged.
+- NFL alerts: "allows the Nth most yards" used the opponent-adjusted efficiency rank. Legs now also keep the per-game rank (`defense.perGame`) and the alerts use it. Leg scores on the site still use the efficiency rank.
+- `injuryLevels` replaces `injuryMap`: with team codes and the game's teams it ignores a namesake on another team (Justin Jefferson, MIN WR and CLE LB). `site/nfl-names.mjs` holds NFL nicknames for both name matchers (Skattebo added).
+- Alerts: quotes carry the Kalshi price's age (`fairAgeMin`), shown at 3 minutes or more and logged. Refused Discord messages count as failed passes, and a run that ends failing with no warning delivered is marked failed. The log splits quotes by sport, and no NFL price at Kalshi on game day is a failure. The Book Lag rule itself did not change.
+
+## 2026-12-28: weekly audit, website and data jobs
+
+- Forecast board: side and verdict come from the raw six-model chance (what the tracker grades); the rescaled chance only sets the strength, at least 50%. The rescaling did not beat the raw number walk-forward (219 games, log loss .6634 against .6588), so the page no longer says it fixes overconfidence. Not switched either way on this evidence.
+- `lateVoid`: NFL rows priced after the scheduled kickoff are void. It matches 357 legs and 32 picks, all from PIT at PHI on Nov 22.
+- Health: NBA legs count as ungraded after 30 hours (players who sat out are voided after 24), missing NHL lineups count only in the last three hours, Price Finder and Best estimate are checked per sport, the schedule check runs through the Super Bowl, and a stopped or failed alert loop is reported.
+- The keeper starts the NBA winner shadow trial every 15 minutes while a tip is 60 to 150 minutes away. GitHub's cron ran it 3 to 5 times a day, and 115 of 167 sealed games had no usable price. The rules are unchanged; lost games stay lost.
+- Price Finder and Best estimate read the sport they read longest ago first. The alerts no longer hold back 100 requests.
+- `legsByVerdict` keeps its per-ticket counts for the running test and adds `legs`, `legFair`, `legHit`, which count a leg once a night. The page shows the second set.
+- Kept as they are until their tests end: `nbaPriceRatio` (longshots look too generous: +1000 and longer hit 0.45 of the price's chance against 0.632 assumed), the Carlton/Bub Carrington name match, and `rotationFor` for teams missing from the injury report. All three change the Fanatics Jackpot.
+- Favored Unders: when that test ends, also report it without Week 18.
+- Owner's decision on Dec 28: leave the NBA.com tracking columns on Role Changes.

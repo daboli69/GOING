@@ -452,6 +452,7 @@ jobs:
       - name: Check feed health
         env:
           TRACKER_SAVE: ${{ steps.save.outcome }}
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/health.mjs
 
       - id: pages

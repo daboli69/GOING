@@ -59,3 +59,26 @@ test('the tracker captures a pick before kickoff, keeps it, and grades it from t
   const index=JSON.parse(await readFile(join(dir,'tracker/index.json'),'utf8'));
   assert.deepEqual([index.picks,index.pending,index.graded],[2,0,2]);
 });
+
+test('every priced NBA prop is captured, not only the rows the page draws first',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'going-track-nba-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  await mkdir(join(dir,'live'));
+  const put=(name,x)=>writeFile(join(dir,name),JSON.stringify(x)), day='2026-12-28';
+  const players={},pg={},people={},odds=[],count=70;
+  for(let i=0;i<count;i++){
+    const id=String(5000+i),name='Player Number'+String.fromCharCode(65+i%26)+String.fromCharCode(97+Math.floor(i/26));
+    players[id]=[name,'F','','NO'];people[id]='NO';
+    pg[id]=Array.from({length:12},(_,g)=>[String(4000+g),'2026-12-'+String(26-g*2).padStart(2,'0'),'NO','BOS','home',30,18+g%3,2,5,3,4,6,2,0,1,5,1]);
+    odds.push({player:name,market:'Points',line:15.5,date:day,a:'NO',h:'TOR',over:'-110',under:'-110',provider:'Kalshi',capturedAt:day+'T14:30:00Z'});
+  }
+  const teams={NO:['New Orleans Pelicans','','000000','3'],TOR:['Toronto Raptors','','000000','28'],BOS:['Boston Celtics','','000000','2']};
+  await put('nba-2027.json',{teams,players,pg,tg:{},first:{},assists:{},dates:{},roster:{day,players:people}});
+  await put('live/slate-nba-'+day+'.json',[{id:'401910207',iso:day+'T23:30Z',a:'NO',h:'TOR',status:'FUT',sa:0,sh:0,odds:{}}]);
+  await put('live/odds-nba-'+day+'.json',odds);
+  await put('live/injuries-nba.json',{});
+  const r=spawnSync(process.execPath,['--import',pathToFileURL(join(root,'test/fixtures/no-network.mjs')).href,join(root,'scripts/track.mjs')],
+    {encoding:'utf8',env:{...process.env,GOING_DATA:dir,TRACK_NOW:day+'T15:00:00Z'}});
+  assert.equal(r.status,0,r.stderr);
+  const saved=JSON.parse(await readFile(join(dir,'tracker/picks-2026-12.json'),'utf8')).filter(p=>p.sport==='nba'&&p.kind==='prop');
+  assert.equal(new Set(saved.map(p=>p.id)).size,count,r.stderr);
+});

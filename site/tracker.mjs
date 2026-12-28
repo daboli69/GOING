@@ -210,7 +210,7 @@ export function trackerPage(){
     metric('ROI after fees',roi(all)==null?'—':signed(roi(all)*100,1)+'%',all.stake?roiNote(all):'Awaiting priced results'),
     metric('Edge over price',edgeOverPrice(all)==null?'—':signed(edgeOverPrice(all)*100,1)+' pts',edgeT(all)==null?'Awaiting priced results':'t '+round(edgeT(all),1)+' · '+
       (picksNeeded(all)==null?'no edge over the price yet':picksNeeded(all)===0?'past t = 2':picksNeeded(all).toLocaleString('en-US')+' more picks for t = 2')),
-    metric('Closing line',all.clvN?signed(all.clv/all.clvN*100,1)+' pts':'—',all.clvN?all.clvN.toLocaleString('en-US')+' picks on an unchanged line · '+pct(all.clvUp/all.clvN,0)+' moved our way':'Needs picks whose line did not move'),
+    metric('Closing line',all.clvN?signed(all.clv/all.clvN*100,1)+' pts':'—',all.clvN?all.clvN.toLocaleString('en-US')+' picks on an unchanged line · '+pct(all.clvUp/all.clvN,0)+' moved our way. Kalshi’s asking price usually falls as its spread narrows before a game, so this reads low':'Needs picks whose line did not move'),
     metric('Pending',all.pending.toLocaleString('en-US'),'Awaiting results')
   ]);
   const controls=filters(f,options);

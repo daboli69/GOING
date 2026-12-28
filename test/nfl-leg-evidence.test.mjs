@@ -34,7 +34,7 @@ test('every leg carries five labelled evidence groups with a verdict each', ()=>
   assert.ok(by.lineup.items.some(x=>x.tone===1&&/Star WR out/.test(x.text)));
   assert.ok(by.lineup.items.some(x=>x.tone===-1&&/starting OL out/.test(x.text)));
   // A 7-point underdog throws more: the head says why the script matters for a receiving Over.
-  assert.match(by.context.head,/SF underdog by 7\.0 \(trailing means more throws\)/);
+  assert.match(by.context.head,/SF behind by 7\.0 \(trailing means more throws\)/);
 });
 
 test('facts that work against a leg are shown but do not change its reasons', ()=>{

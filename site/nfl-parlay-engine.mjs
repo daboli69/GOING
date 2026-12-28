@@ -205,7 +205,7 @@ export function assess(row,side,cfg,context){
   if(row.script!=null){
     // Positive script means the team is expected to lead: more runs late, fewer throws.
     const s=row.script/14;
-    lift(rushingGame.has(stat)?s:passingGame.has(stat)?-s:0,.4,(row.script>0?player.team+' favored by '+format(row.script):player.team+' underdog by '+format(-row.script))+' (game script)');
+    lift(rushingGame.has(stat)?s:passingGame.has(stat)?-s:0,.4,'Expected margin (line and model): '+player.team+' '+(row.script>0?'by ':'behind by ')+format(Math.abs(row.script)));
   }
   if(row.teamTotal!=null)lift((row.teamTotal-22.5)/(td?10:25),.5,'Team total '+format(row.teamTotal));
   if(row.model)say('projection','Model: '+player.team+' '+percent(row.model.p)+' to win',0);
@@ -280,7 +280,7 @@ export function assess(row,side,cfg,context){
   leg.checks=checks;
   leg.evidence=evidenceSummary({ev,leg,row,side,d,season,last8,venue,form,qbSplit,qb,priorStarts,injuryForm,useComparable,limitedRole,
     chance,prob,gap,impact,td,direction});
-  leg.context={role:row.role,defense:d?{rank:d.rank,value:d.value,league:d.league,label:d.label}:null,spread:row.spread,script:row.script,total:row.total,
+  leg.context={role:row.role,defense:d?{rank:d.rank,value:d.value,league:d.league,label:d.label,...(d.perGame?{perGame:d.perGame}:{})}:null,spread:row.spread,script:row.script,total:row.total,
     teamTotal:row.teamTotal,model:row.model,weather:w||null,proe:row.proe,pace:row.pace,snaps,share:row.share,recentShare:row.recentShare,
     rzShare:row.rzShare,ryoe:row.ryoe,cbRoom:row.cbRoom,cbOut:row.cbOut,qbOut:row.qbOut,olOut:row.olOut,rest:row.rest,
     absences:row.absences,combinedAbsence:row.combinedAbsence??null,absenceAdjustment:row.absenceAdjustment,status:row.status,
@@ -320,7 +320,7 @@ function evidenceSummary({ev,leg,row,side,d,season,last8,venue,qbSplit,qb,priorS
   // Why the script matters for this stat: leading teams run more late, trailing teams throw more.
   const scriptEffect=row.script==null||Math.abs(row.script)<3||td?'':rushingGame.has(leg.stat)?(row.script>0?' (leads mean more runs)':' (trailing means fewer runs)'):
     passingGame.has(leg.stat)?(row.script>0?' (leads mean fewer throws)':' (trailing means more throws)'):'';
-  const ctx=[row.script==null?null:(row.script>0?leg.team+' favored by '+format(row.script):row.script<0?leg.team+' underdog by '+format(-row.script):'Even game')+scriptEffect,
+  const ctx=[row.script==null?null:(row.script===0?'Even game expected':'Expected margin (line and model): '+leg.team+' '+(row.script>0?'by ':'behind by ')+format(Math.abs(row.script)))+scriptEffect,
     row.teamTotal==null?null:'team total '+format(row.teamTotal),
     row.weatherShift?row.weatherShift.label.toLowerCase():row.weather?.roof==='dome'?'indoors':row.weather?.wind!=null?row.weather.wind+' mph wind':null].filter(Boolean).join(' · ');
   return [

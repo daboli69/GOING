@@ -1,7 +1,11 @@
 // GOING LONG leg tracker: capture every screened NFL leg before kickoff and grade it after the game.
 // Results come from the nflverse play-by-play (usually updated the morning after a game), so they follow the same
 // stat definitions the engine uses. Snap counts separate "did not play" (void) from "played and got nothing".
-import {nflName} from './nfl-availability.mjs';
+import {kickoff,nflName} from './nfl-availability.mjs';
+
+// PIT at PHI on Nov 22 kicked off three hours before the time on file, so its last saved prices were in-play. A row whose price was
+// taken after the scheduled kickoff was never a pregame bet: it is void.
+export const lateVoid=(captured,game)=>game&&Date.parse(captured)>Date.parse(kickoff(game.date,game.time))?{value:null,result:'void',resultSource:'Price taken after kickoff'}:null;
 import {isPass,isRush,isTarget} from './nfl-official.mjs';
 import {evaluate,defaults,buildNflTicket,markets} from './nfl-parlay-engine.mjs';
 import {legKey} from './parlay-core.mjs';

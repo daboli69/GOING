@@ -705,7 +705,8 @@ export function parlayData(quotes=S.odds){
         type:pType,typeDeltas:needsType&&pType!=='—'?defense.deltas.get(opp)||[]:[],typeRank:needsType?defense.rank.get(opp):null,posRank:vs.rank.get(opp),
         pace:mean([teamStat(player.team).game.pace,teamStat(opp).game.pace].filter(x=>x!=null)),
         threeRate:teamStat(player.team).o.tpr,out:isOut(status),uncertain:/day.to.day|questionable|doubtful|^dtd$/i.test(status||'')?status:null,
-        injuryReport:Array.isArray(S.injuries?.[teamName(player.team)]),
+        // ESPN leaves out a team with nobody hurt, so a missing team in a loaded report means no injuries.
+        injuryReport:Array.isArray(S.injuries?.[teamName(player.team)])||Object.keys(S.injuries||{}).length>=10,
         lineup,roleTrend:roleTrends.get(player.id),absences:lineup.filter(x=>x.current==='listed out').map(({name,withoutTeammate})=>({
           name,n:withoutTeammate.length,delta:withoutTeammate.length>=3?mean(withoutTeammate)-avg:null
         }))}));
@@ -757,16 +758,17 @@ export function firstBasketBoard(){
   const m=reset(), key=JSON.stringify([fbScratched(),S.games.map(g=>g.id)]);
   if(m.fb&&m.fbKey===key&&m.fbInjuries===S.injuries)return m.fb;
   const src=source(), first=src.first||{}, opening=openingTables(first,S.day), shotT=shotTables(src.shots,S.day,src.dates), sh=shots();
-  const scratched=fbScratched(), games=[];
+  const scratched=fbScratched(), games=[], teamGames=new Map(Object.entries(src.tg||{}).map(([t,rows])=>[t,new Map(rows.map(r=>[r[0],r]))]));
   for(const g of S.games){
     const tf=teamFirst(opening,g.a,g.h), side={};
     for(const t of [g.a,g.h]){
       const opp=t===g.a?g.h:g.a, report=S.injuries[teamName(t)]||[], {starters,out}=projectedStarters(t,report,scratched);
-      const tg=new Map((src.tg?.[t]||[]).map(r=>[r[0],r]));
       const startsBy=Object.fromEntries(starters.map(({p})=>[p.id,p.logs.filter(r=>r[16]&&r[2]===t).map(r=>r[0])]));
       const early=earlyShares(first,t,startsBy,S.day);
       const cands=starters.map(({p})=>{
-        const l=p.logs, att=total(l,r=>r[10]+.44*r[12]), mins=total(l,r=>r[5]), teamAtt=total(l,r=>{const x=tg.get(r[0]);return x?x[7]+.44*x[10]:0;});
+        // A traded player's games are compared with the team he played them for, not only his current one.
+        const played=r=>teamGames.get(r[2])?.get(r[0]), l=p.logs.filter(played);
+        const att=total(l,r=>r[10]+.44*r[12]), mins=total(l,r=>r[5]), teamAtt=total(l,r=>{const x=played(r);return x[7]+.44*x[10];});
         const usage=mins&&teamAtt?Math.min(.45,att/mins*48*l.length/teamAtt):.2;
         const fta=total(l,r=>r[12]), ftm=total(l,r=>r[6]-2*r[15]-r[7]), ftPct=(ftm+20*.78)/(fta+20);
         const edge=makeEdge(sh.players[p.id]||[],opp,shotT);

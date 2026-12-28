@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {combine,openPlays,newPlays,remember,logAlerts,messages,active,sender,tracker,watch,grade,matchup,record,samples,season,GRADES,RULES} from '../scripts/book-lag-alerts.mjs';
 import {judged,mergeBets,mergeLog} from '../scripts/alert-record.mjs';
-import {checks,matchups} from '../scripts/alert-checks.mjs';
+import {checks,matchups,nflRow} from '../scripts/alert-checks.mjs';
 
 const now=Date.parse('2026-12-23T22:00:00Z'), minute=60000;
 const q=(o={})=>({status:'ok',player:'A Player',market:'Points',line:19.5,side:'Over',book:'Fanatics',american:105,fair:.56,gap:.045,tip:'2026-12-24T00:30:00Z',flags:[],...o});
@@ -84,7 +84,7 @@ test('season data covers both sports, only for today’s opponents',()=>{
   const row=(o={})=>({date:'2026-12-23',name:'A Player',stat:'Points',side:'Over',line:19.5,avg:22,opp:'BBB',capturedAt:'x',form:{season:{hits:20,n:30,rate:.667},last10:{n:10,rate:.7}},context:{position:'SG',posRank:{rank:28,total:30}},...o});
   assert.deepEqual(checks('nba',[row(),row({date:'2026-12-22',line:9.5})],'2026-12-23'),{'a player|Points|19.5|Over':check()});
   assert.deepEqual(matchups('nba',[row({form:{}}),row({date:'2026-12-22',name:'Old'})],'2026-12-23'),{'a player|Points':{opp:'BBB',position:'SG',rank:28,of:30}});
-  const nfl=row({date:'2026-12-27',stat:'Receiving',form:{season:{hits:9,n:14,rate:.643},last8:{n:8,rate:.625}},context:{role:'WRs',defense:{rank:{rank:30,total:32}}}});
+  const nfl=row({date:'2026-12-27',stat:'Receiving',form:{season:{hits:9,n:14,rate:.643},last8:{n:8,rate:.625}},context:{role:'WRs',defense:{rank:{rank:3,total:32},perGame:{rank:30,total:32}}}});
   assert.deepEqual(checks('nfl',[nfl,{...nfl,stat:'First TD'}],'2026-12-23'),{'a player|Receiving yards|19.5|Over':check({season:[9,14],recent:.625,recentN:8,position:'WRs',rank:30,of:32})});
 });
 test('each sport gets its own card, with its own color and icon',()=>{
@@ -194,4 +194,19 @@ test('a runner handoff preserves the warning and recovery state',async()=>{
   }
   assert.equal(messages.length,2);
   assert.match(messages[1],/working again/);
+});
+test('a Discord that refuses every message counts as failing',async()=>{
+  const r=await run({quotes:()=>[q()],sendOk:()=>false});
+  assert.equal(r.saved._health.failures,20);assert.equal(r.saved._health.warned,false);assert.equal(r.saved._log,undefined);
+});
+test('an old Kalshi price is named in the alert and kept in the log',async()=>{
+  const [m]=messages([q({fairAgeMin:7,ageMin:1})]);
+  assert.match(m.text,/Kalshi price 7 min old/);assert.doesNotMatch(messages([q({fairAgeMin:1})])[0].text,/Kalshi price/);
+  const r=await run({quotes:()=>[q({fairAgeMin:7})]});assert.equal(r.saved._log[0].fairAgeMin,7);
+});
+test('NFL yards alerts use what the defense allows per game, not its efficiency rank',()=>{
+  const row=defense=>nflRow({stat:'Receiving',context:{role:'slot WRs',defense}}).context.posRank;
+  assert.deepEqual(row({rank:{rank:25,total:32},perGame:{rank:4,total:32}}),{rank:4,total:32});
+  assert.equal(row({rank:{rank:25,total:32}}),null);
+  assert.deepEqual(nflRow({stat:'Receptions',context:{defense:{rank:{rank:9,total:32}}}}).context.posRank,{rank:9,total:32});
 });

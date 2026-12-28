@@ -49,7 +49,7 @@ export function injuryNewsPage(d,now=Date.now()){
       'Players listed out or questionable whose entry changed in the last seven days. Longer absences are in the list below.'):'')+
     box('Latest updates',tools(select('Status','injuryStatus',['All','Out','Questionable'])+select('Teams','injuryTeams',['All teams','Playing next']))+
       (rows.length?table(['Updated','Player','Team','Status','Next game','Report'],rows.map(x=>{const g=next(x.team);return [
-        cell(esc(when(time(x)))+(now-time(x)<12*3600000?' '+badge('New','g'):'')),esc([x.name,x.pos].filter(Boolean).join(' · ')),cell(team(x.team)),cell(badge(isOut(x)?'Out':x.status||'Unknown',isOut(x)?'r':'')),
+        {...cell(esc(when(time(x)))+(now-time(x)<12*3600000?' '+badge('New','g'):'')),value:time(x)},esc([x.name,x.pos].filter(Boolean).join(' · ')),cell(team(x.team)),cell(badge(isOut(x)?'Out':x.status||'Unknown',isOut(x)?'r':'')),
         g?esc((g.a===x.team?'at '+g.h:'vs '+g.a)+', '+when(Date.parse(g.iso))):'—',cell(esc(x.detail||'—'),'left')];}),{cls:'compact',wrap:'box',sort:'nba-injury-news',limit:40}):empty('No players match these filters.')),
       'Times are Eastern and show when ESPN last changed the entry. “New” means the last 12 hours. ESPN calls questionable players Day-To-Day.')+
     '<p class="tiny">Sportsbooks usually move within minutes of this news, so use it to avoid a price or forecast that is out of date. The league’s own report: <a href="https://www.nba.com/players/injury-report" target="_blank" rel="noopener">NBA injury report</a>.</p>';

@@ -379,7 +379,7 @@ test('a receiving Over against a weak defense for his role qualifies, with reaso
   const leg=run();
   assert.equal(leg.cut,null);
   const text=leg.reasons.join(' | ');
-  for(const part of ['DAL ranks 30/32 vs outside WRs','vs projection 72.7','Cleared 60.5 in 7 of 8 (last 8)','underdog by 3.0 (game script)',
+  for(const part of ['DAL ranks 30/32 vs outside WRs','vs projection 72.7','Cleared 60.5 in 7 of 8 (last 8)','behind by 3.0',
     'Model: SF 42% to win','Snaps 88% L3','starting corners allow 8.4'])assert.ok(text.includes(part),part);
 });
 
