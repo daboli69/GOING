@@ -60,6 +60,11 @@ export function tdDefenseProfile(schedule,events,players,year,week){
   return {teams:totals,league,ranked:ranked.length};
 }
 
+// The day whose next kickoff comes first, so the page opens on the contest that can still be entered.
+export function nextJackpotDay(games,now){
+  const next=day=>Math.min(...games.filter(g=>jackpotBeforeKickoff(g,now,day)).map(g=>Date.parse(kickoff(g.date,g.time))));
+  return next('Thursday')<next('Sunday')?'Thursday':'Sunday';
+}
 export function jackpotBeforeKickoff(game,now,day='Sunday'){
   const start=Date.parse(kickoff(game.date,game.time));
   return new Date(game.date+'T12:00:00Z').getUTCDay()===jackpotSlates[day]?.weekday&&start>now&&!final(game)&&

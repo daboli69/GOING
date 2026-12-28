@@ -18,7 +18,7 @@
 // 10 Price: hit rates shrink toward 50% harder than GOING UP (8 wins and 8 losses added; touchdown props shrink toward
 //    their price instead, since a fair TD chance is rarely near 50%), and touchdown legs are limited.
 import {implied,mean} from './math.mjs';
-import {legFair,marketCap} from './market-chance.mjs';
+import {HOLD,legFair,quoteHold} from './market-chance.mjs';
 import {buildMixedTicket,clamp,favorable,format,isAnytimeTdNo,legKey,percent,record,signed} from './parlay-core.mjs';
 
 export const yardMarkets=new Set(['Receiving','Rushing','Passing']);
@@ -33,7 +33,7 @@ export const weights={form:4,matchup:3,line:2,context:1.5,mix:1};
 export const PRIOR=8;
 // First TD is off by default: no player scores first often enough to clear the hit-rate floor.
 export const defaults={legs:4,stats:markets.filter(m=>m!=='First TD'),side:'Both',hit:60,sample:4,spread:10,total:0,tdMax:1,
-  minOdds:1.01,maxOdds:101,perGame:true,stacks:false,weather:true,skipTickets:true,players:[],games:[],weights};
+  minOdds:1.01,maxOdds:101,perGame:true,stacks:false,weather:true,plusAttempts:false,skipTickets:true,players:[],games:[],weights};
 
 const done=g=>['FINAL','OFF','LIVE','CRIT'].includes(g.status)||g.sa!=null&&g.sh!=null;
 const rankText=r=>r.rank+'/'+r.total;
@@ -70,6 +70,7 @@ export function assess(row,side,cfg,context){
   const snaps=useComparable?mean(comparable,g=>g.snaps):row.snaps;
   const over=side==='Over', direction=over?1:-1, yards=yardMarkets.has(stat), volume=volumeMarkets.has(stat), td=tdMarkets.has(stat);
   const price=quote[over?'over':'under'], prob=implied(price);
+  const other=quote[over?'under':'over']??(over?quote.otherSide:null);
   const leg={date:row.date,game:String(game.id),tip:game.iso,player:player.id,name:player.name,pos:player.pos,
     team:player.team,opp:row.opp,stat,side,line:quote.line,price,provider:quote.provider,
     alternate:!!quote.alternate,referenceLine:quote.referenceLine??null,
@@ -90,6 +91,9 @@ export function assess(row,side,cfg,context){
   check('Exclusions',cfg.games.includes(leg.game)?'Excluded matchup':cfg.players.includes(leg.player)?'Excluded player':
     cfg.skipTickets&&overlap?'Existing tickets':null);
   check('Quote',!Number.isFinite(leg.line)||!prob||!leg.provider?'No price for selected side':null);
+  const hold=quoteHold(price,other), plus=Number(price)>=100;
+  if(hold>HOLD.warn&&hold<=HOLD.max)warn('projection','Wide margin: the two sides cost '+percent(hold)+' too much together');
+  if(plus&&!td)warn('projection','Plus money: these legs have won less often than their price');
   check('Odds range',1/prob<cfg.minOdds||1/prob>cfg.maxOdds?'Odds range':null);
   check('Spread',row.spread==null?'Spread unavailable':row.spread>cfg.spread?'Maximum spread':null);
   check('Total',row.total==null?'Game total unavailable':row.total<cfg.total?'Minimum total':null);
@@ -182,6 +186,9 @@ export function assess(row,side,cfg,context){
     if(edge>=0)say('projection','Shrunk chance '+percent(chance)+' vs '+percent(prob)+' implied');
   }
 
+  check('Bookmaker margin',hold>HOLD.max?'Bookmaker margin over 15%':null);
+  check('Plus-money attempts',stat==='Rush Attempts'&&over&&plus&&!cfg.plusAttempts?'Plus-money Rush Attempts Over':null);
+
   // 7: usage. A part-time snap share removes yardage and volume Overs.
   if(!td&&player.pos!=='QB'&&snaps!=null){
     check('Snap share',over&&snaps<.5?'Snap share under 50%':null);
@@ -262,12 +269,14 @@ export function assess(row,side,cfg,context){
     if(row.rest<=5){impact-=.1;warn('context','Short week ('+row.rest+' days)');}
     else if(row.rest>=13){impact+=.1;say('context','Off a bye');}
   }
+  if(Number(String(game.id).split('_')[1])===18)warn('context','Week 18: teams with nothing to play for may rest starters');
   if(row.status)impact-=.25;
 
   leg.form={season,last8,venue,last5:record(form.last5,leg.line,side),home:record(form.home,leg.line,side),away:record(form.away,leg.line,side)};
   leg.avg=qbSplit||priorStarts||useComparable||injuryForm?mean(form.season):row.avg;
   leg.recentAvg=qbSplit||priorStarts||useComparable||injuryForm?mean(form.last5):row.recentAvg;
-  leg.projection=row.projection;leg.edge=edge;leg.chance=chance;leg.fair=legFair({price,other:quote[over?'under':'over'],provider:quote.provider,sport:stat==='Anytime TD'?'nflTd':'nfl'});
+  leg.projection=row.projection;leg.edge=edge;leg.chance=chance;leg.fair=legFair({price,other,provider:quote.provider,sport:stat==='Anytime TD'?'nflTd':'nfl'});
+  leg.hold=hold;
   leg.checks=checks;
   leg.evidence=evidenceSummary({ev,leg,row,side,d,season,last8,venue,form,qbSplit,qb,priorStarts,injuryForm,useComparable,limitedRole,
     chance,prob,gap,impact,td,direction});
@@ -369,8 +378,13 @@ export const ticketRules=cfg=>({
   allow:(leg,ticket)=>!isAnytimeTdNo(leg.stat,leg.side)&&
     (!tdMarkets.has(leg.stat)||ticket.filter(x=>tdMarkets.has(x.stat)).length<cfg.tdMax)
 });
-// Tickets use the hit-rate chance only up to what the price supports.
-export const ticketChance=leg=>marketCap(leg.chance,leg.fair);
+// A leg's chance on every NFL parlay page is the market's, margin removed. On 16,628 graded legs it predicted results better than the
+// shrunk hit rate, and better than the lower of the two, before and after December 6. The hit rate stays a filter and is shown beside it.
+// Pre-registered forward test (research/nfl-favored-unders). Frozen on 2026-12-28: changing a number restarts it.
+export const FAVORED_UNDERS={from:'2026-12-28',minPrice:-299,maxPrice:-140,maxHold:.06,target:300};
+export const favoredUnder=leg=>leg.date>=FAVORED_UNDERS.from&&leg.side==='Under'&&!tdMarkets.has(leg.stat)&&!leg.alternate&&
+  Number(leg.price)>=FAVORED_UNDERS.minPrice&&Number(leg.price)<=FAVORED_UNDERS.maxPrice&&leg.hold!=null&&leg.hold<=FAVORED_UNDERS.maxHold;
+export const ticketChance=leg=>leg.fair??leg.chance;
 export const buildNflTicket=(legs,cfg,options={})=>buildMixedTicket(legs,cfg,
   {...options,rules:{...ticketRules(cfg),...options.rules,rank:ticketChance}});
 export function warnings(ticket){

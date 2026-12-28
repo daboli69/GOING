@@ -1,7 +1,7 @@
 import { footers,nflTeams,nhlColors,mlbTeams,sections,BASE } from './config.mjs';
 import {round,pct} from './math.mjs';
 import {unpackRows} from './columns.mjs';
-import {seasonFor} from './season.mjs';
+import {seasonFor,nflWeekName} from './season.mjs';
 // For ten minutes after a code deploy a browser can hold the old page while the server sends new modules. Two builds then
 // load side by side, each with its own state, and a page can fail to draw. The page names its build in the app.mjs
 // address and every module knows its own, so a difference means the page is old: fetch it again, once per new build.
@@ -32,7 +32,7 @@ export const today=dateKey();
 export const dateAdd=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
 export const dateLabel=(d,short=false)=>!d?'':labelFormat[+!!short].format(new Date(d+'T12:00:00Z'));
 export const gameDay=g=>g?.date|| (g?.iso?dateKey(new Date(g.iso)):today);
-export const et=(g)=>g?.iso?easternTime.format(new Date(g.iso)):g?.time?plainTime.format(new Date('2000-01-01T'+g.time+':00Z')):'TBD';
+export const et=(g)=>g?.tbd?'Time TBD':g?.iso?easternTime.format(new Date(g.iso)):g?.time?plainTime.format(new Date('2000-01-01T'+g.time+':00Z')):'TBD';
 export const final=g=>g&&(['OFF','FINAL'].includes(g.status)||(!g.status&&g.sa!=null&&g.sh!=null));
 export const liveGame=g=>['LIVE','CRIT'].includes(g?.status);
 export const current={
@@ -118,14 +118,14 @@ export function person(p,detail=true){
 export function slate(opts={}){
   const {sport:s}=current.route;
   // The forecast pages keep their own day and week, so they pass the label for the games they list.
-  const period=opts.period||(s==='nfl'?'Week '+(current.week||'—'):dateLabel(current.day,true));
+  const period=opts.period||(s==='nfl'?nflWeekName(current.week||null):dateLabel(current.day,true));
   // GOING YARD shows the one slate hr-board publishes, so there is no day stepping.
   const nav=s==='mlb'?tools(`<span class="period-label">${dateLabel(current.day,true)}</span>${opts.note?`<span class="subtle">${opts.note}</span>`:''}`,'tight'):tools(`<button class="sq" aria-label="Previous ${s==='nfl'?'week':'day'}" ${action('step',-1)}>‹</button><span class="period-label">${period}</span><button class="sq" aria-label="Next ${s==='nfl'?'week':'day'}" ${action('step',1)}>›</button>${opts.date?` <input type="date" data-field="date" aria-label="Pick a day" value="${current.day}">`:''}`,'tight');
   if(opts.navOnly)return nav;
   return box('',nav+`<div class="matchup-row">${current.games.length?current.games.map(g=>{
     const multi=opts.multi&&current.f.multi;
     const on=opts.multi?(multi||[]).includes(g.id):current.game?.id===g.id&&!current.f.allGames;
-    const caption=liveGame(g)?`${g.sa}–${g.sh} · Live`:s==='nfl'?dateLabel(gameDay(g),true).replace(/, (\w+) (\d+)/,(_,m,d)=>', '+(1+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(m))+'/'+d):final(g)?opts.score?`${g.sa}　　　　　 ${g.sh}`:'Final':liveGame(g)?`${g.sa}–${g.sh} · Live`:et(g);
+    const caption=liveGame(g)?(g.sa==null||g.sh==null?'':`${g.sa}–${g.sh} · `)+'Live':s==='nfl'?dateLabel(gameDay(g),true).replace(/, (\w+) (\d+)/,(_,m,d)=>', '+(1+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(m))+'/'+d):final(g)?opts.score?`${g.sa}　　　　　 ${g.sh}`:'Final':liveGame(g)?`${g.sa}–${g.sh} · Live`:et(g);
     const b=opts.primetime&&g.time>='19:00'?badge('PRIMETIME','g'):opts.tall&&s==='nhl'&&current.lineups?.[g.a]&&current.lineups?.[g.h]?badge('✓ LINEUP','g'):'';
     return `<button style="--away:${color(g.a,s)};--home:${color(g.h,s)}" class="game ${opts.tall?'tall ':''}${on?'on':''}" ${action(opts.multi?'multi':'game',g.id)} aria-label="${g.a} @ ${g.h} ${esc(caption)}" aria-pressed="${!!on}"><span class="game-logo">${logo(g.a)}<span>@</span>${logo(g.h)}</span><span>${esc(caption)}</span>${b}</button>`;
   }).join(''):'<span class="subtle">No games on this slate.</span>'}</div>`,'','slate');

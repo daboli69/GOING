@@ -53,7 +53,7 @@ async function nflProps(read,day,year,evidence,now,pool,christmas,qualityPool,qu
   if(!games?.length)return [];
   const [archive,extra,weather,availability,projections,qbHistory,teammateHistory,odds,models,alts]=await Promise.all([
     read(`nfl-${year}.json`),read(`nfl-extra-${year}.json`),read('live/weather-nfl.json'),
-    read('live/nfl-availability.json'),read('live/nfl-projections.json'),read(`nfl-qb-history-v2-${year-1}.json`),
+    read('live/nfl-availability.json'),read('live/nfl-projections.json'),read(`nfl-qb-history-v3-${year-1}.json`),
     read(`nfl-teammate-history-${year-1}.json`),read('live/odds-nfl.json'),read('models/nfl.json'),read('live/nfl-alternate-lines.json')
   ]);
   if(!archive||!odds?.length)return [];

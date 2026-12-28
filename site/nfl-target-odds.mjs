@@ -1,6 +1,5 @@
 import {implied} from './math.mjs';
-import {marketCap} from './market-chance.mjs';
-import {defaults,evaluate,tdMarkets} from './nfl-parlay-engine.mjs';
+import {defaults,evaluate,tdMarkets,ticketChance} from './nfl-parlay-engine.mjs';
 import {legKey} from './parlay-core.mjs';
 import {nflName} from './nfl-availability.mjs';
 
@@ -42,7 +41,7 @@ export function targetQuotes(main,alternates){
   const easier=(alternates||[]).flatMap(q=>{
     const mainLine=reference.get(quoteGroup(q));
     if(!(q.line<mainLine)||q.over==null)return [];
-    return [{...q,under:null,alternate:true,referenceLine:mainLine}];
+    return [{...q,under:null,otherSide:q.under??null,alternate:true,referenceLine:mainLine}];
   });
   return [...main,...easier];
 }
@@ -58,7 +57,7 @@ export function targetProps(rows,now=Date.now(),{includeAlternates=true}={}){
     if(targetAmerican(leg.price)==null||!(leg.chance>0&&leg.chance<1))continue;
     const key=legKey(leg), prior=byKey.get(key);
     // A repriced line uses the latest quote, with the higher payout breaking a timestamp tie.
-    const candidate={...leg,chance:marketCap(leg.chance,leg.fair),key,decimal:1/implied(leg.price)};
+    const candidate={...leg,chance:ticketChance(leg),key,decimal:1/implied(leg.price)};
     if(!prior||Date.parse(candidate.capturedAt)>Date.parse(prior.capturedAt)||
       candidate.capturedAt===prior.capturedAt&&candidate.decimal>prior.decimal)byKey.set(key,candidate);
   }

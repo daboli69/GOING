@@ -1,5 +1,6 @@
 // GOING LONG TD Board: anytime and first touchdown, from opportunity. nfl.mjs builds the data (tdBoardData); this file
 // draws the board, the picks with their reasons, the ticket, regression, the model check and calibration.
+import {nflWeekName} from './season.mjs';
 import {current as S,esc,box,grid,card,table,cell,tools,btn,select,empty,badge,person,dialog,et,round,pct} from './ui.mjs';
 import {heat,mean,signed} from './math.mjs';
 import {fairAnytime,fairField,impliedChance,americanFrom} from './nfl-td.mjs';
@@ -136,7 +137,7 @@ export function tdBoardPage(data){
   const f=S.f, all=tdAnalysis(data);
   const rows=all.filter(passes).sort((a,b)=>(b.edge??-1)-(a.edge??-1)||b.model-a.model);
   const shown=f.tdShow==='All'?rows:rows.slice(0,40);
-  const head=`<h1>TD Board</h1><p class="subtle">Expected touchdowns from opportunity, not past TD counts: every carry and target counts at the league's TD rate for where it happened (inside the 5, inside the 10, end-zone targets, …), the player's share of his team's expected TDs is applied to the touchdowns the market implies for his team, and P(at least one) = 1 − e^(−expected TDs). First TD = P(team scores the first TD) × P(he scores it | team does). Week ${esc(S.week)}.</p>`;
+  const head=`<h1>TD Board</h1><p class="subtle">Expected touchdowns from opportunity, not past TD counts: every carry and target counts at the league's TD rate for where it happened (inside the 5, inside the 10, end-zone targets, …), the player's share of his team's expected TDs is applied to the touchdowns the market implies for his team, and P(at least one) = 1 − e^(−expected TDs). First TD = P(team scores the first TD) × P(he scores it | team does). ${esc(nflWeekName(S.week))}.</p>`;
   if(!data.rows.length)return head+box('',empty('No games this week yet.'));
   const controls=tools(select('Market','tdMarket',['Anytime TD','First TD','Both'])+select('Position','tdPos',['All','QB','RB','WR','TE'])+
       `<label class="field">Min. edge (pts) <input type="number" step=".5" data-field="tdMinEdge" value="${esc(f.tdMinEdge)}"></label>`+

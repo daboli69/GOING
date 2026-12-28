@@ -3,7 +3,7 @@ import {american,pct,round,signed} from './math.mjs';
 import {impliedChance} from './nfl-td.mjs';
 import {nflTeams} from './config.mjs';
 import {compareJackpotTickets,jackpotCandidates,jackpotExposure,jackpotExposureDefault,jackpotSetChance,pickJackpotSet,jackpotSlates,jackpotKey,jackpotLegKey,jackpotLegs,jackpotPrice,jackpotReplacements,
-  jackpotTicketKey,makeJackpotTicket,tdChance,tdDefenseMetrics,tdDefenseProfile} from './nfl-td-jackpot.mjs';
+  jackpotTicketKey,makeJackpotTicket,nextJackpotDay,tdChance,tdDefenseMetrics,tdDefenseProfile} from './nfl-td-jackpot.mjs';
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
 import {tdFirstRound,tdForwardStart} from './jackpot-forward.mjs';
 import {fitTdCoScoring} from './nfl-td-jackpot-estimates.mjs';
@@ -56,7 +56,7 @@ function reasons(row,profile){
 
 const limit=4, blockKey='td-jackpot-blocks';
 const sourceNames={fanatics:'Fanatics price tickets',reference:'Kalshi reference tickets',thursday:'Top Thursday TD parlays'};
-const slateDay=()=>Object.hasOwn(jackpotSlates,S.f.jackpotDay)?S.f.jackpotDay:'Sunday';
+const slateDay=()=>Object.hasOwn(jackpotSlates,S.f.jackpotDay)?S.f.jackpotDay:(S.f.jackpotDay=nextJackpotDay(S.games||[],Date.now()));
 const slateMinimum=()=>jackpotSlates[slateDay()].minimumOdds;
 const emptyLog=[];
 let scoringMemo;

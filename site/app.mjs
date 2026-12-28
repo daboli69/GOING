@@ -295,7 +295,7 @@ const nflParlayInputs=(year,id)=>Promise.all([nflModelViews.has(id)?readSnapshot
   }).then(x=>x.flat()).catch(()=>[]),
     id==='nfl-tdboard'?get(dataURL('tracker/td-board-backtest.json'),null).then(x=>x?.games||[]):[]])
     .then(([live,backtest])=>({live,backtest})):null,
-  nflParlayViews.has(id)||id==='nfl-preview'?readSnapshot('nfl-qb-history-v2-'+(year-1)+'.json').then(x=>x??readSnapshot('nfl-qb-history-'+(year-1)+'.json')):null,
+  nflParlayViews.has(id)||id==='nfl-preview'?readSnapshot('nfl-qb-history-v3-'+(year-1)+'.json').then(x=>x??readSnapshot('nfl-qb-history-v2-'+(year-1)+'.json')):null,
   ['nfl-target-odds','nfl-parlays'].includes(id)?readSnapshot('live/nfl-alternate-lines.json'):null,
   nflParlayViews.has(id)||id==='nfl-preview'?readSnapshot('nfl-teammate-history-'+(year-1)+'.json'):null,
   // GOING LONG Trends for the Suggested Parlays evidence panel.

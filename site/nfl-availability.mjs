@@ -16,9 +16,12 @@ export function kickoff(date,time){
   return instant(guess-(local-guess));
 }
 const nflNames=new Map();
+// One feed's nickname for a player another feed lists by his full name (play-by-play against snap counts and prices).
+const nicknames={kennethgainwell:'kennygainwell',zonovanknight:'bamknight',nathancarter:'natecarter'};
 export function nflName(x){
   let name=nflNames.get(x);
-  if(name===undefined)nflNames.set(x,name=String(x||'').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase().replace(/(jr|sr|ii|iii|iv|v)$/,''));
+  if(name===undefined)nflNames.set(x,name=String(x||'').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase().replace(/(jr|sr|ii|iii|iv|v)$/,'')),
+    nicknames[name]&&nflNames.set(x,name=nicknames[name]);
   return name;
 }
 export const upcomingNflGames=(games,now)=>games.filter(g=>{

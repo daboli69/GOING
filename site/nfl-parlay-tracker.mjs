@@ -1,6 +1,6 @@
 // GOING LONG NFL Leg Tracker: the shared tracker page (parlay-tracker-ui.mjs) with NFL breakdowns, so each rule in the
 // Suggested Parlays engine shows whether the legs it keeps beat the legs it removes.
-import {markets,yardMarkets,tdMarkets,PRIOR,badWeather} from './nfl-parlay-engine.mjs';
+import {markets,yardMarkets,tdMarkets,PRIOR,badWeather,favoredUnder,FAVORED_UNDERS} from './nfl-parlay-engine.mjs';
 import {savedNflTickets} from './nfl-parlays.mjs';
 import {createTracker,bucket,notes,round,signed,pct,impliedProb} from './parlay-tracker-ui.mjs';
 
@@ -26,6 +26,8 @@ export const breakdowns={
     l.context?.olOut?.length?'Starting OL out':l.context?.absences?.length?'Teammate out':l.context?.cbOut?.length?'Opposing CB out':'None flagged',
   'Rest':l=>bucket(l.context?.rest,[[6,'Short week'],[13,'Normal week'],[Infinity,'Off a bye']]),
   'Odds':l=>bucket(impliedProb(l.odds),[[.4,'Under 40% implied'],[.6,'40–59% implied'],[Infinity,'60%+ implied']]),
+  'Bookmaker margin':l=>l.hold==null?'One side priced':bucket(l.hold,[[.03,'Under 3%'],[.06,'3–6%'],[.15,'6–15%'],[Infinity,'Over 15%']]),
+  'Favored Unders test':l=>l.date<FAVORED_UNDERS.from?'Before the test':favoredUnder(l)?'In the test: Under, -299 to -140, margin 6% or less':'Not in the test',
   'Player':l=>l.name,'Team':l=>l.team,'Opponent':l=>l.opp,
   'Quote age':l=>l.flags.includes('Stale quote')?'Stale':l.flags.includes('Quote time unknown')?'Unknown':'Within 90 minutes'
 };

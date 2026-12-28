@@ -1,4 +1,5 @@
 import {nflTeamCode} from './nfl-availability.mjs';
+import {nflForecast} from './nfl-forecast.mjs';
 import {isCollege} from './college-core.mjs';
 
 const codes={
@@ -43,7 +44,7 @@ export function marketForecast(sport,feed,game){
     p=candidates.length===1?candidates[0].home_wp:null;
   }else if(sport==='nfl'){
     const candidates=feed.games?.filter(g=>matches(g.away_team,g.home_team)&&Math.abs(Date.parse(g.kickoff_utc)-start)<=90*60000)||[];
-    p=candidates.length===1?candidates[0].forecast?.champion?.p_home:null;
+    p=candidates.length===1?nflForecast(candidates[0])?.p_home:null;
   }
   return Number.isFinite(p)&&p>=0&&p<=1?p:null;
 }

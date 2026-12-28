@@ -1,5 +1,7 @@
 // Ensemble model views for GOING LONG (NFL lab feed) and GOING UP (NBA Game Center export).
 // Both feeds are published from the local labs by publishers/publish_models.py; nothing here is computed from betting prices.
+import {nflWeekName} from './season.mjs';
+import {changedQuarterbacks} from './nfl-forecast.mjs';
 import {winStrip} from './visuals.mjs';
 import {current as S,esc,box,grid,metric,logo,team,teamName,teamBanner,table,cell,info,empty,slate,hero,badge,dateKey,dateLabel,round,pct,tools,select} from './ui.mjs';
 import {signed,heat} from './math.mjs';
@@ -42,8 +44,8 @@ function nflMissing(){
   const gap=nflGaps(S.model,S.forecastSchedule);
   if(!gap?.missing.length)return '';
   const n=gap.games,k=gap.missing.length,shown=S.mweek%100;
-  return missingNotice(k<n?`${k} of ${n} upcoming Week ${gap.week} games ${k===1?'has':'have'} no forecast yet.`:`Week ${gap.week} forecasts are not out yet.`,
-    `The next game kicks off ${when(gap.first)}.`+(shown&&shown!==gap.week?` This page shows Week ${shown}.`:''));
+  return missingNotice(k<n?`${k} of ${n} upcoming ${nflWeekName(gap.week)} games ${k===1?'has':'have'} no forecast yet.`:`${nflWeekName(gap.week)} forecasts are not out yet.`,
+    `The next game kicks off ${when(gap.first)}.`+(shown&&shown!==gap.week?` This page shows ${nflWeekName(shown)}.`:''));
 }
 
 // Resolve the summary inside its published slate only. A different week can contain a rematch.
@@ -109,7 +111,7 @@ const gameCell=x=>cell(`<button type="button" class="row-open" data-act="game" d
 function nflPage(){
   const f=S.model,list=S.games;
   const head=`<h1>Ensemble Forecasts ${info('The champion is the lab’s frozen ensemble of six models (logistic regression, XGBoost, decision tree, random forest and two neural networks). They read the same inputs, so 6-0 agreement is not six independent confirmations.')}</h1>`+
-    `<p class="subtle">${published(f.generated_at)}${S.mweeks.length?' · newest forecasts: Week '+S.mweeks.at(-1)%100:''} · champion ${esc(f.source?.champion_version||'')} · ${marketLink('nfl')}</p>`+nflMissing();
+    `<p class="subtle">${published(f.generated_at)}${S.mweeks.length?' · newest forecasts: '+nflWeekName(S.mweeks.at(-1)%100):''} · champion ${esc(f.source?.champion_version||'')} · ${marketLink('nfl')}</p>`+nflMissing();
   if(!list.length)return head+box('',empty('No forecasts are published for this week yet.'));
   const rows=list.map(x=>{
     const g=x.raw,fc=g.forecast||{},c=fc.champion||{},p=c.p_home;
@@ -118,16 +120,16 @@ function nflPage(){
     const winner=g.final_score?(g.final_score.home>g.final_score.away?x.h:g.final_score.away>g.final_score.home?x.a:'TIE'):null;
     return {act:'game',v:x.id,cls:'clickable'+(S.game?.id===x.id?' selection':''),cells:[
       gameCell(x),when(x.iso),
-      t?cell(winPct(pf,t),heat(pf,.5,.12)):cell('—','none'),
-      c.margin_home==null?'—':esc(c.margin_home>=0?x.h+' by '+round(c.margin_home,1):x.a+' by '+round(-c.margin_home,1)),
+      changedQuarterbacks(g).length?cell(badge('QB changed','r')):t?cell(winPct(pf,t),heat(pf,.5,.12)):cell('—','none'),
+      changedQuarterbacks(g).length||c.margin_home==null?'—':esc(c.margin_home>=0?x.h+' by '+round(c.margin_home,1):x.a+' by '+round(-c.margin_home,1)),
       esc(fc.disagreement?.vote||'—'),
       m==null?'—':esc((m>=.5?x.h:x.a)+' '+pct(m>=.5?m:1-m)),
       edge==null||!t?'—':esc(t+' '+signed((t===x.h?edge:-edge)*100,1)+' pts'),
       g.final_score?esc(`${x.a} ${g.final_score.away}, ${x.h} ${g.final_score.home}`):'—',verdict(c.predicted_winner,winner)]};
   });
-  const board=box('Week '+S.mweek%100+' board',table(['Game','Kickoff','Champion pick','Projected margin','Vote','Market (no-vig)','Model − market','Final','Pick'],rows,{wrap:'box'}),
+  const board=box(nflWeekName(S.mweek%100)+' board',table(['Game','Kickoff','Champion pick','Projected margin','Vote','Market (no-vig)','Model − market','Final','Pick'],rows,{wrap:'box'}),
     'Click a row for the full forecast. Market is the no-vig price at the forecast’s data refresh. Model − market is for the team picked: minus means the market likes that team more. A difference from the market is not a proven edge.');
-  return head+slate({period:'Week '+S.mweek%100})+board+nflAccuracyPanel(S.nflModelAccuracy||nflModelAccuracy(f))+(S.game?nflDetail(S.game)+nflRecord(f):'');
+  return head+slate({period:nflWeekName(S.mweek%100)})+board+nflAccuracyPanel(S.nflModelAccuracy||nflModelAccuracy(f))+(S.game?nflDetail(S.game)+nflRecord(f):'');
 }
 function nflAccuracyPanel(summary){
   const sample=summary?.[S.f.nflAccuracyWindow]||summary?.all;
@@ -181,7 +183,10 @@ function nflDetail(x){
   const market=table(['Price','Source','When',`${x.h} win (no-vig)`,'Spread','Total'],[
     ['At forecast',esc(mk.at_forecast?.source||'—'),when(mk.at_forecast?.timestamp),pct(mk.at_forecast?.p_home_novig),signed(mk.at_forecast?.spread_home,1),'—'],
     ['Latest',esc(latest.source||'—'),when(latest.retrieved_at),pct(latest.p_home_novig_current),signed(latest.spread_home_current,1),esc(latest.total_current??'—')]],{cls:'compact'});
-  return hero(x,true)+winStrip(x,p)+metrics+
+  const moved=changedQuarterbacks(g);
+  const notice=moved.length?'<div class="callout">'+esc(moved.map(m=>'This forecast assumed '+m.was+' starts for '+teamName(m.team)+(m.now?'. '+m.now+' is now expected':'. He is now listed out')).join('. '))+
+    '. Do not use the numbers below for this game.</div>':'';
+  return hero(x,true)+notice+(moved.length?'':winStrip(x,p))+metrics+
     grid(2,[box('Six models',models,'Each model’s chance for each side. The champion row is the combined forecast the lab saves; heat marks how far each number leans from a coin flip.'),
       box('Forecast history',stages+'<h3 class="section-label">Challengers</h3>'+challengers,'Forecasts are frozen at fixed stages before kickoff. Challengers are tracked prospectively and are not promoted until they meet a pre-registered standard.')])+
     box('Availability',grid(2,[side('away',x.a),side('home',x.h)])+`<p class="tiny">${esc(g.player_intel?.lineup_note||'')}</p>`)+

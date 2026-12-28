@@ -32,18 +32,31 @@ def write(name, obj):
     temp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     temp.replace(path)
 
+# The current season includes the playoffs (weeks 19 to 22). Earlier seasons stay regular season only, as the studied history was.
+POSTSEASON = {"WC","DIV","CON","SB","POST"}
+def counts(kind, season):
+    return kind == "REG" or kind in POSTSEASON and season == year
+
+def untimed(week18):
+    """The NFL sets Week 18 kickoffs about a week ahead. Until then every open game carries the same placeholder time."""
+    times = {(r["gameday"], r["gametime"]) for r in week18 if num(r["home_score"]) is None}
+    return len(week18) > 1 and len(times) == 1
+
 def games(seasons=None):
     seasons = seasons or (year,year-1)
-    for r in rows("nfl-schedule.csv"):
-        if num(r["season"],0) not in seasons or r["game_type"] != "REG":
-            continue
+    schedule = [r for r in rows("nfl-schedule.csv") if num(r["season"],0) in seasons and counts(r["game_type"],num(r["season"]))]
+    placeholder = untimed([r for r in schedule if num(r["season"]) == year and num(r["week"]) == 18])
+    for r in schedule:
+        extra = {} if r["game_type"] == "REG" else {"type": r["game_type"]}
+        if r["game_type"] != "REG" and r["location"] == "Neutral": extra["neutral"] = True
+        if placeholder and num(r["season"]) == year and num(r["week"]) == 18: extra["tbd"] = True
         yield dict(id=r["game_id"],date=r["gameday"],time=r["gametime"],week=num(r["week"]),
                    a=r["away_team"],h=r["home_team"],sa=num(r["away_score"]),sh=num(r["home_score"]),
                    spread=num(r["spread_line"]),total=num(r["total_line"]),am=num(r["away_moneyline"]),
                    hm=num(r["home_moneyline"]),venue=r["stadium"],espn=r["espn"],roof=r["roof"],
                    temp=num(r["temp"]),wind=num(r["wind"]),
                    aqb=[r.get("away_qb_id", ""),r.get("away_qb_name", "")],
-                   hqb=[r.get("home_qb_id", ""),r.get("home_qb_name", "")])
+                   hqb=[r.get("home_qb_id", ""),r.get("home_qb_name", "")],**extra)
 
 def nfl(y, quarterback_archive=False):
     roster = {}
@@ -53,11 +66,11 @@ def nfl(y, quarterback_archive=False):
     used = {}
     events = {}
     for r in rows(f"nfl-{y}.csv.gz"):
-        if r["season_type"] != "REG" or not r["posteam"] and r["touchdown"] != "1":
+        if not counts(r["season_type"],y) or not r["posteam"] and r["touchdown"] != "1":
             continue
         a = r["posteam"]
         ty = r["play_type"]
-        if quarterback_archive and ty not in ("pass","run") and r["touchdown"] != "1":
+        if quarterback_archive and ty not in ("pass","run","qb_kneel","qb_spike") and r["touchdown"] != "1":
             continue
         yd = num(r["yards_gained"],0)
         istd = r["touchdown"] == "1"
@@ -99,13 +112,13 @@ def nfl_extra(y):
         c = out.setdefault("cover", {})
         for r in rows(f"nfl-coverage-{y}.csv"):
             t = num(r["def_targets"],0)
-            if r["game_type"] != "REG" or not t: continue
+            if not counts(r["game_type"],y) or not t: continue
             c.setdefault(r["game_id"], {}).setdefault(r["team"], []).append([r["pfr_player_name"], t,
                 num(r["def_completions_allowed"],0), num(r["def_yards_allowed"],0), num(r["def_receiving_td_allowed"],0)])
     def ngs(kind, fields):
         n = out.setdefault("ngs_"+kind, {})
         for r in rows(f"nfl-ngs-{kind}.csv.gz"):
-            if num(r["season"]) != y or r["season_type"] != "REG" or not num(r["week"],0): continue
+            if num(r["season"]) != y or not counts(r["season_type"],y) or not num(r["week"],0): continue
             n.setdefault(r["player_gsis_id"], []).append([num(r["week"]), r["team_abbr"], *[num(r[k]) for k in fields]])
     optional("snap counts", lambda: out.update(snaps=nfl_snaps(y)))
     optional("coverage", cover)
@@ -116,7 +129,7 @@ def nfl_extra(y):
 def nfl_snaps(y):
     snaps = {}
     for r in rows(f"nfl-snaps-{y}.csv"):
-        if r["game_type"] != "REG": continue
+        if not counts(r["game_type"],y): continue
         pos, off, de = POSITION.get(r["position"],r["position"]), num(r["offense_pct"],0), num(r["defense_pct"],0)
         if (pos in OFFENSE and off) or (pos in SECONDARY and de):
             snaps.setdefault(r["game_id"], {}).setdefault(r["team"], []).append([r["player"], pos, off, de])
@@ -227,7 +240,7 @@ for mode, target in (("nfl", year), ("nba", hoops_year)):
     except FileNotFoundError as e:
         print(f"{mode.upper()} archive not published: {e.filename}",file=sys.stderr)
 previous = (year-2,year-1)
-needs_qb = not (public / f"nfl-qb-history-v2-{year-1}.json").exists()
+needs_qb = not (public / f"nfl-qb-history-v3-{year-1}.json").exists()
 needs_teammates = not (public / f"nfl-teammate-history-{year-1}.json").exists()
 if needs_qb:
     (cache / "qb-history-schedule.json").write_text(json.dumps(list(games(previous))),encoding="utf-8")

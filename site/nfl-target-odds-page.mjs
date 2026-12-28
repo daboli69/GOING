@@ -212,7 +212,7 @@ export function nflTargetPage(data,now=Date.now()){
     '<p class="subtle">'+esc(scope+(report?' · ESPN injury report '+report:'')+
       (!seen.size?' · No upcoming games in these windows':''))+
     '<span data-nfl-target-checked>'+(checked?' · Last checked '+esc(checked):'')+'</span>'+
-    '. GOING ranks combinations by estimated hit chance using the NFL Suggested Parlays matchup, workload, injury and weather checks.</p>'+
+    '. GOING ranks combinations by the market’s chance (bookmaker’s margin removed) after the NFL Suggested Parlays matchup, workload, injury and weather checks.</p>'+
     box('Your draft',status+body+'<p class="subtle">The builder uses one player prop per game and multiplies the available reference prices. '+
     'Alt overs use quoted Kalshi thresholds below its reference line. Your sportsbook’s lines and combined price can differ.</p>')+
     injuryBoard((data.injuryUpdates||[]).filter(group=>seen.has(group.game)))+

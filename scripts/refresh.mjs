@@ -75,7 +75,7 @@ const archives=async()=>{
     // GOING UP opportunity projections carry 60% of last season's rates forward (scripts/nba-opportunity-state.py).
     [`nba-box-${hoops-1}.csv`,`${nbaBase}/espn_nba_player_boxscores/player_box_${hoops-1}.csv`]
   ];
-  const seasons=[year-2,year-1], history='nfl-qb-history-v2-'+(year-1);
+  const seasons=[year-2,year-1], history='nfl-qb-history-v3-'+(year-1);
   const teammateHistory='nfl-teammate-history-'+(year-1);
   const needsHistory=!await exists(join(out,history+'.json'));
   const needsTeammates=!await exists(join(out,teammateHistory+'.json'));

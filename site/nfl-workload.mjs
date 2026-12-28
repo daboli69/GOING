@@ -19,13 +19,15 @@ const key=(date,team,opponent,name)=>[date,team,opponent,nflName(name)].join('|'
 export const nflOut=x=>/^(inactive|out|injured reserve|suspen|physically unable|pup|non-football)/i.test(x||'');
 const validStat=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
 
+// Sleeper numbers the playoffs from 1 again, under their own season type. GOING keeps nflverse's weeks (19 to 22).
+export const sleeperWeek=week=>week>18?{type:'post',week:week-18}:{type:'regular',week};
 export function parseSleeperNfl(rows,season,week,now=Date.now()){
   if(!Array.isArray(rows))return null;
-  const players={};
+  const players={}, source=sleeperWeek(week);
   for(const r of rows){
     const p=r?.player,name=[p?.first_name,p?.last_name].filter(Boolean).join(' ');
     const updated=r?.updated_at,team=nflTeamCode(r?.team),opponent=nflTeamCode(r?.opponent);
-    if(r?.company!=='rotowire'||r.category!=='proj'||r.season_type!=='regular'||Number(r.season)!==season||Number(r.week)!==week||
+    if(r?.company!=='rotowire'||r.category!=='proj'||r.season_type!==source.type||Number(r.season)!==season||Number(r.week)!==source.week||
       !positions.includes(p?.position)||!nflName(name)||!/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')||!team||!opponent||
       typeof updated!=='number'||!Number.isFinite(updated)||updated<=0||updated>now)continue;
     const values=Object.fromEntries(stats.filter(k=>validStat(r.stats?.[k])).map(k=>[k,r.stats[k]]));
@@ -37,11 +39,11 @@ export function parseSleeperNfl(rows,season,week,now=Date.now()){
 }
 
 export async function fetchSleeperNfl(season,week){
-  if(!Number.isInteger(season)||!Number.isInteger(week)||week<1||week>18)return null;
-  const query=new URLSearchParams({season_type:'regular'});
+  if(!Number.isInteger(season)||!Number.isInteger(week)||week<1||week>22)return null;
+  const source=sleeperWeek(week), query=new URLSearchParams({season_type:source.type});
   for(const pos of positions)query.append('position[]',pos);
   try{
-    const r=await fetch(`${sleeperRoot}/${season}/${week}?${query}`,{signal:AbortSignal.timeout(6500)});
+    const r=await fetch(`${sleeperRoot}/${season}/${source.week}?${query}`,{signal:AbortSignal.timeout(6500)});
     return r.ok?parseSleeperNfl(await r.json(),season,week):null;
   }catch{return null;}
 }
@@ -111,6 +113,9 @@ export function nflTeammateSplit(label,groups,values,allowed=null,prior=new Set(
     withoutGames:withoutMate,priorWith,priorWithout,delta:n>=2?withoutAvg-withAvg:null,strength:effective/(effective+5)};
 }
 
+// How much of a projection comes from RotoWire's number, the rest from GOING's own usage estimate. On 3,819 graded lines (Nov 15 to
+// Dec 27, 2026) 75% had a lower average error than the old 25% for every stat, before and after December 10.
+export const projectionWeight=.75;
 export function nflWorkload(game,team,players,teamGames,report,sleeper,now=Date.now()){
   const statuses=new Map(report.map(r=>[nflName(r.name),r]));
   const status=p=>statuses.get(nflName(p.name));
@@ -177,7 +182,7 @@ export function nflWorkload(game,team,players,teamGames,report,sleeper,now=Date.
     const sleeperValue=entry&&entry.updated>=Math.max(injuryAsOf,role?.asOf??0)?entry.stats[statFields[market]]??null:null;
     const hasWorkload=role?.multiplier!=null&&baseline!=null;
     const local=baseline==null?null:baseline+(hasWorkload?role.add*role.multiplier:historicalSplit);
-    const weight=role?0.65:0.25;
+    const weight=projectionWeight;
     const value=sleeperValue==null?local:local==null?sleeperValue:(1-weight)*local+weight*sleeperValue;
     return {value,baseline,local,localWeight:sleeperValue==null?1:local==null?0:1-weight,
       sleeper:sleeperValue,sleeperAt:sleeperValue!=null?new Date(entry.updated).toISOString():null,

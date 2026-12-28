@@ -447,3 +447,16 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - `bookQuotes` names each quote's game and `gate` compares only inside it. Before, an alert could compare next week's price with this week's Kalshi line.
 - A first-half or quarter prop whose text says so is dropped even when the provider leaves `period` empty (`periodProp`).
 - `readDraftKingsLines` returns an empty board, not a failure, when the provider answered and the next game is 8+ hours away. The `nba-main-lines` job failed every night after the last tip.
+
+## 2026-12-28 | Claude (cloud session): audit fixes, part 2 (NFL)
+
+- Playoffs: `normalize.py` admits WC/DIV/CON/SB for the current season as weeks 19 to 22 (`nflWeekName`). Checked on the real 2025 files. Sleeper's playoff week numbers (`sleeperWeek`) could not be checked against past data; look at the projections on about January 12.
+- `scripts/nfl-kickoffs.mjs` copies kickoff changes from ESPN into the live schedule. Week 18 games are `tbd` until times are set. Health reports an NFL schedule with no coming game.
+- `site/nfl-official.mjs`: one definition of a carry, pass attempt and target. Against ESPN box scores the mismatches fell from 152 to 9 of 3,481; the rest are laterals. The QB history archive is now v3 (keeps kneels and spikes).
+- Projection weight on RotoWire is 75% (`projectionWeight`). Average error on 3,819 graded lines fell for every stat, before and after December 10.
+- `ticketChance` is the no-vig market chance. Log loss on 16,628 graded NFL legs: market 0.513, lower of market and hit rate 0.522, hit rate 0.529. Same order in both halves and on 160,914 NBA legs.
+- New checks: bookmaker margin over 15% (cut), over 6% (warning), plus money (warning), plus-money Rush Attempts Over (cut, can be allowed).
+- `site/nfl-forecast.mjs` drops a winner forecast when its quarterback is out or replaced. Match Previews, Market Watch and the parlay engine use it.
+- Nicknames in `nflName`: Gainwell, Knight and Carter failed the snap-count match and would have been voided.
+- Tested and not changed: the defense-against-position ranks. The audit asked to drop the running back receiving rank as noise, but legs the rank favors beat legs it opposes against the price (all positions -0.5 against -3.0 points; RB receiving +0.7 against -5.3).
+- Forward test registered: `research/nfl-favored-unders`.

@@ -1,5 +1,6 @@
 import {mean,total} from './math.mjs';
 import {nflName} from './nfl-availability.mjs';
+import {isPass,isRush} from './nfl-official.mjs';
 import {nflOut} from './nfl-workload.mjs';
 import {dateKey} from './ui.mjs';
 
@@ -23,7 +24,12 @@ export function quarterbackHistory(schedule,events,players){
     for(const p of events[game.id]||[]){
       const [team,type,yards]=p;
       if(team!==game.a&&team!==game.h)continue;
-      if(type==='run'&&p[12]){
+      if(type==='qb_kneel'&&isRush(p)&&players[p[12]]?.[1]==='QB'){
+        const key=team+'|'+p[12], line=runs.get(key)||[0,0];
+        line[0]++;line[1]+=yards;
+        runs.set(key,line);
+      }
+      if(type==='run'&&isRush(p)){
         if(!participation.has(team))participation.set(team,new Set());
         participation.get(team).add(p[12]);
         if(players[p[12]]?.[1]==='QB'){
@@ -33,7 +39,7 @@ export function quarterbackHistory(schedule,events,players){
           use(team,p[12]);
         }
       }
-      if(type!=='pass'||!p[10])continue;
+      if(!p[10]||!(isPass(p)||type==='pass'&&p[28]))continue;
       use(team,p[10]);
       if(p[28])continue;
       teamAttempts.set(team,(teamAttempts.get(team)||0)+1);

@@ -11,6 +11,13 @@ export function legFair({price,other=null,provider,sport='nba'}){
   if(q>0&&q<1&&p+q>=.98)return p/(p+q);
   return (sport==='nba'?bookChance(price,provider):null)??marketChance(price,marketMargin[sport]??marketMargin.nfl);
 }
+// The bookmaker's margin on a two-sided quote. Graded NFL legs with more than 15% lost 11 to 27 points against their price; over 6% is
+// worth a warning (nothing in GOING's history recovers that much).
+export const HOLD={warn:.06,max:.15};
+export function quoteHold(price,other){
+  const p=implied(price), q=implied(other);
+  return p>0&&q>0?p+q-1:null;
+}
 export const marketCap=(chance,fair)=>chance==null||fair==null?chance:Math.min(chance,fair);
 
 // nflTd: Kalshi's Anytime TD price is used as it is. Shaving 0.10 off its log-odds ran 1.6 points low on 1,694 graded legs, against 0.2 points
