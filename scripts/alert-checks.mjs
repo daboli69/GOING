@@ -9,6 +9,8 @@ import {normName} from '../site/quote-core.mjs';
 import {RULES,dataCheck,indexRows} from '../site/data-check.mjs';
 import {trackerFiles} from '../site/tracker-layout.mjs';
 import {seasonFor} from '../site/season.mjs';
+import {isPass} from '../site/nfl-official.mjs';
+import {playerGame} from '../site/nfl-parlay-tracking.mjs';
 
 const data=process.env.GOING_DATA||fileURLToPath(new URL('../site/data/',import.meta.url));
 const readJson=p=>readFile(p,'utf8').then(JSON.parse).catch(()=>null);
@@ -58,6 +60,28 @@ export function gameValues(archive,least=10){
   }
   return out;
 }
+// Every value a player posted this season, newest game first, for the players in `wanted`. A line the tracker did not follow (a longshot,
+// an alternate) gets its season record from these. Two players with one name are left out.
+const oneEach=players=>{const m=new Map();for(const [id,p] of Object.entries(players||{})){const n=normName(p?.[0]??'');m.set(n,m.has(n)?null:id);}return m;};
+export function nbaSeason(archive,wanted){
+  const ids=oneEach(archive?.players), out={};
+  for(const name of wanted){
+    const games=[...archive?.pg?.[ids.get(name)]||[]].filter(r=>r[5]>0).sort((a,b)=>b[1].localeCompare(a[1]));
+    if(games.length)for(const [stat,i] of [['Points',6],['Threes',7],['Assists',8],['Rebounds',9]])out[name+'|'+stat]=games.map(r=>r[i]);
+  }
+  return out;
+}
+export function nflSeason(archive,wanted,season){
+  const ids=oneEach(archive?.players), out={}, games=Object.keys(archive?.events||{}).filter(g=>g.startsWith(season+'_')).sort().reverse().map(g=>archive.events[g]);
+  for(const name of wanted){
+    const id=ids.get(name);if(!id)continue;
+    const played=games.map(events=>({...playerGame(events,id),tds:events.filter(p=>p[10]===id&&isPass(p)&&p[8]&&p[8]===p[0]).length})).filter(g=>g.touched);
+    if(!played.length)continue;
+    for(const [from,to] of Object.entries(NFL))out[name+'|'+to]=played.map(g=>g.values[from]);
+    if(played.some(g=>g.values['Pass Attempts']))out[name+'|Passing TDs']=played.map(g=>g.tds);
+  }
+  return out;
+}
 async function main(){
   const now=Date.now(), today=dayET(now), days=[0,1,2,3].map(i=>dayET(now+i*864e5)), out={updated:new Date(now).toISOString(),day:today};
   for(const [sport,prefix] of [['nba','parlay-legs'],['nfl','nfl-parlay-legs']]){
@@ -66,7 +90,10 @@ async function main(){
       rows.push(...await readJson(join(data,'tracker',f.stem+'.json'))||[]);
     out[sport]=checks(sport,rows,today);out[sport+'Matchups']=matchups(sport,rows,today);
   }
-  out.nbaGames=gameValues(await readJson(join(data,`nba-${seasonFor('nba',today)}.json`)));
+  const names=sport=>new Set(Object.keys({...out[sport],...out[sport+'Matchups']}).map(k=>k.split('|')[0])), year=seasonFor('nfl',today);
+  const nba=await readJson(join(data,`nba-${seasonFor('nba',today)}.json`));
+  out.nbaGames=gameValues(nba);out.nbaSeason=nbaSeason(nba,names('nba'));
+  out.nflSeason=nflSeason(await readJson(join(data,`nfl-${year}.json`)),names('nfl'),year);
   const file=join(data,'alert-checks.json');
   await writeFile(file+'.tmp',JSON.stringify(out));await rename(file+'.tmp',file);
   console.log(`Alert checks: ${Object.keys(out.nba).length} NBA and ${Object.keys(out.nfl).length} NFL lines with season data, ${Object.keys(out.nbaMatchups).length} and ${Object.keys(out.nflMatchups).length} matchups.`);

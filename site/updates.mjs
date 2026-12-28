@@ -6,6 +6,8 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
+    ['GOING UP','Every pick in the Book Lag list now has a label (Perfect Match, Good Match, Mixed, Conflict and the rest), including picks that were never sent to Discord.','up/book-lag.html'],
+    ['GOING LONG','NFL Book Lag picks and alerts now use a player’s full season for big lines too. Those often said “no season data” before.','long/book-lag.html'],
     ['GOING UP','Book Lag now shows a win record for each Discord label (Perfect Match, Good Match, Mixed, Conflict and the rest), next to how the same label did in past games.','up/book-lag.html'],
     ['GOING LONG','NFL Book Lag now shows a win record for each Discord label too.','long/book-lag.html'],
     ['GOING UP','Book Lag now lists every pick on today’s games that will be graded, with hits and misses filled in as games are settled. The list is at the top of the page, and plays still open come first.','up/book-lag.html'],

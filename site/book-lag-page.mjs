@@ -23,7 +23,7 @@ export function todayPlays(d){
   const all=new Map();
   for(const f of d.today||[])all.set(sameBet(f),{...f,result:f.result==null?null:f.result?'won':'lost'});
   for(const f of d.alerts||[]){// An alert whose book is not known yet is matched by its price.
-    const k=f.book?sameBet(f):[...all].find(([,s])=>Number(s.american)===Number(f.american)&&sameBet({...s,book:null})===sameBet(f))?.[0]??sameBet(f), site=all.get(k);all.set(k,{...site,...f,book:f.book??site?.book??null,gap:f.gap??site?.gap??null,result:f.result??site?.result??null,sent:true});}
+    const k=f.book?sameBet(f):[...all].find(([,s])=>Number(s.american)===Number(f.american)&&sameBet({...s,book:null})===sameBet(f))?.[0]??sameBet(f), site=all.get(k);all.set(k,{...site,...f,book:f.book??site?.book??null,gap:f.gap??site?.gap??null,label:f.label??site?.label??null,result:f.result??site?.result??null,sent:true});}
   const open=new Set([...d.open||[],...d.more?.open||[]].map(sameBet));
   return [...all.values()].map(f=>({...f,open:open.has(sameBet(f))})).sort((a,b)=>b.open-a.open||a.tip.localeCompare(b.tip)||a.name.localeCompare(b.name));
 }
@@ -41,9 +41,9 @@ export function todayBox(d,start='Tip'){
   const plays=todayPlays(d), n=r=>plays.filter(f=>f.result===r).length, waiting=plays.filter(f=>!f.result).length, nfl=start!=='Tip';
   const said={won:badge('Hit','g'),lost:badge('Miss','r'),push:'Push',void:'No action'};
   return box(nfl?'Picks waiting to be graded':'Today’s picks',(plays.length?`<p><strong>${plays.length} pick${plays.length===1?'':'s'}</strong>: ${waiting} waiting, ${n('won')} hit, ${n('lost')} missed${n('push')+n('void')?`, ${n('push')+n('void')} push or no action`:''}.</p>`+
-    table(['Bet','Result','Price','Book','Label','Extra wins',start],plays.map(f=>[esc(betName({...f,player:f.name,market:f.stat})),said[f.result]??(f.open?badge('Open now','g'):'Waiting'),esc(signed(f.american)),esc(f.book??'—'),GRADES[f.label]?esc(labelText(f.label)):f.sent?'Sent':'—',f.gap==null?'—':per100(f.gap),esc(when(f.tip))]),{cls:'compact'}):
+    table(['Bet','Result','Price','Book','Label','Extra wins',start],plays.map(f=>[esc(betName({...f,player:f.name,market:f.stat})),said[f.result]??(f.open?badge('Open now','g'):'Waiting'),esc(signed(f.american)),esc(f.book??'—'),esc(labelText(GRADES[f.label]?f.label:'none')),f.gap==null?'—':per100(f.gap),esc(when(f.tip))]),{cls:'compact'}):
     '<p class="subtle">No picks yet. They are added here as soon as they are found.</p>')+
-    `<p class="tiny">${nfl?'Every alert sent to Discord for an NFL game that is today or still to come. “Open now” means the price was still there at the last check; those come first.':'Every play found for today’s games, including ones no longer open, at the price when it was found. “Open now” means the price was still there at the last check; those come first. A label means it also went to Discord (“Sent” if the label is not in yet). Several lines on one player count separately.'} New picks and results are added about every 20 to 30 minutes.${nfl?'':' The list starts over at 6 AM ET, and graded picks move to the forward test below.'}</p>`);
+    `<p class="tiny">${nfl?'Every alert sent to Discord for an NFL game that is today or still to come. “Open now” means the price was still there at the last check; those come first.':'Every play found for today’s games, including ones no longer open, at the price when it was found. “Open now” means the price was still there at the last check; those come first. Every pick has a label by the same rule. The ones sent to Discord keep the label from their alert. Several lines on one player count separately.'} New picks and results are added about every 20 to 30 minutes.${nfl?'':' The list starts over at 6 AM ET, and graded picks move to the forward test below.'}</p>`);
 }
 // The bet types added on December 28. They keep their own record and are marked as unproven.
 export function moreBox(m,start='Tip'){
