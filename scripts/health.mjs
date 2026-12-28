@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { nbaGaps, nflGaps } from '../site/forecast-gaps.mjs';
 import { dateKey } from '../site/ui.mjs';
 import { kickoff } from '../site/nfl-availability.mjs';
+import { activeStates, lineupLead } from './freshness-policy.mjs';
 
 const data=fileURLToPath(new URL('../site/data/',import.meta.url));
 const read=p=>readFile(join(data,p),'utf8').then(JSON.parse).catch(()=>null);
@@ -14,14 +15,15 @@ const hours=iso=>iso?(Date.now()-Date.parse(iso))/3600000:Infinity;
 const age=h=>!Number.isFinite(h)?'never':h<2?Math.round(h*60)+' min':h<48?Math.round(h)+' h':Math.round(h/24)+' days';
 
 // Count only unresolved records from confirmed finals. Give each source time to publish stats.
-export function confirmedBacklog(rows,confirmed,now=Date.now()){
+// `after`: hours before an unresolved record counts. NBA legs on players who sat out are voided a day after the game.
+export function confirmedBacklog(rows,confirmed,now=Date.now(),after=8){
   const old=rows.filter(row=>{
     const age=now-Date.parse(row.start||row.tip);
-    return confirmed(row)&&age>=8*3600000&&age<7*86400000;
+    return confirmed(row)&&age>=after*3600000&&age<7*86400000;
   });
   // Older than a week, the hourly retry has given up on them: 1,430 NBA legs sat unresolved this way until December 28.
   const stuck=rows.filter(row=>now-Date.parse(row.start||row.tip)>=7*86400000);
-  return {count:old.length,games:new Set(old.map(row=>row.game)).size,stuck:stuck.length};
+  return {count:old.length,games:new Set(old.map(row=>row.game)).size,stuck:stuck.length,...(after===8?{}:{after})};
 }
 
 // Games close to starting that still have no forecast. The NBA lab publishes most days after its 13:07 UTC run, so an NBA
@@ -41,10 +43,22 @@ export function forecastProblems({nba,nfl,nbaSlates={},nflSchedule}={},now=Date.
 // with nothing ahead means the feed stopped (or left out the playoffs), and every NFL page would look finished.
 export function nflScheduleProblem(schedule,now=Date.now()){
   const day=dateKey(new Date(now)).slice(5);
-  if(!Array.isArray(schedule)||!(day>='09-01'||day<='02-07'))return [];
+  if(!Array.isArray(schedule)||!(day>='09-01'||day<='02-15'))return [];
   const starts=schedule.map(g=>Date.parse(kickoff(g.date,g.time))), last=Math.max(...starts.filter(t=>t<=now));
   return starts.some(t=>t>now&&t-now<=15*86400000)||now-last<36*3600000?[]:
     [{key:'nfl:schedule',text:'NFL schedule: no game is listed in the next 15 days'}];
+}
+
+// The Discord alerts run in a loop from 9 AM ET until an hour before the last NBA start. Nothing else would notice if it stopped or
+// if Discord refused its messages (that run is marked failed).
+export function alertLoopProblems(runs,slate,now=Date.now()){
+  if(!Array.isArray(runs)||!Array.isArray(slate))return [];
+  const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(now));
+  if(hour<10||!slate.some(g=>Date.parse(g.iso)-now>90*60000))return [];
+  const last=runs.find(r=>r.status==='completed'&&['success','failure','timed_out'].includes(r.conclusion)), out=[];
+  if(!runs.some(r=>activeStates.has(r.status)))out.push({key:'alerts:loop',text:'Discord Book Lag alerts are not running, and games are still ahead today'});
+  if(last&&last.conclusion!=='success'&&now-Date.parse(last.updated_at)<12*3600000)out.push({key:'alerts:failed',text:'The last finished Discord alert run failed'});
+  return out;
 }
 
 // Feeds nothing else watches. [file, field holding its time, name, limit in hours, extra test]
@@ -53,6 +67,10 @@ export const watched=[
   ['best-bets.json','updated','Best Bets',3],['nfl-prop-pattern.json','updated','NFL Prop Pattern',3,inSeason('09-05','02-15')],
   ['nfl-teasers.json','updated','Teaser Finder',3,inSeason('09-05','02-15')],['quote-book.json','updated','Parlay price book',3],
   ['book-lag.json','updated','Book Lag',3],['price-finder.json','updated','Price Finder',4],['best-estimate.json','updated','Best estimate',3],
+  // Each sport has its own time: when the odds provider's daily requests run low, one can stop while the file still looks new.
+  ['price-finder.json',x=>x?.nba?.updated,'Price Finder NBA prices',6,inSeason('10-22','06-20')],['price-finder.json',x=>x?.nfl?.updated,'Price Finder NFL prices',6,inSeason('09-05','02-15')],
+  ['best-estimate.json',x=>x?.read?.nba??x?.updated,'Best estimate NBA prices',6,inSeason('10-22','06-20')],['best-estimate.json',x=>x?.read?.nfl??x?.updated,'Best estimate NFL prices',6,inSeason('09-05','02-15')],
+ 
   ['nfl-book-lag.json','updated','NFL Book Lag',3,inSeason('09-05','02-15')],['evidence.json','updated','Evidence levels',3],
   ['nfl-trends.json','updated','NFL trends',6,inSeason('09-05','02-15')],['nba-trends.json','updated','NBA trends',6,inSeason('10-20','06-20')],
   ['college/fbs-ensemble.json','updated','FBS forecasts',6,inSeason('08-28','01-20')],
@@ -65,14 +83,16 @@ export const watched=[
   ['models/nba.json','generated_at','NBA model feed',36,inSeason('10-22','06-20')],['models/nfl.json','generated_at','NFL model feed',36,inSeason('09-05','02-15')]];
 
 // An advancing tracker timestamp does not prove that finished games are being graded.
-export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,saved,capture},now=Date.now()){
+export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,saved,capture,alertRuns,nbaToday},now=Date.now()){
   const h=iso=>{
     const elapsed=now-Date.parse(iso);
     return Number.isFinite(elapsed)&&elapsed>=-120000?Math.max(0,elapsed)/3600000:Infinity;
   }, problems=[];
   const stale=(name,iso,limit)=>{const x=h(iso);if(!(x<=limit))problems.push({key:name,text:`${name}: ${Number.isFinite(x)?'last updated '+age(x)+' ago':'no update found'} (limit ${limit} h)`});};
   stale('Live slates, injuries and prices',live?.updated,3);
-  for(const m of live?.missing||[])problems.push({key:'live:'+m.replace(/ \(.*$/,'').replace(/ \d{4}-\d\d-\d\d$/,''),text:`Live snapshot is missing ${m}`});
+  // Projected NHL lineups go up on game day, so none before three hours to the first puck drop is normal.
+  const early=Date.parse(live?.nhl?.firstStart)-now>lineupLead;
+  for(const m of (live?.missing||[]).filter(m=>!(early&&m.startsWith('nhl lineups'))))problems.push({key:'live:'+m.replace(/ \(.*$/,'').replace(/ \d{4}-\d\d-\d\d$/,''),text:`Live snapshot is missing ${m}`});
   stale('Season archives (NFL, NBA, NHL)',archive?.updated,30);
   for(const s of ['cbb','cwb','fbs'])stale(`College ${s.toUpperCase()} feed`,college?.[s]?.available===false?null:college?.[s]?.updated,3);
   if(ufc!==undefined)stale('UFC card feed',ufc?.updated,3);
@@ -84,7 +104,7 @@ export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParl
   for(const [label,index,minimum] of [['Pick tracker',tracker,5],['NBA parlay leg tracker',parlays,5],['NFL parlay leg tracker',nflParlays,5],['TD Board log',tdBoard,1]]){
     const backlog=index?.gradingBacklog;
     if(backlog?.count>=minimum)problems.push({key:'grading:'+label,
-      text:label+': '+backlog.count+' unresolved records across '+backlog.games+' confirmed final games started at least eight hours ago'});
+      text:label+': '+backlog.count+' unresolved records across '+backlog.games+' confirmed final games started at least '+(backlog.after??8)+' hours ago'});
   }
   for(const [label,index] of [['Pick tracker',tracker],['NBA parlay leg tracker',parlays],['NFL parlay leg tracker',nflParlays]])
     if(index?.gradingBacklog?.stuck>=50)problems.push({key:'stuck:'+label,text:label+': '+index.gradingBacklog.stuck+' records from more than a week ago never got a result'});
@@ -95,6 +115,7 @@ export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParl
     stale('Lab server prop capture',capture.written,1.5);
     for(const text of capture.problems||[])problems.push({key:'capture:'+text.replace(/[\d.]+/g,'#'),text:'Lab server prop capture: '+text});
   }
+  problems.push(...alertLoopProblems(alertRuns,nbaToday,now));
   if(saved&&saved!=='success')problems.push({key:'tracker:save',text:'The pick record was not saved this run. The site still shows it, but the next run starts from the last saved copy'});
   return problems;
 }
@@ -113,7 +134,9 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const forecasts={nba,nfl,nflSchedule,nbaSlates:Object.fromEntries(days.map((d,i)=>[d,slates[i]]))};
   const feeds=Object.fromEntries(await Promise.all(watched.map(async ([file])=>[file,await read(file)])));
   const capture=await fetch('https://raw.githubusercontent.com/daboli69/GOING/prop-archive/health.json',{signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
-  const problems=healthProblems({live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,capture,saved:process.env.TRACKER_SAVE});
+  const alertRuns=await fetch('https://api.github.com/repos/daboli69/going/actions/workflows/book-lag-alerts.yml/runs?per_page=10',{signal:AbortSignal.timeout(8000),
+    headers:{accept:'application/vnd.github+json','user-agent':'going-health',...(process.env.GH_TOKEN?{authorization:'Bearer '+process.env.GH_TOKEN}:{})}}).then(r=>r.ok?r.json():null).then(x=>x?.workflow_runs).catch(()=>null);
+  const problems=healthProblems({alertRuns,nbaToday:slates[0],live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,capture,saved:process.env.TRACKER_SAVE});
   const previous=await fetch('https://goingplaybook.com/data/health.json?t='+Date.now(),{signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
   await writeFile(join(data,'health.json'),JSON.stringify({checked:new Date().toISOString(),problems:problems.map(p=>p.text),keys:problems.map(p=>p.key),items:withStart(problems,previous)}));
   console.log(problems.length?'Feed problems:\n- '+problems.map(p=>p.text).join('\n- '):'All feeds are fresh.');

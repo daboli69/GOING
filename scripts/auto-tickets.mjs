@@ -99,13 +99,16 @@ export function record(log){
     perPreset[p.id]={n,nights:new Set(rows.map(t=>t.date)).size,hitRange:nightRange(rows,t=>t.status==='won'?1:0),chance:n?rows.reduce((s,t)=>s+t.chance,0)/n:null,hit:n?rows.filter(t=>t.status==='won').length/n:null,
       roi:n?rows.reduce((s,t)=>s+(t.return||0)-1,0)/n:null};
   }
-  const legs={};
+  // One leg can sit on several tickets of a night. `n` counts it each time, as the running test does; `legs` counts it once.
+  const legs={}, once=new Set();
   for(const t of log)for(const l of t.legs){
     if(l.result!==true&&l.result!==false)continue;
-    const v=l.verdict||'No data', a=legs[v]??(legs[v]={n:0,fair:0,won:0});
+    const v=l.verdict||'No data', a=legs[v]??(legs[v]={n:0,fair:0,won:0,legs:0,legFair:0,legWon:0});
     a.n++;a.fair+=l.fair;a.won+=l.result?1:0;
+    const id=[t.date,l.label??[l.player,l.market,l.side,l.line].join('|')].join('|');
+    if(!once.has(id)){once.add(id);a.legs++;a.legFair+=l.fair;a.legWon+=l.result?1:0;}
   }
-  for(const a of Object.values(legs)){a.fair=a.n?a.fair/a.n:null;a.hit=a.n?a.won/a.n:null;}
+  for(const a of Object.values(legs)){a.fair=a.n?a.fair/a.n:null;a.hit=a.n?a.won/a.n:null;if(a.legs){a.legFair/=a.legs;a.legHit=a.legWon/a.legs;}}
   return {tickets:done.length,pending:log.filter(t=>t.status==='pending').length,days,perPreset,legsByVerdict:legs};
 }
 

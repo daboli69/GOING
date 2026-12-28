@@ -1,6 +1,7 @@
 // GOING LONG TD Board: anytime and first touchdown, from opportunity. nfl.mjs builds the data (tdBoardData); this file
 // draws the board, the picks with their reasons, the ticket, regression, the model check and calibration.
-import {nflWeekName} from './season.mjs';
+import {nflWeekName,restWarning} from './season.mjs';
+import {kickoff} from './nfl-availability.mjs';
 import {current as S,esc,box,grid,card,table,cell,tools,btn,select,empty,badge,person,dialog,et,round,pct} from './ui.mjs';
 import {heat,mean,signed} from './math.mjs';
 import {fairAnytime,fairField,impliedChance,americanFrom} from './nfl-td.mjs';
@@ -134,7 +135,8 @@ function ticket(picks){
 }
 
 export function tdBoardPage(data){
-  const f=S.f, all=tdAnalysis(data);
+  // Once a week is under way, only games still ahead are listed. A finished week shows every player.
+  const f=S.f, every=tdAnalysis(data), ahead=every.filter(a=>a.x.g.sa==null&&!(Date.parse(kickoff(a.x.g.date,a.x.g.time))<=Date.now())), all=ahead.length?ahead:every;
   const rows=all.filter(passes).sort((a,b)=>(b.edge??-1)-(a.edge??-1)||b.model-a.model);
   const shown=f.tdShow==='All'?rows:rows.slice(0,40);
   const head=`<h1>TD Board</h1><p class="subtle">Expected touchdowns from opportunity, not past TD counts: every carry and target counts at the league's TD rate for where it happened (inside the 5, inside the 10, end-zone targets, …), the player's share of his team's expected TDs is applied to the touchdowns the market implies for his team, and P(at least one) = 1 − e^(−expected TDs). First TD = P(team scores the first TD) × P(he scores it | team does). ${esc(nflWeekName(S.week))}.</p>`;
@@ -180,8 +182,8 @@ export function tdBoardPage(data){
       esc(x.weather?.roof==='dome'?'Dome':x.weather?[x.weather.wind!=null?x.weather.wind+' mph':'',x.weather.temp!=null?x.weather.temp+'°F':'',x.weather.rain?x.weather.rain+' in rain':''].filter(Boolean).join(', '):'—'),
       `<select data-field="tdOpen:${esc(g.id)}" aria-label="Opening kickoff for ${esc(g.a+' @ '+g.h)}">${[['','Model'],[g.a,g.a+' receives'],[g.h,g.h+' receives']].map(([v,t])=>`<option value="${esc(v)}" ${(S.f['tdOpen:'+g.id]||'')===v?'selected':''}>${esc(t)}</option>`).join('')}</select>`];
   }),{wrap:'box',cls:'compact'})+`<p class="subtle">League rates this season: ${pct(data.league.rushShare,0)} of TDs on the ground, ${pct(data.league.drive,0)} of drives end in a TD (${pct(data.league.open,0)} of opening drives), ${pct(data.league.dst,1)} of first TDs come from a defense or special teams. ${S.f.tdDst!=='No'?'First-TD chances leave that share to defenses and special teams, as Kalshi settles on any player.':'Defense and special-teams TDs are ignored for first TD.'}</p>`);
-  const record=`<p class="callout"><strong>What the record says:</strong> the TD Board’s chances are honest: its anytime chances averaged 17.0% against 17.2% actual. Its picks have <em>not</em> beaten the price: graded picks are about 1.5 points behind it (t −1.3), and prices have moved against them after they were logged (−1.4 points, t −3.2). An “edge” here is the model against a price, not a proven advantage. First TD is mostly a lottery.</p>`;
-  return head+record+box('Filters',`<details class="details"${S.f.tdFiltersOpen?' open':''}><summary>Show filters (market, position, odds, snaps, weather)</summary>${controls}</details>`)+box('TD Board',board+'<p class="subtle">Prices: Kalshi Anytime and First TD quotes fill in (with their capture time); type a sportsbook price to override. A two-sided Kalshi quote has its vig removed directly; a one-sided price is divided by the hold above; a first-TD field is normalized across the game. Scratch anyone ruled out at inactives and the board re-runs.</p>',
+  const record=`<p class="callout"><strong>What the record says:</strong> the TD Board’s chances are honest: on average, players have scored about as often as its anytime chances said. Its picks have <em>not</em> beaten the price: graded picks have won less often than their prices needed. An “edge” here is the model against a price, not a proven advantage. First TD is mostly a lottery.</p>`;
+  return head+restWarning(S.week)+record+box('Filters',`<details class="details"${S.f.tdFiltersOpen?' open':''}><summary>Show filters (market, position, odds, snaps, weather)</summary>${controls}</details>`)+box('TD Board',board+'<p class="subtle">Prices: Kalshi Anytime and First TD quotes fill in (with their capture time); type a sportsbook price to override. A two-sided Kalshi quote has its vig removed directly; a one-sided price is divided by the hold above; a first-TD field is normalized across the game. Scratch anyone ruled out at inactives and the board re-runs.</p>',
     'TD props carry heavy vig and first TD is mostly a lottery: a realistic first-TD pick is a single-digit chance. Keep stakes small; the calibration log below shows how the numbers hold up.')+
     box('Picks',`<p class="subtle">Every player whose edge over his vig-free price is bigger than the fee, half the spread and GOING’s measured error at that chance (from the calibration log below), and the minimum edge. Best first, with the reasons. Several from one game can qualify.</p>`+pickCards)+ticketBox+regression+check+tdCalibration();
 }

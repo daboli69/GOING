@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {current as S,dateKey} from '../site/ui.mjs';
 import {routes} from '../site/config.mjs';
 import {nflSuggestedData} from '../site/nfl.mjs';
-import {captureLegs,captureNflBuilderLegs,gradeLeg} from '../site/nfl-parlay-tracking.mjs';
+import {captureLegs,captureNflBuilderLegs,gradeLeg,lateVoid} from '../site/nfl-parlay-tracking.mjs';
 import {observeLeg} from '../site/nba-parlay-tracking.mjs';
 import {defaults,nflBuilderLegs} from '../site/nfl-parlay-engine.mjs';
 import {loadNflFinals,nflBoxGrade} from './nfl-finals.mjs';
@@ -52,6 +52,8 @@ const [boxes,tdDone]=await Promise.all([
   loadTdContracts(schedule||[],neededTdContracts(store.values(),now))]);
 let graded=0;
 for(const leg of store.values()){
+  const late=leg.result!=='void'&&Date.parse(leg.tip)<now?lateVoid(leg.capturedAt,byGame.get(leg.game)):null;
+  if(late){store.set(leg.k,{...leg,...late});changed.add(leg.date);graded++;continue;}
   if(leg.result||now-Date.parse(leg.tip)<2.5*3600_000)continue;
   const g=byGame.get(leg.game), events=archive?.events?.[leg.game];
   const exact=tdGrade(tdDone,{...leg,player:leg.name,market:leg.stat},now);

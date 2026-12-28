@@ -705,7 +705,8 @@ export function parlayData(quotes=S.odds){
         type:pType,typeDeltas:needsType&&pType!=='—'?defense.deltas.get(opp)||[]:[],typeRank:needsType?defense.rank.get(opp):null,posRank:vs.rank.get(opp),
         pace:mean([teamStat(player.team).game.pace,teamStat(opp).game.pace].filter(x=>x!=null)),
         threeRate:teamStat(player.team).o.tpr,out:isOut(status),uncertain:/day.to.day|questionable|doubtful|^dtd$/i.test(status||'')?status:null,
-        injuryReport:Array.isArray(S.injuries?.[teamName(player.team)]),
+        // ESPN leaves out a team with nobody hurt, so a missing team in a loaded report means no injuries.
+        injuryReport:Array.isArray(S.injuries?.[teamName(player.team)])||Object.keys(S.injuries||{}).length>=10,
         lineup,roleTrend:roleTrends.get(player.id),absences:lineup.filter(x=>x.current==='listed out').map(({name,withoutTeammate})=>({
           name,n:withoutTeammate.length,delta:withoutTeammate.length>=3?mean(withoutTeammate)-avg:null
         }))}));

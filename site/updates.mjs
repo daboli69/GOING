@@ -6,6 +6,15 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
+    ['Fix','The NFL forecast board lists games still to be played first, ahead of finished games and next week’s estimates.','long/'],
+    ['Fix','TD Board, King of the Endzone and Weather Plays put games still to be played first and no longer rank players whose game is over.','long/td-board.html'],
+    ['Fix','The NBA forecast board now marks the same winner the record grades. In 18 finished games the two had disagreed.','up/'],
+    ['Fix','Payout Builder shows the payout your chosen odds really give, and counts each leg once in its data check record.','payout-builder.html'],
+    ['Fix','NBA parlay legs no longer say the injury report is missing when a team simply has nobody hurt.','up/suggested-parlays.html'],
+    ['Fix','NFL picks from the November 22 Steelers at Eagles game are now voids. Their prices were taken after kickoff.','tracker.html'],
+    ['GOING UP','NBA Trends now shows its full record above tonight’s trends.','up/trends.html'],
+    ['Update','Evidence badges now say “Behind the price” when a tool’s picks have clearly won less than their prices needed.','tracker.html'],
+    ['GOING LONG','NFL pick pages will warn about resting starters in Week 18.','long/td-board.html'],
     ['Fix','1st Basket no longer overrates players who changed teams. It compared their shots for every team with their current team’s games only, which put some of them near the top of the board.','up/first-basket.html'],
     ['Fix','NFL Book Lag alerts now rank a defense by the yards it allows per game. They used an efficiency rank, which could say the opposite.','long/book-lag.html'],
     ['Fix','NFL Book Lag and Price Finder no longer skip a healthy player because someone with the same name on another team is hurt.','long/price-finder.html'],

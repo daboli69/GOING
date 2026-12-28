@@ -113,7 +113,8 @@ async function main(){
   if(now-Date.parse(before?.updated)<RULES.everyMin*60000){await writeFile(file,JSON.stringify(before));console.log('Price Finder was built in the last '+RULES.everyMin+' minutes.');return;}
   // The alerts come first: this page stops asking when 1,500 of the day's requests are left.
   const read=proplineReader(key,{reserve:1500}), out={updated:new Date(now).toISOString(),day:new Date(now).toISOString().slice(0,10)};
-  for(const sport of ['nba','nfl'])try{out[sport]=await build(sport,read,before,now);}
+  // The sport read longest ago goes first, so a day short on requests does not always leave out the same one.
+  for(const sport of ['nba','nfl'].sort((x,y)=>String(before?.[x]?.updated??'').localeCompare(String(before?.[y]?.updated??''))))try{out[sport]=await build(sport,read,before,now);}
     catch(e){console.log('::warning::Price Finder, '+sport+': '+e.message);if(before?.[sport])out[sport]=before[sport];}
   if(!out.nba&&!out.nfl)throw new Error('Price Finder could not read either sport.');
   await mkdir(data,{recursive:true});

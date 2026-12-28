@@ -13,7 +13,7 @@ const stadiums={
   WAS:[38.9077,-76.8645]
 };
 // Neutral and international sites, matched on the schedule's stadium name.
-const venues=[[/allianz|bayern/i,[48.2188,11.6247]],[/tottenham/i,[51.6043,-0.0664]],[/wembley/i,[51.556,-0.2796]],
+const venues=[[/sofi/i,[33.9535,-118.3392,'dome']],[/allianz|bayern/i,[48.2188,11.6247]],[/tottenham/i,[51.6043,-0.0664]],[/wembley/i,[51.556,-0.2796]],
   [/azteca|banorte/i,[19.3029,-99.1505]],[/bernab/i,[40.4531,-3.6883,'retractable']],[/croke/i,[53.3607,-6.2511]],
   [/melbourne|mcg/i,[-37.82,144.9834]],[/corinthians|neo qu[ií]mica/i,[-23.5453,-46.4742]],[/maracan/i,[-22.9122,-43.2302]],
   [/olympiastadion|berlin/i,[52.5147,13.2395]],[/deutsche bank|frankfurt/i,[50.0686,8.6455]]];

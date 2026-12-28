@@ -99,7 +99,9 @@ export function table(cols,rows,opts={}){
 }
 function sortRows(rows,name){
   const s=current.sort;if(s?.table!==name)return rows;
-  const value=r=>{const x=(r.cells||r)[s.col];const v=x?.value??String(x?.html??x??'').replace(/<[^>]*>/g,' ').trim();const n=String(v).match(/^[+-]?\d+(?:\.\d+)?/);return n?+n[0]:v;};
+  const value=r=>{const x=(r.cells||r)[s.col];const v=x?.value??String(x?.html??x??'').replace(/<[^>]*>/g,' ').trim();
+    if(/^\d{4}-\d\d-\d\d/.test(v))return Date.parse(v);   // a date, not the number 2026
+    const n=String(v).match(/^[+-]?\d+(?:\.\d+)?/);return n?+n[0]:v;};
   return [...rows].sort((a,b)=>{const x=value(a),y=value(b);return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)))*(s.desc?-1:1);});
 }
 // Player photos are shown at 33px, but the sources send 600px (ESPN, ~190 KB) and 3400px (NFL, ~1 MB) originals.

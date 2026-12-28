@@ -280,7 +280,7 @@ async function main(){
     if(!await sendSamples(send))throw new Error('The test message was not accepted.');
     console.log('Test message sent.');return;
   }
-  const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:100}), file=process.env.STATE_FILE||'.alerts/state.json';
+  const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:0}), file=process.env.STATE_FILE||'.alerts/state.json';
   const sports=['nba',...(process.env.NFL_ALERTS?.trim().toLowerCase()==='off'?[]:['nfl'])];
   // A run that ends with alerts failing and no warning delivered is marked failed, because Discord cannot report its own outage.
   let health=null;

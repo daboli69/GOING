@@ -8,7 +8,7 @@ test('evidence levels follow the four-step scale', ()=>{
   assert.equal(evidenceLevel({graded:0}),null);
   assert.equal(evidenceLevel({graded:200,priced:0}).level,1,'graded but unpriced: win rate only');
   assert.equal(evidenceLevel({graded:200,priced:200,games:100,edge:.01,t:1.2}).level,2);
-  assert.match(evidenceLevel({graded:200,priced:200,games:100,edge:-.03,t:-5}).detail,/behind the price/);
+  assert.match(evidenceLevel({graded:200,priced:200,games:100,edge:-.03,t:-5}).name,/Behind the price/);
   assert.equal(evidenceLevel({graded:400,priced:400,games:200,edge:.03,t:3.4}).level,3);
   assert.equal(evidenceLevel({graded:400,priced:400,games:200,edge:.03,t:3.4,clv:{mean:.01,low:.002},forward:true}).level,4);
   assert.equal(evidenceLevel({graded:400,priced:400,games:200,edge:.03,t:3.4,clv:{mean:.01,low:-.002},forward:true}).level,3,'closing value must be clearly positive');

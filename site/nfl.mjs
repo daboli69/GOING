@@ -1,4 +1,4 @@
-import {nflWeekName} from './season.mjs';
+import {nflWeekName,restWarning} from './season.mjs';
 import {href,nflTeams} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,american,implied,signed,seasonLimit,poissonTail} from './math.mjs';
 import {current as S,dateKey,esc,box,grid,card,metric,logo,color,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,notes,person,market,basePlay,propOdds,gameDay,final,local,dialog,badge,playCheck,propQuotes,store} from './ui.mjs';
@@ -316,13 +316,15 @@ function bestNfl(){
       }
     }
   }
-  return `<h1>Best Plays · ${nflWeekName(S.week||null)} ${info('These are empirical hit rates, compared with any imported market prices.')}</h1>`+tools(btn('YTD Model Performance','performance','NFL'))+
-    '<p class="callout">These are hit rates from each player’s own games, compared with the market price. <strong>This tool has not beaten the price:</strong> its graded picks have won about what their prices implied (edge −0.8 points, t −0.7), and prices have moved against its picks after they were logged. A large “edge” here usually means a small sample, not a mispriced line, so plays carry no rating. This is research, not a list of bets.</p>'+slate({navOnly:true})+tools(toggles(['Receiving','Rushing','Passing','Anytime TD','First TD'],'view')+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+
+  return `<h1>Best Plays · ${nflWeekName(S.week||null)} ${info('These are empirical hit rates, compared with any imported market prices.')}</h1>`+tools(btn('YTD Model Performance','performance','NFL'))+restWarning(S.week)+
+    '<p class="callout">These are hit rates from each player’s own games, compared with the market price. <strong>This tool has not beaten the price:</strong> its graded picks have not won more often than their prices needed. The current record is under the title. A large “edge” here usually means a small sample, not a mispriced line, so plays carry no rating. This is research, not a list of bets.</p>'+slate({navOnly:true})+tools(toggles(['Receiving','Rushing','Passing','Anytime TD','First TD'],'view')+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+
     table(['Player','Bet','Chance','Fair','Best Price','Raw edge (unproven)','Hit','Why'],prices.sort((a,b)=>b.edge-a.edge).map(({p,o,g,over,edge,rating,raw})=>[person(p),market('o'+o.line,basePlay(p,m,g,{line:o.line,odds:o.over,side:'Over',prob:over,edge,rating})),pct(over),american(over),esc(o.over),cell(signed(Math.min(edge,.12)*100)+(edge>.12?'+':''),heat(Math.min(edge,.12),0,.05)),pct(raw),p.logs.length+' games']),{sort:'nflbest',wrap:'box',empty:'No priced props meet these filters. Use the Receiving, Rushing, Passing, and TD Data tabs to research the full slate.'});
 }
+const started=g=>final(g)||Date.parse(kickoff(g.date,g.time))<=Date.now();
 function endzone(){
-  const list=S.f.multi||S.games.map(g=>g.id);
-  const players=[...new Set(S.games.filter(g=>list.includes(g.id)).flatMap(g=>[g.a,g.h]))].flatMap(footballPlayers);
+  const list=S.f.multi||S.games.map(g=>g.id), open=S.games.filter(g=>list.includes(g.id)&&!started(g));
+  // Once a week is under way, only players whose game is still ahead are ranked. A finished week shows everyone.
+  const players=[...new Set((open.length?open:S.games.filter(g=>list.includes(g.id))).flatMap(g=>[g.a,g.h]))].flatMap(footballPlayers);
   const pfilter=S.f.position||'All', rows=players.filter(p=>['RB','WR','TE','QB'].includes(p.pos)&&(pfilter==='All'||p.pos===pfilter)).map(p=>{
     const long=Math.max(...p.logs.map(x=>x.long)), explosive=mean(p.logs,x=>x.l20),big=mean(p.logs,x=>x.l40),air=div(total(p.logs,x=>x.air),total(p.logs,x=>x.targets));
     const g=S.games.find(g=>g.a===p.team||g.h===p.team),opp=g.a===p.team?g.h:g.a,def=stats(opp,true),allow=div(def.pl.filter(p=>p[2]>=20).length,def.gp);

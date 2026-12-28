@@ -18,3 +18,7 @@ export const emptySeason={
   nhl:year=>({['nhl-'+nhlTag(year)+'.json']:{teams:{},teamRows:{},skaters:[],goalies:[],logs:{},opening:{},special:{},schedule:{},boxGames:0},
     ['nhl-shots-'+nhlTag(year)+'.json']:{}})
 };
+
+// Shown on NFL pick pages in Week 18. From 2021 to 2025, 23% of regulars on playoff teams sat out that week and another 21% played
+// well under their usual snaps, against 8% and 4% in Weeks 14 to 17.
+export const restWarning=week=>Number(week)===18?'<p class="callout"><strong>Week 18: check who is resting.</strong> From 2021 to 2025, about one regular in four on a playoff team sat out Week 18, and another one in five played far fewer snaps than usual. These numbers do not know a team’s plans.</p>':'';

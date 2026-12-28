@@ -4,6 +4,7 @@ import {impliedChance} from './nfl-td.mjs';
 import {nflTeams} from './config.mjs';
 import {compareJackpotTickets,jackpotCandidates,jackpotExposure,jackpotExposureDefault,jackpotSetChance,pickJackpotSet,jackpotSlates,jackpotKey,jackpotLegKey,jackpotLegs,jackpotPrice,jackpotReplacements,
   jackpotTicketKey,makeJackpotTicket,nextJackpotDay,tdChance,tdDefenseMetrics,tdDefenseProfile} from './nfl-td-jackpot.mjs';
+import {restWarning} from './season.mjs';
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
 import {tdFirstRound,tdForwardStart} from './jackpot-forward.mjs';
 import {fitTdCoScoring} from './nfl-td-jackpot-estimates.mjs';
@@ -282,6 +283,6 @@ export function tdJackpotPage(data){
   const ticketPanels=thursday?tickets(rows,'thursday',profile,prefs):
     games.size>=3?tickets(rows,'fanatics',profile,prefs)+tickets(rows,'reference',profile,prefs):
       games.size?box('Ticket builder',empty('Building a ticket requires three pregame Sunday games. Browse the scorers below.')):'';
-  const failed=jackpotFailures(S.jackpotRecord);
+  const failed=restWarning(S.week)+(S.week>18?'<p class="callout"><strong>Playoffs:</strong> a Sunday ticket needs players from three Sunday games. Later rounds have only one or two, so tickets run out here until next season, and the test of these estimates picks up again then.</p>':'')+jackpotFailures(S.jackpotRecord);
   return header+failed+options+ticketPanels+candidates+defenses+jackpotRecordBox(S.jackpotRecord,{sport:'nfl'});
 }

@@ -104,7 +104,7 @@ test('Price Finder details: opening price, hit rate and pairs of different playe
 test('sent alerts keep their result after the provider forgets them',()=>{
   const bet=(ref,result,profit)=>({ref,created_at:stamp,price:110,status:result?'settled':'open',result,profit,legs:[{sport_key:'football_nfl',market:'player_rush_yds',selection:'A',side:'Over',point:1.5}]});
   const rows=mergeBets(mergeBets([],[bet('going-1','won',1.1),bet('going-2'),bet('mine','won',5)]),[bet('going-2','lost',-1)]);
-  assert.deepEqual(summary(rows).nfl,{sent:2,won:1,lost:1,units:.1});
+  assert.deepEqual(summary(rows).nfl,{sent:2,needed:1,since:stamp,nights:1,won:1,lost:1,units:.1});
 });
 test('the winner trial takes finals from the new provider without counting a game twice',()=>{
   const espn=[{away:'SA',home:'GS',tip:'2026-12-26T01:00:00Z'}], raw={id:5,away_team:'San Antonio Spurs',home_team:'Golden State Warriors',commence_time:'2026-12-26T01:12:00Z',status:'final',home_score:101,away_score:99};

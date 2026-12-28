@@ -252,7 +252,7 @@ await save('manifest.json',{updated:new Date().toISOString(),archive_updated:arc
   nba:{date:nbaDay,games:slates.nba[nbaDay]?.length??null},
   nhl:{date:nhlDay,games:slates.nhl[nhlDay]?.length??null,lineups:nhlDay===today?Object.keys(lineups).length:null,
     firstStart:(slates.nhl[today]||[]).map(g=>g.iso).filter(Boolean).sort()[0]||null},
-  nfl:{week:nextWeek?.week??null,games:nflWeek.length||null},missing:note,feeds});
+  nfl:{week:nextWeek?.week??null,games:nflWeek.length||null,left:nflWeek.filter(g=>g.sa==null).length},missing:note,feeds});
 
 await rm(out,{recursive:true,force:true});await rename(tmp,out);
 console.log(`Live snapshot: ${Object.keys(slates.nba).length} NBA days, ${Object.keys(slates.nhl).length} NHL days, ${Object.keys(lineups).length} NHL lineups, ${archive&&shots?lineGames.length:0} line-matchup games.${note.length?' Missing: '+note.join(', '):''}`);

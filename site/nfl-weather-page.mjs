@@ -201,14 +201,15 @@ export function weatherPage(data,rows=[]){
   const head='<h1>Weather Plays</h1><p class="subtle">This week’s games with their lines and kickoff forecasts, and what the weather research says to do: the total play, player prop leans where the weather moves GOING’s projection off the line, and fantasy calls. Effects combine GOING’s own data with a published weather study. The research behind each play is on Weather Research.</p>';
   if(!week)return head+box('This week','<p class="subtle">Weather is not available right now.</p>');
   const slate=week.slate||[];
-  const outdoor=slate.filter(g=>(g.weather?.roof||g.roof)!=='dome');
-  const plays=slate.filter(g=>g.play);
-  const summary=grid(4,[metric('Outdoor games',outdoor.length,slate.length-outdoor.length+' indoors'),
+  const over=g=>!!g.final||Date.parse(g.kick)<=Date.now(), left=slate.filter(g=>!over(g));
+  const outdoor=left.filter(g=>(g.weather?.roof||g.roof)!=='dome');
+  const plays=left.filter(g=>g.play);
+  const summary=grid(4,[metric('Outdoor games',outdoor.length,left.length-outdoor.length+' indoors · games still to play'),
     metric('Total plays',plays.length,plays.filter(g=>g.play.strength==='Play').length+' rain Unders · '+plays.filter(g=>g.play.strength==='Lean').length+' leans'),
-    metric('Wind 15+ mph',slate.filter(g=>(g.conditions||[]).some(c=>c.startsWith('wind'))).length,slate.filter(g=>(g.conditions||[]).includes('wind20')).length+' at 20+'),
-    metric('Snow or 20°F and below',slate.filter(g=>(g.conditions||[]).some(c=>c==='snow'||c==='cold20')).length)]);
+    metric('Wind 15+ mph',left.filter(g=>(g.conditions||[]).some(c=>c.startsWith('wind'))).length,left.filter(g=>(g.conditions||[]).includes('wind20')).length+' at 20+'),
+    metric('Snow or 20°F and below',left.filter(g=>(g.conditions||[]).some(c=>c==='snow'||c==='cold20')).length)]);
   const order=g=>g.play?0:(g.conditions||[]).filter(c=>c!=='dome').length?1:(g.weather?.roof||g.roof)==='dome'?3:2;
-  const cards=[...slate].sort((a,b)=>order(a)-order(b)||String(a.kick).localeCompare(String(b.kick))).map(g=>gameCard(g,rows)).join('');
+  const cards=[...slate].sort((a,b)=>over(a)-over(b)||order(a)-order(b)||String(a.kick).localeCompare(String(b.kick))).map(g=>gameCard(g,rows)).join('');
   const label=week.week?nflWeekName(week.week.week):'This week';
   const props=rows?.length?'':'<p class="tiny subtle">Player prop leans appear once this week’s prop lines and projections have loaded.</p>';
   return head+summary+box(label+': games and plays','<div class="grid two">'+cards+'</div>'+props+'<p class="tiny">Forecasts from Open-Meteo at each stadium, for the kickoff hour and the two after. Lines from nflverse; updated every 15 minutes; last '+
