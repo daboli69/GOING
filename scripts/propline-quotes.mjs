@@ -14,7 +14,7 @@ export function bookQuotes(sport,events,{now=Date.now(),injuries,games=null,limi
   const offers=propOffers(sport,events,now).filter(o=>stats[sport][o.market]&&(!games||games.has(o.game.id)));
   const pairs=new Map(), key=o=>[o.book,o.game.id,o.market,o.player,o.line].join('|');
   for(const o of offers)if(o.kind!=='milestone')(pairs.get(key(o))??pairs.set(key(o),{o}).get(key(o)))[o.side]=o;
-  const lines=(book)=>[...pairs.values()].filter(p=>p.o.book===book&&p.Over&&p.Under).map(p=>({player:p.o.player,market:stats[sport][p.o.market],line:p.o.line,
+  const lines=(book)=>[...pairs.values()].filter(p=>p.o.book===book&&p.Over&&p.Under).map(p=>({game:p.o.game.id,player:p.o.player,market:stats[sport][p.o.market],line:p.o.line,
     over:signed(p.Over.american),under:signed(p.Under.american),capturedAt:p.Over.checked<p.Under.checked?p.Over.checked:p.Under.checked}));
   const kalshi=lines('kalshi'), boardChecked={};
   const raw=offers.filter(o=>bookName[o.book]).map(o=>{

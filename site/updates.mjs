@@ -5,6 +5,13 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
+  {version:'2026.12.28',date:'2026-12-28',title:'NFL fixes from a full audit',items:[
+    ['Fix','NFL picks on players who were on the field but caught nothing are now graded as a zero. They used to be voided, which hid some losses. Three old losses on players who never played are now voids.','tracker.html'],
+    ['GOING LONG','NFL Prop Pattern plays are off Best Bets and out of the Payout Builder, because the rule is losing its forward test. The page now shows that record first.','long/prop-pattern.html'],
+    ['Fix','Same-Game Parlays no longer pull a touchdown leg’s chance toward 50%. Every leg’s chance is now limited by what its price allows, as on Suggested Parlays.','long/same-game-parlays.html'],
+    ['Fix','NFL parlay tools no longer pair a quarterback’s pass attempts with his running back’s carries on the same side. This season those two landed together only about 4 times in 10.','long/suggested-parlays.html'],
+    ['Fix','NFL Book Lag compares a price only with Kalshi’s price for the same game. A player with lines up for two weeks could be compared with the wrong one.','long/book-lag.html'],
+  ]},
   {version:'2026.12.27',date:'2026-12-27',title:'NFL Book Lag, Price Finder and a trends fix',items:[
     ['Fix','On NFL Trends, moneyline trends about longshots named the wrong team. A longshot that wins more often than its odds imply is now a reason to back it, not its opponent. Past weeks are graded again with the right pick.','long/trends.html'],
     ['Fix','The same moneyline fix applies to FBS Trends.','fbs/trends.html'],

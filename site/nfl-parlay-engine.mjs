@@ -267,7 +267,7 @@ export function assess(row,side,cfg,context){
   leg.form={season,last8,venue,last5:record(form.last5,leg.line,side),home:record(form.home,leg.line,side),away:record(form.away,leg.line,side)};
   leg.avg=qbSplit||priorStarts||useComparable||injuryForm?mean(form.season):row.avg;
   leg.recentAvg=qbSplit||priorStarts||useComparable||injuryForm?mean(form.last5):row.recentAvg;
-  leg.projection=row.projection;leg.edge=edge;leg.chance=chance;leg.fair=legFair({price,other:quote[over?'under':'over'],provider:quote.provider,sport:'nfl'});
+  leg.projection=row.projection;leg.edge=edge;leg.chance=chance;leg.fair=legFair({price,other:quote[over?'under':'over'],provider:quote.provider,sport:stat==='Anytime TD'?'nflTd':'nfl'});
   leg.checks=checks;
   leg.evidence=evidenceSummary({ev,leg,row,side,d,season,last8,venue,form,qbSplit,qb,priorStarts,injuryForm,useComparable,limitedRole,
     chance,prob,gap,impact,td,direction});
@@ -355,10 +355,15 @@ export function nflBuilderLegs(rows,cfg,{minPrice,maxPrice,now=Date.now(),taken}
 // 9: same-team correlation. A QB's passing Over and his receiver's Over rise and fall together; opposite sides fight.
 export function correlation(a,b){
   if(a.game!==b.game||a.team!==b.team||a.player===b.player)return 0;
+  // More throws means fewer runs: across the 2026 season a QB's attempts or completions and his running back's carries or rushing
+  // yards landed on the same side of their usual game only 36% to 41% of the time.
+  const throws=x=>x.stat==='Pass Attempts'||x.stat==='Completions', runs=x=>rushingGame.has(x.stat);
+  if((throws(a)&&runs(b)||throws(b)&&runs(a)))return a.side===b.side?-1:0;
   const qb=x=>qbMarkets.has(x.stat), catcher=x=>catchMarkets.has(x.stat);
   if(!(qb(a)&&catcher(b)||qb(b)&&catcher(a)))return 0;
   return a.side===b.side?1:-1;
 }
+export const passRun=(a,b)=>[a,b].some(x=>rushingGame.has(x.stat));
 export const ticketRules=cfg=>({
   sameGame:(leg,inGame)=>cfg.stacks&&inGame.every(x=>correlation(leg,x)>0),
   allow:(leg,ticket)=>!isAnytimeTdNo(leg.stat,leg.side)&&
@@ -372,7 +377,7 @@ export function warnings(ticket){
   const out=[];
   for(let i=0;i<ticket.length;i++)for(let j=i+1;j<ticket.length;j++){
     const c=correlation(ticket[i],ticket[j]), a=ticket[i], b=ticket[j];
-    if(c<0)out.push('Negative correlation: '+a.name+' '+a.side+' '+a.stat+' with '+b.name+' '+b.side+' '+b.stat+'. One leg needs the passing game to go well and the other needs it to go badly.');
+    if(c<0)out.push('Negative correlation: '+a.name+' '+a.side+' '+a.stat+' with '+b.name+' '+b.side+' '+b.stat+(passRun(a,b)?'. A team that throws more than usual rarely runs more than usual too.':'. One leg needs the passing game to go well and the other needs it to go badly.'));
     if(c>0)out.push('Correlated stack: '+a.name+' and '+b.name+' tend to hit or miss together. The chance estimates assume independent legs, so they understate how often both hit and overstate how often exactly one does.');
   }
   return out;

@@ -39,8 +39,14 @@ test('outcome names become exact sides and lines',()=>{
 test('pulled, half-game and in-play prices are left out, and one player keeps one spelling',()=>{
   const e=event({draftkings:[o('Over',110)],fanatics:[{...o('Over',105),description:'Rúnner Óne'}]});
   assert.deepEqual([...new Set(propOffers('nfl',[e],now).map(x=>x.player))],['Runner One']);
-  for(const bad of [{suspended_at:stamp},{period:'h1'}]){const x=event({draftkings:[o('Over',110)]});Object.assign(x.bookmakers[0].markets[0],bad);assert.equal(propOffers('nfl',[x],now).length,0);}
+  for(const bad of [{suspended_at:stamp},{period:'h1'},{description:'1st Half Rushing Yards'}]){const x=event({draftkings:[o('Over',110)]});Object.assign(x.bookmakers[0].markets[0],bad);assert.equal(propOffers('nfl',[x],now).length,0);}
   assert.equal(propOffers('nfl',[event({draftkings:[o('Over',110)]},{live:true})],now).length,0);
+});
+test('a player with lines for two weeks is compared with Kalshi in the same game only',()=>{
+  const thisWeek=event({kalshi:[o('Over',-270),o('Under',257)]}), nextWeek=event({fanatics:[o('Over',420)]},{id:10,commence_time:'2027-01-03T18:00:00Z'});
+  const [far]=bookQuotes('nfl',[thisWeek,nextWeek],{now,injuries:{}}).quotes;
+  assert.deepEqual([far.game,far.fair,far.status],['10',null,'dropped']);
+  assert.ok(far.why.includes('no market price to compare against'));
 });
 test('a book price is checked against Kalshi on the exact line',()=>{
   const e=event({draftkings:[o('Over',110),o('Under',-140)],kalshi:[o('Over',-108),o('Under',104)]});

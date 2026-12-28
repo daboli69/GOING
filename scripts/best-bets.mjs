@@ -5,10 +5,11 @@
 import {readFile,writeFile,rename} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {patternBehind} from '../site/prop-pattern-core.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url)),data=join(root,'site','data');
 const read=n=>readFile(join(data,n),'utf8').then(JSON.parse).catch(()=>null);
-const impliedChance=a=>{const n=Number(a);return !Number.isFinite(n)?null:n<0?-n/(-n+100):100/(n+100);};
+export const impliedChance=a=>{const n=a==null||a===''?NaN:Number(a);return !Number.isFinite(n)||Math.abs(n)<100?null:n<0?-n/(-n+100):100/(n+100);};
 // The FBS backtest covers whole seasons, not bowls, and its bowl totals all lean Over: one opinion repeated, not many plays.
 export const isBowl=date=>/-(12-(1[4-9]|2\d|3\d)|01-\d\d)$/.test(date||'');
 const day=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d);
@@ -46,14 +47,15 @@ export function build({bookLag,fbs,teasers,pattern},now=new Date()){
     legs.push({id:'fbs:'+e.game+e.kind,label:`${e.label} (${e.game})`,game:'fbs:'+e.game,price:e.price,chance:e.chance,tier:'B',source:'FBS early line'});
   }
   // A pattern pick is a bet only when its chance still beats the price with Kalshi's fee added.
-  for(const p of (pattern?.picks||[]).filter(p=>p.after==null||p.after>0)){
+  const behind=patternBehind(pattern?.record);
+  for(const p of (behind?[]:pattern?.picks||[]).filter(p=>p.after==null||p.after>0)){
     const g=p.game;
     B.push({sport:'NFL',kind:'Prop pattern',game:g,date:p.date,label:`${p.player} ${p.side} ${p.line} ${p.market.toLowerCase()}`,detail:`Kalshi ${p.price}; no-vig ${(p.fair*100).toFixed(0)}%, calibrated ${(p.chance*100).toFixed(0)}%`,price:p.price,chance:p.chance});
     legs.push({id:'pp:'+g+p.player+p.key,label:`${p.player} ${p.side} ${p.line} ${p.market.toLowerCase()} (${g})`,game:'nfl:'+g,price:Number(String(p.price).replace('+','')),chance:p.chance,tier:'B',source:'NFL prop pattern'});
   }
   const classic=(teasers?.legs||[]).filter(l=>l.classic),rate=teasers?.classic?.y2018?.rate;
   if(rate)for(const l of classic)B.push({sport:'NFL',kind:'Teaser leg',game:l.game,date:l.date,label:`${l.text} → ${l.teased}`,detail:`Classic spots covered ${(rate*100).toFixed(0)}% since 2018. Worth it only at the right price: check the Teaser Finder`,price:null,chance:rate});
-  return {updated:now.toISOString(),today:day(now),tierA:A,tierB:B,legs,counts:{a:A.length,b:B.length,bookLag:B.filter(x=>x.kind==='Book Lag').length,teaser:rate?classic.length:0},
+  return {updated:now.toISOString(),held:behind?['Prop pattern']:[],today:day(now),tierA:A,tierB:B,legs,counts:{a:A.length,b:B.length,bookLag:B.filter(x=>x.kind==='Book Lag').length,teaser:rate?classic.length:0},
     notes:{A:'Evidence level 3 or better: results have beaten the price paid by more than luck explains.',
       B:'Still being tested. Results so far could be luck, so treat these as leans.'}};
 }

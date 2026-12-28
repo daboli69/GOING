@@ -6,7 +6,7 @@
 // player, stat, line, side and book counts. The first price is only counted as playable if the play was still open one minute
 // later, about the time a one-minute alert needs.
 import {normName,imp} from '../site/quote-core.mjs';
-import {legOf,sportKey} from './propline.mjs';
+import {legOf,periodProp,sportKey} from './propline.mjs';
 
 export const RULE={minGap:.02,maxGap:.10,spread:.04,leadMin:60,dispute:.08,days:7};
 export const nflStats={player_pass_yds:'Passing yards',player_rush_yds:'Rushing yards',player_reception_yds:'Receiving yards',
@@ -56,7 +56,7 @@ export function pricePaths(event){
 export function finals(event){
   const out=new Map();
   for(const book of event?.bookmakers||[])for(const market of book.markets||[])for(const o of market.outcomes||[]){
-    const leg=!market.period&&!/\b(half|quarter|1st|2nd|[1-4]q|[12]h)\b/i.test(market.description??'')&&legOf(o);
+    const leg=!periodProp(market)&&legOf(o);
     if(!leg||!o.resolution)continue;
     const key=market.key+'|'+normName(leg.player), old=out.get(key), value=o.resolution==='void'||o.actual_value==null?'void':o.actual_value;
     if(old===undefined)out.set(key,value);

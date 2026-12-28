@@ -68,13 +68,15 @@ export function gameOf(sport,event){
 // Player prices a book is showing now for games that have not started. A market the book has pulled, a period market and an
 // outcome that was missing from the book's latest board are left out.
 const goneAfter=2*60000;
+// Some books put a first-half or quarter prop under the full-game stat's name; only the text says so.
+export const periodProp=market=>!!market.period||/\b(half|quarter|1st|2nd|[1-4]q|[12]h)\b/i.test(market.description??'');
 export function propOffers(sport,events,now=Date.now()){
   const out=[];
   for(const event of events){
     const game=gameOf(sport,event);
     if(!game||event.live||event.is_outright||!(Date.parse(game.iso)>now))continue;
     for(const book of event.bookmakers||[])for(const market of book.markets||[]){
-      if(market.suspended_at||market.period||!market.key?.startsWith('player_'))continue;
+      if(market.suspended_at||periodProp(market)||!market.key?.startsWith('player_'))continue;
       const board=Date.parse(market.last_update);
       for(const o of market.outcomes||[]){
         const leg=legOf(o), price=american(o.price), seen=Date.parse(o.last_seen_at??market.last_update);

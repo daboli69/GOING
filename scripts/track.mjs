@@ -4,6 +4,7 @@
 // Prop picks are collected by rendering each tool with the dashboard's own code and reading the plays it
 // offers (the same objects My Plays saves), so a tool is tracked exactly as it appears on the site.
 // Model picks come from the published ensemble feeds. Grading reuses each sport's result function.
+import {gradeLeg} from '../site/nfl-parlay-tracking.mjs';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -313,7 +314,24 @@ function boxscore(pk){
   if(!boxes.has(pk))boxes.set(pk,fetch(`https://statsapi.mlb.com/api/v1/game/${pk}/boxscore`,{signal:AbortSignal.timeout(20000)}).then(r=>r.ok?r.json():null).catch(()=>null));
   return boxes.get(pk);
 }
-let graded=0;
+// An NFL player with no targets, carries or throws is missing from the play-by-play. The snap counts say whether he played
+// (his line then settles at zero) or sat out (void).
+const nflExtras=new Map();
+for(const year of new Set([...store.values()].filter(p=>p.sport==='nfl'&&p.kind==='prop').map(p=>seasonFor('nfl',p.date))))
+  nflExtras.set(year,await read(`nfl-extra-${year}.json`));
+const nflGameById=new Map(nflSchedule.map(g=>[g.id,g]));
+function nflSnapGrade(p,arch){
+  const snaps=nflExtras.get(seasonFor('nfl',p.date))?.snaps?.[p.game]?.[p.team];
+  const leg=gradeLeg({player:p.id,name:p.player,stat:p.market,line:p.line,side:p.side,tip:p.start},nflGameById.get(p.game),arch?.events?.[p.game],snaps,now);
+  return leg.result?{value:leg.value,result:leg.result,resultSource:leg.resultSource}:null;
+}
+let graded=0, corrected=0;
+// Zeros recorded before snap counts were checked: void the ones whose player was not in the game.
+for(const p of store.values()){
+  if(p.sport!=='nfl'||p.kind!=='prop'||p.value!==0||p.resultSource||!['won','lost'].includes(p.result))continue;
+  const again=nflSnapGrade(p,await archive('nfl',seasonFor('nfl',p.date)));
+  if(again?.result==='void'){Object.assign(p,again,{graded:nowIso});corrected++;}
+}
 for(const p of store.values()){
   const collegeFinal=isCollege(p.sport)?collegeResults.get(p.sport+'|'+p.game):null;
   if(p.result||Date.parse(p.start)>now-(p.sport==='ufc'?0:2*3600_000)&&!collegeScheduleChange(p,collegeFinal))continue;
@@ -350,6 +368,10 @@ for(const p of store.values()){
     const arch=await archive(p.sport,seasonFor(p.sport,p.date));
     if(arch){S.data=arch;S.route={sport:p.sport};try{value=results[p.sport]({...p,game:p.game});}catch{value=null;}}
     if(value!=null){p.value=value;p.result=outcome(+value,p.line,p.side);}
+    else if(p.sport==='nfl'){
+      const fromSnaps=nflSnapGrade(p,arch);
+      if(fromSnaps)Object.assign(p,fromSnaps);
+    }
   }
   if(p.result){p.graded=nowIso;graded++;}
   else if(p.sport!=='ufc'&&!isCollege(p.sport)&&Date.parse(p.start)<now-4*86400_000){p.result='void';p.graded=nowIso;}  // no result after four days: did not play or no data
@@ -366,4 +388,4 @@ const all=[...store.values()];
 await writeFile(join(out,'index.json'),JSON.stringify({updated:nowIso,months:Object.keys(months).sort(),
   picks:all.length,pending:all.filter(p=>!p.result).length,graded:all.filter(p=>p.result&&p.result!=='void').length,
   gradingBacklog:confirmedBacklog(all.filter(p=>!p.result),p=>finals.has(p.sport+'|'+p.game),now)}));
-console.log(`Tracker: ${store.size} picks (${store.size-before>=0?'+':''}${store.size-before}), ${seen.size} captured this run, ${dropped} pulled lines dropped, ${graded} newly graded.`);
+console.log(`Tracker: ${store.size} picks (${store.size-before>=0?'+':''}${store.size-before}), ${seen.size} captured this run, ${dropped} pulled lines dropped, ${graded} newly graded, ${corrected} corrected.`);

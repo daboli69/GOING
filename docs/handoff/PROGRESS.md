@@ -435,3 +435,15 @@ Newest checkpoint last. Template fields follow the owner's brief.
 - Every play has a label (`GRADES`, `grade`, `why`): perfect match, good match, mixed, conflict or no season data, best first. `scripts/alert-checks.mjs` publishes the season data for every tracked NBA and NFL line (`alert-checks.json`); the quote book it replaces here had only lines priced at build time, and no NFL. The label is not a tested edge.
 - The matchup leads the label (`lean`, `matchup`): good and perfect need the opponent's rank for that position and stat to lean the play's way. `alert-checks.json` also has `nbaMatchups` and `nflMatchups`, which do not depend on the line.
 - The season part of the label compares the hit rate with the price's break-even chance (`needs`, `record`), not the site data check's flat 55% and 40%. With the flat cutoffs all 41 alerts priced under 30% were conflicts. `site/data-check.mjs` keeps its fixed rule because its forward test is running.
+
+## 2026-12-28 | Claude (cloud session): audit fixes, part 1
+
+From a full audit of GOING UP and GOING LONG. This part is what mattered before the Week 16 Monday game.
+
+- `scripts/track.mjs`: an NFL player missing from the play-by-play is graded from the snap counts (`gradeLeg`): zero if he played, void if not. The old rule voided every such pick after four days, which removed Over losses. Zeros saved without a source are checked again each run (3 old losses became voids). `normalize.py` keeps players the snap source labels HB.
+- NFL Prop Pattern is 34-43 in its forward test, about 12 points behind the price. `patternBehind` (30+ graded, behind the price) takes its plays off Best Bets, the Payout Builder and the home strip. The rule is unchanged and keeps logging to 300.
+- Same-Game Parlays use `ticketChance`, like Suggested Parlays. Anytime TD legs use the `nflTd` margin everywhere.
+- `correlation`: a QB's attempts or completions and a teammate's carries or rushing yards conflict on the same side (36% to 41% same side, about 260 pairs each, 2026 season).
+- `bookQuotes` names each quote's game and `gate` compares only inside it. Before, an alert could compare next week's price with this week's Kalshi line.
+- A first-half or quarter prop whose text says so is dropped even when the provider leaves `period` empty (`periodProp`).
+- `readDraftKingsLines` returns an empty board, not a failure, when the provider answered and the next game is 8+ hours away. The `nba-main-lines` job failed every night after the last tip.

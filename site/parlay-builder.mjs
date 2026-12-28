@@ -5,6 +5,7 @@ import {current as S,esc,tools,select,table,box,empty,pct,cell,copyTicket} from 
 import {eligibleLegs,buildTickets,needDecimal,decimalToAmerican as toAmerican} from './ticket-core.mjs';
 import {imp} from './quote-core.mjs';
 import {checkNotes} from './data-check.mjs';
+import {patternBehind} from './prop-pattern-core.mjs';
 
 const fv=(k,d)=>{const v=S.f[k];return v==null||v===''?d:v;};
 const odds=n=>(Number(n)>0?'+':'')+Number(n);
@@ -15,7 +16,7 @@ const stamp=iso=>iso?new Date(iso).toLocaleString('en-US',{timeZone:'America/New
 
 // NFL pattern plays, as quote-shaped legs priced from Kalshi (the real book's price must be confirmed on the slip).
 function nflLegs(pattern,book){
-  return (pattern?.picks||[]).map(p=>{
+  return (patternBehind(pattern?.record)?[]:pattern?.picks||[]).map(p=>{
     const am=Number(String(p.price).replace('+','')), bp=imp(am);
     if(bp==null)return null;
     return {status:'ok',sport:'NFL',book,matchup:p.game,tip:null,player:p.player,market:p.market,line:p.line,side:p.side,american:am,fair:p.chance,gap:p.chance-bp,fairSrc:'Pattern',ageMin:null,
@@ -41,7 +42,7 @@ export function parlayBuilderPage(d){
     `<label class="field">Stake $ <input type="number" min="1" step="1" data-field="bkStake" value="${esc(stake)}"></label>`+
     `<label class="field">Return $ <input type="number" min="1" step="1" data-field="bkTarget" value="${esc(target)}"></label>`+
     select('Stake type','bkFan',['FanCash (winnings only)','Cash'])+select('Max legs','bkMax',[2,3,4,5,6])+
-    select('Data check','bkData',['Hide legs where the data disagrees','Show all'])+select('NFL pattern legs','bkNfl',['No','Yes']));
+    select('Data check','bkData',['Hide legs where the data disagrees','Show all'])+(d.pattern?.picks?.length&&!patternBehind(d.pattern.record)?select('NFL pattern legs','bkNfl',['No','Yes']):''));
   const stale=age!=null&&age>45?`<p class="callout bad"><strong>The price board is ${age} minutes old.</strong> The 15-minute refresh has not run. Treat every price as unconfirmed.</p>`:'';
   // Nothing reaches the payout asked for: show the ticket that comes nearest instead of an empty page.
   let nearest=[];

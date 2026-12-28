@@ -86,6 +86,8 @@ def nfl(y, quarterback_archive=False):
         write(f"nfl-{y}",data)
 
 OFFENSE = {"QB","RB","FB","WR","TE","T","G","C","OL","OT","OG"}
+# The snap-count source labels a few running backs HB.
+POSITION = {"HB":"RB"}
 SECONDARY = {"CB","DB","S","FS","SS"}
 def nfl_extra(y):
     """Snap counts, coverage allowed by each defender, and Next Gen rushing and receiving, for the parlay engine."""
@@ -115,7 +117,7 @@ def nfl_snaps(y):
     snaps = {}
     for r in rows(f"nfl-snaps-{y}.csv"):
         if r["game_type"] != "REG": continue
-        pos, off, de = r["position"], num(r["offense_pct"],0), num(r["defense_pct"],0)
+        pos, off, de = POSITION.get(r["position"],r["position"]), num(r["offense_pct"],0), num(r["defense_pct"],0)
         if (pos in OFFENSE and off) or (pos in SECONDARY and de):
             snaps.setdefault(r["game_id"], {}).setdefault(r["team"], []).append([r["player"], pos, off, de])
     return snaps

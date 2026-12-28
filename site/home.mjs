@@ -140,7 +140,7 @@ export function testingStrip(best){
   if(!best?.counts)return '';
   const kind=k=>(best.tierB||[]).filter(x=>x.kind===k).length;
   const items=[['Book Lag',kind('Book Lag'),2,'up/book-lag.html'],['FBS early lines',kind('Spread')+kind('Total'),1,'fbs/models.html'],
-    ['NFL Prop Pattern',kind('Prop pattern'),1,'long/prop-pattern.html'],['NFL teaser legs',kind('Teaser leg'),1,'long/teasers.html']];
+    ...(best.held?.includes('Prop pattern')?[]:[['NFL Prop Pattern',kind('Prop pattern'),1,'long/prop-pattern.html']]),['NFL teaser legs',kind('Teaser leg'),1,'long/teasers.html']];
   return `<section class="testing-strip" aria-labelledby="testing-title"><div class="league-heading"><h2 id="testing-title">Being tested</h2><a class="pill outline" href="${href('best-bets.html')}">See every play and its evidence</a></div>`+
     `<p class="subtle">None of these has beaten the market by more than luck could explain yet.</p><div class="tools">${items.map(([t,c,level,p])=>`<a class="pill outline" href="${href(p)}">${esc(t)}: ${c} open (evidence ${level} of 4)</a>`).join('')}</div></section>`;
 }

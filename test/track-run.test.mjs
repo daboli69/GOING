@@ -7,6 +7,26 @@ import {join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
+test('an NFL pick on a player with no stats is graded from the snap counts: zero if he played, void if he did not',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'going-track-snaps-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  await mkdir(join(dir,'tracker'));
+  const put=(name,x)=>writeFile(join(dir,name),JSON.stringify(x)), game='2026_10_BUF_MIA', start='2026-11-15T18:00:00Z';
+  const pick=(id,player,more={})=>({k:id,sport:'nfl',kind:'prop',date:'2026-11-15',game,a:'BUF',h:'MIA',start,id,player,team:'BUF',market:'Receiving',side:'Over',line:9.5,odds:'-110',tools:{},at:start,first:{},...more});
+  await put('nfl-schedule.json',[{id:game,date:'2026-11-15',time:'13:00',week:10,a:'BUF',h:'MIA',sa:24,sh:20}]);
+  const play=Array(29).fill(0);Object.assign(play,{0:'BUF',1:'run',2:4,8:'',9:'',10:'',11:'',12:'someone'});
+  await put('nfl-2026.json',{players:{someone:['Some One','RB','']},events:{[game]:[play]}});
+  await put('nfl-extra-2026.json',{snaps:{[game]:{BUF:[['Played No Stats','WR',.4,0]]}}});
+  await put('tracker/picks-2026-11.json',[pick('a','Played No Stats Jr.'),pick('b','Sat Out'),pick('c','Old Zero',{value:0,result:'lost',graded:'2026-11-16T12:00:00Z'}),
+    pick('d','Boxed Zero',{value:0,result:'lost',resultSource:'ESPN final box score'})]);
+  await put('tracker/index.json',{months:['2026-11']});
+  const r=spawnSync(process.execPath,['--import',pathToFileURL(join(root,'test/fixtures/no-network.mjs')).href,join(root,'scripts/track.mjs')],
+    {encoding:'utf8',env:{...process.env,GOING_DATA:dir,TRACK_NOW:'2026-11-17T12:00:00Z'}});
+  assert.equal(r.status,0,r.stderr);
+  const got=Object.fromEntries(JSON.parse(await readFile(join(dir,'tracker/picks-2026-11.json'),'utf8')).map(p=>[p.id,[p.value??null,p.result]]));
+  assert.deepEqual(got,{a:[0,'lost'],b:[null,'void'],c:[null,'void'],d:[0,'lost']});
+  assert.match(r.stdout,/1 corrected/);
+});
+
 test('the tracker captures a pick before kickoff, keeps it, and grades it from the final score',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'going-track-'));t.after(()=>rm(dir,{recursive:true,force:true}));
   await mkdir(join(dir,'models'));

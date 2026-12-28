@@ -420,6 +420,9 @@ test('QB and receiver legs correlate; opposite sides warn; touchdown legs are li
   assert.equal(correlation({...qb,side:'Under'},wr),-1);
   assert.equal(correlation(qb,{...wr,team:'DAL'}),0);
   assert.match(warnings([{...qb,side:'Under'},wr])[0],/^Negative correlation/);
+  const attempts={...qb,stat:'Pass Attempts'}, back={...wr,name:'Back',player:'rb',stat:'Rush Attempts'};
+  assert.equal(correlation(attempts,back),-1);assert.equal(correlation(back,{...attempts,side:'Under'}),0);
+  assert.match(warnings([attempts,back])[0],/throws more than usual rarely runs/);
   const rules=ticketRules({...defaults,stacks:true,tdMax:1});
   assert.equal(rules.sameGame(wr,[qb]),true);
   assert.equal(rules.sameGame({...wr,stat:'Rushing'},[qb]),false);
