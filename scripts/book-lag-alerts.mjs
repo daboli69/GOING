@@ -97,13 +97,23 @@ export const CARDS={NBA:{icon:'🏀',color:0xff8a2a,tag:'basketball',page:'up/bo
 const footer='Extra wins: how many more of 100 bets like this should win than the price needs, if Kalshi’s chance is right. A match means the matchup and season agree with the play, not a better chance to win. Check the line and price on your slip before betting.';
 const checkKey=q=>(q.sport==='NFL'?'nfl':'nba')+'|'+dataKey(q.player,q.market,q.line,q.side);
 const matchupKey=q=>[q.sport==='NFL'?'nfl':'nba',normName(q.player),q.market].join('|');
-// Pts+Reb+Ast and double-doubles have no saved lines, so the season record is counted from the player's games, newest first.
+// The season data of one play. A line the tracker followed has its own record. Any other line (a longshot, an alternate, a combined stat)
+// is counted from the player's games, newest first, with the same opponent rank.
 export function said(q,checks){
-  const games=q.more?checks.get(matchupKey(q))?.games:null;
-  if(!games)return checks.get(checkKey(q))??(q.more?undefined:checks.get(matchupKey(q)));
-  if(games.length<10)return undefined;
-  const hit=list=>list.filter(v=>(v>q.line)===(q.side==='Over')).length, last=games.slice(0,10);
-  return {season:[hit(games),games.length],recent:hit(last)/last.length,recentN:last.length};
+  const line=checks.get(checkKey(q)), any=checks.get(matchupKey(q)), nfl=q.sport==='NFL', games=any?.games, recentN=nfl?8:10;
+  if(line)return line;
+  const {games:_,...rest}=any??{}, rank=any&&Object.keys(rest).length?rest:undefined;
+  if(!games||games.length<(nfl?8:q.more?10:15))return rank;
+  const hit=list=>list.filter(v=>(v>q.line)===(q.side==='Over')).length, last=games.slice(0,recentN);
+  return {...rank,season:[hit(games),games.length],recent:hit(last)/last.length,recentN:last.length};
+}
+// The published season data as one map: tracked lines, and for each player and stat the opponent rank and every game value.
+export function checksOf(published,sport){
+  const by=new Map();
+  for(const [k,c] of Object.entries(published?.[sport+'Matchups']||{}))by.set(sport+'|'+k,c);
+  for(const [k,games] of Object.entries({...published?.[sport+'Season'],...published?.[sport+'Games']}))by.set(sport+'|'+k,{...by.get(sport+'|'+k),games});
+  for(const [k,c] of Object.entries(published?.[sport]||{}))by.set(sport+'|'+k,c);
+  return by;
 }
 const tenth=x=>(100*x).toFixed(1)+'%', extraWins=gap=>{const n=Math.round(gap*100);return n+' extra win'+(n===1?'':'s');};
 const plain=s=>String(s).replace(/([*_~`|\\>])/g,'\\$1');
@@ -164,7 +174,7 @@ export function sportSource(sport,read,{rules=RULES,get=json}={}){
     slow={at:now,date,slate:sport==='nba'?scoreboard(board,'nba').map(g=>({...g,date})):board.map(e=>gameOf('nfl',e)).filter(Boolean).map(g=>({...g,status:'FUT'})),
       injuries:compactInjuries(injuries),
       // Yesterday's file describes yesterday's opponents, so it is not used.
-      checks:new Map(published?.day===date?Object.entries({...published[sport+'Matchups'],...Object.fromEntries(Object.entries(published[sport+'Games']||{}).map(([k,games])=>[k,{games}])),...published[sport]}).map(([k,c])=>[sport+'|'+k,c]):[])};
+      checks:published?.day===date?checksOf(published,sport):new Map()};
   };
   return {
     sport,
