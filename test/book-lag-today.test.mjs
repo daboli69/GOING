@@ -34,6 +34,7 @@ test('a play that is both logged and sent is one row, with the result from which
   const [one,...none]=todayPlays({today:[flag],alerts:[{...flag,name:'A Player',book:null}]});
   assert.equal(none.length,0);assert.equal(one.book,'Fanatics');assert.equal(one.sent,true);
   assert.match(todayBox({}),/No picks yet/);
+  const [first]=todayPlays({today:[flag,{...flag,name:'Z Player',tip:'2026-12-29T03:00:00Z'}],open:[{...flag,name:'Z Player'}]});assert.equal(first.name,'Z Player','a play still open leads');assert.match(todayBox({today:[flag],open:[flag]}),/Open now/);
 });
 test('each label keeps its own record, from the reference until the alert log is saved',async()=>{
   const {labelRecord}=await import('../scripts/alert-record.mjs'),{labelBox}=await import('../site/book-lag-page.mjs'),{alertRef,logAlerts,messages}=await import('../scripts/book-lag-alerts.mjs');
