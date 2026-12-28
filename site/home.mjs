@@ -1,6 +1,7 @@
 // GOING landing: one door per sport, each carrying today's real slate and model numbers.
 import {nflWeekName} from './season.mjs';
 import {whatsNew} from './updates.mjs';
+import {ESPN,scoreboard,sportPath} from './feeds.mjs';
 import {arena,tickArena} from './arena.mjs';
 import {sections,menus,href,christmasLadder,christmasOpen,inSeason} from './config.mjs';
 import {logo,color,esc,get,dataURL,pct,dateKey,dateLabel,today} from './ui.mjs';
@@ -27,6 +28,26 @@ export async function homeLoad(){
       return changed.length>0;
     }).finally(()=>{loading=null;});
   return loading;
+}
+// The red LIVE banner. Scores come straight from ESPN when the page opens and every minute after, so it shows within a minute of tip and
+// goes away after the last game. A failed check keeps the last answer for ten minutes.
+let liveNow={games:[],at:0};
+export function liveBanner(games){
+  const on=(games||[]).filter(g=>g.status==='LIVE');
+  if(!on.length)return '';
+  const scores=on.slice(0,3).map(g=>`${esc(g.a)} ${g.sa??0}–${g.sh??0} ${esc(g.h)}`).join(' · ')+(on.length>3?` · +${on.length-3} more`:'');
+  return `<a class="live-now" href="${href('up/live.html')}"><i class="rec" aria-hidden="true"></i><span><strong>LIVE: ${on.length} NBA game${on.length===1?'':'s'}</strong><span>${scores}</span></span><b>Open <span aria-hidden="true">→</span></b></a>`;
+}
+export async function refreshLiveNow(read=fetch,now=Date.now()){
+  const day=dateKey(new Date(now-6*36e5)).replaceAll('-','');   // after midnight, still last night's games
+  try{
+    const r=await read(`${ESPN}/${sportPath.nba}/scoreboard?dates=${day}`,{signal:AbortSignal.timeout(8000)});
+    if(!r.ok)throw 0;
+    liveNow={games:scoreboard(await r.json(),'nba'),at:now};
+  }catch{if(now-liveNow.at>10*60000)liveNow={games:[],at:0};}
+  const place=globalThis.document?.querySelector('[data-live-now]'), html=liveBanner(liveNow.games);
+  if(place&&place.innerHTML!==html)place.innerHTML=html;
+  return html;
 }
 const eastern={timeZone:'America/New_York'};
 const clockTime=new Intl.DateTimeFormat('en-US',{...eastern,hour:'numeric',minute:'2-digit'});
@@ -57,6 +78,7 @@ function clock(label,iso,now){
 export function tickHomeClocks(){
   const now=Date.now();
   tickArena(now);
+  if(navigator.onLine)void refreshLiveNow();
   for(const time of document.querySelectorAll('[data-update-clock]')){
     const ms=Date.parse(time.dateTime);
     time.textContent=clockLabel(ms,now);
@@ -157,7 +179,7 @@ export function homePage(){
   }).join('');
   const introClock=clock('Live snapshot',summary.live?.updated,now);
   const day=dateKey(new Date(now));
-  return `<section class="going-intro desk"><div class="board-intro"><div class="day-stamp" data-board-date>${boardDate(now)}</div>
+  return `<div data-live-now>${liveBanner(liveNow.games)}</div><section class="going-intro desk"><div class="board-intro"><div class="day-stamp" data-board-date>${boardDate(now)}</div>
       <div><h1 class="going-title">The <span>Playbook</span></h1>
       <p class="going-lede">Sports forecasts and prop research, each graded in public against the betting price.</p></div></div>${arena(summary,day)}<div class="desk-tools">
       <div class="board-actions"><button type="button" class="pill primary prop-launch" data-act="explore" data-v="props">Player props <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><a class="pill" href="${href('up/suggested-parlays.html')}">NBA parlays</a><a class="pill" href="${href('long/suggested-parlays.html')}">NFL parlays</a><a class="pill" href="${href('tracker.html')}">Pick tracker</a></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></div></section>`+

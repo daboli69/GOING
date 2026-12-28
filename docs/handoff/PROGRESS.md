@@ -560,3 +560,4 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - New page `up/live.html` (`site/nba-live-page.mjs`), fed once a minute by `scripts/nba-live.mjs` through a small Cloudflare Worker (`workers/live-prices`). Setup and limits: `docs/nba-live.md`. It stays "not connected" until the owner adds the `CLOUDFLARE_API_TOKEN` secret and runs the Live Worker workflow.
 - It is separate from the alert loop: no alert rule or message changed. It keeps 350 of the day's odds requests for the alerts.
 - Tracking only. The live rules are being tested in `research/live-halftime` on branch `claude/live-halftime-study`.
+- Homepage: a red LIVE banner (`liveBanner` in `site/home.mjs`) shows while ESPN has an NBA game in progress and links to the Live page.
