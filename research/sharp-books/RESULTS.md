@@ -70,3 +70,20 @@ A data fault was found and fixed after the first read. When Pinnacle's main line
 - Who moves: three hours out, 194 of 4,900 shared lines were 2 or more points apart. By the start Fanatics had moved 0.7 of the 2.5 points toward Pinnacle (t 3.9) and Pinnacle 0.3 toward Fanatics (t 2.4).
 
 If the true gain were 4 points, roughly 600 plays would be needed to show it, about two more months at this rate.
+
+## Would Pinnacle's line improve the game ensembles?
+
+Asked after parts A to C, so a look and not a pre-registered test. Script: `ensemble-blend.py`. Pinnacle's main line 60 minutes before, against the forecast saved before the game (the NBA one is usually from that morning, so Pinnacle also has later news).
+
+| | Games | Model alone | Pinnacle alone | Half and half |
+|---|---|---|---|---|
+| NBA winner, log loss | 160 | 0.6596 | 0.6478 | 0.6492 |
+| NFL winner, log loss | 70 | 0.6080 | 0.5838 | 0.5900 |
+| NBA margin, average miss | 158 | 12.00 | 11.70 | 11.79 |
+| NBA total, average miss | 160 | 13.55 | 13.02 | 13.11 |
+| NFL margin, average miss | 69 | 9.24 | 8.97 | 8.96 |
+
+- Pinnacle was closer everywhere, though no single gap clears t 2.
+- The best model weight once Pinnacle is known is about zero: NBA winner +0.17 (se 0.43), NBA margin 0.00 (se 0.37), NBA total 0.00 (se 0.25), NFL winner -0.04 (se 0.59), NFL margin -0.06 (se 0.41).
+- When model and Pinnacle were 10 or more points apart on the winner, results did not favor the model (NBA 37 games, t 0.1; NFL 23, t 0.4).
+- A blend would make the shown forecast more accurate. It would not find bets: it pulls the forecast to the market.
