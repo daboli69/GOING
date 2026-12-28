@@ -1085,3 +1085,10 @@ main>.grid:has(>.metric){margin-bottom:16px}
 main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past a narrow screen */
 :has(>.shortcuts){min-width:0}
 @media(min-width:761px) and (max-width:900px){.navbutton{padding:6px 5px;font-size:12px;letter-spacing:-.2px;gap:3px}.nav{gap:0}}
+
+/* Homepage banner while NBA games are on */
+.live-now{display:flex;align-items:center;gap:14px;margin:0 0 14px;padding:13px 16px;border-radius:12px;background:#c4122b;color:#fff;text-decoration:none;box-shadow:0 0 0 1px #ff5a6e66,0 8px 26px #c4122b55}
+.live-now>span{flex:1;min-width:0;display:grid;gap:2px}.live-now strong{font-size:17px;letter-spacing:.02em}.live-now>span>span{font-size:13.5px;font-variant-numeric:tabular-nums}
+.live-now b{white-space:nowrap}.live-now:hover{background:#a90e24}.live-now:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.live-now .rec{flex:none;box-sizing:border-box;width:26px;height:26px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle,#ff2d46 0 52%,#7d0819 56%)}
+@media(prefers-reduced-motion:no-preference){.live-now .rec{animation:rec-pulse 1.4s ease-in-out infinite}@keyframes rec-pulse{50%{opacity:.45}}}

@@ -3,7 +3,7 @@ import {menus,menuEntries,routes,sections,christmasLadder,christmasOpen,BASE,hre
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,store,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {switchGame} from './arena.mjs';
-import {homeLoad,homePage,tickHomeClocks} from './home.mjs';
+import {homeLoad,homePage,refreshLiveNow,tickHomeClocks} from './home.mjs';
 import {updatesPage,showUpdatesOnce} from './updates.mjs';
 import {placeEvidence} from './evidence.mjs';
 import {isCollege} from './college-core.mjs';
@@ -396,6 +396,7 @@ async function load(){
   const token=++req,{sport:s,id}=S.route;
   loadEvidence();
   if(id==='home'){
+    void refreshLiveNow();
     try{await homeLoad();}catch(e){console.error(e);}
     if(token!==req)return;S.loaded=true;render();return;
   }

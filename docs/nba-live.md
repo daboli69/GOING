@@ -7,6 +7,9 @@
 2. It sends one file to the Worker in `workers/live-prices` at `https://live.goingplaybook.com/nba`. The Worker keeps only the latest file.
 3. The page reads that file every 30 seconds while it is open, and warns when the file is more than three minutes old.
 
+The homepage shows a red LIVE banner while ESPN's scoreboard has an NBA game in progress (`liveBanner` in `site/home.mjs`). It does not need
+the Worker.
+
 ## One-time setup
 
 1. Cloudflare: My Profile, API Tokens, Create Token, the "Edit Cloudflare Workers" template. Account: yours. Zone: goingplaybook.com.
