@@ -20,3 +20,6 @@ export function betName({player,market,side,line,matchup}){
   const team=over?player:matchup.split('@')[0], point=over?-line:Number(line);
   return kind==='moneyline'?team+' moneyline':`${team} ${point>0?'+':''}${point===0?'pick’em':point}${part?' ('+part.trim()+')':''}`;
 }
+// The label on every alert, best first (scripts/book-lag-alerts.mjs, grade).
+export const GRADES={perfect:{icon:'⭐',label:'PERFECT MATCH'},good:{icon:'✅',label:'GOOD MATCH'},mixed:{icon:'➖',label:'MIXED'},
+  conflict:{icon:'⚠️',label:'CONFLICT'},none:{icon:'❔',label:'NO SEASON DATA'},more:{icon:'🆕',label:'NEW TYPE, STILL TESTING'}};

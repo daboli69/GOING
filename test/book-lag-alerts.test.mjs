@@ -95,7 +95,7 @@ test('each sport gets its own card, with its own color and icon',()=>{
 });
 test('a busy pass stays inside Discord’s card limits without losing a play',()=>{
   const plays=Array.from({length:23},(_,i)=>q({player:'Quite A Long Player Name '+i,matchup:'SF@KC'})), out=messages(plays);
-  assert.deepEqual(out.flatMap(m=>m.plays),plays);
+  assert.deepEqual(out.flatMap(m=>m.plays),plays.map(p=>({...p,grade:'none'})));
   for(const m of out){assert.ok(m.content.length<=2000&&m.embeds[0].fields.length<=25&&JSON.stringify(m.embeds).length<6000);}
 });
 test('it watches from 9 AM Eastern until an hour before the last tip',()=>{
@@ -165,7 +165,7 @@ test('only delivered alerts are tracked, one unit each, and a tracking failure n
   assert.equal(calls.length,1);
   const [[path,[bet,...rest]]]=calls;
   assert.equal(path,'bets');assert.equal(rest.length,0);
-  assert.match(bet.ref,/^going-[0-9a-f]{20}-[fdx]$/);
+  assert.match(bet.ref,/^going-[0-9a-f]{20}-[fdx][pgmcnt]?$/);
   assert.deepEqual({...bet,ref:0},{ref:0,stake:1,sport_key:'football_nfl',event_id:12,market:'player_rush_yds',selection:'A Player',side:'Over',point:19.5,price:105});
   await tracker(async()=>{throw new Error('down');},{handle:'',log:()=>{}})([play]);
   const tracked=[];await run({quotes:()=>[q()],sendOk:i=>i>0,track:async p=>{tracked.push(...p);}});

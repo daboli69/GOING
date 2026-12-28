@@ -1,14 +1,14 @@
 // GOING UP Book Lag: sportsbook NBA props priced below Kalshi's fair chance for the same line (research/edge-v3).
 // The one edge in GOING's research that passed its pre-registered test. Data: data/book-lag.json (scripts/book-lag.mjs).
 import {restWarning} from './season.mjs';
-import {betName} from './book-lag-names.mjs';
+import {betName,GRADES} from './book-lag-names.mjs';
 import {per100,moreTimes,luck,luckNote,howToRead} from './plain-chance.mjs';
 import {get,dataURL,box,grid,metric,table,badge,esc} from './ui.mjs';
 
 const load=async(file,sport)=>{
   const [d,sent,added]=await Promise.all([get(dataURL(file)),get(dataURL('alert-record.json'),null),get(dataURL('book-lag-more.json'),null)]);
   if(!d?.updated)throw new Error('Book Lag feed unavailable');
-  return {...d,alerts:sent?.today?.[sport]??[],checked:sent?.updated,more:added?.[sport]?{...added[sport],since:added.since,from:added.from,sent:sent?.[sport+'More']}:null,sent:sent?{...sent[sport],handle:sent.handle,judged:sent.judged}:null};
+  return {...d,alerts:sent?.today?.[sport]??[],labels:sent?.labels?.[sport]??null,checked:sent?.updated,more:added?.[sport]?{...added[sport],since:added.since,from:added.from,sent:sent?.[sport+'More']}:null,sent:sent?{...sent[sport],handle:sent.handle,judged:sent.judged}:null};
 };
 export const loadBookLag=()=>load('book-lag.json','nba');
 export const loadNflBookLag=()=>Promise.all([load('nfl-book-lag.json','nfl'),get(dataURL('live/manifest.json'),null)]).then(([d,m])=>({...d,week:m?.nfl?.week}));
@@ -26,13 +26,23 @@ export function todayPlays(d){
     const k=f.book?sameBet(f):[...all].find(([,s])=>Number(s.american)===Number(f.american)&&sameBet({...s,book:null})===sameBet(f))?.[0]??sameBet(f), site=all.get(k);all.set(k,{...site,...f,book:f.book??site?.book??null,gap:f.gap??site?.gap??null,result:f.result??site?.result??null,sent:true});}
   return [...all.values()].sort((a,b)=>a.tip.localeCompare(b.tip)||a.name.localeCompare(b.name));
 }
+const labelText=k=>GRADES[k].icon+' '+GRADES[k].label[0]+GRADES[k].label.slice(1).toLowerCase();
+// How each Discord label has done, beside the same label worked out for past plays.
+export function labelBox(l){
+  if(!l?.rows)return '';
+  const per=(won,needed,n)=>n?per100((won-needed)/n):'—', p=l.rows.find(r=>r.label==='perfect'), done=p.won+p.lost, enough=800;
+  return box('Record by label',table(['Label','Sent','Record','Wins needed','Extra wins','Units','Past games','Extra wins in past games'],l.rows.map(r=>{const n=r.won+r.lost, t=r.test;
+    return [esc(labelText(r.label)),r.sent,n?r.won+'-'+r.lost:'—',n?r.needed.toFixed(1):'—',per(r.won,r.needed,n),n?(r.units>=0?'+':'')+r.units.toFixed(1):'—',t?t.won+'-'+(t.n-t.won):'—',t?per(t.won,t.needed,t.n):'—'];}),{cls:'compact'})+
+    `<p class="subtle"><strong>No label is proven yet.</strong> ${done.toLocaleString('en-US')} Perfect Match${done===1?'':'es'} graded so far. It takes about ${enough} to tell a real advantage from luck.</p>`+
+    `<p class="tiny">Every alert sent to Discord counts once, at the price in the alert${l.since?', since '+esc(when(l.since))+' ET, when labels were first saved':''}. Wins needed is how many the prices needed to break even. Past games is a test on every play found ${esc(monthDay(l.test.from))} to ${esc(monthDay(l.test.through))}, with the label worked out afterward from what was known before each game. Those plays are not part of the record.</p>`);
+}
 export function todayBox(d,start='Tip'){
   const plays=todayPlays(d), n=r=>plays.filter(f=>f.result===r).length, waiting=plays.filter(f=>!f.result).length, nfl=start!=='Tip';
   const said={won:badge('Hit','g'),lost:badge('Miss','r'),push:'Push',void:'No action'};
   return box(nfl?'Picks waiting to be graded':'Today’s picks',(plays.length?`<p><strong>${plays.length} pick${plays.length===1?'':'s'}</strong>: ${waiting} waiting, ${n('won')} hit, ${n('lost')} missed${n('push')+n('void')?`, ${n('push')+n('void')} push or no action`:''}.</p>`+
-    table(['Bet','Price','Book','Extra wins',start,'Discord','Result'],plays.map(f=>[esc(betName({...f,player:f.name,market:f.stat})),esc(signed(f.american)),esc(f.book??'—'),f.gap==null?'—':per100(f.gap),esc(when(f.tip)),f.sent?'Sent':'—',said[f.result]??'Waiting']),{cls:'compact'}):
+    table(['Bet','Price','Book','Extra wins',start,'Label','Result'],plays.map(f=>[esc(betName({...f,player:f.name,market:f.stat})),esc(signed(f.american)),esc(f.book??'—'),f.gap==null?'—':per100(f.gap),esc(when(f.tip)),GRADES[f.label]?esc(labelText(f.label)):f.sent?'Sent':'—',said[f.result]??'Waiting']),{cls:'compact'}):
     '<p class="subtle">No picks yet. They are added here as soon as they are found.</p>')+
-    `<p class="tiny">${nfl?'Every alert sent to Discord for an NFL game that is today or still to come.':'Every play found for today’s games, including ones no longer open, at the price when it was found. “Sent” means it also went to Discord. Several lines on one player count separately.'} New picks and results are added about every 20 to 30 minutes.${nfl?'':' The list starts over at 6 AM ET, and graded picks move to the forward test below.'}</p>`);
+    `<p class="tiny">${nfl?'Every alert sent to Discord for an NFL game that is today or still to come.':'Every play found for today’s games, including ones no longer open, at the price when it was found. A label means it also went to Discord (“Sent” if the label is not in yet). Several lines on one player count separately.'} New picks and results are added about every 20 to 30 minutes.${nfl?'':' The list starts over at 6 AM ET, and graded picks move to the forward test below.'}</p>`);
 }
 // The bet types added on December 28. They keep their own record and are marked as unproven.
 export function moreBox(m,start='Tip'){
@@ -83,7 +93,7 @@ export function bookLagPage(d){
     metric('Verdict',r.clv.games>=20&&r.clv.t>=3&&r.clv.mean>0?'Beats the final price':r.clv.games>=20&&r.clv.mean<=0?'Not confirmed':'Collecting','needs 20+ games and a result very unlikely to be luck. Profit is a separate question')]);
   const recent=(d.recent||[]).length?table(['Prop','Book','Price','Kalshi’s final chance','Against the final price','Result'],d.recent.slice(0,40).map(f=>[esc(prop(f)),esc(f.book),esc(signed(f.american)),
     pctx(f.close),f.clv==null?'—':badge(per100(f.clv),f.clv>0?'g':'r'),f.result==null?'pending':f.result?'Hit':'Miss']),{cls:'compact'}):'';
-  return head+evidence+box('Open flags',openTable+howToRead+'<p class="tiny">Take the book’s price only while it is still posted; confirm it in the book before betting. Books may limit accounts that keep beating their lines.</p>')+todayBox(d)+moreBox(d.more)+
+  return head+evidence+box('Open flags',openTable+howToRead+'<p class="tiny">Take the book’s price only while it is still posted; confirm it in the book before betting. Books may limit accounts that keep beating their lines.</p>')+todayBox(d)+labelBox(d.labels)+moreBox(d.more)+
     box('Forward test',rec+recent+'<p class="tiny">Every flag since Dec 19 is recorded from GOING’s price logs the moment it appears, graded against Kalshi’s last midpoint before tip and against the result. Each game counts once.</p>')+sentBox(d.sent);
 }
 
@@ -103,7 +113,7 @@ export function nflBookLagPage(d){
     metric('Verdict',n>=20&&r.clv.t>=3&&r.clv.mean>0?'Beats the final price':n>=20&&r.clv.mean<=0?'Not confirmed':'Collecting','needs 20+ games and a result very unlikely to be luck. Profit is a separate question')]);
   const recent=(d.recent||[]).length?table(['Prop','Book','Price','Open for','Against the final price','Result'],d.recent.slice(0,40).map(f=>[esc(prop(f)),esc(f.book),esc(signed(f.american)),
     f.openMin>=60?'60+ min':f.openMin+' min',f.clv==null?'—':badge(per100(f.clv),f.clv>0?'g':'r'),f.result==null?'—':f.result==='push'?'Push':f.result==='won'?'Hit':'Miss']),{cls:'compact'}):'';
-  return head+restWarning(d.week)+evidence+box('Open at the last check',openTable+howToRead+`<p class="tiny">Checked ${esc(when(d.updated))} ET. This page updates about every 20 minutes and these prices move faster than that, so confirm the price in the book. The alerts check every minute.</p>`)+todayBox(d,'Kickoff')+moreBox(d.more,'Kickoff')+
+  return head+restWarning(d.week)+evidence+box('Open at the last check',openTable+howToRead+`<p class="tiny">Checked ${esc(when(d.updated))} ET. This page updates about every 20 minutes and these prices move faster than that, so confirm the price in the book. The alerts check every minute.</p>`)+todayBox(d,'Kickoff')+labelBox(d.labels)+moreBox(d.more,'Kickoff')+
     box('Forward test',rec+recent+'<p class="tiny">After each game, the stored prices are replayed minute by minute with the rule above. A play counts as playable if it stayed open for at least one minute. Each game counts once.</p>')+sentBox(d.sent)+
     box('What the test showed','<ul><li>Rushing yards, receptions and receiving yards did best against the final price. Passing yards and passing TDs barely beat it.</li><li>Anytime TD plays beat the final price but have won less often than their prices needed so far.</li><li>Expect many plays per game. They are not independent: one piece of news can move a whole team’s lines.</li></ul>');
 }

@@ -21,7 +21,8 @@ import {dataKey} from '../site/data-check.mjs';
 import {gameOf,proplineReader,readBoard,sportKey} from './propline.mjs';
 import {joinNba} from './nba-book-lines.mjs';
 import {bookQuotes,booksRead,marketsOf,stats} from './propline-quotes.mjs';
-import {betName,more} from '../site/book-lag-names.mjs';
+import {betName,GRADES,more} from '../site/book-lag-names.mjs';
+export {GRADES};
 
 const site='https://goingplaybook.com', minute=60000;
 export const RULES={minGap:.02,moreGap:.03,maxGap:.10,minChance:.10,minLeadMin:60,maxPerPass:10,keepDays:5,logDays:10,everyMin:1,nflDays:3,slateEveryMin:10,startHourET:9,failuresBeforeWarning:10};
@@ -63,8 +64,6 @@ export const active=(games,now,rules=RULES)=>hourET(now)>=rules.startHourET&&gam
 // against it. It leads the label: no play is a good or perfect match unless the matchup leans its way. The season is compared
 // with the chance the price needs to break even, not a flat hit rate: a +300 line that hits in 30% of games beats its price, and a -300
 // line that hits in 60% does not. It agrees at or above that chance and disagrees 10 points or more below it, about the noise in 25 games. None of this has shown a better chance to win than the price.
-export const GRADES={perfect:{icon:'⭐',label:'PERFECT MATCH'},good:{icon:'✅',label:'GOOD MATCH'},mixed:{icon:'➖',label:'MIXED'},
-  conflict:{icon:'⚠️',label:'CONFLICT'},none:{icon:'❔',label:'NO SEASON DATA'},more:{icon:'🆕',label:'NEW TYPE, STILL TESTING'}};
 export const lean=(q,c)=>!c?.rank||!c.of?'unknown':c.rank>c.of*2/3?(q.side==='Over'?'for':'against'):c.rank<=c.of/3?(q.side==='Over'?'against':'for'):'even';
 export const needs=q=>Number(q.american)>0?100/(Number(q.american)+100):-Number(q.american)/(100-Number(q.american));
 export function record(q,c){
@@ -120,7 +119,7 @@ export function messages(plays,checks=new Map(),perCard=10){
         return {bet:prop(q),mark:GRADES[g].icon+' '+GRADES[g].label,matchup:q.more?'New bet type: in our test these got better prices than the final line, but have not shown a profit yet':matchup(q,c),season:q.more&&!c?.season?'':season(q,c),price:`${q.book} ${odds(q.american)}`,extra:extraWins(q.gap),fair:tenth(q.fair),need:tenth(needs(q)),
           also:q.also?.length?'Also open: '+q.also.slice(0,4).map(o=>`${o.side} ${o.line} ${o.book} ${odds(o.american)} (${extraWins(o.gap)} per 100)`).join(', '):'',
           more:[q.matchup,et(q.tip),Number.isFinite(q.ageMin)&&(q.ageMin<1?'price under a minute old':`price ${q.ageMin} min old`),q.fairAgeMin>=3&&`Kalshi price ${q.fairAgeMin} min old`,q.opposite&&'⚠️ The other side of this prop also qualified: the market is moving, so check both prices',q.flags?.includes('questionable')&&'Listed questionable'].filter(Boolean).join(' · ')};});
-      out.push({plays:held.map(h=>h.q),tag:card.tag,
+      out.push({plays:held.map(h=>({...h.q,grade:h.grade})),tag:card.tag,
         content:held.length===1?`${card.icon} ${rows[0].mark} · ${plain(rows[0].bet)} · ${rows[0].price}`:`${card.icon} ${held.length} new ${sport} plays: ${tally}`,
         embeds:[{title:`${card.icon} ${title}`,url:site+'/'+card.page,color:card.color,footer:{text:footer},
           fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`,value:`**${r.price}** · ➕ about **${r.extra} per 100 bets**\nKalshi’s chance ${r.fair} · price needs ${r.need}\n**${plain(r.matchup)}**\n${r.season?plain(r.season)+'\n':''}${r.also?plain(r.also)+'\n':''}${plain(r.more)}`}))}],
@@ -225,9 +224,11 @@ export function tracker(read,{handle=process.env.PROPLINE_RECORD_HANDLE?.trim(),
 
 // What each alert said when it was sent, and the last Kalshi chance seen for it, so the record can compare the two and the labels can be
 // checked against results. Kept with the state; scripts/alert-record.mjs copies it to the tracker.
-// The last letter is the book, which the provider does not keep with a bet.
+// The two letters at the end are the book and the label, which the provider does not keep with a bet.
 export const alertBooks={f:'Fanatics',d:'DraftKings'};
-export const alertRef=q=>alertPrefix+createHash('sha256').update(playId(q)).digest('hex').slice(0,20)+'-'+(Object.entries(alertBooks).find(([,b])=>b===q.book)?.[0]??'x');
+export const gradeLetters={p:'perfect',g:'good',m:'mixed',c:'conflict',n:'none',t:'more'};
+const letter=(names,name)=>Object.entries(names).find(([,x])=>x===name)?.[0];
+export const alertRef=q=>alertPrefix+createHash('sha256').update(playId(q)).digest('hex').slice(0,20)+'-'+(letter(alertBooks,q.book)??'x')+(letter(gradeLetters,q.grade)??'');
 const sameLine=q=>[normName(q.player),q.market,Number(q.line),q.side,q.tip].join('|');
 export function logAlerts(entries,sent,quotes,checks,now,rules=RULES){
   const at=new Date(now).toISOString(), fair=new Map(quotes.filter(q=>q.fair!=null).map(q=>[sameLine(q),q.fair]));

@@ -1,0 +1,74 @@
+{
+ "nba": {
+  "from": "2026-12-10",
+  "through": "2026-12-27",
+  "labels": {
+   "perfect": {
+    "n": 117,
+    "won": 72,
+    "needed": 63.9,
+    "games": 72
+   },
+   "good": {
+    "n": 109,
+    "won": 62,
+    "needed": 58.5,
+    "games": 71
+   },
+   "mixed": {
+    "n": 389,
+    "won": 216,
+    "needed": 215.6,
+    "games": 107
+   },
+   "conflict": {
+    "n": 158,
+    "won": 86,
+    "needed": 80.4,
+    "games": 75
+   },
+   "none": {
+    "n": 60,
+    "won": 37,
+    "needed": 31.9,
+    "games": 35
+   }
+  }
+ },
+ "nfl": {
+  "from": "2026-11-27",
+  "through": "2026-12-26",
+  "labels": {
+   "perfect": {
+    "n": 42,
+    "won": 23,
+    "needed": 19.4,
+    "games": 28
+   },
+   "good": {
+    "n": 40,
+    "won": 23,
+    "needed": 17.8,
+    "games": 30
+   },
+   "mixed": {
+    "n": 175,
+    "won": 78,
+    "needed": 74.0,
+    "games": 56
+   },
+   "conflict": {
+    "n": 49,
+    "won": 23,
+    "needed": 21.4,
+    "games": 32
+   },
+   "none": {
+    "n": 566,
+    "won": 213,
+    "needed": 200.6,
+    "games": 63
+   }
+  }
+ }
+}

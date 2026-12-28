@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {dayET,gameOf,keyMissing,legIn,marketId,proplineReader,sportKey} from './propline.mjs';
 import {stats} from './propline-quotes.mjs';
-import {alertBooks,alertPrefix} from './book-lag-alerts.mjs';
+import {alertBooks,alertPrefix,gradeLetters,GRADES} from './book-lag-alerts.mjs';
 import {slateDay} from './book-lag.mjs';
 import {isMore,more} from '../site/book-lag-names.mjs';
 
@@ -49,6 +49,17 @@ export function summary(rows){
   const old=rows.filter(r=>!added(r)), fresh=rows.filter(added);
   return {nba:one(old.filter(r=>r.sport==='nba')),nfl:one(old.filter(r=>r.sport==='nfl')),nbaMore:one(fresh.filter(r=>r.sport==='nba')),nflMore:one(fresh.filter(r=>r.sport==='nfl'))};
 }
+// The record of each label, from the first day the label was saved with the alert. `test` is the same label worked out for past plays.
+const labelOf=r=>r.said?.grade??gradeLetters[r.ref.split('-')[2]?.[1]]??null;
+const priceNeeds=r=>Number(r.price)>0?100/(Number(r.price)+100):-Number(r.price)/(100-Number(r.price));
+const labelTest=JSON.parse(await readFile(new URL('../research/book-lag-labels/backtest.json',import.meta.url),'utf8'));
+export function labelRecord(rows,sport){
+  const mine=rows.filter(r=>r.sport===sport&&labelOf(r)), {labels,...test}=labelTest[sport];
+  return {since:mine.length?mine.map(r=>r.at).sort()[0]:null,test,rows:Object.keys(GRADES).map(label=>{
+    const list=mine.filter(r=>labelOf(r)===label), done=list.filter(r=>['won','lost'].includes(r.result));
+    return {label,sent:list.length,won:done.filter(r=>r.result==='won').length,lost:done.filter(r=>r.result==='lost').length,needed:+done.reduce((s,r)=>s+priceNeeds(r),0).toFixed(2),
+      units:+done.reduce((s,r)=>s+(r.profit||0),0).toFixed(2),test:labels[label]??null};})};
+}
 // Alerts on games being played today or later, for the list on the Book Lag pages. Until the alert loop saves its log, the bet comes from
 // the provider's own fields and the game from its schedule.
 export function todayAlerts(rows,sport,now){
@@ -63,8 +74,8 @@ export function todayAlerts(rows,sport,now){
       bet=leg&&{...leg,market:table[marketId(market)],matchup:game.a+'@'+game.h};
     }
     if(!bet?.market)return [];
-    return [{name:bet.player,stat:bet.market,side:bet.side,line:bet.line,matchup:bet.matchup,book:said?.book??alertBooks[r.ref.split('-')[2]]??null,american:r.price,
-      gap:said?.gap??null,tip,sentAt:r.at,result:['won','lost','push','void'].includes(r.result)?r.result:null}];
+    return [{name:bet.player,stat:bet.market,side:bet.side,line:bet.line,matchup:bet.matchup,book:said?.book??alertBooks[r.ref.split('-')[2]?.[0]]??null,american:r.price,
+      gap:said?.gap??null,label:labelOf(r),tip,sentAt:r.at,result:['won','lost','push','void'].includes(r.result)?r.result:null}];
   }).sort((a,b)=>a.tip.localeCompare(b.tip)||a.name.localeCompare(b.name));
 }
 // The schedule is read only when an open alert has no game yet.
@@ -94,7 +105,7 @@ async function main(){
   await addGames(next,read);
   const now=Date.now(), today={nba:todayAlerts(next,'nba',now),nfl:todayAlerts(next,'nfl',now)};
   await mkdir(join(data,'tracker'),{recursive:true});
-  for(const [path,value] of [[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),judged:judged(next),today,handle}]]){
+  for(const [path,value] of [[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),judged:judged(next),labels:{nba:labelRecord(next,'nba'),nfl:labelRecord(next,'nfl')},today,handle}]]){
     await writeFile(path+'.tmp',JSON.stringify(value));await rename(path+'.tmp',path);
   }
   console.log('Alert record: '+next.length+' alerts, '+next.filter(r=>r.status==='open').length+' waiting for a result.');

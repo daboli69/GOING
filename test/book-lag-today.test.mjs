@@ -35,3 +35,16 @@ test('a play that is both logged and sent is one row, with the result from which
   assert.equal(none.length,0);assert.equal(one.book,'Fanatics');assert.equal(one.sent,true);
   assert.match(todayBox({}),/No picks yet/);
 });
+test('each label keeps its own record, from the reference until the alert log is saved',async()=>{
+  const {labelRecord}=await import('../scripts/alert-record.mjs'),{labelBox}=await import('../site/book-lag-page.mjs'),{alertRef,logAlerts,messages}=await import('../scripts/book-lag-alerts.mjs');
+  const q={sport:'NBA',player:'A Player',market:'Points',line:19.5,side:'Over',book:'Fanatics',american:105,fair:.52,gap:.032,tip,matchup:'NO@TOR'};
+  const checks=new Map([['nba|a player|Points|19.5|Over',{season:[20,30],recent:.7,recentN:10,rank:29,of:30,opp:'TOR'}]]);
+  const [sent]=messages([q],checks)[0].plays;
+  assert.match(alertRef(sent),/-fp$/);assert.equal(logAlerts([],[sent],[],checks,now)[0].ref,alertRef(sent),'the log and the bet share a reference');
+  const r=(ref,x)=>({ref,sport:'nba',at:'2026-12-28T19:00:00Z',price:100,status:'settled',result:'won',profit:1,...x});
+  const l=labelRecord([r(H+'-fp'),r(H+'-dp',{result:'lost',profit:-1}),r(H+'-fc',{result:'pending',status:'open',profit:null}),r(H,{said:{grade:'good'}}),r(H+'1'),r(H+'-fp',{sport:'nfl'})],'nba');
+  const by=Object.fromEntries(l.rows.map(x=>[x.label,x]));
+  assert.deepEqual([by.perfect.sent,by.perfect.won,by.perfect.lost,by.perfect.needed,by.perfect.units],[2,1,1,1,0]);
+  assert.equal(by.good.won,1);assert.deepEqual([by.conflict.sent,by.conflict.won+by.conflict.lost],[1,0]);assert.equal(by.perfect.test.n,117);
+  const html=labelBox(l);assert.match(html,/⭐ Perfect match/);assert.match(html,/2 Perfect Matches graded/);assert.doesNotMatch(html,/undefined|NaN/);assert.equal(labelBox(null),'');
+});

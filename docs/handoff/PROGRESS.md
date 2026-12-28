@@ -549,3 +549,5 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 
 - The Book Lag pages list every pick waiting to be graded. NBA: the forward-test flags of the day (`today` in `book-lag.json`) joined with the Discord alerts (`today` in `alert-record.json`). NFL: the alerts only, because the NFL record is replayed after each game. The day turns over at 6 AM ET (`slateDay`).
 - Alert references now end in the book's letter (`-f`, `-d`), because the provider does not store the book and the alert log is saved only when a loop ends. No rule or record changed.
+
+- Win record per alert label on both Book Lag pages (`labels` in `alert-record.json`), beside the past-games test in `research/book-lag-labels`. Alert references end with the book and label letters (`-fp`), so the label is known even before the alert log is saved. Alerts sent before December 28 have no saved label and are not counted.
