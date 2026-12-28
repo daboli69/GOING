@@ -75,7 +75,8 @@ function upsert(rec){
 }
 function render(sport,id,title,f={},hash=''){
   const r=routes.find(x=>x.sport===sport&&x.id===id&&(!title||x.title===title));
-  S.route=r;S.f={...viewSetup(r,hash),...f};S.sort=null;
+  // Long tables draw only their first rows. The tracker needs every row, or the rest are never recorded.
+  S.route=r;S.f={...viewSetup(r,hash),'rows:nba-props':Infinity,...f};S.sort=null;
   try{return harvest(pages[sport]());}catch(e){console.warn(`Could not render ${sport} ${id} ${title||''}: ${e.message}`);return [];}
 }
 function record(sport,tool,play,games){

@@ -509,3 +509,7 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - The forecast pages' "Check the news" note names NBA players whose entry changed in the last seven days, for the team the model likes more. The model's numbers do not change.
 - ESPN's `date` is the last change to an entry, not the day the player got hurt.
 - Not built: the league's own report (a PDF every 15 minutes; `research/market-first/capture_injury.py` reads it on the lab server).
+
+## 2026-12-28: NBA pick capture
+
+- `scripts/track.mjs` harvests the rendered All Props table. Since Dec 22 that table has drawn 50 rows at a time (`limit:50` in `site/nba.mjs`), so the Pick Tracker saved about 8 NBA prop picks a game (350 over 43 games, Dec 22 to 27) instead of about 100. It now asks for every row. On the Dec 28 feed: 354 picks captured, 74 before. The lost days cannot be rebuilt exactly; leave them as they are. Any page the tracker harvests must be drawn in full.
