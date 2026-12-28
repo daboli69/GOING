@@ -8,7 +8,8 @@
 // Secrets (GitHub Actions secrets, never in the repo): PROPLINE_API_KEY, DISCORD_WEBHOOK_URL and/or NTFY_TOPIC (an ntfy.sh topic).
 //
 // A play is a quote that passes every gate in site/quote-core.mjs, 2 to 10 points below Kalshi, 60+ minutes before tip (the rule
-// Book Lag was tested on; NFL games up to three days ahead). It is announced once, and again only if it was gone for 45 minutes.
+// Book Lag was tested on; NFL games up to three days ahead). One alert covers one idea: a player, stat and side in one game. The
+// best price leads and the other open lines are listed under it, and the same idea is not sent again for that game.
 import {readFile,writeFile,rename,mkdir} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
@@ -22,7 +23,7 @@ import {joinNba} from './nba-book-lines.mjs';
 import {bookQuotes,booksRead,stats} from './propline-quotes.mjs';
 
 const site='https://goingplaybook.com', minute=60000;
-export const RULES={minGap:.02,maxGap:.10,minLeadMin:60,renotifyAfterMin:45,maxPerPass:10,keepDays:3,everyMin:1,nflDays:3,slateEveryMin:10,startHourET:9,failuresBeforeWarning:10};
+export const RULES={minGap:.02,maxGap:.10,minChance:.10,minLeadMin:60,maxPerPass:10,keepDays:5,logDays:10,everyMin:1,nflDays:3,slateEveryMin:10,startHourET:9,failuresBeforeWarning:10};
 export const alertPrefix='going-';
 const SHORT={Points:'pts',Rebounds:'reb',Assists:'ast',Threes:'3PM','Passing yards':'pass yds','Rushing yards':'rush yds','Receiving yards':'rec yds',Receptions:'catches','Passing TDs':'pass TDs'};
 const prop=q=>q.market==='Anytime TD'?q.player+(q.side==='Over'?' to score a TD':' not to score a TD'):`${q.player} ${q.side} ${q.line} ${SHORT[q.market]||q.market}`;
@@ -35,15 +36,21 @@ const playId=q=>[dayET(Date.parse(q.tip)),playKey(q)].join('|');
 
 // Every quote that is a Book Lag play right now, biggest gap first. "20+" and "Over 19.5" at one book are the same play.
 export const openPlays=(quotes,now,rules=RULES)=>onePerPlay(quotes.filter(q=>q.status==='ok'&&q.tip&&q.gap>=rules.minGap&&q.gap<=rules.maxGap&&
-  (Date.parse(q.tip)-now)/minute>=rules.minLeadMin).sort((a,b)=>b.gap-a.gap));
+  // A longshot needs a price of 10% or more and a gap wider than Kalshi's own bid-ask spread, or the gap may only be the spread.
+  needs(q)>=rules.minChance&&q.gap>=(q.spread??0)&&(Date.parse(q.tip)-now)/minute>=rules.minLeadMin).sort((a,b)=>b.gap-a.gap));
 const onePerPlay=list=>[...new Map(list.toReversed().map(q=>[playId(q),q])).values()].toReversed();
-// The open plays not announced yet. `state` maps a play to when it was last seen open.
-export const newPlays=(open,state,now,rules=RULES)=>open.filter(q=>{const seen=Date.parse(state[playId(q)]);
-  return !(now-seen<rules.renotifyAfterMin*minute);}).slice(0,rules.maxPerPass);
-// Announced plays that are still open stay "seen"; old entries drop out.
+// An idea is a play without its line and book: day|player|market|side.
+const ideaOf=id=>{const [day,player,market,,side]=id.split('|');return [day,player,market,side].join('|');};
+const flip=idea=>idea.replace(/(Over|Under)$/,side=>side==='Over'?'Under':'Over');
+// The open plays whose idea was not announced yet, one per idea, with the idea's other lines in `also` and `opposite` set when the
+// other side of the same prop was announced. `state` maps an announced play to when it was sent.
+export function newPlays(open,state,now,rules=RULES){
+  const told=new Set(Object.keys(state).map(ideaOf)), groups=new Map();
+  for(const q of open){const idea=ideaOf(playId(q));if(!told.has(idea))(groups.get(idea)??groups.set(idea,[]).get(idea)).push(q);}
+  return [...groups].slice(0,rules.maxPerPass).map(([idea,[best,...also]])=>({...best,also,opposite:told.has(flip(idea))||groups.has(flip(idea))}));
+}
 export function remember(state,open,sent,now,rules=RULES){
   const stamp=new Date(now).toISOString(), next=Object.fromEntries(Object.entries(state).filter(([,t])=>now-Date.parse(t)<rules.keepDays*864e5));
-  for(const q of open)if(now-Date.parse(next[playId(q)])<rules.renotifyAfterMin*minute)next[playId(q)]=stamp;
   for(const q of sent)next[playId(q)]=stamp;
   return next;
 }
@@ -99,12 +106,13 @@ export function messages(plays,checks=new Map(),perCard=10){
       const tally=names.map(k=>[k,held.filter(h=>h.grade===k).length]).filter(([,n])=>n).map(([k,n])=>`${GRADES[k].icon} ${n} ${GRADES[k].label.toLowerCase()}`).join(' · ');
       const rows=held.map(({q,c,grade:g})=>{
         return {bet:prop(q),mark:GRADES[g].icon+' '+GRADES[g].label,matchup:matchup(q,c),season:season(q,c),price:`${q.book} ${odds(q.american)}`,gap:(q.gap*100).toFixed(1),fair:Math.round(q.fair*100),
-          more:[q.matchup,et(q.tip),q.flags?.includes('questionable')&&'Listed questionable'].filter(Boolean).join(' · ')};});
+          also:q.also?.length?'Also open: '+q.also.slice(0,4).map(o=>`${o.side} ${o.line} ${o.book} ${odds(o.american)} (${(o.gap*100).toFixed(1)} pts)`).join(', '):'',
+          more:[q.matchup,et(q.tip),Number.isFinite(q.ageMin)&&(q.ageMin<1?'price under a minute old':`price ${q.ageMin} min old`),q.opposite&&'⚠️ The other side of this prop also qualified: the market is moving, so check both prices',q.flags?.includes('questionable')&&'Listed questionable'].filter(Boolean).join(' · ')};});
       out.push({plays:held.map(h=>h.q),tag:card.tag,
         content:held.length===1?`${card.icon} ${rows[0].mark} · ${plain(rows[0].bet)} · ${rows[0].price}`:`${card.icon} ${held.length} new ${sport} plays: ${tally}`,
         embeds:[{title:`${card.icon} ${title}`,url:site+'/'+card.page,color:card.color,footer:{text:footer},
-          fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`,value:`**${r.price}** · gap **${r.gap} pts** · Kalshi fair ${r.fair}%\n**${plain(r.matchup)}**\n${plain(r.season)}\n${plain(r.more)}`}))}],
-        text:`${title}\n${rows.map(r=>`${r.mark}: ${r.bet}, ${r.price}. Gap ${r.gap} pts, Kalshi fair ${r.fair}%. ${r.matchup}. ${r.season}. ${r.more}`).join('\n')}\n${footer}`});
+          fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`,value:`**${r.price}** · gap **${r.gap} pts** · Kalshi fair ${r.fair}%\n**${plain(r.matchup)}**\n${plain(r.season)}\n${r.also?plain(r.also)+'\n':''}${plain(r.more)}`}))}],
+        text:`${title}\n${rows.map(r=>`${r.mark}: ${r.bet}, ${r.price}. Gap ${r.gap} pts, Kalshi fair ${r.fair}%. ${r.matchup}. ${r.season}. ${r.also?r.also+'. ':''}${r.more}`).join('\n')}\n${footer}`});
     }
   }
   return out;
@@ -186,7 +194,7 @@ export function combine(sources,rules=RULES){
 // alerts did (scripts/alert-record.mjs). With a record handle set, they also go to the public verified record.
 export function tracker(read,{handle=process.env.PROPLINE_RECORD_HANDLE?.trim(),log=console.log}={}){
   return async plays=>{
-    const bets=plays.filter(q=>q.source).map(q=>({ref:alertPrefix+createHash('sha256').update(playId(q)).digest('hex').slice(0,20),stake:1,sport_key:sportKey[q.sport.toLowerCase()],
+    const bets=plays.filter(q=>q.source).map(q=>({ref:alertRef(q),stake:1,sport_key:sportKey[q.sport.toLowerCase()],
       event_id:Number(q.source.event),market:q.source.market,selection:q.player,side:q.side,point:q.line,price:Number(q.american)}));
     if(!bets.length)return;
     for(const path of ['bets',...(handle?['record/picks']:[])])try{
@@ -196,15 +204,30 @@ export function tracker(read,{handle=process.env.PROPLINE_RECORD_HANDLE?.trim(),
   };
 }
 
+// What each alert said when it was sent, and the last Kalshi chance seen for it, so the record can compare the two and the labels can be
+// checked against results. Kept with the state; scripts/alert-record.mjs copies it to the tracker.
+export const alertRef=q=>alertPrefix+createHash('sha256').update(playId(q)).digest('hex').slice(0,20);
+const sameLine=q=>[normName(q.player),q.market,Number(q.line),q.side,q.tip].join('|');
+export function logAlerts(entries,sent,quotes,checks,now,rules=RULES){
+  const at=new Date(now).toISOString(), fair=new Map(quotes.filter(q=>q.fair!=null).map(q=>[sameLine(q),q.fair]));
+  const kept=entries.filter(e=>now-Date.parse(e.at)<rules.logDays*864e5).map(e=>{
+    const last=Date.parse(e.tip)>now?fair.get(sameLine(e)):null;
+    return last==null?e:{...e,last:+last.toFixed(4),lastAt:at};
+  });
+  return [...kept,...sent.map(q=>{const c=checks.get(checkKey(q))??checks.get(matchupKey(q));
+    return {ref:alertRef(q),at,sport:q.sport,matchup:q.matchup,tip:q.tip,player:q.player,market:q.market,line:Number(q.line),side:q.side,book:q.book,american:Number(q.american),
+      fair:+q.fair.toFixed(4),gap:+q.gap.toFixed(4),ageMin:q.ageMin??null,grade:grade(q,c),matchupLean:lean(q,c),season:record(q,c),also:q.also?.length??0,opposite:!!q.opposite};})];
+}
+
 // The loop, with everything outside it passed in so the tests can drive it.
 export async function watch({source,send,load,save,minutes,track=async()=>{},rules=RULES,now=()=>Date.now(),sleep=wait,log=console.log}){
-  const end=now()+minutes*minute;let {_health,...state}=await load(), failures=_health?.failures||0, warned=!!_health?.warned, before=new Set();
+  const end=now()+minutes*minute;let {_health,_log:entries=[],...state}=await load(), failures=_health?.failures||0, warned=!!_health?.warned, before=new Set();
   log('Restored '+Object.keys(state).length+' remembered plays');
   while(now()<end){
     const started=now();
     try{
       const games=await source.slate(started);
-      if(!active(games,started,rules)){log('No game to watch right now.');return state;}
+      if(!active(games,started,rules)){log('No game to watch right now.');return entries.length?{...state,_log:entries}:state;}
       const {quotes,unread}=await source.quotes(games,started), open=openPlays(quotes,now(),rules), sent=[];
       // About a third of NFL plays are gone within a minute, so an NFL play is sent once two checks in a row have seen it.
       const fresh=newPlays(open.filter(q=>q.sport!=='NFL'||before.has(playId(q))),state,now(),rules);
@@ -212,7 +235,11 @@ export async function watch({source,send,load,save,minutes,track=async()=>{},rul
       // A message that fails is not remembered, so its plays are tried again on the next pass.
       for(const m of messages(fresh,source.checks()))if(await send(m))sent.push(...m.plays);
       state=remember(state,open,sent,now(),rules);
+      entries=logAlerts(entries,sent,quotes,source.checks(),now(),rules);
       if(sent.length)await track(sent);
+      const why={};for(const q of quotes)for(const w of q.why||[]){const k=(q.sport||'')+' '+w.replace(/\d+/g,'#');why[k]=(why[k]||0)+1;}
+      const top=Object.entries(why).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      if(top.length&&Math.floor(started/minute)%30===0)log('Most common reasons a quote was dropped: '+top.map(([k,n])=>k+' '+n).join('; '));
       log(`${new Date(started).toISOString()} · ${quotes.filter(q=>q.status==='ok').length} verified quotes · ${open.length} open plays · ${sent.length} of ${fresh.length} new plays sent · ${Math.round((now()-started)/1000)}s`);
       // What could be read has been sent; a pass with a stat missing still counts toward the warning.
       if(unread.length)throw new Error('no prices for '+unread.join(', '));
@@ -222,7 +249,7 @@ export async function watch({source,send,load,save,minutes,track=async()=>{},rul
       failures++;log('::warning::Pass failed: '+e.message);
       if(failures>=rules.failuresBeforeWarning&&!warned)warned=await send(`Book Lag alerts are missing plays: ${failures} checks in a row failed (${e.message}). Still trying.`);
     }
-    await save(failures||warned?{...state,_health:{failures,warned}}:state);
+    await save({...state,...(entries.length?{_log:entries}:{}),...(failures||warned?{_health:{failures,warned}}:{})});
     await sleep(Math.max(1000,started+rules.everyMin*minute-now()));
   }
   return state;

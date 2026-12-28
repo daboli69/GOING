@@ -473,3 +473,13 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Auto tickets: one use per player, book and night; dated by tip-off. The seven tickets built early on December 24 are graded with December 25 results.
 - Checked, no change needed: NBA tracking stats older than three days are already hidden. `ticketLegRatio` is not used by any page.
 - Not done: a traded player keeps his old team until his first game for the new one. The site has no current-roster feed.
+
+## 2026-12-28 | Claude (cloud session): audit fixes, part 4 (alerts and health)
+
+- One Discord alert per player, stat and side in one game, best gap first, with the other open lines listed. On 154 logged alerts, 62 repeated an idea already sent. A card says when the other side also qualified.
+- Longshots: a price under 10%, or a gap smaller than Kalshi's own bid-ask spread, is no longer sent. This is about noise, not a tested edge.
+- Each alert's label, matchup, season, gap, price age and last Kalshi chance are saved (`_log` in `.alerts/state.json`) and joined to its result as `said` in `tracker/alert-record.json`. The deploy reads the alert loop's saved cache, which updates when a run of the loop ends (up to three hours). `judged` in `alert-record.json` compares labels with results.
+- Health also watches alert season data, the alert record, auto tickets, the jackpot record, NBA closing lines and NBA game markets, and reports 50 or more records older than a week with no result.
+- The daily NBA projection archive keeps the last copy before the first tip. It used to keep the first of the day.
+- `auto-tickets.mjs` publishes its record when no price is live. It used to skip, and the file was missing from the site at night.
+- Not changed: NFL alerts still start three days before kickoff, and the price rule is the tested one (2 to 10 points, 60 minutes). Unmapped provider markets are still not recorded.

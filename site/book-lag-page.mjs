@@ -5,7 +5,7 @@ import {get,dataURL,box,grid,metric,table,badge,esc} from './ui.mjs';
 const load=async(file,sport)=>{
   const [d,sent]=await Promise.all([get(dataURL(file)),get(dataURL('alert-record.json'),null)]);
   if(!d?.updated)throw new Error('Book Lag feed unavailable');
-  return {...d,sent:sent?{...sent[sport],handle:sent.handle}:null};
+  return {...d,sent:sent?{...sent[sport],handle:sent.handle,judged:sent.judged}:null};
 };
 export const loadBookLag=()=>load('book-lag.json','nba');
 export const loadNflBookLag=()=>load('nfl-book-lag.json','nfl');
@@ -22,6 +22,7 @@ export function sentBox(sent){
   const badgeUrl=/^[a-z0-9_-]{3,40}$/i.test(sent.handle||'')?`<p><img src="https://api.prop-line.com/v1/records/${esc(sent.handle)}/badge.svg" alt="Verified record at PropLine" loading="lazy" height="28"></p>`:'';
   return box('Alerts sent',grid(3,[metric('Alerts',sent.sent,'sent to Discord'),metric('Record',sent.won+'-'+sent.lost,graded?(100*sent.won/graded).toFixed(1)+'% hit':'waiting for results'),
     metric('Units',(sent.units>=0?'+':'')+sent.units.toFixed(1),'one unit on each, at the price in the alert')])+badgeUrl+
+    (sent.judged?.withLast>=20?`<p class="subtle">NBA and NFL alerts were sent ${pts(sent.judged.gapSent)} better than Kalshi’s chance. At the last check before the game the same price was ${pts(sent.judged.gapLast)} better (${sent.judged.withLast} alerts).</p>`:'')+
     '<p class="tiny">Each alert is logged when it is sent and settled from the official stats. The hit rate means little without the prices; units include them.</p>');
 }
 

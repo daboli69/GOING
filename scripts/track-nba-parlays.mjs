@@ -101,7 +101,7 @@ for(const leg of unresolved){
 }
 const inactiveGrades=applyNbaInactiveBackfill(state,now);
 const provenanceFixes=correctNbaInactiveProvenance(state,now);
-const gradingBacklog=confirmedBacklog([...store.values()],leg=>!leg.result&&checks[leg.game]?.confirmed,now);
+const gradingBacklog=confirmedBacklog([...store.values()].filter(leg=>!leg.result),leg=>checks[leg.game]?.confirmed,now);
 
 await saveLegTracker(out,state,{updated:new Date(now).toISOString(),coverage,filters:defaults,finalChecks:checks,gradingBacklog});
 console.log(`NBA parlay tracker: ${store.size} distinct legs, ${games.length} final box scores checked, ${marketGrades} legs graded from finalized Kalshi contracts.`);

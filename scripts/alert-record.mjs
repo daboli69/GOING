@@ -12,10 +12,28 @@ export function mergeBets(rows,bets){
   for(const b of bets){
     const leg=b.legs?.[0];
     if(!b.ref?.startsWith(alertPrefix)||!leg)continue;
-    by.set(b.ref,{ref:b.ref,at:b.created_at,sport:leg.sport_key==='football_nfl'?'nfl':'nba',player:leg.selection,market:leg.market,side:leg.side,line:leg.point,
+    by.set(b.ref,{...(by.get(b.ref)?.said?{said:by.get(b.ref).said}:{}),ref:b.ref,at:b.created_at,sport:leg.sport_key==='football_nfl'?'nfl':'nba',player:leg.selection,market:leg.market,side:leg.side,line:leg.point,
       price:b.price,status:b.status,result:b.result,profit:b.profit});
   }
   return [...by.values()].sort((a,b)=>b.at.localeCompare(a.at));
+}
+// Adds what the alert said when it was sent (from the alert loop's saved state) and the last Kalshi chance seen before the game.
+export function mergeLog(rows,entries){
+  const by=new Map(rows.map(r=>[r.ref,r]));
+  for(const {ref,at,sport,american,...said} of entries||[]){
+    const row=by.get(ref);
+    by.set(ref,{...(row??{ref,at,sport:sport==='NFL'?'nfl':'nba',price:american,status:'untracked',result:null}),said});
+  }
+  return [...by.values()].sort((a,b)=>b.at.localeCompare(a.at));
+}
+const mean=list=>list.length?+(list.reduce((s,x)=>s+x,0)/list.length).toFixed(4):null;
+// Did Kalshi's price keep favoring the alert (last chance minus the price paid), and how did each label do?
+export function judged(rows){
+  const said=rows.filter(r=>r.said), closing=said.filter(r=>r.said.last!=null), paid=r=>r.said.fair-r.said.gap;
+  const grades={};
+  for(const r of said.filter(r=>['won','lost'].includes(r.result))){const g=grades[r.said.grade]??={n:0,won:0,needed:0};g.n++;g.won+=r.result==='won'?1:0;g.needed+=paid(r);}
+  for(const g of Object.values(grades))g.needed=+g.needed.toFixed(2);
+  return {logged:said.length,gapSent:mean(closing.map(r=>r.said.gap)),gapLast:mean(closing.map(r=>r.said.last-paid(r))),withLast:closing.length,grades};
 }
 export function summary(rows){
   const one=list=>{const done=list.filter(r=>['won','lost'].includes(r.result));
@@ -34,9 +52,10 @@ async function main(){
     bets.push(...list);before=answer.next_before_id;
     if(before==null||list.length&&list.every(b=>known.has(b.ref)))break;
   }
-  const next=mergeBets(rows,bets), handle=process.env.PROPLINE_RECORD_HANDLE?.trim()||null;
+  const state=await readFile(process.env.ALERT_STATE||'.alerts/state.json','utf8').then(JSON.parse).catch(()=>null);
+  const next=mergeLog(mergeBets(rows,bets),state?._log), handle=process.env.PROPLINE_RECORD_HANDLE?.trim()||null;
   await mkdir(join(data,'tracker'),{recursive:true});
-  for(const [path,value] of [[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),handle}]]){
+  for(const [path,value] of [[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),judged:judged(next),handle}]]){
     await writeFile(path+'.tmp',JSON.stringify(value));await rename(path+'.tmp',path);
   }
   console.log('Alert record: '+next.length+' alerts, '+next.filter(r=>r.status==='open').length+' waiting for a result.');

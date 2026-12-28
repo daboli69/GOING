@@ -19,7 +19,9 @@ export function confirmedBacklog(rows,confirmed,now=Date.now()){
     const age=now-Date.parse(row.start||row.tip);
     return confirmed(row)&&age>=8*3600000&&age<7*86400000;
   });
-  return {count:old.length,games:new Set(old.map(row=>row.game)).size};
+  // Older than a week, the hourly retry has given up on them: 1,430 NBA legs sat unresolved this way until December 28.
+  const stuck=rows.filter(row=>now-Date.parse(row.start||row.tip)>=7*86400000);
+  return {count:old.length,games:new Set(old.map(row=>row.game)).size,stuck:stuck.length};
 }
 
 // Games close to starting that still have no forecast. The NBA lab publishes most days after its 13:07 UTC run, so an NBA
@@ -57,6 +59,9 @@ export const watched=[
   ['cbb-model.json',x=>x?.torvik?.fetched,'CBB ratings source',36,inSeason('11-06','04-06')],
   ['nhl-model.json',x=>x?.state?.through&&x.state.through+'T12:00:00Z','NHL model state',120,inSeason('10-12','06-10')],
   ['yard/summary.json','generated_at','GOING YARD board',30,inSeason('03-28','10-25')],
+  ['alert-checks.json','updated','Alert season data',4],['alert-record.json','updated','Alert record',4],
+  ['auto-tickets.json','updated','Auto tickets',36,inSeason('10-22','04-12')],['tracker/jackpot-record.json','updated','Jackpot and Research Log records',4],
+  ['tracker/nba-closing-lines.json','updated','NBA closing lines',30,inSeason('10-22','06-20')],['tracker/nba-game-markets.json','updated','NBA game market record',30,inSeason('10-22','06-20')],
   ['models/nba.json','generated_at','NBA model feed',36,inSeason('10-22','06-20')],['models/nfl.json','generated_at','NFL model feed',36,inSeason('09-05','02-15')]];
 
 // An advancing tracker timestamp does not prove that finished games are being graded.
@@ -81,6 +86,8 @@ export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParl
     if(backlog?.count>=minimum)problems.push({key:'grading:'+label,
       text:label+': '+backlog.count+' unresolved records across '+backlog.games+' confirmed final games started at least eight hours ago'});
   }
+  for(const [label,index] of [['Pick tracker',tracker],['NBA parlay leg tracker',parlays],['NFL parlay leg tracker',nflParlays]])
+    if(index?.gradingBacklog?.stuck>=50)problems.push({key:'stuck:'+label,text:label+': '+index.gradingBacklog.stuck+' records from more than a week ago never got a result'});
   if(forecasts)problems.push(...forecastProblems(forecasts,now));
   for(const [file,field,name,limit,applies] of feeds?watched:[])if(!applies||applies(now))stale(name,typeof field==='function'?field(feeds[file]):feeds[file]?.[field],limit);
   // The lab server's prop capture reports to the prop-archive branch every 30 minutes. No report yet means it is not installed.

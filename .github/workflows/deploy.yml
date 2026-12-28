@@ -280,7 +280,9 @@ jobs:
         run: |
           day=$(TZ=America/New_York date +%F)
           f=site/data/models/nba-opportunity.json; t=site/data/tracker/nba-opportunity-$day.json
-          if [ -s "$f" ] && [ ! -s "$t" ]; then cp "$f" "$t"; echo "Saved NBA projections for $day"; fi
+          # Keep replacing the day's copy until the first tip, so the record uses the last projections before games started.
+          tip=$(jq -r '[.[].iso]|min//empty' "site/data/live/slate-nba-$day.json" 2>/dev/null || true)
+          if [ -s "$f" ] && { [ ! -s "$t" ] || { [ -n "$tip" ] && [ "$(date +%s)" -lt "$(date -d "$tip" +%s)" ]; }; }; then cp "$f" "$t"; echo "Saved NBA projections for $day"; fi
 
       # GOING UP Trends: closing lines for newly final games, tonight's trends, grading (history on the tracker branch).
       - name: Refresh NFL weather
@@ -381,6 +383,14 @@ jobs:
 
       - name: Find and grade Book Lag flags
         run: node scripts/book-lag.mjs || echo "::warning::Book Lag could not refresh; the previous flags stay published."
+
+      # What each alert said when it was sent (saved by the alert loop when it ends), for the alert record below.
+      - name: Restore the alert log
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .alerts
+          key: book-lag-alerts-read-${{ github.run_id }}
+          restore-keys: book-lag-alerts-
 
       # Replays finished NFL games into the tracker, settles the alerts that were sent, and finds the best current prices.
       # The alerts run in their own workflow; these steps leave them enough of the day's requests.
