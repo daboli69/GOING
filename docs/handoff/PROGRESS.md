@@ -493,4 +493,4 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Teaser spots keep separate records; the ticket uses each leg's own.
 - Auto tickets: a second set (`set:'tip'`) in the last 90 minutes before the first tip. `record` still covers only the first set; `recordTip` is the new one.
 - Dropped: excluding old quotes from the headline records. Two of about 171,000 graded legs were stale.
-- `nbaPriceRatio` was not refit: only the Fanatics Jackpot uses it, and its forward test is running.
+- `nbaPriceRatio` was not refit: the Fanatics Jackpot reads it, and changing it would change that running forward test.
