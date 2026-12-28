@@ -49,3 +49,24 @@ Result minus price in points, NBA and NFL together. Closing value leaves out the
 ## Novig's own API
 
 It exists (docs.novig.com) and is a trading API. Every read is signed with a key made in a Novig account, and the key holder's device must pass a location check (not Arizona, Michigan or Nevada). Whether prices may be shown on a public site was not found. The odds provider already carries Novig, about 90 seconds old when checked, so there is no reason to add it now.
+
+## Part C: Fanatics game lines against Pinnacle
+
+**Not proven. Pinnacle's plays won 4.2 points more than their price (t 1.6, 269 plays, 155 games), short of the t 2 bar. Closing value does not back it up.**
+
+A data fault was found and fixed after the first read. When Pinnacle's main line moves it drops far alternate numbers, but the stored history keeps their last price as if still open. An alternate now counts only if it was updated no more than 10 minutes before the main line's latest update. Lines with a 5-point gap to Fanatics fell from 263 to 1. Before the fix the main result was +1.0 (t 0.6, 525 plays). Props are not affected: in 40 games Pinnacle never had two numbers open for one player and stat. The game-line rows in the sharpness section above used the unfixed alternates; the main-line comparison here replaces them for Pinnacle.
+
+| Fanatics price 1 to 10 points below | Result minus price | Plays | Close, other sources | Pinnacle's own close |
+|---|---|---|---|---|
+| Pinnacle | +4.2 (t 1.6) | 269 | -0.6 (t -1.2) | +0.6 (t 2.3) |
+| Kalshi | +0.9 (t 0.5) | 545 | +0.6 (t 3.9) | +1.7 (t 4.0) |
+| Novig | +1.3 (t 0.8) | 534 | +0.8 (t 5.9) | +1.4 (t 3.5) |
+| Average of two or more | +2.6 (t 1.4) | 468 | +0.9 (t 6.3) | +2.1 (t 4.6) |
+
+- Pinnacle by market: moneyline +14.7 (29 plays, t 1.7), spreads -2.2 (149, t -0.7), totals +11.3 (91, t 2.5). Totals is one of many splits and had no closing value (-0.4 and +0.7).
+- By sport: NBA +3.7 (t 1.2), NFL +6.4 (t 1.2, 53 plays). First half +1.4, second half +6.7. A gap of 2 or more: +2.2 (t 0.5, 100 plays).
+- DraftKings, same plays: +1.0 (t 0.4, 347).
+- Main lines, 60 minutes before: Pinnacle's log loss was lower than Fanatics' (t -1.9, 794 lines), Kalshi's (t -1.1), Novig's (t -0.8) and DraftKings' (t -0.9). None clears 2.
+- Who moves: three hours out, 194 of 4,900 shared lines were 2 or more points apart. By the start Fanatics had moved 0.7 of the 2.5 points toward Pinnacle (t 3.9) and Pinnacle 0.3 toward Fanatics (t 2.4).
+
+If the true gain were 4 points, roughly 600 plays would be needed to show it, about two more months at this rate.
