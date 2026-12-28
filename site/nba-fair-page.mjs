@@ -56,7 +56,7 @@ export function fairPricePage(){
     ['Model, recalibrated (walk-forward)',w.lines,w.logLoss.recalibrated_model,'—',w.slope,'—'],
     ['DraftKings no-vig',E.lines,E.market.log_loss,E.market.brier,`${E.market.slope} <small>(${range(E.market.slope_interval)})</small>`,`${E.market.intercept} <small>(${range(E.market.intercept_interval)})</small>`]]);
   const rel=rows=>table(['Predicted','Happened','Lines','Gap 95% interval'],rows.map(([p,o,n,g])=>[pp(p),pp(o),n,
-    cell(`${(g[0]*100).toFixed(1)} to ${(g[1]*100).toFixed(1)} pts`,g[0]>0||g[1]<0?'bad heat':'')]));
+    cell(`${(g[0]*100).toFixed(1)} to ${(g[1]*100).toFixed(1)} per 100`,g[0]>0||g[1]<0?'bad heat':'')]));
   const stats=table(['Stat','Lines','Model log loss','Market log loss','Model slope','Market slope','Recalibration map'],Object.entries(E.byStat).map(([s,v])=>
     [s,v.n,v.rawLogLoss,v.marketLogLoss,`${v.rawSlope} <small>(${range(v.rawSlopeInterval)})</small>`,v.marketSlope,E.map[s]?`a ${E.map[s].a}, b ${E.map[s].b}`:'—']));
   const bt=table(['Minimum model edge','Bets','Average claimed edge','Return per unit','95% interval'],w.backtest.map(([th,n,claim,roi,ci])=>

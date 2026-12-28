@@ -142,7 +142,7 @@ export function tdBoardPage(data){
   const head=`<h1>TD Board</h1><p class="subtle">Expected touchdowns from opportunity, not past TD counts: every carry and target counts at the league's TD rate for where it happened (inside the 5, inside the 10, end-zone targets, …), the player's share of his team's expected TDs is applied to the touchdowns the market implies for his team, and P(at least one) = 1 − e^(−expected TDs). First TD = P(team scores the first TD) × P(he scores it | team does). ${esc(nflWeekName(S.week))}.</p>`;
   if(!data.rows.length)return head+box('',empty('No games this week yet.'));
   const controls=tools(select('Market','tdMarket',['Anytime TD','First TD','Both'])+select('Position','tdPos',['All','QB','RB','WR','TE'])+
-      `<label class="field">Min. edge (pts) <input type="number" step=".5" data-field="tdMinEdge" value="${esc(f.tdMinEdge)}"></label>`+
+      `<label class="field">Min. extra wins per 100 <input type="number" step=".5" data-field="tdMinEdge" value="${esc(f.tdMinEdge)}"></label>`+
       `<label class="field">Min. odds <input type="text" inputmode="numeric" placeholder="-200" data-field="tdMinOdds" value="${esc(f.tdMinOdds||'')}"></label>`+
       `<label class="field">Max. odds <input type="text" inputmode="numeric" placeholder="+2000" data-field="tdMaxOdds" value="${esc(f.tdMaxOdds||'')}"></label>`)+
     tools(`<label class="field">Min. RZ share % <input type="number" min="0" max="100" data-field="tdMinRz" value="${esc(f.tdMinRz)}"></label>`+

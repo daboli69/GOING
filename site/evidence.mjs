@@ -4,10 +4,11 @@
 //   2 Profit record: 30+ priced picks over 30+ games, but the edge over the price is not proven (t under 3).
 //   3 Edge over price: the average of (outcome - price paid, fees in) has t of 3 or more, each game counted once.
 //   4 Closing value and out of sample: level 3, plus a positive closing-value record and a passed forward test.
+import {moreTimes,luck} from './plain-chance.mjs';
 import {esc} from './ui.mjs';
 import {BASE} from './config.mjs';
 
-export const LEVELS={1:'Win rate only',2:'Profit record',3:'Edge over price',4:'Closing value and out of sample'};
+export const LEVELS={1:'Win rate only',2:'Profit record',3:'Beats the price',4:'Beats the price, confirmed'};
 export const MIN_PRICED=30, T_BAR=3;
 
 // Pick Tracker tools behind each tool page (sport:route id).
@@ -29,11 +30,11 @@ export const OWN_RECORD=new Set(['nba:nba-parlays','nba:nba-sgp','nba:court','nb
 export function evidenceLevel({graded=0,priced=0,games=0,edge=null,t=null,clv=null,forward=false}={}){
   if(!graded)return null;
   if(priced<MIN_PRICED||games<MIN_PRICED)return {level:1,name:LEVELS[1],detail:`${graded.toLocaleString('en-US')} graded picks, ${priced} with a price: too few priced picks to judge against the price.`};
-  const e=edge==null?'—':(edge>=0?'+':'')+(100*edge).toFixed(1)+' pts', tt=t==null?'—':t.toFixed(1);
-  if(!(t>=T_BAR&&edge>0))return {level:2,name:t<=-2?'Behind the price':LEVELS[2],...(t<=-2?{behind:true}:{}),detail:`${priced.toLocaleString('en-US')} priced picks over ${games.toLocaleString('en-US')} games. Edge over price ${e}, t ${tt}: `+
-    (t<=-2?'these picks have won less than the price they were tracked at needed, fees included. Most are tracked at Kalshi’s price; a sportsbook’s margin is usually larger.':`not proven (needs t of ${T_BAR}).`)};
-  if(!(clv?.mean>0&&clv?.low>0&&forward))return {level:3,name:LEVELS[3],detail:`Edge over price ${e} with t ${tt} over ${games.toLocaleString('en-US')} games. Not yet confirmed by closing value and a forward test.`};
-  return {level:4,name:LEVELS[4],detail:`Edge over price ${e} (t ${tt}), positive closing value and a passed forward test.`};
+  const e=edge==null?'No comparison with the price yet':'These picks won '+moreTimes(edge)+' than their prices needed';
+  if(!(t>=T_BAR&&edge>0))return {level:2,name:t<=-2?'Behind the price':LEVELS[2],...(t<=-2?{behind:true}:{}),detail:`${priced.toLocaleString('en-US')} priced picks over ${games.toLocaleString('en-US')} games. ${e}`+
+    (t<=-2?', fees included, and that is unlikely to be bad luck. Most are tracked at Kalshi’s price; a sportsbook’s margin is usually larger.':`, which ${luck(t)}.`)};
+  if(!(clv?.mean>0&&clv?.low>0&&forward))return {level:3,name:LEVELS[3],detail:`${e} (very unlikely to be luck) over ${games.toLocaleString('en-US')} games. Not yet confirmed against final prices and in a forward test.`};
+  return {level:4,name:LEVELS[4],detail:`${e} (very unlikely to be luck). They also beat the final price and passed a forward test.`};
 }
 
 const routeKey=route=>route?.sport+':'+route?.id;

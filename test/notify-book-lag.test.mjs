@@ -10,7 +10,7 @@ test('a new verified play is announced with its price, fair chance, gap and data
   const items=selectNew([flag()],[quote()],{},now);
   assert.equal(items.length,1);
   const msg=format(items);
-  assert.match(msg,/New Book Lag: 1 play/);assert.match(msg,/Fanatics\*\* · A Player Over 19.5 pts · \*\*\+105/);assert.match(msg,/Kalshi fair 56%/);assert.match(msg,/4.5 pts below/);assert.match(msg,/data check: Supports/);assert.match(msg,/Confirm the price/);
+  assert.match(msg,/New Book Lag: 1 play/);assert.match(msg,/Fanatics\*\* · A Player Over 19.5 pts · \*\*\+105/);assert.match(msg,/Kalshi’s chance 56%/);assert.match(msg,/about 5 extra wins per 100 bets/);assert.match(msg,/data check: Supports/);assert.match(msg,/Confirm the price/);
 });
 test('a play already announced recently is not announced again; one that left and came back is', ()=>{
   assert.equal(selectNew([flag()],[quote()],{k1:new Date(now-10*60000).toISOString()},now).length,0);

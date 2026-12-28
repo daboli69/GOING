@@ -124,7 +124,7 @@ function backtestV2(model){
   const priced=[line('All priced bouts','Forecast',model.priced.final),line('All priced bouts','Market',model.priced.market),
     ...model.folds.flatMap(f=>[line(f.year,'Forecast',f.priced.final),line(f.year,'Market',f.priced.market)])].filter(Boolean);
   const bands=(model.reliability||[]).filter(r=>r.n).map(r=>[`${pct(r.from)}–${pct(r.to)}`,r.n,percent(r.forecast),percent(r.won),
-    signed(Math.round(100*(r.won-r.forecast)))+' pts']);
+    signed(Math.round(100*(r.won-r.forecast)))+' per 100']);
   const cal=model.calibration||{};
   return box('Backtest',table(['Period','Model','Bouts','Winner accuracy','Brier','Log loss'],rows,{cls:'compact'}),
     'Each test year uses a fighter model fitted only on earlier years, and a calibration fitted only on earlier out-of-sample forecasts. Lower Brier scores and log loss mean better probabilities. A coin flip scores 0.2500.')+

@@ -19,7 +19,7 @@ test('one alert covers a player, stat and side for the game; other lines are lis
   const fresh=newPlays(open,{},now);
   assert.deepEqual(fresh.map(x=>[x.player,x.side,x.also.length,x.opposite]),[['A Player','Over',2,true],['A Player','Under',0,true],['B','Over',0,false]]);
   const [m]=messages(fresh);
-  assert.match(m.text,/Also open: Over 17.5 Fanatics -140 \(5.0 pts\), Over 19.5 DraftKings \+105 \(3.0 pts\)/);
+  assert.match(m.text,/Also open: Over 17.5 Fanatics -140 \(5 extra wins per 100\), Over 19.5 DraftKings \+105 \(3 extra wins per 100\)/);
   assert.match(m.text,/other side of this prop also qualified/);
   const state=remember({},open,[fresh[0]],now);
   assert.deepEqual(newPlays(open,state,now+5*36e5).map(x=>x.player+x.side),['A PlayerUnder','BOver'],'a new line hours later is the same idea');
@@ -51,8 +51,8 @@ test('what an alert said is kept with it, with the last Kalshi chance before the
 const key='nba|a player|Points|19.5|Over', check=(o={})=>({season:[20,30],recent:.7,recentN:10,opp:'BBB',position:'SG',rank:28,of:30,...o});
 test('the message carries price, fair chance, gap, season data and a questionable tag',()=>{
   const [m]=messages([q({flags:['questionable']})],new Map([[key,check()]])), [field]=m.embeds[0].fields, card=field.name+' '+field.value+' '+m.embeds[0].footer.text;
-  for(const text of [card,m.text])for(const part of [/Fanatics \+105/,/A Player Over 19.5 pts/,/Kalshi fair 56%/,/4.5 pts/,/GOOD MATCH/,/20 of 30 \(67%\), the price needs 49%/,/leans TOWARD the Over/,/questionable/i,/Check the line and price/])assert.match(text,part);
-  assert.match(m.content,/GOOD MATCH · A Player Over 19.5 pts · Fanatics \+105/,'the phone notification names the play');
+  for(const text of [card,m.text])for(const part of [/Fanatics \+105/,/A Player Over 19.5 points/,/chance (is )?56\.0%/,/price needs 48\.8%/,/about \**5 extra wins per 100 bets/i,/GOOD MATCH/,/20 of 30 \(67%\), the price needs 49%/,/leans TOWARD the Over/,/questionable/i,/Check the line and price/])assert.match(text,part);
+  assert.match(m.content,/GOOD MATCH · A Player Over 19.5 points · Fanatics \+105/,'the phone notification names the play');
 });
 test('the matchup leads the label: no good match without a matchup that leans the same way',()=>{
   const g=(o,play={})=>grade(q(play),check(o)), at={for:28,even:15,against:3}; // +105 needs 48.8%

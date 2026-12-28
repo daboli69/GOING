@@ -1,5 +1,6 @@
 // GOING YARD: the Going Yard MLB home run model (github.com/daboli69/hr-board), shown in the GOING dashboard design.
 // All numbers come from hr-board's published board; this module only presents them.
+import {per100} from './plain-chance.mjs';
 import {current as S,esc,box,grid,card,metric,logo,team,teamBanner,teamName,table,cell,tools,btn,toggles,select,search,info,empty,slate,dialog,badge,person,et,dateLabel,round,pct} from './ui.mjs';
 import {signed} from './math.mjs';
 import * as More from './yard-more.mjs';
@@ -173,7 +174,7 @@ function parlaysPage(){
   const b=board();if(!b.players?.length)return pageHead('Parlays & Jackpots')+noSlate();
   const byId=new Map((b.players||[]).map(p=>[p.id,p])),v=S.f.view;
   const legs=list=>table(['Hitter','Matchup','Chance','Book','Edge','Why'],(list||[]).map(l=>({act:'player',v:l.id,cls:'clickable',cells:[hitter({...byId.get(l.id),...l,lineup_spot:l.spot}),cell(`${team(l.team)} <span class="muted">vs</span> ${team(l.opp_team)}`),l.prob==null?'—':cell(pct(l.prob,1),l.prob>=.2?'good heat':'mid heat'),
-    l.book_odds!=null?(l.book_odds>0?'+':'')+l.book_odds:'—',l.edge==null?'—':cell(signed(l.edge*100,1)+' pts',l.edge>0?'good':'bad'),cell((l.drivers||[]).map(esc).join('<br>'),'plain')]})),{cls:'compact'});
+    l.book_odds!=null?(l.book_odds>0?'+':'')+l.book_odds:'—',l.edge==null?'—':cell(per100(l.edge),l.edge>0?'good':'bad'),cell((l.drivers||[]).map(esc).join('<br>'),'plain')]})),{cls:'compact'});
   const sets=obj=>Object.entries(obj||{}).filter(([,x])=>x&&Array.isArray(x.legs)).map(([,x])=>box(esc(x.label||'Parlay'),(x.subtitle?`<p class="subtle">${esc(x.subtitle)}</p>`:'')+legs(x.legs)));
   let body='';
   // hr-board publishes some sets in both parlay lists; show each name once.

@@ -49,11 +49,11 @@ export function edgeTest(model,price,{provider,paired,hold,error=ERROR_FALLBACK}
   return {edge,threshold,fee:k.fee,halfSpread:k.halfSpread,error,mid:k.mid,price:k.price,clears:edge>threshold,margin:edge-threshold,
     measured:error!==ERROR_FALLBACK};
 }
-const pts=x=>(100*x).toFixed(1);
+const n=x=>(100*x).toFixed(1);
 export function edgeText(t){
   if(!t)return '';
-  return (t.clears?'Clears':'Inside')+' GOING’s error: edge '+pts(t.edge)+' pts against '+pts(t.threshold)+' needed (fee '+pts(t.fee)+
-    ', half spread '+pts(t.halfSpread)+', model error '+pts(t.error)+(t.measured?'':' (not measured yet: wide default)')+').';
+  return (t.clears?'Clears':'Inside')+' GOING’s error: '+n(t.edge)+' extra wins per 100 bets, and it needs '+n(t.threshold)+' to count (fee '+n(t.fee)+
+    ', half the bid-ask spread '+n(t.halfSpread)+', model error '+n(t.error)+(t.measured?'':' (not measured yet: wide default)')+').';
 }
 // The same test when the page has already worked out the fair chance (a First TD field normalized across the game):
 // half the spread is the price's implied chance above that fair chance.

@@ -1,3 +1,4 @@
+import {per100} from './plain-chance.mjs';
 import {current as S,copyTicket,box,btn,cell,dateLabel,dialog,empty,esc,grid,keep,local,person,select,slate,table,team,toast,tools} from './ui.mjs';
 import {american,pct,round,signed} from './math.mjs';
 import {impliedChance} from './nfl-td.mjs';
@@ -120,7 +121,7 @@ function saveBlocks(blocks){
   try{keep(blockKey,entries);}catch{toast('Player blocks apply for this visit. Browser storage is unavailable.');}
 }
 function priceEdge(chance,price){
-  return signed((chance-impliedChance(price))*100,1)+' pts vs quoted break-even';
+  return per100(chance-impliedChance(price))+' against what the price needs';
 }
 const basisText=basis=>basis==='market'?'from the Kalshi price':'from the TD model, cut for having no Kalshi price';
 export function tdJackpotAction(act,value,data){
