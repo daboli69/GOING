@@ -452,7 +452,7 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
 .forecast-heading :is(h1,h2) img{width:56px;height:56px;object-fit:contain}
 .win-strip+.grid,.matchhero:has(.forecast-heading)+.grid{margin-bottom:16px}
 @media(max-width:760px){
- .win-strip+.grid.five>:last-child,.matchhero:has(.forecast-heading)+.grid.five>:last-child{grid-column:1/-1}
+ .win-strip+.grid.five>:last-child,.win-strip+.grid.seven>:last-child,.matchhero:has(.forecast-heading)+.grid.five>:last-child{grid-column:1/-1}
  .forecast-heading [data-act=modelBoard]{min-height:40px}
 }
 
