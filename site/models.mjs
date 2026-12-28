@@ -42,8 +42,9 @@ const byPoints=(x,margin)=>margin==null?'—':margin===0?'Even':(margin>0?x.h:x.
 const estimateMetrics=(x,e)=>{if(!e)return [];const [t,p]=favored(e.p,x.h,x.a);
   return [metric('Best estimate',`${logo(t)} ${esc(t)} ${pct(p,1)}`,esc(e.source)+' odds, margin removed · '+ago(e.checked),heat(p,.5,.12).replace(' heat','')),
     ...(e.margin==null&&e.total==null?[]:[metric('Sportsbook line',e.margin==null?'—':esc(byPoints(x,e.margin)),e.total==null?'':'Total '+esc(e.total))])];};
+// Compare the forecast as saved: the NBA calibrated number sits closer to 50% by design, which would flag far more games.
 const estimateNote=(x,e,model)=>{const gap=newsGap(e,model);if(gap==null)return '';
-  return `<div class="callout"><strong>Check the news.</strong> The model gives ${esc(gap>0?x.h:x.a)} ${Math.round(Math.abs(gap)*100)} points more than the sportsbook does. A gap this wide often means the model is missing an injury or lineup change. By itself it has not been a reason to bet.</div>`;};
+  return `<div class="callout"><strong>Check the news.</strong> The model gives ${esc(gap>0?x.h:x.a)} ${Math.round(Math.abs(gap)*100)} points more than the sportsbook does. The model may be missing an injury or lineup change, so check before you trust it. By itself a gap this wide has not been a reason to bet.</div>`;};
 const estimateInfo='Best estimate is the sportsbook’s own win chance with its margin removed: Pinnacle’s when posted, otherwise DraftKings’. It has been closer to the results than our models, and mixing the two did not improve it, so our models are shown beside it unchanged.';
 
 // Games with odds that the models have not forecast yet: this morning's NBA slate, next week's NFL games.
@@ -323,7 +324,7 @@ function nbaDetail(x,d,fit){
   const form=t=>{const mu=d.matchup?.[t];return `<div>${teamBanner(t,mu?.record||d.records?.[t]||'')}`+
     (mu?`<p class="subtle">Scores ${round(mu.pf,1)} · allows ${round(mu.pa,1)} · last ${mu.last?.length||0}: ${(mu.last||[]).map(r=>badge(r,r==='W'?'g':'r')).join(' ')}</p>`:'')+
     ((d.injuries?.teams?.[t]||[]).length?`<div class="chips">${d.injuries.teams[t].map(i=>badge(i.player+' · '+i.status,i.tone==='red'?'r':'')).join('')}</div>`:'<span class="tiny">No injury entries saved.</span>')+'</div>';};
-  return hero(x,true)+(best?winStrip(x,best.p,best):winStrip(x,h.p_home,e))+estimateNote(x,best,pc)+metrics+
+  return hero(x,true)+(best?winStrip(x,best.p,best):winStrip(x,h.p_home,e))+estimateNote(x,best,h.p_home)+metrics+
     grid(2,[box('Six models',models,'Each model’s chance for each side. Several agreeing is expected because they see the same inputs.'),
       box('Score model range',marginChart(d,x)+research,'Bars show how often each final margin happens in the score model’s saved range. The shaded band holds 8 in 10 outcomes.')])+
     box('Teams and injuries',grid(2,[form(x.a),form(x.h)])+`<p class="tiny">Injury list retrieved ${ago(d.injuries?.retrieved)}. ${esc(d.forecast_warning||'')}</p>`);
