@@ -26,7 +26,7 @@ import {betName,more} from '../site/book-lag-names.mjs';
 const site='https://goingplaybook.com', minute=60000;
 export const RULES={minGap:.02,moreGap:.03,maxGap:.10,minChance:.10,minLeadMin:60,maxPerPass:10,keepDays:5,logDays:10,everyMin:1,nflDays:3,slateEveryMin:10,startHourET:9,failuresBeforeWarning:10};
 export const alertPrefix='going-';
-const SHORT={Points:'pts',Rebounds:'reb',Assists:'ast',Threes:'3PM','Passing yards':'pass yds','Rushing yards':'rush yds','Receiving yards':'rec yds',Receptions:'catches','Passing TDs':'pass TDs'};
+const SHORT={Points:'points',Rebounds:'rebounds',Assists:'assists',Threes:'threes','Passing yards':'passing yards','Rushing yards':'rushing yards','Receiving yards':'receiving yards',Receptions:'catches','Passing TDs':'passing TDs'};
 const prop=q=>q.more?betName(q):q.market==='Anytime TD'?q.player+(q.side==='Over'?' to score a TD':' not to score a TD'):`${q.player} ${q.side} ${q.line} ${SHORT[q.market]||q.market}`;
 const odds=n=>(Number(n)>0?'+':'')+Number(n);
 const et=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'})+' ET';
@@ -95,7 +95,7 @@ export const season=(q,c)=>!c?.season?'Season: no record at this line yet':`${{a
 // the site uses. `content` is the line a phone shows in its notification. `text` is the plain version for ntfy.
 // Returns [{text, content, embeds, tag, plays}] so only the plays in a delivered message are remembered.
 export const CARDS={NBA:{icon:'🏀',color:0xff8a2a,tag:'basketball',page:'up/book-lag.html'},NFL:{icon:'🏈',color:0x2fbf71,tag:'football',page:'long/book-lag.html'}};
-const footer='A match means the matchup and season agree with the play, not a better chance to win. Check the line and price on your slip before betting.';
+const footer='Extra wins: how many more of 100 bets like this should win than the price needs, if Kalshi’s chance is right. A match means the matchup and season agree with the play, not a better chance to win. Check the line and price on your slip before betting.';
 const checkKey=q=>(q.sport==='NFL'?'nfl':'nba')+'|'+dataKey(q.player,q.market,q.line,q.side);
 const matchupKey=q=>[q.sport==='NFL'?'nfl':'nba',normName(q.player),q.market].join('|');
 // Pts+Reb+Ast and double-doubles have no saved lines, so the season record is counted from the player's games, newest first.
@@ -106,6 +106,7 @@ export function said(q,checks){
   const hit=list=>list.filter(v=>(v>q.line)===(q.side==='Over')).length, last=games.slice(0,10);
   return {season:[hit(games),games.length],recent:hit(last)/last.length,recentN:last.length};
 }
+const tenth=x=>(100*x).toFixed(1)+'%', extraWins=gap=>{const n=Math.round(gap*100);return n+' extra win'+(n===1?'':'s');};
 const plain=s=>String(s).replace(/([*_~`|\\>])/g,'\\$1');
 export function messages(plays,checks=new Map(),perCard=10){
   const out=[], names=Object.keys(GRADES), graded=plays.map(q=>{const c=said(q,checks);return {q,c,grade:grade(q,c)};})
@@ -116,14 +117,14 @@ export function messages(plays,checks=new Map(),perCard=10){
       const held=all.slice(i,i+perCard), title=`${sport} Book Lag: ${held.length} new play${held.length===1?'':'s'}`;
       const tally=names.map(k=>[k,held.filter(h=>h.grade===k).length]).filter(([,n])=>n).map(([k,n])=>`${GRADES[k].icon} ${n} ${GRADES[k].label.toLowerCase()}`).join(' · ');
       const rows=held.map(({q,c,grade:g})=>{
-        return {bet:prop(q),mark:GRADES[g].icon+' '+GRADES[g].label,matchup:q.more?'New bet type: these beat the closing price in our test, but have not shown a profit yet':matchup(q,c),season:q.more&&!c?.season?'':season(q,c),price:`${q.book} ${odds(q.american)}`,gap:(q.gap*100).toFixed(1),fair:Math.round(q.fair*100),
-          also:q.also?.length?'Also open: '+q.also.slice(0,4).map(o=>`${o.side} ${o.line} ${o.book} ${odds(o.american)} (${(o.gap*100).toFixed(1)} pts)`).join(', '):'',
+        return {bet:prop(q),mark:GRADES[g].icon+' '+GRADES[g].label,matchup:q.more?'New bet type: in our test these got better prices than the final line, but have not shown a profit yet':matchup(q,c),season:q.more&&!c?.season?'':season(q,c),price:`${q.book} ${odds(q.american)}`,extra:extraWins(q.gap),fair:tenth(q.fair),need:tenth(needs(q)),
+          also:q.also?.length?'Also open: '+q.also.slice(0,4).map(o=>`${o.side} ${o.line} ${o.book} ${odds(o.american)} (${extraWins(o.gap)} per 100)`).join(', '):'',
           more:[q.matchup,et(q.tip),Number.isFinite(q.ageMin)&&(q.ageMin<1?'price under a minute old':`price ${q.ageMin} min old`),q.fairAgeMin>=3&&`Kalshi price ${q.fairAgeMin} min old`,q.opposite&&'⚠️ The other side of this prop also qualified: the market is moving, so check both prices',q.flags?.includes('questionable')&&'Listed questionable'].filter(Boolean).join(' · ')};});
       out.push({plays:held.map(h=>h.q),tag:card.tag,
         content:held.length===1?`${card.icon} ${rows[0].mark} · ${plain(rows[0].bet)} · ${rows[0].price}`:`${card.icon} ${held.length} new ${sport} plays: ${tally}`,
         embeds:[{title:`${card.icon} ${title}`,url:site+'/'+card.page,color:card.color,footer:{text:footer},
-          fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`,value:`**${r.price}** · gap **${r.gap} pts** · Kalshi fair ${r.fair}%\n**${plain(r.matchup)}**\n${r.season?plain(r.season)+'\n':''}${r.also?plain(r.also)+'\n':''}${plain(r.more)}`}))}],
-        text:`${title}\n${rows.map(r=>`${r.mark}: ${r.bet}, ${r.price}. Gap ${r.gap} pts, Kalshi fair ${r.fair}%. ${r.matchup}. ${r.season?r.season+'. ':''}${r.also?r.also+'. ':''}${r.more}`).join('\n')}\n${footer}`});
+          fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`,value:`**${r.price}** · ➕ about **${r.extra} per 100 bets**\nKalshi’s chance ${r.fair} · price needs ${r.need}\n**${plain(r.matchup)}**\n${r.season?plain(r.season)+'\n':''}${r.also?plain(r.also)+'\n':''}${plain(r.more)}`}))}],
+        text:`${title}\n${rows.map(r=>`${r.mark}: ${r.bet}, ${r.price}. About ${r.extra} per 100 bets: Kalshi’s chance is ${r.fair}, the price needs ${r.need}. ${r.matchup}. ${r.season?r.season+'. ':''}${r.also?r.also+'. ':''}${r.more}`).join('\n')}\n${footer}`});
     }
   }
   return out;

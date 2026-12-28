@@ -539,3 +539,8 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - The alerts ask for every market and period in the same single request. If that answer fails, the original stats are read alone. Added types need a 3-point gap, two sightings, and are labelled 🆕.
 - `scripts/book-lag-more.mjs` (deploy, at most every 30 minutes: 4 requests, plus 2 per finished game) writes the page data and the forward record. The older NBA and NFL records are untouched, and `alert-record.json` counts the added types as `nbaMore` and `nflMore`.
 - Replay before launch and the forward rule: `research/book-lag-more`.
+
+## 2026-12-28 (afternoon): plain wording for chances
+
+- Differences in chance read as "extra wins per 100 bets" (`site/plain-chance.mjs`) on the site and in Discord. "Points" is kept for points scored, spreads and totals. Use `per100`, `moreTimes` and `luckNote` for new text. Rules, thresholds and records did not change.
+- Perfect Match check, not published: 1,739 past Book Lag ideas graded with the alert labels. Perfect Matches won 5.2 more times per 100 bets than the other labelled plays, measured against the price (t 1.3), so the label is still unproven.

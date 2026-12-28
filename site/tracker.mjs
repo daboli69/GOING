@@ -1,4 +1,5 @@
 // Research views over the public pick record.
+import {per100,luckNote} from './plain-chance.mjs';
 import {series} from './visuals.mjs';
 import {current as S,esc,box,grid,metric,table,cell,info,empty,tools,btn,action,select,dateAdd,dateKey,round,pct,local,keep,toast} from './ui.mjs';
 import {href,viewDefaults,sections} from './config.mjs';
@@ -108,7 +109,7 @@ function filters(f,options){
     'tracker-controls'),'Combine filters to inspect the same slice in the summary, comparison, and pick history.');
 }
 
-const edgeCell=s=>{const e=edgeOverPrice(s);return e==null?'—':cell(signed(e*100,1)+' pts',e>0?'good heat':e<0?'bad heat':'');};
+const edgeCell=s=>{const e=edgeOverPrice(s);return e==null?'—':cell(per100(e),e>0?'good heat':e<0?'bad heat':'');};
 const tCell=(s,z)=>{const t=edgeT(s);return t==null?'—':cell(round(t,1),t>=z?'good heat':t<=-z?'bad heat':'');};
 const neededCell=(s,z)=>{const e=edgeOverPrice(s),n=picksNeeded(s,z);return e==null?'—':n==null?'no edge yet':n===0?'proven':n>100000?'over 100,000 more':n.toLocaleString('en-US')+' more';};
 const rangeCell=r=>r?cell(signed(r[0]*100,1)+' to '+signed(r[1]*100,1)+'%',r[0]>0?'good heat':r[1]<0?'bad heat':''):'—';
@@ -128,7 +129,7 @@ function comparison(rows,f){
   const maxRoi=Math.max(.01,...groups.map(({stats})=>Math.abs(roi(stats)??0)));
   const z=familyZ(groups.length);
   const tz=Math.max(2,z);
-  const body=table([dims.map(key=>trackerDimensions[key].label).join(' / '),'Decisions','Priced','Record','Hit rate','Break-even','Edge over price','t','Picks needed','Units','ROI','Family 95% range','Waiting'],
+  const body=table([dims.map(key=>trackerDimensions[key].label).join(' / '),'Decisions','Priced','Record','Hit rate','Break-even','Extra wins','t','Picks needed','Units','ROI','Family 95% range','Waiting'],
     groups.map(({values,stats:s})=>{
       const label=values.map((v,i)=>trackerLabel(dims[i],v)).join(' · ');
       const result=roi(s);
@@ -138,7 +139,7 @@ function comparison(rows,f){
         s.won+s.lost,s.stake,esc(record(s)),hitCell(s),pct(breakeven(s),1),edgeCell(s),tCell(s,tz),neededCell(s,tz),unitsText(s.stake?s.units:null),bar,rangeCell(roiRange(s,z)),s.pending];
     }),{sort:'tracker-comparison',cls:'standard record-list comparison-records',limit:20,wrap:'box',empty:'No groups match these filters and sample size.'});
   return box('Compare results',controls+body,
-    'Select a group to filter the tracker to it. Edge over price is the average of (1 for a hit, 0 for a miss) minus the price paid, fees included: the honest test of a record, since a favorite that wins as often as its price says has no edge. t counts each game once; Picks needed is how many more priced picks, at this edge, it would take for t to reach '+tz.toFixed(1)+' (2, raised for the '+groups.length+' groups compared). ROI uses one unit per priced win or loss, after Kalshi taker fees. Ranges treat each game as one draw and are widened for the '+groups.length+' groups compared, so only a range entirely above zero is evidence of an edge. A pick can appear in several tool rows and counts once within each row.');
+    'Select a group to filter the tracker to it. Extra wins is how many more (or fewer) of every 100 picks won than their prices needed, fees included: the honest test of a record, since a favorite that wins as often as its price says has no edge. t counts each game once; Picks needed is how many more priced picks, at this edge, it would take for t to reach '+tz.toFixed(1)+' (2, raised for the '+groups.length+' groups compared). ROI uses one unit per priced win or loss, after Kalshi taker fees. Ranges treat each game as one draw and are widened for the '+groups.length+' groups compared, so only a range entirely above zero is evidence of an edge. A pick can appear in several tool rows and counts once within each row.');
 }
 
 function describe(p){
@@ -208,9 +209,9 @@ export function trackerPage(){
     metric('Hit rate, no price',pct(rate(unpriced),1),unpriced.won+unpriced.lost?(unpriced.won+unpriced.lost).toLocaleString('en-US')+' picks, mostly favorites to win':'Every pick here has a price'),
     metric('Net units',unitsText(all.stake?all.units:null),all.stake+' priced decisions'),
     metric('ROI after fees',roi(all)==null?'—':signed(roi(all)*100,1)+'%',all.stake?roiNote(all):'Awaiting priced results'),
-    metric('Edge over price',edgeOverPrice(all)==null?'—':signed(edgeOverPrice(all)*100,1)+' pts',edgeT(all)==null?'Awaiting priced results':'t '+round(edgeT(all),1)+' · '+
-      (picksNeeded(all)==null?'no edge over the price yet':picksNeeded(all)===0?'past t = 2':picksNeeded(all).toLocaleString('en-US')+' more picks for t = 2')),
-    metric('Closing line',all.clvN?signed(all.clv/all.clvN*100,1)+' pts':'—',all.clvN?all.clvN.toLocaleString('en-US')+' picks on an unchanged line · '+pct(all.clvUp/all.clvN,0)+' moved our way. Kalshi’s asking price usually falls as its spread narrows before a game, so this reads low':'Needs picks whose line did not move'),
+    metric('Extra wins against the price',per100(edgeOverPrice(all)),edgeT(all)==null?'Awaiting priced results':luckNote(edgeT(all))+' (t '+round(edgeT(all),1)+') · '+
+      (picksNeeded(all)==null?'not ahead of the price yet':picksNeeded(all)===0?'enough picks to be more than luck':picksNeeded(all).toLocaleString('en-US')+' more picks to be more than luck')),
+    metric('Closing line',all.clvN?per100(all.clv/all.clvN):'—',all.clvN?all.clvN.toLocaleString('en-US')+' picks on an unchanged line · '+pct(all.clvUp/all.clvN,0)+' moved our way. Kalshi’s asking price usually falls as its spread narrows before a game, so this reads low':'Needs picks whose line did not move'),
     metric('Pending',all.pending.toLocaleString('en-US'),'Awaiting results')
   ]);
   const controls=filters(f,options);

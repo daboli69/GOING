@@ -40,7 +40,7 @@ export function selectNew(open,quotes,state,now,rules=RULES){
 }
 export function format(items){
   const lines=items.map(x=>`**${x.book}** · ${x.player} ${x.side} ${x.line} ${MARKETS[x.stat]||x.stat} · **${odds(x.american)}**\n`+
-    `   Kalshi fair ${Math.round(x.fair*100)}% · ${(x.gap*100).toFixed(1)} pts below · data check: ${x.verdict}${x.questionable?' · questionable on the injury report':''} · tip ${et(x.tip)}`);
+    `   Kalshi’s chance ${Math.round(x.fair*100)}% · about ${Math.round(x.gap*100)} extra wins per 100 bets · data check: ${x.verdict}${x.questionable?' · questionable on the injury report':''} · tip ${et(x.tip)}`);
   return `**New Book Lag: ${items.length} play${items.length===1?'':'s'}**\n${lines.join('\n')}\n_Confirm the price and line on your slip before betting; boards move faster than this refresh._`;
 }
 export const prune=(state,now,days=RULES.keepDays)=>Object.fromEntries(Object.entries(state).filter(([,t])=>now-Date.parse(t)<days*864e5));

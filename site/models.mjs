@@ -159,7 +159,7 @@ function nflPage(){
       changedQuarterbacks(g).length||c.margin_home==null?'—':esc(c.margin_home>=0?x.h+' by '+round(c.margin_home,1):x.a+' by '+round(-c.margin_home,1)),
       esc(fc.disagreement?.vote||'—'),
       m==null?'—':esc((m>=.5?x.h:x.a)+' '+pct(m>=.5?m:1-m)),
-      edge==null||!t?'—':esc(t+' '+signed((t===x.h?edge:-edge)*100,1)+' pts'),
+      edge==null||!t?'—':esc(t+' '+signed((t===x.h?edge:-edge)*100,1)+'%'),
       g.final_score?esc(`${x.a} ${g.final_score.away}, ${x.h} ${g.final_score.home}`):'—',verdict(c.predicted_winner,winner)]};
   });
   const board=box(nflWeekName(S.mweek%100)+' board',table(['Game','Kickoff',...(show?['Best estimate']:[]),'Champion pick','Projected margin','Vote','Market at forecast','Model − market','Final','Pick'],rows,{wrap:'box'}),

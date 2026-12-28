@@ -45,8 +45,8 @@ function forwardTests(f){
   const ratio=x=>x==null?'—':x.toFixed(2);
   const num=x=>x==null?'—':x.toFixed(3);
   const rows=[
-    ['TD chances: the Kalshi price',`${f.legs.n} legs, ${f.legs.games??0} games`,f.legs.n?`Estimated ${pct(f.legs.mean,1)}, actual ${pct(f.legs.actual,1)}${f.legs.low==null?'':` (gap ${(100*f.legs.low).toFixed(1)} to ${(100*f.legs.high).toFixed(1)} points)`}`:'—',
-      'Within 2 points, 600+ legs and 40+ games',f.legs.status],
+    ['TD chances: the Kalshi price',`${f.legs.n} legs, ${f.legs.games??0} games`,f.legs.n?`Estimated ${pct(f.legs.mean,1)}, actual ${pct(f.legs.actual,1)}${f.legs.low==null?'':` (off by ${(100*f.legs.low).toFixed(1)} to ${(100*f.legs.high).toFixed(1)} scorers per 100)`}`:'—',
+      'Within 2 scorers per 100, 600+ legs and 40+ games',f.legs.status],
     ['Players scoring together',`${f.sameGame.teammates.n} teammate pairs`,f.sameGame.teammates.n?
       `Teammates ${ratio(f.sameGame.teammates.ratio)} (model ${ratio(f.sameGame.teammates.predicted)}), opponents ${ratio(f.sameGame.opponents.ratio)} (model ${ratio(f.sameGame.opponents.predicted)})`:'—',
       'Near the model or inside its range, 600+ pairs and 40+ games',f.sameGame.status],

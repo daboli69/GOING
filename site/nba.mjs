@@ -1,3 +1,4 @@
+import {per100} from './plain-chance.mjs';
 import {series,rankMeter} from './visuals.mjs';
 import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
 import {nbaPropTabs,href} from './config.mjs';
@@ -859,7 +860,7 @@ function firstBasketView(){
       `<div class="fb-chance"><strong>${pct(r.prob,1)}</strong><small>fair ${esc(americanFrom(r.prob))}</small></div>`+
       `<small class="fb-path">${esc(r.team)} scores first ${pct(r.teamFirst,0)} × his share ${pct(r.given,0)}</small>`+
       `<label class="fb-ask"><span>Your price</span><input class="fb-price" type="text" inputmode="text" placeholder="+600" aria-label="Price for ${esc(r.p.name)}" data-fb-price="${esc(r.p.id)}" value="${esc(priceOf(r))}"></label>`+
-      `<div class="fb-edge${v?v.edge>=.03?' good':v.edge<0?' bad':'':''}"><span>Edge</span>${v?`<strong>${(v.edge>=0?'+':'')+(v.edge*100).toFixed(1)} pts</strong><small>book ${pct(v.fair,1)}</small>`:'<strong aria-label="No price yet">—</strong>'}</div>`+
+      `<div class="fb-edge${v?v.edge>=.03?' good':v.edge<0?' bad':'':''}"><span>Edge</span>${v?`<strong>${per100(v.edge)}</strong><small>book ${pct(v.fair,1)}</small>`:'<strong aria-label="No price yet">—</strong>'}</div>`+
       `<div class="fb-signals${score>=4?' good':score<0?' bad':''}"><span>Signals</span><strong>${score>0?'+':''}${score}</strong></div>`+
       `<div class="fb-actions">${btn('Why','fbWhy',r.p.id,'outline')}${btn('Scratch','fbOut',r.p.id,'outline')}</div></li>`).join('')+'</ol></div>';
   const out=board.games.flatMap(x=>Object.values(x.side).flatMap(s=>s.out));
@@ -897,7 +898,7 @@ function firstBasketView(){
     `<p class="callout"><strong>Use these as small side bets.</strong> Over 248 graded games the top pick scored first 13.3% of the time, not the 16.3% the tool stated.</p>`+
     tools(select('Show','fbShow',['Top 30','All starters']))+
     (scratched?`<div class="fb-out"><span class="subtle">Out:</span>${scratched}</div>`:'')+board1+
-    more('settings','Price settings',tools(`<label class="field">Min. edge (pts) <input type="number" min="0" max="20" step=".5" data-field="fbMinEdge" value="${esc(f.fbMinEdge)}"></label>`+
+    more('settings','Price settings',tools(`<label class="field">Min. extra wins per 100 <input type="number" min="0" max="20" step=".5" data-field="fbMinEdge" value="${esc(f.fbMinEdge)}"></label>`+
       `<label class="field">Min. ratio <input type="number" min="1" max="3" step=".05" data-field="fbRatio" value="${esc(f.fbRatio)}"></label>`+
       `<label class="field">Hold for partial boards % <input type="number" min="0" max="80" step="1" data-field="fbHold" value="${esc(f.fbHold)}"></label>`)+
       '<p class="subtle">These decide which priced players count as plays in Round Robin and the signals list. With every starter priced, the book’s margin is removed exactly. With only some priced, the hold above is used.</p>')+
