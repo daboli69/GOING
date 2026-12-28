@@ -74,7 +74,7 @@ export const plain=(name,body,help='')=>`<section class="flat"><h2>${name}${help
 export const empty=(str)=>`<p class="empty">${esc(str)}</p>`;
 export const card=(name,body,cls='')=>`<div class="card ${cls}">${name?`<h3>${name}</h3>`:''}${body}</div>`;
 // A team banner and what follows it are one item: left loose, each would take its own grid cell and the banner would stretch.
-export const grid=(n,body,cl='')=>`<div class="grid ${['','one','two','three','four','five'][n]} ${cl}">${Array.isArray(body)?body.map(x=>typeof x==='string'&&x.startsWith('<div class="team-banner"')?`<div class="team-block">${x}</div>`:x).join(''):body}</div>`;
+export const grid=(n,body,cl='')=>`<div class="grid ${['','one','two','three','four','five','six','seven'][n]} ${cl}">${Array.isArray(body)?body.map(x=>typeof x==='string'&&x.startsWith('<div class="team-banner"')?`<div class="team-block">${x}</div>`:x).join(''):body}</div>`;
 export const metric=(n,v,sub='',cl='')=>`<div class="metric ${cl}"><small>${n}</small><strong>${v}</strong>${sub?`<span class="tiny">${sub}</span>`:''}</div>`;
 export const copyTicket=(title,legs)=>tools(btn('Copy ticket','copyTicket',[title,...legs.map((x,i)=>(i+1)+'. '+x)].join('\n'),'outline'));
 export const badge=(s,cls='')=>`<span class="badge ${cls}">${esc(s)}</span>`;

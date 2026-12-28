@@ -52,7 +52,7 @@ const inSeason=(from,to)=>now=>{const m=dateKey(new Date(now)).slice(5);return f
 export const watched=[
   ['best-bets.json','updated','Best Bets',3],['nfl-prop-pattern.json','updated','NFL Prop Pattern',3,inSeason('09-05','02-15')],
   ['nfl-teasers.json','updated','Teaser Finder',3,inSeason('09-05','02-15')],['quote-book.json','updated','Parlay price book',3],
-  ['book-lag.json','updated','Book Lag',3],['price-finder.json','updated','Price Finder',4],
+  ['book-lag.json','updated','Book Lag',3],['price-finder.json','updated','Price Finder',4],['best-estimate.json','updated','Best estimate',3],
   ['nfl-book-lag.json','updated','NFL Book Lag',3,inSeason('09-05','02-15')],['evidence.json','updated','Evidence levels',3],
   ['nfl-trends.json','updated','NFL trends',6,inSeason('09-05','02-15')],['nba-trends.json','updated','NBA trends',6,inSeason('10-20','06-20')],
   ['college/fbs-ensemble.json','updated','FBS forecasts',6,inSeason('08-28','01-20')],

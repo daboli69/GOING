@@ -494,3 +494,11 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Auto tickets: a second set (`set:'tip'`) in the last 90 minutes before the first tip. `record` still covers only the first set; `recordTip` is the new one.
 - Dropped: excluding old quotes from the headline records. Two of about 171,000 graded legs were stale.
 - `nbaPriceRatio` was not refit: the Fanatics Jackpot reads it, and changing it would change that running forward test.
+
+## 2026-12-28: Best estimate on the NBA and NFL forecast pages
+
+- `scripts/best-estimate.mjs` (deploy, two PropLine requests a run) writes `best-estimate.json`: Pinnacle's main line per upcoming game as home chance without the margin, home margin and total. Only these derived numbers are published. PropLine's terms (section 2a, December 23) allow showing prices in a product; Pinnacle is not one of its three licensed books.
+- `site/best-estimate.mjs` picks Pinnacle, then the Market Watch sportsbook price, matched on teams and start time, no older than three hours (for a started game: three hours before the start).
+- The ensembles, their records and the NBA winner shadow trial are untouched. Pinnacle is not mixed in: the best model weight beside it was about zero (`research/sharp-books/RESULTS.md`).
+- A gap of ten or more points shows "Check the news". In 60 such games the results did not favor the model.
+- Lab feed `spread_home` is the home margin (positive = home favored), not a betting line. The page showed it as a betting line until now.

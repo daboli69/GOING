@@ -6,6 +6,9 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
+    ['GOING UP','NBA Ensemble Forecasts now lead with a Best estimate: the win chance, point spread and total from Pinnacle, a sportsbook known for sharp odds, with its margin removed from the win chance. It has been closer to the results than our models, which stay beside it unchanged. When the two are 10 or more points apart, the page says to check the news.','up/'],
+    ['Fix','On NFL forecast pages, the saved market spread named the favorite as the underdog (DET +6 when Detroit was favored by 6). It now reads “DET by 6”.','long/'],
+    ['GOING LONG','NFL Ensemble Forecasts have the same Best estimate for every upcoming game with odds posted.','long/'],
     ['Fix','NFL picks on players who were on the field but caught nothing are now graded as a zero. They used to be voided, which hid some losses. Three old losses on players who never played are now voids.','tracker.html'],
     ['GOING LONG','NFL Prop Pattern plays are off Best Bets and out of the Payout Builder, because the rule is losing its forward test. The page now shows that record first.','long/prop-pattern.html'],
     ['Fix','Same-Game Parlays no longer pull a touchdown leg’s chance toward 50%.','long/same-game-parlays.html'],
