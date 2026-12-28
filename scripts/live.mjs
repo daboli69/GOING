@@ -12,6 +12,7 @@ import { pruneShiftCache,shiftReader } from './nhl-shifts.mjs';
 import { kickoffHour,nflWeather } from './weather.mjs';
 import { priceStatus } from './freshness-policy.mjs';
 import { kickoff,refreshNflAvailability,upcomingNflGames } from '../site/nfl-availability.mjs';
+import { syncKickoffs } from './nfl-kickoffs.mjs';
 import { fetchSleeperNfl,mergeSleeperNfl } from '../site/nfl-workload.mjs';
 import {nhlTag,seasonFor} from '../site/season.mjs';
 
@@ -94,12 +95,14 @@ await Promise.all(days.map(async d=>{
 // Capture the paired prices the standard NFL and MLB schedule feeds omit.
 // A league whose request fails keeps its last copy, with that copy's own time.
 const previousLadderLines=await read('live/ladder-game-lines.json'), ladderGameLines={};
+let nflBoards=[];
 await Promise.all(Object.entries({nfl:sportPath.nfl,mlb:'baseball/mlb'}).map(async ([sport,path])=>{
   // One request per day: ESPN answers 400 to a date range.
   const days=await Promise.all(Array.from({length:sport==='nfl'?8:3},(_,i)=>
     json(`${ESPN}/${path}/scoreboard?dates=${add(today,i).replaceAll('-','')}&limit=100`,5000)));
   if(days.every(board=>Array.isArray(board?.events))){
     const events=[...new Map(days.flatMap(board=>board.events).map(e=>[e.id,e])).values()];
+    if(sport==='nfl')nflBoards=events;
     ladderGameLines[sport]={checked:new Date().toISOString(),games:scoreboard({events},sport)};
   }
   else{note.push('game lines '+sport);if(previousLadderLines?.[sport])ladderGameLines[sport]=previousLadderLines[sport];}
@@ -145,6 +148,10 @@ for(const [board,prefix,label] of [[main,'nba-main-lines-','main lines'],[milest
   }
 }
 const schedule=await read('nfl-schedule.json')||[];
+// The schedule file refreshes once a day. ESPN has a moved or newly set kickoff first (Week 18, playoffs).
+if(syncKickoffs(schedule,nflBoards)){
+  await writeFile(join(data,'nfl-schedule.json.tmp'),JSON.stringify(schedule));await rename(join(data,'nfl-schedule.json.tmp'),join(data,'nfl-schedule.json'));
+}
 const nflUpcoming=upcomingNflGames(schedule,Date.now()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
 const nextWeek=nflUpcoming[0];
 const previousAvailability=await read('live/nfl-availability.json');

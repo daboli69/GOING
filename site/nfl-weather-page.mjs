@@ -1,6 +1,7 @@
 // GOING LONG Weather section. Weather Plays: this week's games with lines, the forecast, the total play and player leans
 // the research supports, and the forward record. Weather Research: the published study's findings beside GOING's own
 // check (research/nfl-weather).
+import {nflWeekName} from './season.mjs';
 import {get,dataURL,box,grid,metric,table,badge,logo,esc,et} from './ui.mjs';
 import {WEATHER_EFFECTS} from './nfl-weather-effects.mjs';
 import {CONDITION_LABEL,weatherText,weatherEffect,totalPlay,TOTAL_PLAYS,heavyRain,heavySnow} from './nfl-weather.mjs';
@@ -155,7 +156,7 @@ function forwardBox(f){
   const head=grid(3,[metric('Record',rec,'Under, graded at the total and price 6+ hours before kickoff'),
     metric('Units',f.graded?(f.units>0?'+':'')+f.units:'—',f.roi!=null?'ROI '+(f.roi*100).toFixed(1)+'%':''),
     metric('Waiting',f.pending,'qualifying games not yet final')]);
-  const rows=(f.games||[]).map(g=>[esc('Week '+g.week),esc(g.a+' @ '+g.h),g.chance!=null?g.chance+'%':'—',g.total??'—',
+  const rows=(f.games||[]).map(g=>[esc(nflWeekName(g.week)),esc(g.a+' @ '+g.h),g.chance!=null?g.chance+'%':'—',g.total??'—',
     g.final?g.final.a+g.final.h:'—',g.graded?badge(g.graded.result==='win'?'Under ✓':g.graded.result==='loss'?'Over':'Push',g.graded.result==='win'?'g':g.graded.result==='loss'?'r':''):'pending']);
   return box('Forward test: the rain-forecast Under',head+(rows.length?table(['Week','Game','Rain chance','Total','Points','Result'],rows,{cls:'compact'}):
     '<p class="subtle">No game has qualified since Week 15 yet. A game qualifies with a 50%+ chance of rain in the game window, no snow and above 34°F, outdoors.</p>')+
@@ -208,7 +209,7 @@ export function weatherPage(data,rows=[]){
     metric('Snow or 20°F and below',slate.filter(g=>(g.conditions||[]).some(c=>c==='snow'||c==='cold20')).length)]);
   const order=g=>g.play?0:(g.conditions||[]).filter(c=>c!=='dome').length?1:(g.weather?.roof||g.roof)==='dome'?3:2;
   const cards=[...slate].sort((a,b)=>order(a)-order(b)||String(a.kick).localeCompare(String(b.kick))).map(g=>gameCard(g,rows)).join('');
-  const label=week.week?(week.week.type==='REG'?'Week '+week.week.week:week.week.type):'This week';
+  const label=week.week?nflWeekName(week.week.week):'This week';
   const props=rows?.length?'':'<p class="tiny subtle">Player prop leans appear once this week’s prop lines and projections have loaded.</p>';
   return head+summary+box(label+': games and plays','<div class="grid two">'+cards+'</div>'+props+'<p class="tiny">Forecasts from Open-Meteo at each stadium, for the kickoff hour and the two after. Lines from nflverse; updated every 15 minutes; last '+
     esc(new Date(week.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+' ET. '+

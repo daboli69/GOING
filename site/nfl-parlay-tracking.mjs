@@ -1,6 +1,8 @@
 // GOING LONG leg tracker: capture every screened NFL leg before kickoff and grade it after the game.
 // Results come from the nflverse play-by-play (usually updated the morning after a game), so they follow the same
 // stat definitions the engine uses. Snap counts separate "did not play" (void) from "played and got nothing".
+import {nflName} from './nfl-availability.mjs';
+import {isPass,isRush,isTarget} from './nfl-official.mjs';
 import {evaluate,defaults,buildNflTicket,markets} from './nfl-parlay-engine.mjs';
 import {legKey} from './parlay-core.mjs';
 import {outcome} from './track-core.mjs';
@@ -32,24 +34,22 @@ export function playerGame(events,id){
   const v=Object.fromEntries(markets.map(m=>[m,0]));
   let touched=false;
   for(const p of events){
-    if(p[1]==='pass'){
-      if(p[11]===id){touched=true;if(p[15]){v.Receptions++;v.Receiving+=p[2];}}
-      if(p[10]===id){touched=true;if(!p[28]){v['Pass Attempts']++;if(p[15]){v.Completions++;v.Passing+=p[2];}}}
-    }
-    if(p[1]==='run'&&p[12]===id){touched=true;v['Rush Attempts']++;v.Rushing+=p[2];}
+    if([10,11,12].some(i=>p[i]===id))touched=true;
+    if(p[11]===id&&isTarget(p)&&p[15]){v.Receptions++;v.Receiving+=p[2];}
+    if(p[10]===id&&isPass(p)){v['Pass Attempts']++;if(p[15]){v.Completions++;v.Passing+=p[2];}}
+    if(p[12]===id&&isRush(p)){v['Rush Attempts']++;v.Rushing+=p[2];}
     if(p[8]&&p[9]===id){touched=true;v['Anytime TD']++;}
   }
   const first=events.find(p=>p[8]);
   v['First TD']=first&&first[9]===id?1:0;
   return {values:v,touched};
 }
-const nameKey=x=>String(x||'').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase().replace(/(jr|sr|ii|iii|iv|v)$/,'');
 
 // game: the schedule row; events: its play-by-play; snaps: that team's snap counts for the game (or undefined).
 export function gradeLeg(leg,game,events,snaps,now){
   if(leg.result||!game||game.sa==null||game.sh==null||!events?.length)return leg;
   const {values,touched}=playerGame(events,leg.player);
-  const played=snaps?.length?snaps.some(r=>nameKey(r[0])===nameKey(leg.name)&&r[2]>0)||touched:null;
+  const played=snaps?.length?snaps.some(r=>nflName(r[0])===nflName(leg.name)&&r[2]>0)||touched:null;
   const stamp={graded:new Date(now).toISOString()};
   if(played===false)return {...leg,...stamp,value:null,result:'void',resultSource:'nflverse snap counts · did not play'};
   if(played==null&&!touched){

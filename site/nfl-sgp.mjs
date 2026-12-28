@@ -1,3 +1,4 @@
+import {nflWeekName} from './season.mjs';
 import {href} from './config.mjs';
 import {current as S,action,badge,box,btn,cell,dateLabel,dialog,esc,pct,round,slate,table,tools} from './ui.mjs';
 import {PRIOR,correlation,markets,tdMarkets,ticketChance,weights,yardMarkets} from './nfl-parlay-engine.mjs';
@@ -86,14 +87,15 @@ const sgp=createParlays({
   weightNames:{form:'Hit rates',matchup:'Defensive matchup',line:'Value and projection',context:'Game context',mix:'Stat variety'},
   fields:[{key:'hit',label:'Min. last-8 hit rate %',min:0,max:100},{key:'sample',label:'Min. games played',min:1,max:17,integer:true},
     {key:'tdMax',label:'Max. TD legs',min:0,max:3,integer:true}],
-  checks:[{key:'weather',label:'Cut passing-game Overs in 15+ mph wind or rain'}],
+  checks:[{key:'weather',label:'Cut passing-game Overs in 15+ mph wind or rain'},
+    {key:'plusAttempts',label:'Allow plus-money Rush Attempts Overs (they have lost about 39% of the money staked)'}],
   summary:f=>[f.hit+'% min. last-8 hit rate',f.sample+'+ games played',f.tdMax+' max TD legs'],
-  period:()=>S.year+'-'+S.week+'-'+(S.game?.id||''),periodLabel:()=>S.year+' Week '+S.week+(S.game?' · '+name(S.game):''),
+  period:()=>S.year+'-'+S.week+'-'+(S.game?.id||''),periodLabel:()=>S.year+' '+nflWeekName(S.week)+(S.game?' · '+name(S.game):''),
   nav:()=>slate()+tools((S.game?`<strong>${esc(name(S.game))}</strong> <a class="pill" href="${href('long/game-previews.html?game='+encodeURIComponent(S.game.id))}">Game Preview</a>`:'')+
     btn('Check for updates','nflParlayCheck','')),
   intro:'<p class="subtle">Choose a matchup to rank its priced player props on both sides. Saved tickets and their results stay in SGP ticket history on this browser.</p>',
   prior:PRIOR,chance:ticketChance,
-  chanceNote:'Season rates shrunk toward 50% (toward the quoted chance for touchdowns), never above what the price allows',
+  chanceNote:'The market’s chance with the bookmaker’s margin removed',
   afterTicket:evidence,recent:{key:'last8',label:'L8'},legText,
   noRows:'No current player-prop prices are available for this matchup.',
   hints:{'Last 8 hit rate':'Try your preferred stat types or a lower hit-rate floor.',

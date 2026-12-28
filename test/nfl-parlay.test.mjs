@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assess,buildNflTicket,evaluate,nflBuilderLegs,defaults,shrunk,correlation,ticketRules,warnings,badWeather} from '../site/nfl-parlay-engine.mjs';
+import {assess,buildNflTicket,evaluate,nflBuilderLegs,defaults,shrunk,correlation,ticketRules,warnings,badWeather,favoredUnder,ticketChance} from '../site/nfl-parlay-engine.mjs';
 import {buildTicket,ticketMath,legKey} from '../site/parlay-core.mjs';
 import {buildSameGame,defenseProfiles,evaluateSameGame,sgpDefaults,similarDefenseGames} from '../site/nfl-sgp-engine.mjs';
 import {kickoff,playerRole} from '../site/nfl.mjs';
@@ -577,8 +577,25 @@ test('same-game tickets keep their game, use distinct players and avoid opposed 
 });
 
 
+test('a leg’s chance is the market’s, a wide margin or plus-money attempts Over is cut, and plus money is flagged',()=>{
+  const quote=(over,under,more={})=>({...row().quote,over,under,...more}), at=(o,cfg={})=>run(o,'Over',{...defaults,hit:0,requireValue:false,...cfg});
+  const fair=at({quote:quote(-150,130)});
+  assert.ok(Math.abs(ticketChance(fair)-.6/(.6+100/230))<1e-9);assert.equal(fair.cut,null);
+  assert.ok(Math.abs(at({quote:quote(-150,null,{otherSide:130})}).fair-fair.fair)<1e-9,'an alternate keeps its hidden side for the margin');
+  assert.equal(at({quote:quote(-300,130)}).cut,'Bookmaker margin over 15%');
+  assert.ok(at({quote:quote(-130,-110)}).flags.some(x=>/Wide margin/.test(x)));
+  const plus=at({quote:quote(120,-140)});
+  assert.equal(plus.cut,null);assert.ok(plus.flags.some(x=>/Plus money/.test(x)));
+  assert.equal(favoredUnder({...plus,date:'2026-12-28',side:'Under',price:-150,hold:.05}),true);
+  for(const miss of [{side:'Over'},{price:-135},{price:-300},{hold:.07},{hold:null},{date:'2026-12-27'},{alternate:true},{stat:'Anytime TD'}])
+    assert.equal(favoredUnder({...plus,date:'2026-12-28',side:'Under',price:-150,hold:.05,...miss}),false,JSON.stringify(miss));
+  const attempts={stat:'Rush Attempts',player:{...row().player,pos:'RB'},quote:quote(120,-140)};
+  assert.equal(at(attempts).checks['Plus-money attempts'],'Plus-money Rush Attempts Over');
+  assert.equal(at(attempts,{plusAttempts:true}).checks['Plus-money attempts'],null);
+});
+
 test('NFL Builder Legs use genuine easier overs and preserve the exact contract threshold',()=>{
-  const price={...row().quote,line:49.5,referenceLine:60.5,alternate:true,over:-300};
+  const price={...row().quote,line:49.5,referenceLine:60.5,alternate:true,over:-300,under:null};
   const {eligible}=nflBuilderLegs([row({quote:price}),row({quote:{...price,line:60.5}}),
     row({quote:{...price,over:-401}}),row({quote:price,status:'Questionable'}),row({quote:price,out:true})],
     defaults,{minPrice:-400,maxPrice:-150,now});

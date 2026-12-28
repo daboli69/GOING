@@ -6,6 +6,9 @@ export function seasonFor(sport,date){
   const year=+date.slice(0,4),started=date.slice(5)>=seasonStart[sport];
   return sport==='nba'?year+started:year-!started;
 }
+// NFL playoff rounds continue the week count: 19 is the Wild Card round, 22 the Super Bowl.
+const nflRounds={19:'Wild Card',20:'Divisional Round',21:'Conference Championships',22:'Super Bowl'};
+export const nflWeekName=week=>week==null?'Week —':nflRounds[week]??'Week '+week;
 // The archive files a season needs, and what an unplayed season looks like. scripts/season-files.mjs publishes these on the
 // first day of a season, so pages open with no games instead of an error until the first results arrive.
 export const nhlTag=year=>''+year+(year+1);

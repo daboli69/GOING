@@ -1,4 +1,5 @@
 // GOING landing: one door per sport, each carrying today's real slate and model numbers.
+import {nflWeekName} from './season.mjs';
 import {whatsNew} from './updates.mjs';
 import {arena,tickArena} from './arena.mjs';
 import {sections,menus,href,christmasLadder,christmasOpen,inSeason} from './config.mjs';
@@ -117,7 +118,7 @@ const link=(s,t)=>{const r=Object.values(menus[s]).flat().find(x=>x[0]===t);retu
 function facts(s){
   const L=summary.live?.[s]||{},M=summary.models?.[s]||{};
   if(s==='nba')return fact(L.date===today?'Tonight':L.date?dateLabel(L.date,true):'Slate',L.games==null?null:plural(L.games,'game'))+fact('Strongest model pick',pickLine(M.top))+fact('All graded games',record(M.record));
-  if(s==='nfl')return fact(L.week?'Week '+L.week:'Week',L.games==null?null:plural(L.games,'game'))+fact('Strongest model pick',pickLine(M.top))+fact('All graded games this season',record(M.record));
+  if(s==='nfl')return fact(L.week?nflWeekName(L.week):'Week',L.games==null?null:plural(L.games,'game'))+fact('Strongest model pick',pickLine(M.top))+fact('All graded games this season',record(M.record));
   if(s==='nhl')return fact(L.date===today?'Tonight':L.date?dateLabel(L.date,true):'Slate',L.games==null?null:plural(L.games,'game'))+fact('Projected lineups posted',L.lineups==null?null:L.lineups+' of '+(L.games*2)+' teams');
   if(s==='ufc'){
     const U=summary.ufc||{};

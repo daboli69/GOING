@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { nbaGaps, nflGaps } from '../site/forecast-gaps.mjs';
 import { dateKey } from '../site/ui.mjs';
+import { kickoff } from '../site/nfl-availability.mjs';
 
 const data=fileURLToPath(new URL('../site/data/',import.meta.url));
 const read=p=>readFile(join(data,p),'utf8').then(JSON.parse).catch(()=>null);
@@ -28,24 +29,35 @@ export function forecastProblems({nba,nfl,nbaSlates={},nflSchedule}={},now=Date.
   const add=(key,name,games)=>{if(games.length)out.push({key,text:`${name}: no forecast for ${games.length} game${games.length===1?'':'s'} starting within 12 h (${games.map(g=>g.a+' @ '+g.h).join(', ')})`});};
   for(const [day,slate] of Object.entries(nbaSlates))if(now>=Date.parse(day+'T14:00:00Z'))
     add('forecast:nba '+day,'NBA forecasts '+day,(nbaGaps(nba||{days:{}},slate,day,now)?.missing||[]).filter(near));
+  out.push(...nflScheduleProblem(nflSchedule,now));
   const week=nflGaps(nfl||{games:[]},nflSchedule,now);
   add('forecast:nfl week '+week?.week,'NFL forecasts Week '+week?.week,(week?.missing||[]).filter(near));
   return out;
 }
 
+// The NFL plays every week from September to the conference championships, then has two weeks before the Super Bowl. A schedule
+// with nothing ahead means the feed stopped (or left out the playoffs), and every NFL page would look finished.
+export function nflScheduleProblem(schedule,now=Date.now()){
+  const day=dateKey(new Date(now)).slice(5);
+  if(!Array.isArray(schedule)||!(day>='09-01'||day<='02-07'))return [];
+  const starts=schedule.map(g=>Date.parse(kickoff(g.date,g.time))), last=Math.max(...starts.filter(t=>t<=now));
+  return starts.some(t=>t>now&&t-now<=15*86400000)||now-last<36*3600000?[]:
+    [{key:'nfl:schedule',text:'NFL schedule: no game is listed in the next 15 days'}];
+}
+
 // Feeds nothing else watches. [file, field holding its time, name, limit in hours, extra test]
 const inSeason=(from,to)=>now=>{const m=dateKey(new Date(now)).slice(5);return from<=to?m>=from&&m<=to:m>=from||m<=to;};
 export const watched=[
-  ['best-bets.json','updated','Best Bets',3],['nfl-prop-pattern.json','updated','NFL Prop Pattern',3,inSeason('09-05','02-10')],
-  ['nfl-teasers.json','updated','Teaser Finder',3,inSeason('09-05','02-10')],['quote-book.json','updated','Parlay price book',3],
+  ['best-bets.json','updated','Best Bets',3],['nfl-prop-pattern.json','updated','NFL Prop Pattern',3,inSeason('09-05','02-15')],
+  ['nfl-teasers.json','updated','Teaser Finder',3,inSeason('09-05','02-15')],['quote-book.json','updated','Parlay price book',3],
   ['book-lag.json','updated','Book Lag',3],['price-finder.json','updated','Price Finder',4],
-  ['nfl-book-lag.json','updated','NFL Book Lag',3,inSeason('09-05','02-10')],['evidence.json','updated','Evidence levels',3],
-  ['nfl-trends.json','updated','NFL trends',6,inSeason('09-05','02-10')],['nba-trends.json','updated','NBA trends',6,inSeason('10-20','06-20')],
+  ['nfl-book-lag.json','updated','NFL Book Lag',3,inSeason('09-05','02-15')],['evidence.json','updated','Evidence levels',3],
+  ['nfl-trends.json','updated','NFL trends',6,inSeason('09-05','02-15')],['nba-trends.json','updated','NBA trends',6,inSeason('10-20','06-20')],
   ['college/fbs-ensemble.json','updated','FBS forecasts',6,inSeason('08-28','01-20')],
   ['cbb-model.json',x=>x?.torvik?.fetched,'CBB ratings source',36,inSeason('11-06','04-06')],
   ['nhl-model.json',x=>x?.state?.through&&x.state.through+'T12:00:00Z','NHL model state',120,inSeason('10-12','06-10')],
   ['yard/summary.json','generated_at','GOING YARD board',30,inSeason('03-28','10-25')],
-  ['models/nba.json','generated_at','NBA model feed',36,inSeason('10-22','06-20')],['models/nfl.json','generated_at','NFL model feed',36,inSeason('09-05','02-10')]];
+  ['models/nba.json','generated_at','NBA model feed',36,inSeason('10-22','06-20')],['models/nfl.json','generated_at','NFL model feed',36,inSeason('09-05','02-15')]];
 
 // An advancing tracker timestamp does not prove that finished games are being graded.
 export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,saved,capture},now=Date.now()){

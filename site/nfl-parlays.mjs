@@ -1,4 +1,5 @@
 // GOING LONG Suggested Parlays: the shared parlay page (parlay-ui.mjs) with the NFL engine and filters.
+import {nflWeekName} from './season.mjs';
 import {current as S,slate,tools,btn,esc,box,local,playCheck,table,round,teamName,today,dialog,select,store} from './ui.mjs';
 import {href} from './config.mjs';
 import {nflInjuryContext} from './nfl-availability.mjs';
@@ -136,12 +137,13 @@ const nfl=createParlays({
   fields:[{key:'hit',label:'Min. last-8 hit rate %',min:0,max:100},{key:'sample',label:'Min. games played',min:1,max:17,integer:true},
     {key:'spread',label:'Max. spread',min:0,max:30,step:.5},{key:'total',label:'Min. total',min:0,max:70,step:.5},
     {key:'tdMax',label:'Max. TD legs',min:0,max:3,integer:true}],
-  checks:[{key:'stacks',label:'Allow correlated same-game stacks (QB with his receiver)'},{key:'weather',label:'Cut passing-game Overs in 15+ mph wind or rain'}],
+  checks:[{key:'stacks',label:'Allow correlated same-game stacks (QB with his receiver)'},{key:'weather',label:'Cut passing-game Overs in 15+ mph wind or rain'},
+    {key:'plusAttempts',label:'Allow plus-money Rush Attempts Overs (they have lost about 39% of the money staked)'}],
   rules:ticketRules,warnings,prior:PRIOR,chance:ticketChance,
-  chanceNote:'Applicable hit rates shrunk toward 50%, or toward the quoted chance for TD legs',
+  chanceNote:'The market’s chance with the bookmaker’s margin removed',
   summary:f=>[f.hit+'% min. last-8 hit rate',f.sample+'+ games played',f.spread+' max spread',f.total+' min. total',
     (f.tdMax??1)+' max TD legs',f.stacks?'correlated stacks allowed':'',f.weather===false?'weather cut off':''].filter(Boolean),
-  period:()=>S.year+'-'+S.week,periodLabel:()=>S.year+' Week '+S.week,
+  period:()=>S.year+'-'+S.week,periodLabel:()=>S.year+' '+nflWeekName(S.week),
   nav:()=>slate({navOnly:true}),
   evidenceCell:leg=>evidenceCell(leg,pageData),legAction:why,
   afterTicket:(data,report,ticket,cfg,taken)=>'<div id="nfl-main-legs" tabindex="-1">'+fullList(data,report,ticket)+'</div>'+builderPool(data,cfg,taken)+quarterbackBoard(data.quarterbacks)+workBox(data)+workloadChanges(data,report,ticket)+injuryReport(),
@@ -156,7 +158,7 @@ const nfl=createParlays({
       games?games+' games with inactives reported for both teams':null].filter(Boolean).join(' · ');
     return tools(`<a class="pill" href="${href('long/parlay-tracker.html')}">NFL Leg Tracker</a> <a class="pill" href="${href('long/same-game-parlays.html')}">Same-Game Parlays</a>`+
       btn('Check for updates','nflParlayCheck','')+`<span class="subtle">${esc(status||'Waiting for a timestamped injury report')}</span>`)+
-      '<p class="subtle">Qualifying legs are ranked by estimated hit chance.</p><details class="draft-guide"><summary>How we rank legs and check matchups</summary><p class="subtle">Both includes an Over and an Under when the same size ticket can fit them. Anytime TD suggestions use the Yes side. The draft updates as injuries, projections and published prices change.</p>'+
+      '<p class="subtle">Qualifying legs are ranked by the market’s own chance, with the bookmaker’s margin removed. On graded legs it has been a better guide than hit rates.</p><details class="draft-guide"><summary>How we rank legs and check matchups</summary><p class="subtle">Both includes an Over and an Under when the same size ticket can fit them. Anytime TD suggestions use the Yes side. The draft updates as injuries, projections and published prices change.</p>'+
       '<p class="subtle">Every leg is checked five ways: its hit rate at this exact line, the matchup against this defense, injuries and who’s out, the projection and price, and game script and weather. ✓ backs the leg, ✕ works against it, • is neutral. Why this leg? shows the game-by-game results, records against similar defenses and this week’s GOING LONG Trends for the game.</p></details>';
   },
   recent:{key:'last8',label:'L8'},

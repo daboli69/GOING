@@ -8,8 +8,15 @@ export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL fixes from a full audit',items:[
     ['Fix','NFL picks on players who were on the field but caught nothing are now graded as a zero. They used to be voided, which hid some losses. Three old losses on players who never played are now voids.','tracker.html'],
     ['GOING LONG','NFL Prop Pattern plays are off Best Bets and out of the Payout Builder, because the rule is losing its forward test. The page now shows that record first.','long/prop-pattern.html'],
-    ['Fix','Same-Game Parlays no longer pull a touchdown leg’s chance toward 50%. Every leg’s chance is now limited by what its price allows, as on Suggested Parlays.','long/same-game-parlays.html'],
+    ['Fix','Same-Game Parlays no longer pull a touchdown leg’s chance toward 50%.','long/same-game-parlays.html'],
     ['Fix','NFL parlay tools no longer pair a quarterback’s pass attempts with his running back’s carries on the same side. This season those two landed together only about 4 times in 10.','long/suggested-parlays.html'],
+    ['GOING LONG','NFL parlay pages now rank legs by the market’s own chance with the bookmaker’s margin removed. On 16,628 graded legs it predicted results better than our hit-rate estimate. The hit rate, matchup and injury checks still decide which legs qualify.','long/suggested-parlays.html'],
+    ['GOING LONG','NFL parlay legs now warn you about plus money and wide bookmaker margins. Legs with a margin over 15% are cut, and so are plus-money Rush Attempts Overs, which have lost about 39% of the money staked. You can turn that last filter off.','long/suggested-parlays.html'],
+    ['GOING LONG','NFL projections lean more on RotoWire’s expected workload (75%, up from 25%). It had a smaller average miss for every stat on 3,819 graded lines.','long/player-props.html'],
+    ['GOING LONG','The site is ready for the NFL playoffs: games, stats, props and results continue through the Super Bowl, and kickoff times follow the league’s changes. Week 18 games show “Time TBD” until the league sets them.','long/game-previews.html'],
+    ['Fix','NFL passing and rushing numbers now match the official box score: kneel-downs, spikes and two-point tries are counted the way sportsbooks count them.','long/player-props.html'],
+    ['Fix','A winner forecast no longer counts when the quarterback it assumed is out or replaced. The page says who changed.','long/'],
+    ['GOING LONG','The Fanatics TD Jackpot opens on the next contest day, Thursday or Sunday.','long/fanatics-td-jackpot.html'],
     ['Fix','NFL Book Lag compares a price only with Kalshi’s price for the same game. A player with lines up for two weeks could be compared with the wrong one.','long/book-lag.html'],
   ]},
   {version:'2026.12.27',date:'2026-12-27',title:'NFL Book Lag, Price Finder and a trends fix',items:[

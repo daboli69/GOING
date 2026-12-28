@@ -1,5 +1,6 @@
 // GOING LONG leg tracker: each hourly run screens every priced NFL prop with the Suggested Parlays engine, keeps its last
 // pregame observation, and grades it once the play-by-play for its game is published. Files live on the tracker branch.
+import {nflWeekName} from '../site/season.mjs';
 import {mkdir,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -24,7 +25,7 @@ const year=+today.slice(0,4)-(today.slice(5,7)<'09');
 const [schedule,archive,extra,weather,injuries,odds,models,availability,projections,qbHistory,teammateHistory,alternates]=await Promise.all([read('nfl-schedule.json'),read(`nfl-${year}.json`),
   read(`nfl-extra-${year}.json`),read('live/weather-nfl.json'),read('live/injuries-nfl.json'),read('live/odds-nfl.json'),read('models/nfl.json'),
   read('live/nfl-availability.json'),read('live/nfl-projections.json'),
-  read(`nfl-qb-history-v2-${year-1}.json`).then(x=>x??read(`nfl-qb-history-${year-1}.json`)),
+  read(`nfl-qb-history-v3-${year-1}.json`).then(x=>x??read(`nfl-qb-history-v2-${year-1}.json`)),
   read(`nfl-teammate-history-${year-1}.json`),read('live/nfl-alternate-lines.json')]);
 const season=(schedule||[]).filter(g=>+g.id.slice(0,4)===year);
 const next=season.filter(g=>g.date>=today&&g.sa==null).sort((a,b)=>a.date.localeCompare(b.date))[0];
@@ -38,9 +39,9 @@ if(next&&archive){
   const data=nflSuggestedData();
   const builder=nflBuilderLegs(data.alternates,defaults,{minPrice:-500,maxPrice:10000,now}).eligible;
   const legs=[...captureLegs(data.rows,now),...captureNflBuilderLegs(builder,now)];
-  coverage['Week '+next.week]={games:games.length,prices:odds?.length??null,legs:legs.length,archive:true};
+  coverage[nflWeekName(next.week)]={games:games.length,prices:odds?.length??null,legs:legs.length,archive:true};
   for(const leg of legs){observeLeg(store,leg);changed.add(leg.date);}
-}else coverage[next?'Week '+next.week:'No upcoming week']={games:next?season.filter(g=>g.week===next.week).length:0,prices:odds?.length??null,legs:0,archive:!!archive};
+}else coverage[next?nflWeekName(next.week):'No upcoming week']={games:next?season.filter(g=>g.week===next.week).length:0,prices:odds?.length??null,legs:0,archive:!!archive};
 
 // Settle official box-score markets while the detailed play-by-play is still pending.
 const byGame=new Map((schedule||[]).map(g=>[g.id,g]));
