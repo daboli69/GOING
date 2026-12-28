@@ -280,7 +280,7 @@ export function assess(row,side,cfg,context){
   leg.checks=checks;
   leg.evidence=evidenceSummary({ev,leg,row,side,d,season,last8,venue,form,qbSplit,qb,priorStarts,injuryForm,useComparable,limitedRole,
     chance,prob,gap,impact,td,direction});
-  leg.context={role:row.role,defense:d?{rank:d.rank,value:d.value,league:d.league,label:d.label}:null,spread:row.spread,script:row.script,total:row.total,
+  leg.context={role:row.role,defense:d?{rank:d.rank,value:d.value,league:d.league,label:d.label,...(d.perGame?{perGame:d.perGame}:{})}:null,spread:row.spread,script:row.script,total:row.total,
     teamTotal:row.teamTotal,model:row.model,weather:w||null,proe:row.proe,pace:row.pace,snaps,share:row.share,recentShare:row.recentShare,
     rzShare:row.rzShare,ryoe:row.ryoe,cbRoom:row.cbRoom,cbOut:row.cbOut,qbOut:row.qbOut,olOut:row.olOut,rest:row.rest,
     absences:row.absences,combinedAbsence:row.combinedAbsence??null,absenceAdjustment:row.absenceAdjustment,status:row.status,

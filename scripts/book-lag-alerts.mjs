@@ -107,7 +107,7 @@ export function messages(plays,checks=new Map(),perCard=10){
       const rows=held.map(({q,c,grade:g})=>{
         return {bet:prop(q),mark:GRADES[g].icon+' '+GRADES[g].label,matchup:matchup(q,c),season:season(q,c),price:`${q.book} ${odds(q.american)}`,gap:(q.gap*100).toFixed(1),fair:Math.round(q.fair*100),
           also:q.also?.length?'Also open: '+q.also.slice(0,4).map(o=>`${o.side} ${o.line} ${o.book} ${odds(o.american)} (${(o.gap*100).toFixed(1)} pts)`).join(', '):'',
-          more:[q.matchup,et(q.tip),Number.isFinite(q.ageMin)&&(q.ageMin<1?'price under a minute old':`price ${q.ageMin} min old`),q.opposite&&'⚠️ The other side of this prop also qualified: the market is moving, so check both prices',q.flags?.includes('questionable')&&'Listed questionable'].filter(Boolean).join(' · ')};});
+          more:[q.matchup,et(q.tip),Number.isFinite(q.ageMin)&&(q.ageMin<1?'price under a minute old':`price ${q.ageMin} min old`),q.fairAgeMin>=3&&`Kalshi price ${q.fairAgeMin} min old`,q.opposite&&'⚠️ The other side of this prop also qualified: the market is moving, so check both prices',q.flags?.includes('questionable')&&'Listed questionable'].filter(Boolean).join(' · ')};});
       out.push({plays:held.map(h=>h.q),tag:card.tag,
         content:held.length===1?`${card.icon} ${rows[0].mark} · ${plain(rows[0].bet)} · ${rows[0].price}`:`${card.icon} ${held.length} new ${sport} plays: ${tally}`,
         embeds:[{title:`${card.icon} ${title}`,url:site+'/'+card.page,color:card.color,footer:{text:footer},
@@ -166,8 +166,10 @@ export function sportSource(sport,read,{rules=RULES,get=json}={}){
       const matched=sport==='nba'?joinNba(wanted,events,now):new Map(wanted.map(g=>[g.id,g]));
       if(!matched.size)throw new Error('the odds provider matched none of '+wanted.length+' '+sport.toUpperCase()+' games');
       const checked=bookQuotes(sport,events,{now:Date.now(),injuries:slow.injuries,games:matched});
-      // Kalshi opens some NFL stats days after the books do, so a missing one is not a failure.
-      return sport==='nfl'?{...checked,unread:[]}:checked;
+      // Kalshi opens some NFL stats days after the books do, so a missing one is not a failure. On game day, none at all is.
+      const none=sport==='nfl'&&checked.quotes.length>0&&!checked.quotes.some(q=>q.fairSrc)&&checked.unread.length>=new Set(checked.quotes.map(q=>q.market)).size;
+      const today=wanted.some(g=>Date.parse(g.iso)-now<12*36e5);
+      return sport==='nfl'?{...checked,unread:none&&today?['any NFL stat at Kalshi']:[]}:checked;
     }
   };
 }
@@ -216,7 +218,7 @@ export function logAlerts(entries,sent,quotes,checks,now,rules=RULES){
   });
   return [...kept,...sent.map(q=>{const c=checks.get(checkKey(q))??checks.get(matchupKey(q));
     return {ref:alertRef(q),at,sport:q.sport,matchup:q.matchup,tip:q.tip,player:q.player,market:q.market,line:Number(q.line),side:q.side,book:q.book,american:Number(q.american),
-      fair:+q.fair.toFixed(4),gap:+q.gap.toFixed(4),ageMin:q.ageMin??null,grade:grade(q,c),matchupLean:lean(q,c),season:record(q,c),also:q.also?.length??0,opposite:!!q.opposite};})];
+      fair:+q.fair.toFixed(4),gap:+q.gap.toFixed(4),ageMin:q.ageMin??null,fairAgeMin:q.fairAgeMin??null,grade:grade(q,c),matchupLean:lean(q,c),season:record(q,c),also:q.also?.length??0,opposite:!!q.opposite};})];
 }
 
 // The loop, with everything outside it passed in so the tests can drive it.
@@ -233,16 +235,19 @@ export async function watch({source,send,load,save,minutes,track=async()=>{},rul
       const fresh=newPlays(open.filter(q=>q.sport!=='NFL'||before.has(playId(q))),state,now(),rules);
       before=new Set(open.map(playId));
       // A message that fails is not remembered, so its plays are tried again on the next pass.
-      for(const m of messages(fresh,source.checks()))if(await send(m))sent.push(...m.plays);
+      let refused=0;
+      for(const m of messages(fresh,source.checks()))if(await send(m))sent.push(...m.plays);else refused+=m.plays.length;
       state=remember(state,open,sent,now(),rules);
       entries=logAlerts(entries,sent,quotes,source.checks(),now(),rules);
       if(sent.length)await track(sent);
       const why={};for(const q of quotes)for(const w of q.why||[]){const k=(q.sport||'')+' '+w.replace(/\d+/g,'#');why[k]=(why[k]||0)+1;}
       const top=Object.entries(why).sort((a,b)=>b[1]-a[1]).slice(0,5);
       if(top.length&&Math.floor(started/minute)%30===0)log('Most common reasons a quote was dropped: '+top.map(([k,n])=>k+' '+n).join('; '));
-      log(`${new Date(started).toISOString()} · ${quotes.filter(q=>q.status==='ok').length} verified quotes · ${open.length} open plays · ${sent.length} of ${fresh.length} new plays sent · ${Math.round((now()-started)/1000)}s`);
+      const ok=quotes.filter(q=>q.status==='ok'), per=[...new Set(ok.map(q=>q.sport||'NBA'))].map(s=>s+' '+ok.filter(q=>(q.sport||'NBA')===s).length).join(', ');
+      log(`${new Date(started).toISOString()} · ${ok.length} verified quotes${per?` (${per})`:''} · ${open.length} open plays · ${sent.length} of ${fresh.length} new plays sent · ${Math.round((now()-started)/1000)}s`);
       // What could be read has been sent; a pass with a stat missing still counts toward the warning.
       if(unread.length)throw new Error('no prices for '+unread.join(', '));
+      if(refused)throw new Error('Discord did not accept '+refused+' play'+(refused===1?'':'s'));
       if(warned)warned=!await send('Book Lag alerts are working again.');
       failures=0;
     }catch(e){
@@ -277,10 +282,13 @@ async function main(){
   }
   const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:100}), file=process.env.STATE_FILE||'.alerts/state.json';
   const sports=['nba',...(process.env.NFL_ALERTS?.trim().toLowerCase()==='off'?[]:['nfl'])];
+  // A run that ends with alerts failing and no warning delivered is marked failed, because Discord cannot report its own outage.
+  let health=null;
   await watch({source:combine(sports.map(s=>sportSource(s,read))),send,minutes:dry?Number(process.env.LOOP_MINUTES)||.01:Number(process.env.LOOP_MINUTES)||170,
     track:dry?undefined:tracker(read),
     load:()=>readFile(file,'utf8').then(JSON.parse).catch(()=>({})),
-    save:async state=>{if(dry)return;await mkdir(dirname(file),{recursive:true});await writeFile(file+'.tmp',JSON.stringify(state));await rename(file+'.tmp',file);}});
+    save:async state=>{health=state._health;if(dry)return;await mkdir(dirname(file),{recursive:true});await writeFile(file+'.tmp',JSON.stringify(state));await rename(file+'.tmp',file);}});
+  if(health?.failures>=RULES.failuresBeforeWarning&&!health.warned){console.log('::error::Alerts were failing when this run ended, and the warning could not be delivered.');process.exitCode=1;}
   if(read.usage)console.log(`Odds provider: ${read.usage.used} of ${read.usage.limit} requests used today.`);
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await main();

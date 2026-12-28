@@ -513,3 +513,10 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 ## 2026-12-28: NBA pick capture
 
 - `scripts/track.mjs` harvests the rendered All Props table. Since Dec 22 that table has drawn 50 rows at a time (`limit:50` in `site/nba.mjs`), so the Pick Tracker saved about 8 NBA prop picks a game (350 over 43 games, Dec 22 to 27) instead of about 100. It now asks for every row. On the Dec 28 feed: 354 picks captured, 74 before. The lost days cannot be rebuilt exactly; leave them as they are. Any page the tracker harvests must be drawn in full.
+
+## 2026-12-28: fixes for tonight from the weekly audit
+
+- First basket (`firstBasketBoard`): usage divided a traded player's shots for all his teams by his current team's games only, so the .45 cap was hiding inflated values. Each game is now compared with the team he played for. Past logged boards are unchanged.
+- NFL alerts: "allows the Nth most yards" used the opponent-adjusted efficiency rank. Legs now also keep the per-game rank (`defense.perGame`) and the alerts use it. Leg scores on the site still use the efficiency rank.
+- `injuryLevels` replaces `injuryMap`: with team codes and the game's teams it ignores a namesake on another team (Justin Jefferson, MIN WR and CLE LB). `site/nfl-names.mjs` holds NFL nicknames for both name matchers (Skattebo added).
+- Alerts: quotes carry the Kalshi price's age (`fairAgeMin`), shown at 3 minutes or more and logged. Refused Discord messages count as failed passes, and a run that ends failing with no warning delivered is marked failed. The log splits quotes by sport, and no NFL price at Kalshi on game day is a failure. The Book Lag rule itself did not change.

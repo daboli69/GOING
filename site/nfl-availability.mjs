@@ -1,4 +1,5 @@
 import {sportPath,compactInjuries} from './feeds.mjs';
+import {nflNicknames} from './nfl-names.mjs';
 
 // ESPN's web host allows these requests from the published site.
 const root='https://site.web.api.espn.com/apis/site/v2/sports/'+sportPath.nfl;
@@ -17,7 +18,7 @@ export function kickoff(date,time){
 }
 const nflNames=new Map();
 // One feed's nickname for a player another feed lists by his full name (play-by-play against snap counts and prices).
-const nicknames={kennethgainwell:'kennygainwell',zonovanknight:'bamknight',nathancarter:'natecarter'};
+const nicknames=Object.fromEntries(Object.entries(nflNicknames).map(pair=>pair.map(name=>name.replaceAll(' ',''))));
 export function nflName(x){
   let name=nflNames.get(x);
   if(name===undefined)nflNames.set(x,name=String(x||'').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase().replace(/(jr|sr|ii|iii|iv|v)$/,'')),

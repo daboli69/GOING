@@ -616,8 +616,10 @@ export function nflParlayData(quotes=S.odds){
           const teamCount=shareKey==='targets'?targets:carries;
           const share=list=>{if(!shareKey||!list.length)return null;const all=total(list,x=>teamCount.get(x.game)||0);return all?total(list,x=>x[shareKey])/all:null;};
           const kind=marketGroup(m), table=role?(kind==='td'||['Receptions','Rush Attempts','Pass Attempts','Completions'].includes(m)?L.perGameTables[(kind==='td'?'Anytime TD':m)+'|'+role]:L.tables[kind+'|'+role]):null;
+          // Yards are judged on opponent-adjusted efficiency above. The per-game rank is what "allows the most yards" means.
+          const perGame=L.perGameTables[(kind==='td'?'Anytime TD':m)+'|'+role]?.ranks.get(opp)??null;
           const dv=table?.value.get(opp);
-          const defense=table&&dv&&table.ranks.get(opp)?{rank:table.ranks.get(opp),value:dv[1],league:table.league,label:table.label(dv),role,scale:table.scale}:null;
+          const defense=table&&dv&&table.ranks.get(opp)?{rank:table.ranks.get(opp),value:dv[1],league:table.league,label:table.label(dv),role,scale:table.scale,perGame}:null;
           const allowedPerPlayer=L.perGameTables[(kind==='td'?'Anytime TD':m)+'|'+role]?.perPlayer.get(opp)??null;
           const qbKey=m==='Receiving'?'yards':'catches';
           const qbComparisons=qbReceiving(m)&&pair?.changed&&pair.form.length?similarDefenseGames(nflDefenseProfiles(),

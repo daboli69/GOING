@@ -15,8 +15,12 @@ const dayET=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year
 const NFL={Receiving:'Receiving yards',Rushing:'Rushing yards',Passing:'Passing yards',Receptions:'Receptions','Anytime TD':'Anytime TD'};
 // An NFL season is 17 games, so half as many are enough, and the tracker keeps the last 8 instead of the last 10.
 export const nflRules={...RULES,minGames:8};
+// The alerts say how much a defense "allows", so they use its rank per game. For yards the tracker's own rank is opponent-adjusted
+// efficiency per play, which often disagrees; a yards line saved without the per-game rank gets none.
+const perPlay=new Set(['Receiving','Rushing','Passing']);
+const allowed=r=>{const d=r.context?.defense;return d?.perGame??(perPlay.has(r.stat)?null:d?.rank);};
 export const nflRow=r=>!NFL[r.stat]?null:{...r,stat:NFL[r.stat],form:{...r.form,last10:r.form?.last8},
-  context:{position:r.context?.role,posRank:r.context?.defense?.rank,absences:r.context?.absences}};
+  context:{position:r.context?.role,posRank:allowed(r),absences:r.context?.absences}};
 
 const usable=(sport,rows,today)=>(rows||[]).filter(r=>sport==='nfl'?r.date>=today:r.date===today).map(r=>sport==='nfl'?nflRow(r):r).filter(Boolean);
 // What tonight's opponent allows to the player's position in each stat. It does not depend on the line, so it also covers new lines.

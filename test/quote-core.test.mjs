@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildQuoteBook,normName,imp,LIMITS} from '../site/quote-core.mjs';
+import {buildQuoteBook,injuryLevels,normName,imp,LIMITS} from '../site/quote-core.mjs';
 
 const now='2026-12-21T20:40:00.000Z', tip='2026-12-22T01:00Z';
 const fresh='2026-12-21T20:30:00.000Z';
@@ -79,4 +79,12 @@ test('a good price on a live row passes with its gap and fair chance', ()=>{
   const over=qs.find(q=>q.side==='Over');
   assert.equal(over.status,'ok');assert.ok(Math.abs(over.fair-.5096)<.01);assert.ok(over.gap>.02&&over.gap<.05);assert.equal(over.fairSrc,'Kalshi');
   assert.ok(imp(105)<over.fair);
+});
+test('an injured namesake on another team does not block a player; a nickname still matches the report',()=>{
+  const code=name=>({'Cleveland Browns':'CLE','Minnesota Vikings':'MIN','New York Giants':'NYG'}[name]??null);
+  const level=injuryLevels({'Cleveland Browns':[{name:'Justin Jefferson',status:'Out'}],'New York Giants':[{name:'Cam Skattebo',status:'Questionable'}]},code);
+  assert.equal(level('Justin Jefferson',['MIN','GB']),null);
+  assert.equal(level('Justin Jefferson',['CLE','PIT']),'out');
+  assert.equal(level('Justin Jefferson'),'out','unknown teams keep the cautious answer');
+  assert.equal(level('Cameron Skattebo',['NYG','DET']),'questionable');
 });

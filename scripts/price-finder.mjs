@@ -6,8 +6,8 @@ import {readFile,writeFile,rename,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {ESPN,sportPath,compactInjuries} from '../site/feeds.mjs';
-import {dec,imp,injuryMap,normName} from '../site/quote-core.mjs';
-import {keyMissing,legOf,propOffers,proplineReader,readBoard,sportKey} from './propline.mjs';
+import {dec,imp,injuryLevels,normName} from '../site/quote-core.mjs';
+import {keyMissing,legOf,propOffers,proplineReader,readBoard,sportKey,teamOf} from './propline.mjs';
 import {stats} from './propline-quotes.mjs';
 
 const data=process.env.GOING_DATA||fileURLToPath(new URL('../site/data/',import.meta.url));
@@ -19,7 +19,7 @@ const median=v=>{const s=[...v].sort((a,b)=>a-b),m=s.length>>1;return s.length%2
 const lineKey=o=>[o.game.id,o.market,o.player,o.line].join('|');
 
 export function findPrices(sport,events,{now=Date.now(),injuries,rules=RULES}={}){
-  const hurt=injuryMap(injuries), lines=new Map();
+  const hurt=injuryLevels(injuries,name=>teamOf(sport,name)), teams=o=>[o.game.a,o.game.h], lines=new Map();
   for(const o of propOffers(sport,events,now)){
     const start=Date.parse(o.game.iso)-now;
     if(!stats[sport][o.market]||now-Date.parse(o.checked)>rules.maxAgeMin*60000||start<rules.leadMin*60000||start>rules.days*864e5)continue;
@@ -35,7 +35,7 @@ export function findPrices(sport,events,{now=Date.now(),injuries,rules=RULES}={}
       if(a+b>=.98&&a+b<=1.16)fair.set(book,a/(a+b));
     }
     for(const side of ['Over','Under'])for(const [book,o] of line[side]){
-      if(!mine.has(book)||hurt.get(normName(o.player))==='out')continue;
+      if(!mine.has(book)||hurt(o.player,teams(o))==='out')continue;
       const others=[...fair].filter(([b])=>b!==book).map(([,p])=>p);
       if(others.length<rules.books||Math.max(...others)-Math.min(...others)>rules.agree)continue;
       const chance=side==='Over'?median(others):1-median(others), ev=chance*dec(o.american)-1;
@@ -43,7 +43,7 @@ export function findPrices(sport,events,{now=Date.now(),injuries,rules=RULES}={}
       const best=[...line[side].values()].filter(x=>!noTicket.has(x.book)).sort((x,y)=>dec(y.american)-dec(x.american))[0];
       rows.push({event:o.game.id,game:o.game.a+'@'+o.game.h,tip:o.game.iso,player:o.player,playerId:o.playerId,team:o.team,market:o.market,stat:stats[sport][o.market],
         side,line:o.line,milestone:o.milestone??null,book:bookNames[book],american:o.american,fair:+chance.toFixed(4),ev:+ev.toFixed(4),books:others.length,checked:o.checked,
-        best:{book:bookNames[best.book]??best.book,american:best.american},questionable:hurt.get(normName(o.player))==='questionable'});
+        best:{book:bookNames[best.book]??best.book,american:best.american},questionable:hurt(o.player,teams(o))==='questionable'});
     }
   }
   // One row per bet: the better of the two books.

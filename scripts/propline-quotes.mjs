@@ -1,7 +1,7 @@
 // Fanatics and DraftKings player props checked against Kalshi's price in the same answer from the odds provider, for the NBA and
 // the NFL. Every quote goes through the gates in site/quote-core.mjs. Used by the alerts and the NFL Book Lag page.
 import {gate,LIMITS} from '../site/quote-core.mjs';
-import {propOffers,signed} from './propline.mjs';
+import {propOffers,signed,teamOf} from './propline.mjs';
 import {nbaStats} from './nba-book-lines.mjs';
 import {nflStats} from './propline-replay.mjs';
 
@@ -24,5 +24,5 @@ export function bookQuotes(sport,events,{now=Date.now(),injuries,games=null,limi
       line:o.line,side:o.side,american:o.american,checked:o.checked,kind:o.kind,pair,source:{event:o.game.id,market:o.market}};
   });
   const have=new Set(kalshi.map(k=>k.market)), wanted=new Set(raw.map(q=>q.market));
-  return {quotes:gate(raw,{now:new Date(now).toISOString(),kalshi,dkMain:lines('draftkings'),injuries,boardChecked,limits}),unread:[...wanted].filter(m=>!have.has(m))};
+  return {quotes:gate(raw,{now:new Date(now).toISOString(),kalshi,dkMain:lines('draftkings'),injuries,boardChecked,limits,teamCode:name=>teamOf(sport,name)}),unread:[...wanted].filter(m=>!have.has(m))};
 }

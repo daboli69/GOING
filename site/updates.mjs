@@ -6,6 +6,9 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
+    ['Fix','1st Basket no longer overrates players who changed teams. It compared their shots for every team with their current team’s games only, which put some of them near the top of the board.','up/first-basket.html'],
+    ['Fix','NFL Book Lag alerts now rank a defense by the yards it allows per game. They used an efficiency rank, which could say the opposite.','long/book-lag.html'],
+    ['Fix','NFL Book Lag and Price Finder no longer skip a healthy player because someone with the same name on another team is hurt.','long/price-finder.html'],
     ['Fix','The Pick Tracker records every NBA prop pick again. From December 22 to 28 it saved only the first 50 rows of the All Props table, about 8 picks a game instead of about 100, so NBA prop results for those days are incomplete.','tracker.html'],
     ['GOING UP','New Injury News page: every NBA injury update, newest first, and the recent absences in the next games. It checks again every three minutes while it is open.','up/injury-news.html'],
     ['GOING UP','When Pinnacle and our NBA model are far apart, the “Check the news” note now names the players newly listed out or questionable.','up/'],
