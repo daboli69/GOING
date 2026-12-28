@@ -544,3 +544,8 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 
 - Differences in chance read as "extra wins per 100 bets" (`site/plain-chance.mjs`) on the site and in Discord. "Points" is kept for points scored, spreads and totals. Use `per100`, `moreTimes` and `luckNote` for new text. Rules, thresholds and records did not change.
 - Perfect Match check, not published: 1,739 past Book Lag ideas graded with the alert labels. Perfect Matches won 5.2 more times per 100 bets than the other labelled plays, measured against the price (t 1.3), so the label is still unproven.
+
+## 2026-12-28 (evening): today's Book Lag picks
+
+- The Book Lag pages list every pick waiting to be graded. NBA: the forward-test flags of the day (`today` in `book-lag.json`) joined with the Discord alerts (`today` in `alert-record.json`). NFL: the alerts only, because the NFL record is replayed after each game. The day turns over at 6 AM ET (`slateDay`).
+- Alert references now end in the book's letter (`-f`, `-d`), because the provider does not store the book and the alert log is saved only when a loop ends. No rule or record changed.

@@ -3,9 +3,11 @@
 import {readFile,writeFile,rename,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {dayET,keyMissing,proplineReader} from './propline.mjs';
-import {alertPrefix} from './book-lag-alerts.mjs';
-import {isMore} from '../site/book-lag-names.mjs';
+import {dayET,gameOf,keyMissing,legIn,marketId,proplineReader,sportKey} from './propline.mjs';
+import {stats} from './propline-quotes.mjs';
+import {alertBooks,alertPrefix} from './book-lag-alerts.mjs';
+import {slateDay} from './book-lag.mjs';
+import {isMore,more} from '../site/book-lag-names.mjs';
 
 // The bet types added on December 28 are counted apart, so the older record keeps meaning the same thing.
 const added=r=>isMore(r.said?.market)||/^(h2h|spreads|totals|player_(points_rebounds_assists|steals|blocks|double_double|triple_double|2plus_td|1st_td))$/.test(r.market??'');
@@ -16,7 +18,8 @@ export function mergeBets(rows,bets){
   for(const b of bets){
     const leg=b.legs?.[0];
     if(!b.ref?.startsWith(alertPrefix)||!leg)continue;
-    by.set(b.ref,{...(by.get(b.ref)?.said?{said:by.get(b.ref).said}:{}),ref:b.ref,at:b.created_at,sport:leg.sport_key==='football_nfl'?'nfl':'nba',player:leg.selection,market:leg.market,side:leg.side,line:leg.point,
+    const {said,game}=by.get(b.ref)??{};
+    by.set(b.ref,{...(said?{said}:{}),...(game?{game}:{}),event:leg.event_id,period:leg.period??null,team:leg.team??null,ref:b.ref,at:b.created_at,sport:leg.sport_key==='football_nfl'?'nfl':'nba',player:leg.selection,market:leg.market,side:leg.side,line:leg.point,
       price:b.price,status:b.status,result:b.result,profit:b.profit});
   }
   return [...by.values()].sort((a,b)=>b.at.localeCompare(a.at));
@@ -46,6 +49,34 @@ export function summary(rows){
   const old=rows.filter(r=>!added(r)), fresh=rows.filter(added);
   return {nba:one(old.filter(r=>r.sport==='nba')),nfl:one(old.filter(r=>r.sport==='nfl')),nbaMore:one(fresh.filter(r=>r.sport==='nba')),nflMore:one(fresh.filter(r=>r.sport==='nfl'))};
 }
+// Alerts on games being played today or later, for the list on the Book Lag pages. Until the alert loop saves its log, the bet comes from
+// the provider's own fields and the game from its schedule.
+export function todayAlerts(rows,sport,now){
+  const day=slateDay(now), table={...stats[sport],...more[sport]};
+  return rows.filter(r=>r.sport===sport).flatMap(r=>{
+    const {said,game}=r, tip=said?.tip??game?.tip;
+    if(tip?slateDay(Date.parse(tip))<day:slateDay(Date.parse(r.at))<day)return [];
+    let bet=said;
+    if(!bet&&game){
+      const market={key:r.market,period:r.period,team:r.team}, prop=/^player_/.test(r.market);
+      const leg=legIn(sport,game,market,prop?{name:r.side,point:r.line,description:r.player}:{name:r.player,point:r.line});
+      bet=leg&&{...leg,market:table[marketId(market)],matchup:game.a+'@'+game.h};
+    }
+    if(!bet?.market)return [];
+    return [{name:bet.player,stat:bet.market,side:bet.side,line:bet.line,matchup:bet.matchup,book:said?.book??alertBooks[r.ref.split('-')[2]]??null,american:r.price,
+      gap:said?.gap??null,tip,sentAt:r.at,result:['won','lost','push','void'].includes(r.result)?r.result:null}];
+  }).sort((a,b)=>a.tip.localeCompare(b.tip)||a.name.localeCompare(b.name));
+}
+// The schedule is read only when an open alert has no game yet.
+export async function addGames(rows,read){
+  for(const sport of ['nba','nfl']){
+    const need=rows.filter(r=>r.sport===sport&&r.status==='open'&&!r.said&&!r.game&&r.event);
+    if(!need.length)continue;
+    const events=await read('sports/'+sportKey[sport]+'/events').catch(e=>{console.log('::warning::Alert games: '+e.message);return [];});
+    const games=new Map(events.map(e=>[String(e.id),gameOf(sport,e)]));
+    for(const r of need){const g=games.get(String(r.event));if(g)r.game={a:g.a,h:g.h,tip:g.iso};}
+  }
+}
 async function main(){
   const key=process.env.PROPLINE_API_KEY;
   if(!key){console.log('Alert record: '+keyMissing+'.');return;}
@@ -60,8 +91,10 @@ async function main(){
   }
   const state=await readFile(process.env.ALERT_STATE||'.alerts/state.json','utf8').then(JSON.parse).catch(()=>null);
   const next=mergeLog(mergeBets(rows,bets),state?._log), handle=process.env.PROPLINE_RECORD_HANDLE?.trim()||null;
+  await addGames(next,read);
+  const now=Date.now(), today={nba:todayAlerts(next,'nba',now),nfl:todayAlerts(next,'nfl',now)};
   await mkdir(join(data,'tracker'),{recursive:true});
-  for(const [path,value] of [[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),judged:judged(next),handle}]]){
+  for(const [path,value] of [[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),judged:judged(next),today,handle}]]){
     await writeFile(path+'.tmp',JSON.stringify(value));await rename(path+'.tmp',path);
   }
   console.log('Alert record: '+next.length+' alerts, '+next.filter(r=>r.status==='open').length+' waiting for a result.');
