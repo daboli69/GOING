@@ -2,6 +2,7 @@
 // scripts/build.mjs reads this list to preload the right files.
 const code={
   'court':()=>import('./nba-king-trends.mjs'),
+  'nba-prop-leans':()=>import('./nba-prop-leans-page.mjs'),
   'nba-parlays':()=>import('./nba-parlays.mjs'),
   'nba-jackpot':()=>import('./nba-jackpot-page.mjs'),
   'nba-spots':()=>import('./nba-spots-page.mjs'),

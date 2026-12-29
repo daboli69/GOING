@@ -7,6 +7,7 @@ import {poolRecordBox} from './jackpot-record-view.mjs';
 import {createParlays,parlayPool,parlayPoolSummary,staleQuoteNotice,timeLabel} from './parlay-ui.mjs';
 import {nbaTicketsKey,resolveNbaTicketLeg} from './nba-parlay-results.mjs';
 import {discrepancyTable,legEvidenceButton,milestoneGrid} from './nba-evidence-view.mjs';
+import {leanNote} from './nba-prop-leans.mjs';
 export {toAmerican,fromAmerican} from './parlay-ui.mjs';
 
 // Keep the stored explanations intact. A lineup split contributes to the
@@ -14,7 +15,7 @@ export {toAmerican,fromAmerican} from './parlay-ui.mjs';
 export const screenNotes=leg=>leg.reasons.map(text=>text.replace(' · hit estimate ',' · reference model only '));
 function nbaEvidence(leg,area='ticket'){
   const [first,...more]=screenNotes(leg);
-  return '<div class="leg-screen">'+esc(first)+(more.length?
+  return '<div class="leg-screen">'+leanNote(leg.player,leg.stat,leg.side)+esc(first)+(more.length?
     '<details data-screen="'+area+'-'+esc(legKey(leg)+'|'+leg.provider)+'"><summary>All screening factors</summary>'+more.map(s=>'<div>'+esc(s)+'</div>').join('')+'</details>':'')+
     (leg.flags.length?'<p><strong>Watch</strong> '+esc(leg.flags.join(' · '))+'</p>':'')+'</div>';
 }

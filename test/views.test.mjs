@@ -36,7 +36,7 @@ test('pages open on an empty new season instead of failing',async()=>{
       const {page}=await loaders[sport]();
       for(const route of routes.filter(r=>r.sport===sport)){
         // Pages with their own code or feeds are covered above and by their own tests.
-        if(views[route.id]||/-models$|jackpot|parlays|sgp|spots|fair|lab|roles|market-watch|court|tracker|ensemble/.test(route.id))continue;
+        if(views[route.id]||/-models$|jackpot|parlays|sgp|spots|fair|lab|roles|market-watch|court|prop-leans|tracker|ensemble/.test(route.id))continue;
         const {viewSetup}=await import('../site/config.mjs');
         Object.assign(S,{route,f:viewSetup(route,''),sort:null,day:'2026-10-02',data:{...archive,shots,model:null},games:[],game:null,odds:[],injuries:{},lineups:{},hoops:2027,ice:2026});
         assert.equal(typeof page(),'string',route.path);

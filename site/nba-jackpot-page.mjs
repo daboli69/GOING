@@ -6,6 +6,7 @@ import {legEvidenceButton} from './nba-evidence-view.mjs';
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
 import {accuracyNote,goingAccuracy,studIds} from './nba-jackpot-players.mjs';
 import {setChance,fanaticsQuoteRecent,findNbaJackpot,jackpotLegRange,jackpotMinimum,jackpotTarget,nightPlan,jackpotLongshot,jackpotMinLegs,jackpotProps,jackpotRules,matchupPool,matchupReads,nbaJackpotTicketKey,preferMatchups,ticketMatchup,ticketPreference,voidRisk} from './nba-jackpot-engine.mjs';
+import {leanNote} from './nba-prop-leans.mjs';
 import {spotText} from './nba-schedule-spots.mjs';
 export {nbaJackpotQuotes} from './nba-jackpot-engine.mjs';
 
@@ -202,7 +203,7 @@ export function studsBox(candidates,rows,tickets,state){
       const shown=[...new Set([list.reduce((a,b)=>Math.abs(b.chance-.5)<Math.abs(a.chance-.5)?b:a),...list.filter(l=>onTicket.has(l.key))])];
       for(const l of shown){
         const m=l.modeled;
-        out.push([first?esc(name)+(l.b2b?' '+b2bTag:'')+'<br><small>'+esc(team+' vs '+l.opp)+'</small>':'',esc(l.milestone!=null?l.milestone+'+ '+stat.toLowerCase():l.side+' '+l.line+' '+stat.toLowerCase()),
+        out.push([first?esc(name)+(l.b2b?' '+b2bTag:'')+'<br><small>'+esc(team+' vs '+l.opp)+'</small>':'',esc(l.milestone!=null?l.milestone+'+ '+stat.toLowerCase():l.side+' '+l.line+' '+stat.toLowerCase())+leanNote(l.player,l.stat,l.side),
           bet(slip(l))+(l.provider!=='Fanatics'?'<br><small>about '+esc(oddsText(Math.round(americanFromDecimal(l.decimal))))+' at Fanatics</small>':''),
           m?esc(oddsOf(m.chance)+' ('+pct(m.chance,1)+')')+(m.criteria?.met?'<br><small>meets criteria</small>':''):'—',
           pct(l.chance,1),esc(onTicket.has(l.key)?'On a ticket':'Not on a ticket')+spotCell(l)]);
@@ -269,7 +270,7 @@ function ticketCard(ticket){
       '<div>'+(leg.stud?'<span class="badge g">Stud</span> ':'')+esc(matchup(leg)+' · ')+bet(slip(leg))+esc((isBuilder(leg)?' · Builder milestone':isAlternate(leg)?' · Plus-money alternate':'')+
         (leg.provider!=='Fanatics'?' · No Fanatics price at the last update; about '+oddsText(Math.round(americanFromDecimal(leg.decimal)))+' expected there':''))+'</div></div>'+
       '<strong>'+pct(leg.priceChance??leg.chance,1)+'</strong></div>'+
-      legDetail(leg)+
+      leanNote(leg.player,leg.stat,leg.side)+legDetail(leg)+
       tools(legEvidenceButton(leg)+btn('Block leg','nbaJackpotBlockLeg',JSON.stringify([leg.key,label(leg)]),'outline')+
         btn('Block player','nbaJackpotBlockPlayer',JSON.stringify([String(leg.player),leg.name]),'outline'))+'</li>').join('')+'</ol>';
 }

@@ -82,6 +82,7 @@ export const watched=[
   ['auto-tickets.json','updated','Auto tickets',36,inSeason('10-22','04-12')],['tracker/jackpot-record.json','updated','Jackpot and Research Log records',4],
   ['tracker/nba-closing-lines.json','updated','NBA closing lines',30,inSeason('10-22','06-20')],['tracker/nba-game-markets.json','updated','NBA game market record',30,inSeason('10-22','06-20')],
   ['tracker/nba-totals.json','updated','NBA over/under leans',6,inSeason('10-28','04-12')],
+  ['tracker/nba-stat-leans.json','updated','Prop leans',6,inSeason('10-28','04-12')],
   ['tracker/nba-leans.json','updated','King of the Court leans',6,inSeason('10-28','04-12')],
   ['tracker/nba-king-calls.json','updated','King of the Court calls',6,inSeason('10-28','04-12')],
   ['models/nba.json','generated_at','NBA model feed',36,inSeason('10-22','06-20')],['models/nfl.json','generated_at','NFL model feed',36,inSeason('09-05','02-15')]];

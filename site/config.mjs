@@ -46,7 +46,7 @@ export const menus={
   },
   nba:{
     Tonight:[['Ensemble Forecasts','up/','nba-models'],['NBA Live','up/live.html','nba-live'],['Injury News','up/injury-news.html','nba-injury-news'],['Market Watch','up/market-watch.html','market-watch']],
-    Bets:[['Book Lag','up/book-lag.html','nba-book-lag'],['Price Finder','up/price-finder.html','nba-price-finder'],['All Props','up/all-props.html','nba-props'],['Points','up/points.html','nba-props'],['Threes','up/threes.html','nba-props'],['Assists','up/assists.html','nba-props'],['Rebounds','up/rebounds.html','nba-props'],['Assist Spots','up/assist-spots.html','nba-props'],['1st Basket','up/first-basket.html','basket']],
+    Bets:[['Book Lag','up/book-lag.html','nba-book-lag'],['Price Finder','up/price-finder.html','nba-price-finder'],['Prop Leans','up/prop-leans.html','nba-prop-leans'],['All Props','up/all-props.html','nba-props'],['Points','up/points.html','nba-props'],['Threes','up/threes.html','nba-props'],['Assists','up/assists.html','nba-props'],['Rebounds','up/rebounds.html','nba-props'],['Assist Spots','up/assist-spots.html','nba-props'],['1st Basket','up/first-basket.html','basket']],
     Parlays:[['Suggested Parlays','up/suggested-parlays.html','nba-parlays'],['Same-Game Pricer','up/same-game-pricer.html','nba-sgp'],['Fanatics NBA Jackpot','up/fanatics-nba-jackpot.html','nba-jackpot'],['King of the Court','up/promo-tools.html','court']],
     Research:[['Trends','up/trends.html','nba-trends'],['Matchup Keys','up/matchup-keys.html','keys'],['Slate Standouts','up/standouts.html','standouts'],['Role Changes','up/role-changes.html','nba-roles'],['Zone Matchup Targets','up/zones.html','zones'],['Player Types','up/types.html','types'],['Shot Charts','up/shot-charts.html','shotcharts'],['Schedule Spots','up/schedule-spots.html','nba-spots'],['League Stats Chart','up/league.html','league']],
     Record:[['Parlay Leg Record','up/parlay-tracker.html','nba-parlay-tracker'],['Fair Price Calibration','up/fair-prices.html','nba-fair'],['Research Log','up/research-log.html','nba-lab']]
@@ -105,9 +105,10 @@ export const relatedPages=[
   ['up/book-lag.html','up/price-finder.html','up/injury-news.html','payout-builder.html'],
   ['long/book-lag.html','long/price-finder.html','long/injury-news.html','payout-builder.html'],
   ['long/td-board.html','long/td-data.html','long/fanatics-td-jackpot.html','long/promo-tools.html','calculators.html'],
-  ['up/injury-news.html','up/role-changes.html','up/all-props.html'],
+  ['up/injury-news.html','up/role-changes.html','up/all-props.html','up/prop-leans.html'],
   ['long/injury-news.html','long/game-previews.html','long/player-props.html#receiving'],
   ['up/fanatics-nba-jackpot.html','up/promo-tools.html','up/first-basket.html','calculators.html'],
+  ['up/prop-leans.html','up/all-props.html','up/suggested-parlays.html','up/fanatics-nba-jackpot.html','up/promo-tools.html'],
   ['up/matchup-keys.html','up/standouts.html','up/zones.html','up/league.html'],
   ['long/game-previews.html','long/opening-drives.html','long/weather.html'],
   ['calculators.html','payout-builder.html','plus-ev.html','plays.html'],
@@ -171,6 +172,7 @@ export const viewDefaults={
   basket:{fbHistory:'Season',fbMinEdge:'2',fbRatio:'1.2',fbHold:'30',fbRR:'3',fbBy:'2',fbShow:'Top 30'},
   zones:{zoneMarket:'Threes',zoneView:'Best & Worst Spots',minimum:'0'},types:{view:'The 12 Types',typeFilter:'All',typeDefense:'Points'},
   'nba-props':{position:'All',pricing:'Every Player',allGames:true,gameFilter:'All games'},court:{trend:'Pregame Rank'},
+  'nba-prop-leans':{leanGame:'All games',leanOnly:'All Players'},
   'nhl-props':{allGames:true,side:'Best side',skater:'All skaters',status:'All games',edge:'0',pricing:'All players',zoneMatch:'Everyone'},
   myplays:{when:'Everything',playType:'Every Type',grade:'All'},
   tracker:{sport:'',kind:'',market:'',side:'',provider:'',priceBand:'',tool:'',rating:'',window:'All recorded',lean:true,
