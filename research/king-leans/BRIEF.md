@@ -1,7 +1,7 @@
 # Shared brief: which top NBA players will beat their projection tonight?
 Goal: leans that help choose a player for "King of the Court" (the player with the most points + rebounds + assists, PRA, of the whole night). Only players projected at 25+ PRA matter, the ten highest most of all.
 
-Data in /tmp/claude-0/s/827694363349/scratchpad/lean/find/ (seasons 2019-2024, season = year it ends):
+Data in DATA/find/ (seasons 2019-2024, season = year it ends):
 - candidates.csv: one row per player who played and has 5+ games that season. team_spread: closing spread from his team's side (negative = favored); total: closing total; proj: our projected PRA from earlier games (rate x minutes, half last five and half season, small opponent adjustment); chance: our chance that he leads the night, already with our known trends (a missing teammate, led lately, last game far above average, minutes rising); place: rank of proj that night; pra/pts/reb/ast/led: what he did (results).
 - games.csv: closing spread (home side) and total, final scores. overtimes is a result, not a pregame fact.
 - players.csv: ESPN box-score lines (strings; minutes may be empty; did_not_play TRUE/FALSE; game_date_time is the tip time with its offset).

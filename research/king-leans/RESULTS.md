@@ -1,0 +1,38 @@
+# King of the Court leans: results (Dec 29, 2026)
+
+Goal: narrow the field for the jackpot on most points + rebounds + assists of a slate. It is not about beating betting lines. Rules first: PREREG.md. Four searches built apart on 2018-19 to 2023-24
+(about 5,300 variants in all), frozen (`scripts/king-leans/{matchup,roster,schedule,player}.py`), then run once on the nights since. Output: `judged.txt`; leaders: `leaders.txt`.
+Scrambling every result from Feb 10, 2026 on changed nothing before it.
+
+| Held-back players at 25+ projected | Slope (t) | Strongest fifth up / down, PRA against the rest |
+|---|---|---|
+| A. Matchup and position | +0.83 (4.9) | +0.9 / -0.7 |
+| B. Minutes and roster | +1.01 (18.5) | +3.1 / -2.9 |
+| C. Schedule and setting | +0.87 (6.5) | +1.0 / -1.1 |
+| D. The player himself | +0.91 (13.1) | +1.9 / -1.8 |
+| Average of the four | +3.27 per step (19.0) | +3.0 / -3.2 |
+
+**Who leads the night** (nights with three or more games; expected = our chances, trends included):
+
+| | 2018-19 to 2023-24 (846 nights) | Held back (345 nights) |
+|---|---|---|
+| Ten highest projected, leaning up | 191 of 1,462, expected 119 | 45 of 371, expected 27 |
+| no clear lean | 421 of 4,895, expected 346 | 155 of 1,896, expected 126 |
+| leaning down | 124 of 2,075, expected 142 | 86 of 1,169, expected 88 |
+| Outside the ten, leaning up | 52 of 3,677, expected 37 | 18 of 1,137, expected 12 |
+| leaning down | 10 of 3,058, expected 24 | 5 of 1,823, expected 14 |
+
+This table was made after the grading. The first pick hardly changes: 109 correct nights without the leans, 110 to 111 with them; top three 189 against 192 to 194. So the leans narrow the field, they do not find a better first pick.
+
+**Single reasons** that held up (same direction, Holm over 47 labels; the programs' own labels were graded, not the rules in `leans-*.csv`): regulars out, teammates back, off the bench, does well without tonight's
+missing players, recent minutes cut short or above normal, shares the ball with strong teammates, first game back, strong or weak opponent, soft defense, long form above or below the projection, shooting below his norm.
+**No help:** back-to-backs, travel, time zones, rest, tip time, weekday, favorite or underdog alone, history against this team, his own splits, volatility, guard or big man, defense trending lately.
+**Did not repeat:** late-season losing teams, team overtime last game, opponent's best rebounder out, short rotation.
+
+**With betting lines** (33 nights, 1,093 players): the leans did not predict results beyond the line (t -0.7), and adding them to chances made with lines gave no clear gain. So the chances on the page stay as they are.
+The rules would have allowed a change; we left it because the first pick did not improve.
+
+**Doubts.** Later nights had been used for single conditions before. "Who played" is known only afterwards; bench players appear in blowouts, so search B counts only regulars of 24+ minutes. Search A uses 18+ minutes in small terms.
+Live runs guess starters and use two seasons of box scores: on two replayed nights the sizes matched the tested ones at 0.95 to 0.97, with the same call for 98% and 85% of players.
+
+**Forward record from Dec 29, 2026:** `tracker/nba-leans.json`, last lean before tip, nights with three or more games. Frozen; judge after 60 nights: keep "Leaning Up" if they lead more often than the other favorites.

@@ -1,4 +1,5 @@
-# python3 predict.py DATA_DIR OUT.csv  -- matchup/position leans. Weights frozen on seasons 2019-2024.
+# A. Matchup and position. Frozen 2018-19 to 2023-24 (research/king-leans). python3 matchup.py DATA_DIR OUT.csv
+# python3 matchup.py DATA_DIR OUT.csv  -- matchup/position leans. Weights frozen on seasons 2019-2024.
 import numpy as np, pandas as pd
 from collections import defaultdict, deque
 ST=['pts','reb','ast','fga','fta','tpa','tov','oreb','dreb','blk','stl','pf','fgm','ftm','tpm']

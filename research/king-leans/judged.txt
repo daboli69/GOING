@@ -1,0 +1,91 @@
+A missing rows 0.0
+B missing rows 0.0
+C missing rows 0.0
+D missing rows 0.0
+A    older     slope +1.25 t +12.90 | top fifth +1.58 (t +10.7, 5186) low fifth -0.96 (t -6.3, 5188) | top ten: high +1.92 (t +7.6, 1906) low -1.14 (t -4.3, 1903) | leading 2.7572 -> 2.7493 t +2.42 of 835
+A    HELD BACK slope +0.83 t +4.88 | top fifth +0.93 (t +3.0, 1288) low fifth -0.73 (t -3.6, 3087) | top ten: high +1.49 (t +3.1, 514) low -0.81 (t -2.3, 1003) | leading 2.7414 -> 2.7371 t +0.92 of 341
+      by season {2025: (0.57, 2.01), 2026: (1.07, 4.47), 2027: (0.72, 1.53)} led in top fifth 73 expected 52.4 low fifth 96 89.5
+B    older     slope +1.13 t +31.80 | top fifth +3.41 (t +21.8, 5188) low fifth -3.14 (t -22.2, 5194) | top ten: high +3.70 (t +13.3, 1627) low -3.59 (t -14.0, 1783) | leading 2.7572 -> 2.7335 t +5.09 of 835
+B    HELD BACK slope +1.01 t +18.54 | top fifth +3.08 (t +13.8, 2405) low fifth -2.89 (t -13.9, 2311) | top ten: high +3.16 (t +6.6, 603) low -2.92 (t -7.5, 792) | leading 2.7414 -> 2.7220 t +2.59 of 341
+      by season {2025: (1.13, 12.37), 2026: (0.92, 12.47), 2027: (0.85, 5.92)} led in top fifth 91 expected 66.3 low fifth 57 66.3
+C    older     slope +1.34 t +15.06 | top fifth +1.50 (t +10.7, 5195) low fifth -1.50 (t -10.4, 5187) | top ten: high +1.99 (t +7.4, 1620) low -1.75 (t -6.9, 1937) | leading 2.7572 -> 2.7548 t +1.50 of 835
+C    HELD BACK slope +0.87 t +6.50 | top fifth +1.04 (t +4.4, 1861) low fifth -1.12 (t -5.5, 2864) | top ten: high +1.60 (t +3.7, 549) low -1.14 (t -3.2, 1002) | leading 2.7414 -> 2.7379 t +1.41 of 341
+      by season {2025: (0.81, 3.91), 2026: (0.84, 4.15), 2027: (0.89, 2.39)} led in top fifth 71 expected 53.0 low fifth 91 87.4
+D    older     slope +1.12 t +23.60 | top fifth +2.51 (t +16.8, 5184) low fifth -2.23 (t -15.2, 5186) | top ten: high +2.50 (t +8.8, 1505) low -2.45 (t -10.0, 2336) | leading 2.7572 -> 2.7176 t +5.31 of 835
+D    HELD BACK slope +0.91 t +13.12 | top fifth +1.88 (t +7.7, 2076) low fifth -1.84 (t -9.0, 2777) | top ten: high +1.85 (t +3.5, 423) low -1.73 (t -4.9, 1237) | leading 2.7414 -> 2.7103 t +2.79 of 341
+      by season {2025: (0.98, 8.59), 2026: (0.89, 9.21), 2027: (0.7, 3.83)} led in top fifth 48 expected 41.4 low fifth 143 119.4
+B Holm p 0.0
+D Holm p 0.0
+C Holm p 0.0
+A Holm p 0.0
+passed ['B', 'D', 'C', 'A']
+ALL  older     slope +3.95 t +37.70 | top fifth +4.03 (t +27.5, 5186) low fifth -3.67 (t -25.6, 5186) | top ten: high +4.30 (t +15.3, 1506) low -4.20 (t -17.3, 2125) | leading 2.7572 -> 2.7364 t +8.50 of 835
+ALL  HELD BACK slope +3.27 t +19.02 | top fifth +3.00 (t +10.2, 1519) low fifth -3.17 (t -15.3, 3044) | top ten: high +2.99 (t +5.2, 382) low -3.22 (t -9.7, 1220) | leading 2.7414 -> 2.7239 t +4.70 of 341
+      by season {2025: (3.31, 12.14), 2026: (3.28, 13.72), 2027: (2.94, 5.4)} led in top fifth 65 expected 40.4 low fifth 101 109.4
+sum of leads [2.7414, 2.6856, 3.887, 341]
+edges correlate
+       eA    eB    eC    eD
+eA  1.00 -0.01  0.31 -0.10
+eB -0.01  1.00  0.05  0.17
+eC  0.31  0.05  1.00  0.02
+eD -0.10  0.17  0.02  1.00
+against the line eA -0.01 t -0.02 n 1093
+against the line eB +0.03 t +0.19 n 1093
+against the line eC -0.23 t -0.61 n 1093
+against the line eD -0.27 t -1.39 n 1093
+against the line eALL -0.41 t -0.68 n 1093
+labels (extra PRA against everyone else)
+  B regular team-mates out, more of the ball                     older +2.91 t +15.4 n 3258 | held back +2.77 t +10.1 n 1599 | top ten +2.61 t +4.7 n 455
+  D long form below projection                                   older -2.02 t -12.8 n 4193 | held back -1.78 t -8.6 n 2306 | top ten -1.49 t -4.1 n 995
+  B team-mates back or fuller squad than lately                  older -2.11 t -12.2 n 2846 | held back -2.16 t -8.3 n 1365 | top ten -2.55 t -5.8 n 494
+  B coming off the bench                                         older -3.95 t -12.4 n 771 | held back -3.60 t -6.8 n 272 | top ten +0.00 t +0.0 n 17
+  D long form above projection                                   older +2.06 t +14.5 n 5371 | held back +1.60 t +6.6 n 2093 | top ten +2.23 t +4.6 n 424
+  B has done well without tonight's missing men                  older +2.70 t +10.2 n 1391 | held back +2.38 t +6.0 n 607 | top ten +3.50 t +4.7 n 168
+  B recent minutes cut short, should bounce back                 older +2.16 t +9.3 n 1744 | held back +1.78 t +4.9 n 667 | top ten +1.96 t +2.8 n 200
+  B recent minutes higher than his normal                        older -1.29 t -5.2 n 1411 | held back -1.85 t -4.8 n 648 | top ten -0.77 t -1.2 n 268
+  B shares the ball with strong team-mates                       older -2.03 t -6.4 n 781 | held back -1.61 t -4.2 n 462 | top ten -1.86 t -2.0 n 81
+  C strong opponent record                                       older -0.77 t -3.6 n 2406 | held back -1.22 t -4.1 n 1352 | top ten -1.16 t -2.1 n 425
+  C weak opponent record                                         older +0.88 t +3.9 n 2023 | held back +1.11 t +3.8 n 1036 | top ten +1.84 t +3.6 n 357
+  B first game back after missing games                          older -3.45 t -7.0 n 348 | held back -2.39 t -3.3 n 155 | top ten +0.04 t +0.0 n 50
+  A soft opponent                                                older +1.07 t +6.8 n 4369 | held back +0.77 t +3.1 n 1504 | top ten +1.16 t +2.5 n 491
+  D shooting below his norm, due to rise                         older +1.11 t +4.6 n 1719 | held back +1.12 t +3.1 n 781 | top ten +1.22 t +1.4 n 157
+  A stingy opponent                                              older -0.72 t -4.5 n 4100 | held back -0.67 t -3.0 n 2032 | top ten -0.67 t -1.5 n 591
+  B overtime inflated his recent numbers                         older -1.69 t -5.2 n 863 | held back -1.50 t -2.9 n 255 | top ten -2.17 t -2.7 n 104
+  C game total well above team average                           older +1.15 t +6.2 n 3023 | held back +1.06 t +2.9 n 741 | top ten +1.34 t +2.0 n 232
+  C team lost last game by 20+                                   older +1.03 t +3.8 n 1205 | held back +1.10 t +2.8 n 596 | top ten +1.21 t +1.5 n 170
+  D big last game                                                older +1.55 t +4.8 n 957 | held back +1.48 t +2.8 n 357 | top ten -0.05 t -0.0 n 74
+  D very high projection                                         older -0.60 t -1.3 n 566 | held back -1.95 t -2.6 n 219 | top ten -1.62 t -2.1 n 219
+  C favored by 10+                                               older -0.99 t -4.6 n 1675 | held back -0.71 t -2.5 n 1106 | top ten -1.00 t -1.9 n 420
+  C big man, team should score more than usual                   older +0.94 t +3.3 n 986 | held back +1.51 t +2.5 n 265 | top ten +1.90 t +2.1 n 113
+  C game total well below team average                           older -0.90 t -4.8 n 2705 | held back -0.57 t -2.2 n 1440 | top ten -0.66 t -1.4 n 455
+  D modest projection                                            older +0.58 t +1.2 n 349 | held back +1.51 t +2.1 n 155 | top ten +0.00 t +0.0 n 1
+  A opponent center out                                          older -0.40 t -0.7 n 226 | held back +1.45 t +2.0 n 147 | top ten +3.61 t +2.1 n 33
+  D smaller share of the offense                                 older -1.34 t -4.3 n 910 | held back -0.84 t -2.0 n 408 | top ten -0.99 t -0.7 n 44
+  A opponent gives up twos, not threes                           older +1.27 t +6.0 n 2137 | held back +1.00 t +1.9 n 307 | top ten +0.99 t +1.2 n 136
+  A inside scorer vs closed paint                                older -1.14 t -1.2 n 127 | held back +2.14 t +1.9 n 52 | top ten +0.00 t +0.0 n 16
+  B moved into the starting five                                 older +1.99 t +2.5 n 167 | held back +1.56 t +1.6 n 77 | top ten +0.00 t +0.0 n 5
+  A opponent starts big                                          older -0.36 t -1.3 n 1316 | held back -0.39 t -1.6 n 2302 | top ten -1.10 t -2.6 n 687
+  B already at a very heavy minutes load                         older -2.65 t -4.7 n 275 | held back -1.70 t -1.5 n 79 | top ten -1.84 t -1.5 n 61
+  A inside scorer vs open paint                                  older +1.40 t +1.6 n 134 | held back -1.96 t -1.5 n 33 | top ten +0.00 t +0.0 n 17
+  B coach uses a wide rotation                                   older -1.26 t -1.5 n 128 | held back -1.30 t -1.5 n 73 | top ten -3.49 t -2.1 n 27
+  A opponent top rebounder out                                   older +0.17 t +0.3 n 259 | held back -1.77 t -1.4 n 70 | top ten -4.77 t -2.8 n 35
+  D shooting above his norm, due to cool                         older -1.83 t -6.9 n 1243 | held back -0.55 t -1.4 n 617 | top ten -0.52 t -0.9 n 242
+  B room to play more minutes                                    older +0.21 t +0.4 n 357 | held back +0.93 t +1.4 n 197 | top ten +0.00 t +0.0 n 18
+  B has done less with this group                                older -1.52 t -4.0 n 553 | held back -0.76 t -1.3 n 260 | top ten -2.05 t -2.4 n 109
+  D bigger share of the offense                                  older +1.60 t +4.8 n 969 | held back +0.60 t +1.2 n 384 | top ten +1.73 t +2.6 n 196
+  C on the road                                                  older -0.66 t -2.2 n 1113 | held back +0.46 t +1.1 n 511 | top ten +0.00 t +0.0 n 156
+  C big man, team should score less than usual                   older -1.30 t -3.6 n 742 | held back -0.63 t -1.1 n 340 | top ten -0.72 t -0.7 n 123
+  A turnover-prone vs ball hawks                                 older -0.04 t -0.1 n 407 | held back -0.83 t -1.0 n 164 | top ten -0.57 t -0.5 n 71
+  A opponent starts small                                        older +0.47 t +1.6 n 1130 | held back +1.55 t +1.0 n 57 | top ten +0.00 t +0.0 n 14
+  A opponent gives up threes, not twos                           older -0.57 t -2.6 n 2366 | held back -0.32 t -0.8 n 530 | top ten -0.51 t -0.8 n 189
+  A weak rebounding starters                                     older +1.34 t +3.4 n 624 | held back +0.47 t +0.8 n 288 | top ten +1.04 t +1.1 n 127
+  C at home                                                      older +0.05 t +0.2 n 1429 | held back +0.26 t +0.6 n 466 | top ten -0.19 t -0.2 n 163
+  A opponent forces few turnovers                                older +0.87 t +1.8 n 365 | held back +0.47 t +0.6 n 124 | top ten +0.95 t +0.7 n 52
+  A strong rebounding starters                                   older -1.00 t -3.1 n 880 | held back +0.25 t +0.5 n 353 | top ten +0.91 t +0.9 n 108
+  B few other strong options tonight                             older +1.33 t +2.2 n 285 | held back +0.53 t +0.5 n 74 | top ten +0.80 t +0.4 n 25
+  C team played overtime last game                               older -1.50 t -4.5 n 1000 | held back -0.20 t -0.4 n 342 | top ten -0.98 t -1.3 n 125
+  A stingy to his player type                                    older -0.89 t -1.3 n 174 | held back -0.62 t -0.4 n 35 | top ten +0.00 t +0.0 n 7
+  C late season, losing team                                     older +1.95 t +4.7 n 661 | held back -0.17 t -0.3 n 283 | top ten -2.33 t -1.2 n 30
+  D poor last game                                               older -1.21 t -3.3 n 623 | held back +0.18 t +0.3 n 236 | top ten +0.93 t +0.8 n 94
+  B short rotation                                               older +3.16 t +3.2 n 78 | held back -0.21 t -0.1 n 32 | top ten +0.00 t +0.0 n 10
+  A soft to his player type                                      older -0.72 t -0.7 n 104 | held back +0.00 t +0.0 n 16 | top ten +0.00 t +0.0 n 7
