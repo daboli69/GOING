@@ -11,7 +11,7 @@ export {round,signed,pct,impliedProb};
 const pageSize=100;
 const outcomes={won:'Hit',lost:'Miss',push:'Push',void:'Void'};
 const time=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString('en-US',{
-  timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
+  timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'
 }):'—';
 export const result=leg=>outcomes[leg.result]||'Pending';
 export const notes=items=>esc(items.filter(Boolean).join(' · ')||'—');

@@ -598,3 +598,10 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Discord: a card refused with HTTP 400 is sent again play by play.
 - Price Finder: failed lookups are marked `failed` and tried again on the next build.
 - A failed NBA main-line read during a deploy is a warning; run on its own it still fails.
+
+## 2026-12-28 (late): one row layout for phones
+
+- `table(..., {cards:'TSPmms'})` in `site/ui.mjs` turns rows into cards under 700 px. One letter a column; the comment above `table` lists them. Computers keep the table.
+- `minusSigns` in `site/platform.mjs` sets one minus sign on every page after drawing.
+- `ownTime` in `site/app.mjs` lists pages that show their own price time.
+- `.ledger` pages use the site's colors.

@@ -150,7 +150,7 @@ const nfl=createParlays({
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Kickoff'),
   intro:()=>{
     const availability=S.nflAvailability;
-    const format=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+    const format=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'});
     const stamp=iso=>Number.isFinite(Date.parse(iso))?format.format(new Date(iso)):null;
     const report=stamp(availability?.reportAt),checked=stamp(availability?.checkedAt);
     const games=S.games.filter(g=>availability?.games?.[g.id]&&Object.keys(availability.games[g.id]).length===2).length;

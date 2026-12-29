@@ -30,7 +30,7 @@ export async function fightsRefresh(snapshot){
   }
   return changed;
 }
-const stamp=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+const stamp=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'});
 const signed=v=>v==null?'—':(v>0?'+':'')+v;
 const numeric=v=>v==null?'—':round(v,2);
 const percent=v=>v==null?'—':pct(v);

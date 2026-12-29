@@ -8,7 +8,7 @@ const VIEWS=['This Week','Last Week','Track Record','Trend Builder'];
 const pctText=(w,l)=>w+l?Math.round(100*w/(w+l))+'%':'—';
 const rec=(w,l)=>`${w}-${l}`;
 const signed=(x,d=1)=>x==null?'—':(x>0?'+':'')+x.toFixed(d);
-const time=t=>{if(!t)return '';const [h,m]=t.split(':').map(Number);return `${(h+11)%12+1}:${String(m).padStart(2,'0')} ${h<12?'a.m.':'p.m.'} ET`;};
+const time=t=>{if(!t)return '';const [h,m]=t.split(':').map(Number);return `${(h+11)%12+1}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'} ET`;};
 const lineText=x=>x==null?'—':x===0?'PK':(x>0?'+':'')+x;
 const ml=x=>x==null?'—':(x>0?'+':'')+x;
 
@@ -52,7 +52,7 @@ function trendRow(t,g,i,withGames,league){
   const recent=t.recent&&t.recent.w+t.recent.l?`<span class="subtle">Since ${t.recentFrom}: ${rec(t.recent.w,t.recent.l)}</span>`:'';
   const why=back?(priced&&t.w<t.l?'<span class="tiny">Longshot: these teams lost more than they won, but won more often than the odds implied.</span>':'')
     :priced?'<span class="tiny">Fade: these teams won less often than the odds implied.</span>'
-    :`<span class="tiny">Fade: these teams went ${pctText(t.l,t.w).replace('%','')}% the other way.</span>`;
+    :`<span class="tiny">Fade: these teams went the other way ${pctText(t.l,t.w)} of the time.</span>`;
   const samples=withGames&&t.games?.length?`<details class="nfl-trend-games"><summary class="tiny">Latest matching games</summary>${sampleTable(t.games)}</details>`:'';
   return `<li class="nfl-trend">
     <div class="nfl-trend-top">${badge(t.pick)} ${resultBadge(t.result)} ${oddsFor(t,g,league)}
@@ -76,7 +76,7 @@ function gameCard(g,withGames,league){
   return `<article class="panel nfl-trend-game"><div class="nfl-trend-head">
     <h2>${logo(g.away)} ${esc(g.away)} <span class="muted">@</span> ${esc(g.home)} ${logo(g.home)}</h2>
     <span class="subtle">${status}</span></div>
-    <p class="tiny">${lines} · ${g.screened.toLocaleString()} condition sets screened</p>${body}</article>`;
+    <p class="tiny">${lines}</p>${body}</article>`;
 }
 
 // At -110 a bet needs 52.4%. Each record is beside that, with whether luck could explain the difference.
@@ -181,10 +181,10 @@ export function trendsPage(state,league=state?.league||'nfl'){
   if(!state)return head+box('',empty('Loading trends…'));
   const d=state.trends,view=VIEWS.includes(S.f.trendsView)?S.f.trendsView:'This Week';
   const tabs=tools(VIEWS.map(v=>toggle(esc(v),'trendsView',v)).join(''));
-  const note=`<p class="subtle">Situational trends mined from ${d.gamesCounted.toLocaleString()} ${L.games} since ${d.first}, from ${L.source},
+  const note=`<p class="subtle">The strongest past pattern for each game.${league==='nfl'?' Tap a price to open the bet at Fanatics.':''}</p><details><summary>How this works</summary><p class="subtle">Situational trends mined from ${d.gamesCounted.toLocaleString()} ${L.games} since ${d.first}, from ${L.source},
     through ${esc(d.through??'—')}. Updated ${new Date(d.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} ET.
     Each game shows the strongest condition sets that need at least 25–30 past games and a 60%+ spread or total record, or a straight-up record 10+ points away from what the market expected.
-    Searching thousands of combinations finds strong-looking records by chance, so check the Track Record before betting on them.${league==='nfl'?' The price beside a trend is Fanatics’ line now, which can differ from the line it was found with; tap it to open the bet.':''}</p>`;
+    Searching thousands of combinations finds strong-looking records by chance, so check the Track Record before betting on them.${league==='nfl'?' The price beside a trend is Fanatics’ line now, which can differ from the line it was found with; tap it to open the bet.':''}</p></details>`;
   let body;
   if(view==='This Week')body=(d.slate?`<h2 class="nfl-trend-week">${esc(d.slate.season+' '+d.slate.label)}</h2>`:'')+fullRecord(d)+weekPage(d.slate,{graded:false,league});
   else if(view==='Last Week')body=(d.last?`<h2 class="nfl-trend-week">${esc(d.last.season+' '+d.last.label)} · graded</h2>`:'')+fullRecord(d)+weekPage(d.last,{graded:true,league});

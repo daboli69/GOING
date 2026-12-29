@@ -288,7 +288,7 @@ function nflProps(){
           [estimate.absences?.length?'Teammates out: '+estimate.absences.join(', '):'',estimate.sleeper!=null?'RotoWire via Sleeper: '+round(estimate.sleeper,1):''].filter(Boolean).join(' · '));
       return [person(p),esc(p.pos),...vals,label,estimate?.out?'—':market(o?.line==null?'—':o.line,
         basePlay(p,m,undefined,{line:o?.line,odds:o?.over,side:'Over',average:mean(l,x=>x[def.value]),projection:estimate?.value}))];
-    }),{sort:'nflprops-'+t,wrap:'box'});
+    }),{sort:'nflprops-'+t,wrap:'box',cards:m==='Receiving'?'TsmmmxxmxxxxSP':m==='Rushing'?'TsmmmxxxxxSP':'TsmmmmmxxxSP'});
   };
   if(v==='Summary')return top+box('Player Props Summary',tools(btn('Save image','export','Player Props Summary','primary'))+grid(2,[tableOf(a),tableOf(h)]))+notes();
   return top+box(m,grid(2,[tableOf(a),tableOf(h)]))+(['Receiving','Passing'].includes(m)?box(m==='Receiving'?'Target Zones':'Pass Zones',grid(2,[a,h].map(t=>card(team(t),table(['Location','Attempts','Yards','Success'],['left','middle','right'].map(zone=>{

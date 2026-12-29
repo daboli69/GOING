@@ -71,7 +71,7 @@ export function parlayPoolSummary({eligible,screened},cfg,kickoff){
 }
 
 export const timeLabel=value=>value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat('en-US',{
-  timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
+  timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'
 }).format(new Date(value)):'Unknown';
 const gameName=g=>g.a+' @ '+g.h;
 const tagList=items=>items.map(item=>badge(esc(item))).join(' ');

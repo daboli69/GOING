@@ -76,7 +76,7 @@ function ticketPool(rows,source,prefs){
   return source==='thursday'?jackpotLegs(rows,'reference',{...prefs,exactAsk:true}):jackpotLegs(rows,source,{...prefs,asFanatics:source==='reference'});
 }
 const timeLabel=value=>Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat('en-US',{
-  timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'
+  timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'
 }).format(new Date(value)):null;
 
 function inputs(data){

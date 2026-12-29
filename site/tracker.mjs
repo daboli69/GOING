@@ -72,7 +72,7 @@ export function trackerAction(act,v){
 const ago=iso=>{if(!iso)return 'not yet';const m=Math.round((Date.now()-Date.parse(iso))/60000);return m<2?'just now':m<90?m+' min ago':m<36*60?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago';};
 const record=s=>`${s.won}–${s.lost}${s.push?' · '+s.push+' pushes':''}${s.void?' · '+s.void+' void':''}`;
 const unitsText=x=>x==null?'—':signed(x,1)+'u';
-const captureTime=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+const captureTime=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'});
 const brierCell=s=>brier(s)==null?'—':round(brier(s),3);
 const hitCell=s=>{
   // Colored by the edge over the price; a mix of priced and unpriced picks has no single break-even to compare with.

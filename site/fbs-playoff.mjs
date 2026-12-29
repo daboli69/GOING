@@ -3,7 +3,7 @@ import {current as S,box,empty,esc,espnLogo,pct,round,select,table,tools} from '
 const chance=p=>Number.isFinite(p)?p>0&&p<.001?'&lt;0.1%':pct(p,1):'—';
 const fmt=(x,d)=>Number.isFinite(x)?round(x,d):'—';
 const eastern=(value,withTime=true)=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',
-  ...(withTime?{hour:'numeric',minute:'2-digit',timeZoneName:'short'}:{})}).format(new Date(value));
+  ...(withTime?{hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'}:{})}).format(new Date(value));
 const teamName=t=>t?`<span class="cfp-team"><small class="cfp-seed" aria-label="Seed ${esc(t.seed)}">${esc(t.seed)}</small>
   <img class="team-mark" src="${espnLogo('ncaa/500/'+encodeURIComponent(t.id)+'.png')}" alt="" loading="lazy" decoding="async">
   <span>${esc(t.name)}</span></span>`:'<span class="subtle">Winner to be determined</span>';
