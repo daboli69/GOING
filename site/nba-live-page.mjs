@@ -1,10 +1,12 @@
 // NBA Live: scores, players against their pregame lines, and live book prices next to Kalshi. The file comes from GOING's live Worker
 // (workers/live-prices), written every ten seconds during games by scripts/nba-live.mjs. A socket says when a new one is there.
+// Scores, and the box score of the opened game, are read from ESPN by the page itself every five seconds (nba-live-game.mjs).
 import {bet,bookMark,bookPrice,teamBet} from './bet-slip.mjs';
 import {action,btn,current as S,badge,dataURL,get,local,dateKey,box,cell,empty,esc,et,select,table,team,toggles,tools} from './ui.mjs';
 import {readJson} from './pro-refresh.mjs';
 import {howToRead} from './plain-chance.mjs';
 import {edge,TARGET} from './nba-live-core.mjs';
+import {freshen,gamePanel,racePanel,readGame,readScores} from './nba-live-game.mjs';
 import {betName} from './book-lag-names.mjs';
 import {todayPlays} from './book-lag-page.mjs';
 
@@ -37,19 +39,36 @@ export function followed(picks,plays,d){
 // Where a bet stands: an Over is hit once he passes the line, an Under is lost then. Nothing else is settled before the end.
 export const standing=(f,p,over)=>p.have>f.line?f.side==='Over'?'hit':'lost':over?f.side==='Over'?'lost':'hit':p.heading==null?'open':(p.heading>f.line)===(f.side==='Over')?'ahead':'behind';
 // The socket: open only while this page is on screen. When it is down the page asks every 30 seconds, as before.
-let socket=null, retry=0;
+let socket=null, retry=0, news=true, readAt=0, ask=null;
 export function keepLive(open,onNews){
+  ask=onNews;
   if(typeof WebSocket==='undefined')return;
   if(!open){if(socket){const s=socket;socket=null;s.onclose=null;s.close();}return;}
   if(socket||Date.now()<retry)return;
   retry=Date.now()+10000;
   try{
     const s=socket=new WebSocket(liveURL.replace('https','wss')+'/live');
-    s.onopen=s.onmessage=()=>onNews();
+    s.onopen=s.onmessage=()=>{news=true;onNews();};
     s.onclose=s.onerror=()=>{if(socket===s)socket=null;};
   }catch{socket=null;}
 }
-export async function loadNbaLive(read=readJson,now=Date.now()){
+// The game whose box score is open: the one picked, or the only one on.
+const nameOf=g=>g.a+' at '+g.h;
+const chosen=(games,f=S.f||{})=>{const live=games.filter(g=>g.status==='LIVE');return games.find(g=>nameOf(g)===f.liveGame)??(live.length===1?live[0]:null);};
+let lastFile=null;
+export async function loadNbaLive(read=readJson,now=Date.now(),direct=typeof document!=='undefined'){
+  if(!direct)return loadFile(read,now);
+  // GOING's own file only when the socket says there is a new one, or every 30 seconds without it.
+  const due=news||!lastFile||now-readAt>=29000;
+  if(due){news=false;readAt=now;}
+  const [file,scores]=await Promise.all([due?loadFile(read,now):lastFile,readScores(read,now).catch(()=>null)]);
+  lastFile=file;
+  const all=[...scores?.games??[],...scores?.earlier??[]], pick=chosen(all), open=pick?await readGame(read,pick.id,now).catch(()=>null):null;
+  const good=now-(scores?.at??0)<60000, games=good?freshen(file.games,{scores:scores.games,open}):file.games;
+  return {...file,games,late:ageOf(file,now)>lateAfter,open,done:all.filter(g=>g.status==='FINAL'),statsAt:good?scores.at:null,
+    mark:[file.updated,...games.map(g=>[g.status,g.sa,g.sh,g.detail]),open?.id,open?.plays.length,open?.status,...(open?.players??[]).map(p=>p.min+p.have['Pts+Reb+Ast']+p.pf)].join()};
+}
+async function loadFile(read,now){
   const [d,picks]=await Promise.all([read(liveURL).catch(()=>null),typeof document==='undefined'?[]:tonight(now).catch(()=>[])]);
   if(!Array.isArray(d?.games))return S.nbaLive?.updated?{...S.nbaLive,failed:true,late:ageOf(S.nbaLive,now)>lateAfter}:{games:[],soon:[],updated:null,failed:true};
   return {...d,picks,failed:false,late:ageOf(d,now)>lateAfter};
@@ -58,7 +77,6 @@ export async function loadNbaLive(read=readJson,now=Date.now()){
 // times are not compared.
 // A price that beats Kalshi counts once it has been confirmed (`held`); until then it may be a price the book has not updated yet.
 export const bestGap=o=>o?books.filter(b=>!o.apart?.includes(b)).map(b=>({book:b,gap:edge(o.chance,o.prices?.[b])})).filter(x=>x.gap!=null&&(x.gap<WORTH||o.held?.includes(x.book))).sort((x,y)=>y.gap-x.gap)[0]??null:null;
-const nameOf=g=>g.a+' at '+g.h;
 const state=g=>g.detail||[g.period&&'Q'+g.period,g.clock].filter(Boolean).join(' ')||'Live';
 const lineBet=l=>l.market==='Moneyline'?l.team+' to win':l.market==='Spread'?`${l.team} ${l.line>0?'+'+l.line:l.line}`:`${l.side} ${l.line} total`;
 let since=0;   // how long ago the file on screen was written: a price gets older while nobody reloads it
@@ -137,17 +155,22 @@ function followBox(picks){
 }
 export function nbaLivePage(d,now=Date.now()){
   since=Math.max(0,ageOf(d,now)??0);
-  const f=S.f||{}, live=d.games.filter(g=>g.status!=='FINAL'), stats=['Points','Rebounds','Assists','Threes','Pts+Reb+Ast','Steals','Blocks','All'], picks=followed(d.picks,local('plays',[]),d);
-  const top='<h1>NBA Live</h1><p class="subtle">Live scores and stats every 10 seconds or so. Prices follow the books, which send new ones about once a minute. For tracking only: none of this is a proven pick.</p>';
+  const f=S.f||{}, live=d.games.filter(g=>g.status!=='FINAL'), game=[...live,...d.done??[]].some(g=>nameOf(g)===f.liveGame)?f.liveGame:'All games', stats=['Points','Rebounds','Assists','Threes','Pts+Reb+Ast','Steals','Blocks','All'], picks=followed(d.picks,local('plays',[]),d);
+  const top='<h1>NBA Live</h1><p class="subtle">Pick a game for its box score and plays. Scores and that box score are checked every 5 seconds; ESPN itself runs a few seconds behind the court. Prices follow the books, which send new ones about once a minute. For tracking only: none of this is a proven pick.</p>';
+  const chip=(v,html)=>`<button type="button" class="live-chip ${game===v?'on':''}" aria-pressed="${game===v}" ${action('set','liveGame:'+v)}>${html}</button>`, done=d.done??[], gameChip=g=>chip(nameOf(g),`<b>${esc(g.a)} ${g.sa}–${g.sh} ${esc(g.h)}</b><small>${esc(state(g))}</small>`);
+  const chipRow=html=>`<div class="live-chips" role="group" aria-label="Pick a game">${html}</div>`;
+  const ended=done.find(g=>nameOf(g)===f.liveGame), panel=g=>{if(d.open?.id!==g.id)globalThis.setTimeout?.(()=>ask?.(),0);return gamePanel(d.open?.id===g.id?d.open:null);};
+  if(ended&&!live.some(g=>nameOf(g)===f.liveGame))return top+chipRow((live.length?chip('All games','<b>All games</b>'):'')+live.map(gameChip).join('')+done.map(gameChip).join(''))+panel(ended);
   if(!live.length){
+    if(done.length)return top+box('Finished games',(d.soon?.length?`<p>Starting soon: ${d.soon.map(g=>esc(nameOf(g))).join(' · ')}.</p>`:'')+chipRow(done.map(gameChip).join('')))+racePanel(d.race);
     if(d.failed)return top+'<div class="callout" role="status"><strong>Live prices can’t be loaded right now.</strong> Games may still be on. This page keeps trying.</div>';
     return top+box('',empty(d.soon?.length?'Starting soon: '+d.soon.map(g=>nameOf(g)+(g.iso?', '+et(g)+' ET':'')).join(' · ')+'.':'No NBA game is being played right now. This page fills in by itself when one starts.'));
   }
-  const game=live.some(g=>nameOf(g)===f.liveGame)?f.liveGame:'All games', view={...f,liveGame:game}, rows=playerRows(d,view), shown=live.filter(g=>game==='All games'||nameOf(g)===game);
-  const status=d.late||ageOf(d,now)>lateAfter?`<div class="callout" role="status"><strong>These numbers are old.</strong> The last update was at ${esc(clockET(d.updated))}. Do not bet from them.</div>`:
-    `<p class="live-status"><span class="badge g">Live</span> Updated <span data-live-age="${Date.parse(d.updated)}">${ageText(ageOf(d,now))}</span>${d.problems?.length?' · <span class="subtle">some data was missing in the last check</span>':''}</p>`;
-  const chip=(v,html)=>`<button type="button" class="live-chip ${game===v?'on':''}" aria-pressed="${game===v}" ${action('set','liveGame:'+v)}>${html}</button>`;
-  const chips=`<div class="live-chips" role="group" aria-label="Pick a game">${live.length>1?chip('All games','<b>All games</b>'):''}${live.map(g=>chip(nameOf(g),`<b>${esc(g.a)} ${g.sa}–${g.sh} ${esc(g.h)}</b><small>${esc(state(g))}</small>`)).join('')}</div>`;
+  const view={...f,liveGame:game}, rows=playerRows(d,view), shown=live.filter(g=>game==='All games'||nameOf(g)===game);
+  const status=d.late||ageOf(d,now)>lateAfter?`<div class="callout" role="status"><strong>${d.statsAt?'These prices are':'These numbers are'} old.</strong> The last update was at ${esc(clockET(d.updated))}. Do not bet from them.</div>`:
+    `<p class="live-status"><span class="badge g">Live</span> ${d.statsAt?'Scores':'Updated'} <span data-live-age="${d.statsAt??Date.parse(d.updated)}">${ageText(Math.max(0,now-(d.statsAt??Date.parse(d.updated))))}</span>${d.statsAt?', prices sent '+esc(ageText(ageOf(d,now))):''}${d.problems?.length?' · <span class="subtle">some data was missing in the last check</span>':''}</p>`;
+  const chips=chipRow((live.length>1||done.length?chip('All games','<b>All games</b>'):'')+live.map(gameChip).join('')+done.map(gameChip).join(''));
+  const one=shown.length===1&&d.statsAt!=null?panel(shown[0]):'';
   const good=betterPrices({games:shown}), most=6;
   const better=box('Better than Kalshi right now',(good.length?`<ul class="live-better">${good.slice(0,most).map(x=>`<li><span><strong>${esc(x.bet)}</strong> <small class="muted">${esc(nameOf(x.g))}${x.note?' · '+esc(x.note):''}</small></span><span>${price(x.o,x.best.book,true,x.q)} <small class="muted">${extra(x.best.gap)} per 100</small>${old(x.o)}</span></li>`).join('')}</ul>${good.length>most?`<p class="tiny">${good.length-most} more below.</p>`:''}`:empty('No live price beats Kalshi right now.'))+
     '<p class="tiny">Not an edge so far. We tested player bets like these on 81 past games and they won less often than their prices needed.</p>','A price is listed when Kalshi’s chance is higher than the price needs. It must still be there after both have been checked again, because many live gaps are only a price the book has not updated yet.');
@@ -156,6 +179,6 @@ export function nbaLivePage(d,now=Date.now()){
     (f.liveShow==='At half their line or less'?'<div class="callout">In 196 past games, betting the Over at Fanatics on players this far behind at halftime lost money: those bets won about 24% of the time and needed about 31%.</div>':'')+
     (rows.length?`<div class="live-players">${rows.slice(0,limit).map(p=>card(p,view.liveStat==='All',picks.filter(x=>x.p===d.games.find(g=>g.id===p.g.id)?.players.find(q=>q.name===p.name&&q.stat===p.stat)))).join('')}</div>${rows.length>limit?tools(btn(`Show all ${rows.length}`,'set','liveAll:yes')):''}`:empty('No players match these filters.')),help);
   const lines=`<div class="live-games">${shown.map(gameBox).join('')}</div>`;
-  return top+status+chips+targetBox(d,shown)+followBox(picks.filter(x=>shown.some(g=>g.id===x.g.id)))+better+(shown.length===1?lines+players:players+lines)+howToRead+
+  return top+status+chips+one+(one?'':racePanel(d.race))+targetBox(d,shown)+followBox(picks.filter(x=>shown.some(g=>g.id===x.g.id)))+better+(shown.length===1?lines+players:players+lines)+howToRead+
     '<p class="tiny">Live prices change within seconds, so check the price on your slip. No live rule has passed our test yet. Live scores and stats: ESPN.</p>';
 }

@@ -12,6 +12,7 @@ import {ESPN,scoreboard,sportPath} from '../site/feeds.mjs';
 import {normName} from '../site/quote-core.mjs';
 import {teamCode} from '../site/market-watch-data.mjs';
 import {implied} from '../site/math.mjs';
+import {boxOf} from '../site/nba-live-game.mjs';
 import {opportunityMeans} from '../site/nba-opportunity.mjs';
 import {TARGET,edge,gameClock,kalshiChance,liveProjection,liveStats,statKey,targetOf,targetRecord} from '../site/nba-live-core.mjs';
 import {dayET,gameOf,legOf,propOffers,proplineReader,readBoard} from './propline.mjs';
@@ -24,21 +25,7 @@ export const markets=['h2h','spreads','totals',...Object.keys(liveStats)];
 const bookmakers='fanatics,draftkings,kalshi';
 const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 
-// ESPN's box score of one game -> the clock and what every player has.
-export function boxOf(summary){
-  const comp=summary?.header?.competitions?.[0], status=comp?.status, side=x=>comp?.competitors?.find(c=>c.homeAway===x);
-  const out={status:status?.type?.completed?'FINAL':status?.type?.state==='in'?'LIVE':'FUT',period:status?.period??null,clock:status?.displayClock??null,detail:status?.type?.shortDetail??null,
-    sa:Number(side('away')?.score??NaN),sh:Number(side('home')?.score??NaN),players:[]};
-  for(const t of summary?.boxscore?.players||[]){
-    const s=t.statistics?.[0], at=k=>s?.keys?.indexOf(k);
-    for(const p of s?.athletes||[]){
-      const get=k=>parseInt(p.stats?.[at(k)],10)||0;
-      out.players.push({id:String(p.athlete?.id??''),name:p.athlete?.displayName??'',team:code(t.team?.abbreviation),starter:!!p.starter,on:!!p.active,min:get('minutes'),pf:get('fouls'),
-        have:{Points:get('points'),Rebounds:get('rebounds'),Assists:get('assists'),Threes:get('threePointFieldGoalsMade-threePointFieldGoalsAttempted'),Steals:get('steals'),Blocks:get('blocks'),'Pts+Reb+Ast':get('points')+get('rebounds')+get('assists')}});
-    }
-  }
-  return out;
-}
+export {boxOf};
 // Each player's main line before tip, by stat. Fanatics first, DraftKings when Fanatics has none.
 const uneven=pair=>Math.abs(implied(pair.Over)-implied(pair.Under));
 export function pregameLines(offers){
@@ -174,6 +161,22 @@ export async function gradeTargets(picks,final,get=json,now=Date.now()){
   return changed;
 }
 
+// The night's most points + rebounds + assists so far (King of the Court): live games and finished ones, the first twelve by where they are heading.
+export function praRace({slate,boxes,games,projections,pre={},most=12}){
+  const rows=[], stat='Pts+Reb+Ast';
+  for(const g of slate){
+    const box=boxes[g.id], done=g.status==='FINAL', shown=games.find(x=>x.id===g.id);
+    if(!box||g.status==='FUT')continue;
+    const clock=gameClock(shown?.period??g.period,shown?.clock??g.clock), lead=(shown?.sh??g.sh)-(shown?.sa??g.sa);
+    for(const p of box.players){
+      if(!(p.min>0))continue;
+      const row=shown?.players.find(x=>x.name===p.name&&x.team===p.team&&x.stat===stat), own=projections?.[normName(p.name)+'|'+p.team], pra=p.have[stat];
+      const heading=done?pra:row?row.heading:liveProjection({pre:pre[g.id]?.[normName(p.name)+'|'+stat]?.line??(own?own.pts+own.reb+own.ast:null),have:pra,minutes:p.min,usual:own?.minutes,fouls:p.pf,lead:p.team===g.h?lead:-lead,left:clock.left})?.final??null;
+      rows.push({name:p.name,team:p.team,pra,heading:heading==null?null:+heading.toFixed(1),pts:p.have.Points,reb:p.have.Rebounds,ast:p.have.Assists,min:p.min,detail:done?'Final':shown?.detail??g.detail,...(done?{done}:{})});
+    }
+  }
+  return {rows:rows.sort((a,b)=>(b.heading??b.pra)-(a.heading??a.pra)||b.pra-a.pra).slice(0,most),left:slate.filter(g=>g.status==='FUT').length};
+}
 // One pass. `memory` carries pregame lines and projections from pass to pass.
 export async function pass({read,get=json,slips=null,memory,now=Date.now(),rules=RULES}){
   const days=[dayET(now-6*36e5),dayET(now)].filter((d,i,l)=>l.indexOf(d)===i);
@@ -216,9 +219,13 @@ export async function pass({read,get=json,slips=null,memory,now=Date.now(),rules
     const idle=idlePlayers(memory.minutes??={},g.id,box,rules);
     return liveGame({now,idle,held:memory.held??=new Map(),game:{...g,event:event?.id??null},box,offers,pre:memory.pre[g.id]||{},projections:memory.projections});
   })));
+  // Finished games of the night: the final box score is read once.
+  const tonight=slate.filter(g=>dayET(Date.parse(g.iso))===day), finals=memory.finals??={};
+  await Promise.all(tonight.filter(g=>g.status==='FINAL'&&!finals[g.id]).map(async g=>{const b=await get(`${ESPN}/${sportPath.nba}/summary?event=${g.id}`).then(boxOf).catch(()=>null);if(b?.status==='FINAL'&&b.players.length)finals[g.id]=b;}));
+  const race=praRace({slate:tonight,boxes:{...memory.box,...finals},games,projections:memory.projections,pre:memory.pre});
   const added=memory.targets?logTargets(memory.targets,games,now):[];
   if(added.length){memory.targets.push(...added);memory.targetsNew=true;}
-  return {file:{updated:new Date().toISOString(),...tested(),games:games.sort((a,b)=>a.iso.localeCompare(b.iso)),soon:soon.map(g=>({a:g.a,h:g.h,iso:g.iso})),problems},next};
+  return {file:{updated:new Date().toISOString(),...tested(),race,games:games.sort((a,b)=>a.iso.localeCompare(b.iso)),soon:soon.map(g=>({a:g.a,h:g.h,iso:g.iso})),problems},next};
 }
 
 export async function watch({read,get=json,slips=null,put,load=async()=>null,targets=null,minutes=RULES.minutes,now=()=>Date.now(),sleep=wait,rules=RULES,log=console.log}){

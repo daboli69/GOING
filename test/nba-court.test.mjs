@@ -44,7 +44,7 @@ test('King of the Court boosts favorable matchup components within both projecti
 });
 
 test('King of the Court projects per-minute PRA at recent minutes and widens the spread',async()=>{
-  const {courtRecentGames,courtSpread}=await import('../site/nba-court.mjs');
+  const {courtLines,courtMarketWeight,courtRecentGames,courtSpread}=await import('../site/nba-court.mjs');
   const logs=[...Array(10)].map((_,i)=>['g'+i,`2026-11-${String(i+1).padStart(2,'0')}`,'MIN','POR','home',i<5?20:40,i<5?10:20,0,5,5]);
   const role={id:'role',name:'Role',pos:'SG',team:'MIN',min:30,logs};
   const {rows:[row]}=courtField([role],slate,courtDefense([role]));
@@ -53,7 +53,13 @@ test('King of the Court projects per-minute PRA at recent minutes and widens the
   assert.ok(Math.abs(row.base-row.perMinute*40)<1e-10&&row.base>row.av);
   assert.equal(courtRecentGames,5);
   const sd=Math.sqrt(logs.map(pra).reduce((s,v)=>s+(v-row.av)**2,0)/logs.length);
-  assert.ok(Math.abs(row.sd-Math.max(4,courtSpread*sd))<1e-10);
+  assert.ok(Math.abs(row.sd-Math.sqrt(courtSpread.own*sd**2+(1-courtSpread.own)*courtSpread.scale**2*row.projected))<1e-10);
+  // The betting lines: where Over and Under are even, between two lines. A stat priced on one side of even only is left out.
+  const quote=(market,line,over,under)=>({player:'Role',market,line,over,under,provider:'Kalshi'});
+  const lines=courtLines([quote('Points',20.5,-150,150),quote('Points',22.5,150,-150),quote('Rebounds',5.5,100,-100),quote('Rebounds',4.5,-200,200),quote('Assists',2.5,-300,300)]);
+  assert.ok(Math.abs(lines.Role.Points-21.5)<1e-9);assert.equal(lines.Role.Assists,undefined);
+  const {rows:[lined]}=courtField([role],slate,courtDefense([role]),{linesFor:()=>({Points:20,Rebounds:6,Assists:4})});
+  assert.equal(lined.lines,30);assert.ok(Math.abs(lined.projected-(courtMarketWeight*30+(1-courtMarketWeight)*row.projected))<1e-9);
 });
 
 test('King of the Court track record replays past slates with only earlier stats',async()=>{

@@ -657,3 +657,9 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Game Previews, Game Lines, Market Watch and the bracket used season Elo; they now use v2. `fbs-baseline` and `fbs-total` retired from the Pick Tracker.
 - `test/live-worker.test.mjs` had a game time that had passed; it now moves with the clock.
 - Tried rating the backup quarterback (research/fbs-bowls, Addendum 1): no gain on holdout bowls, not used.
+
+## 2026-12-29: NBA Live box scores, King of the Court lines
+
+- NBA Live reads ESPN from the browser every five seconds (`site/nba-live-game.mjs`); prices, targets and the PRA race come from the Worker file. See docs/nba-live.md for what was measured.
+- King of the Court (`research/king-of-the-court`): the projection is 75% Kalshi's points + rebounds + assists lines when a player has them, and the spread follows the projection instead of the player's own history. `courtRecord` on the page replays our numbers without the lines.
+- `tracker/nba-tracking-stats.json` has been stuck at Nov 23 since NBA.com refuses cloud addresses. Left as it is; the page shows its date.
