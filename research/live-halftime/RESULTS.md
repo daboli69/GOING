@@ -1,3 +1,25 @@
+# Live halftime study: result (2026-12-28)
+
+**No rule passed. Nothing live should be flagged as a bet.** The locked games (December 17 to 27) were read once, after the three final
+rules were committed. 81 of the 82 games were read; the provider timed out on one (1023895).
+
+| Rule | Games read | Bets | Games with a bet | Won | Needed | t | Profit per $1 |
+|---|---|---|---|---|---|---|---|
+| R1 owner's rule at Fanatics: Over on a player behind his line at halftime | explore | 323 | 57 | 23.2% | 30.5% | -3.2 | -0.31 |
+| | **locked** | 206 | 42 | 26.2% | 32.6% | -2.0 | -0.25 |
+| R2 Fanatics props 4+ better than Kalshi | explore | 153 | 74 | 47.1% | 40.4% | 1.8 | +0.24 |
+| | **locked** | 89 | 47 | 38.2% | 41.2% | -0.8 | +0.04 |
+| R3 DraftKings game lines 3+ better than Kalshi, third quarter | explore | 132 | 88 | 63.6% | 63.3% | 0.1 | +0.02 |
+| | **locked** | 73 | 51 | 60.3% | 64.9% | -0.9 | -0.12 |
+
+- R1 lost in both parts. Being behind at halftime is already in the price, and more than in it.
+- R2 looked good while exploring and won less than its price needed on new games. Its small profit came from a few long prices.
+- R2 and R3 had fewer than the 100 bets the plan asked for, so a small edge cannot be ruled out. A large one is unlikely.
+- The game-line leads in the first look below came from prices up to 15 minutes old. With prices from the last 3 minutes, most went away.
+- Not tested: whether a book would accept these bets, since books delay live bets. That can only make results worse.
+
+---
+
 # Live halftime study: first look (2026-12-28, exploration only)
 
 76 games from November 28 to December 16. The locked games (December 17 to 27) have not been read. Nothing here is proven.
