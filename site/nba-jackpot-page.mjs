@@ -400,8 +400,8 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
     'Tickets aim for about +2200, so a small price move does not drop them under +2000. Check the total on the Fanatics betslip: if it shows less than +2000, use another ticket.</p>'+rulesNote();
   const explanation='<p class="subtle">How the parlay is chosen: each leg starts from the sharpest price for that line (Kalshi or DraftKings, margin removed). '+
     'GOING then adjusts it only for what added to that price on games it was not fit to: its own projection of the player (minutes, usage, teammates out, rest), '+
-    'the game’s spread (Overs in likely blowouts have beaten their prices), the second night of a back-to-back (books mark these down a little too far), '+
-    'and the game total. Recent hit rates, matchup reads and stud status were tested and did not add to the price, so they break near-ties only. '+
+    'and small amounts for the spread, the total and the second night of a back-to-back. Those last three helped in November and early December, but later games did not repeat it, so do not pick a leg because of them. '+
+    'On a back-to-back a player is about three times as likely to sit out, and a voided leg disqualifies the entry, so check the injury report before you bet. Recent hit rates, matchup reads and stud status were tested and did not add to the price, so they break near-ties only. '+
     'The search picks the legs that reach +2000 with the highest chance of all hitting: cross-game, one leg per player. '+
     'The chance shown is the book’s: on past slates, tickets picked by GOING’s numbers hit less often than GOING said, while the book’s chance held up. '+
     'Same-game parlays count for the promo, but different players in the same game hit together no more often than their prices imply (0.94 to 0.99 of it), so tickets take one leg per game and use same-game legs only when a small slate leaves no other way to +2000. '+

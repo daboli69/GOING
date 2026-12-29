@@ -694,3 +694,7 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 ## 2026-12-29: Save image draws the real layout
 
 `site/save-image.mjs` (loaded on click) replaces the old table redraw in `ui.mjs`. It lays out a full-width copy of the box or chart out of view and paints what the browser computed: backgrounds, borders, text, images. Charts over 32 rows are cut to the top 25. Boxes with the class `in-picture` go under the chart, side by side (King of the Court trends). It does not draw CSS pseudo-elements or shadows.
+
+## 2026-12-29: Jackpot trends
+
+`research/jackpot-trends/`: 37 spots (weekday, spread, total, rest, injuries, minutes) tested on nine seasons of box scores and against this season's prices. None beats its price. Missing teammates and rising minutes are large but priced in. Void risk is the usable part: 10.3% on back-to-backs against 3.2%. The Jackpot page text no longer says blowouts and back-to-backs beat their prices; the frozen model weights are unchanged.
