@@ -256,45 +256,6 @@ export function toast(text,action){
     note.append(' ',button);
   }
   if(document.documentElement.dataset.motion==='on')note.animate?.([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:210});clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',action?7000:2800);}
-export function saveImage(title,selector='main'){
-  const el=$(selector)||$('main'), computed=getComputedStyle(document.documentElement);
-  const nodes=[...el.querySelectorAll('h1,h2,h3,table')].filter(x=>x.getClientRects().length);
-  const tokens=nodes.flatMap(x=>x.tagName==='TABLE'?[...x.rows].slice(0,34).map(r=>({cols:[...r.cells],head:r.parentElement.tagName==='THEAD'})):[{heading:x.innerText.replace(/\s+/g,' ').trim()}]).slice(0,85);
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),v=k=>computed.getPropertyValue('--'+k);
-  const photo=selector==='#photo-preview', photoGrid=photo?el.querySelector('.grid'):null, cards=photoGrid?[...photoGrid.children]:[];
-  const n=photoGrid?getComputedStyle(photoGrid).gridTemplateColumns.trim().split(/\s+/).length:1;
-  canvas.width=photo?Math.max(640,n*320+46):1450;
-  canvas.height=110+(photo?Math.max(1,Math.ceil(cards.length/n))*96:tokens.length*31);
-  ctx.fillStyle=v('bg');ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.fillStyle=v('accent-text');ctx.font='bold 29px '+v('body');ctx.fillText(title,24,43,canvas.width-48);
-  ctx.fillStyle=v('sub');ctx.font='16px '+v('body');ctx.fillText((sections[current.route.sport]?.name||'GOING')+' · '+dateLabel(current.day,true),24,71);
-  const txt=x=>x.innerText.replace(/\s+/g,' ').trim();
-  if(photo){
-    const w=(canvas.width-48-(n-1)*10)/n;
-    if(!cards.length){ctx.fillStyle=v('sub');ctx.fillText('No plays to show.',24,116);}
-    cards.forEach((c,i)=>{
-      const x=24+i%n*(w+10),y=92+Math.floor(i/n)*96;
-      ctx.fillStyle=v('cell');ctx.fillRect(x,y,w,81);
-      ctx.fillStyle=v('fg');ctx.font='bold 17px '+v('body');ctx.fillText(txt(c.querySelector('h3')),x+12,y+29,w-24);
-      ctx.fillStyle=v('sub');ctx.font='15px '+v('body');ctx.fillText(txt(c.querySelector('p')),x+12,y+57,w-24);
-    });
-  }else{
-    tokens.forEach(({heading,cols,head},i)=>{
-      const y=92+i*31;
-      if(heading){ctx.fillStyle=v('accent-text');ctx.font='bold 18px '+v('body');ctx.fillText(heading,24,y+20,canvas.width-48);return;}
-      const weights=cols.map((c,j)=>(c.colSpan||1)*(j===0&&cols.length>4&&!head?2.0:1)),sum=weights.reduce((a,b)=>a+b,0);
-      let x=23;
-      cols.forEach((c,j)=>{
-        const width=(canvas.width-46)*weights[j]/sum;
-        ctx.fillStyle=head?v('high'):c.classList.contains('good')?v('green-bg'):c.classList.contains('mid')?v('yellow-bg'):c.classList.contains('bad')?v('red-bg'):v('cell');
-        ctx.fillRect(x,y,width-3,28);
-        ctx.fillStyle=head?v('sub'):v('fg');ctx.font=(head?'bold 13px ':'15px ')+v('body');
-        ctx.fillText(txt(c),x+6,y+19,width-13);x+=width;
-      });
-    });
-  }
-  canvas.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),4000);},'image/png');
-}
 // Season archives change about twice a day, but GitHub stamps every file as new on each deploy, so browsers downloaded
 // them again. The build lists a content version for each archive in the page, and the service worker (sw.js) keeps a file
 // until its version changes. A tab left open longer than 20 minutes asks for the plain address, which is always current.

@@ -4,7 +4,7 @@ import {directory,dressPage,mobileNav} from './platform.mjs';
 import {watchText} from './text-case.mjs';
 const plainText=x=>x?.textContent.toLowerCase().replace(/[^\p{L}\d]+/gu,'');   // the same heading before and after its capitals are set
 import {menus,sportMenu,routes,sections,christmasLadder,christmasOpen,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,inSeason} from './config.mjs';
-import {$,current as S,today,dateKey,dateAdd,get,dataURL,store,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
+import {$,current as S,today,dateKey,dateAdd,get,dataURL,store,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,action,dialog,search,toast,footer,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {switchGame} from './arena.mjs';
 import {homeLoad,homePage,tickHomeClocks} from './home.mjs';
@@ -980,7 +980,11 @@ document.addEventListener('click',e=>{
   if(act==='moreRows'){const i=v.lastIndexOf(':');S.f['rows:'+v.slice(0,i)]=Number(v.slice(i+1));render();return;}
   if(act==='player'){M[S.route.sport]?.player(v);return;}
   if(act==='line'){showLine(JSON.parse(v));return;}
-  if(act==='export'){saveImage(v,lastDialog==='photo'?'#photo-preview':'main');return;}
+  if(act==='export'){
+    toast('Making your picture');
+    import('./save-image.mjs').then(m=>m.saveImage(v,lastDialog==='photo'?$('#photo-preview'):m.pictureOf(t,$('#main')))).then(()=>toast('Picture ready'),()=>toast('The picture could not be made. Please try again.'));
+    return;
+  }
   if(act==='performance'){performance(v);return;}
   if(act==='shotMatch'){[S.f.offense,S.f.defense]=v.split(':');S.f.player=null;render();return;}
   if(act==='typeOpen'){S.f.typeFilter=v;S.f.view='Every Player';render();return;}

@@ -193,6 +193,15 @@ function want(el){
   for(const q of questions(el))if(!fresh(q))waiting.set(keyOf(q),q);
   if(waiting.size&&!timer&&Date.now()-failed>15000)timer=setTimeout(flush,60);
 }
+// Fills in every bet inside `root`, also the ones nobody has scrolled to yet (for a saved picture).
+export async function fillBets(root){
+  const list=[...root.querySelectorAll('[data-bet],[data-ticket],[data-lines]')], need=new Map(list.flatMap(questions).filter(q=>!fresh(q)).map(q=>[keyOf(q),q])), all=[...need.values()];
+  await Promise.all(Array.from({length:Math.ceil(all.length/most)},async(_,n)=>{
+    const part=all.slice(n*most,(n+1)*most), r=await fetch(url,{method:'POST',body:JSON.stringify(part),signal:AbortSignal.timeout(8000)}).then(x=>x.ok?x.json():null).catch(()=>null);
+    if(r)part.forEach((q,i)=>cache.set(keyOf(q),{at:Date.now(),r:r[i]}));
+  }));
+  list.forEach(draw);
+}
 // Watches the page for new prices, and asks again once a minute for the ones on screen.
 export function startBetSlips(){
   if(typeof IntersectionObserver==='undefined'||typeof MutationObserver==='undefined')return;
