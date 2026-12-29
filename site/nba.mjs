@@ -5,6 +5,7 @@ import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
 import {nbaPropTabs,href} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone,american} from './math.mjs';
 import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,tile,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,et,dateKey,dateAdd,store,matchupTable,matchupNote,ordinal,stacked} from './ui.mjs';
+import {calls} from './nba-king-calls.mjs';
 import {courtOut,courtDefense,courtField,courtLines,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
 import {absenceFactor,teamOuts,statKey as jackpotKey} from './nba-jackpot-players.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
@@ -975,7 +976,8 @@ function basket(){
     box('The Matchup',table([team(g.a),'The Tip',team(g.h)],[['Tip win rate','Season','Tip win rate'],[pct(rate(history(g.a),x=>x.tip===g.a)),'Jump ball',pct(rate(history(g.h),x=>x.tip===g.h))]]))+
     box('By Player Type: Every Letter Against Tonight’s Defense',table(['Team',...letters],[g.a,g.h].map(t=>[team(t),...letters.map(k=>history(t).filter(x=>x.by[t]?.pts&&type(x.by[t].pts)===k).length)]),{sort:'basket-types'}));
 }
-function kotc(){
+// Everyone who could lead the night, with what the page knows about them. Also read by scripts/track-king-calls.mjs, so the record and the page agree.
+export function courtTonight(){
   const memo=reset(), defense=memo.courtDefense??=courtDefense(players());
   const current=S.day===dateKey(), reports=current?Object.keys(S.injuries||{}).length:0;
   const statuses=new Map(current&&reports?teams().map(t=>[t,new Map(nbaInjuryReport(t).map(x=>[nbaName(x.name),x.status]))]):[]);
@@ -988,7 +990,14 @@ function kotc(){
       return letter==='—'?null:{type:letter,typeDeltas:defenseLogs('Points',letter,6,true).deltas.get(opp)};
     }
   });
-  const cutoff=S.f.more?rows.length:25;
+  return {rows,excluded,defense,current,reports,statuses,lines,lined};
+}
+// What the trends need to know about tonight.
+export const kingInput=({current,statuses,lines,reports})=>({date:S.day,totals:S.nbaTotals,leans:S.nbaLeans,calls:S.kingCalls,players:players(),games:current&&!reports?[]:S.games,out:p=>courtOut(statuses.get(p.team)?.get(nbaName(p.name))),lines:p=>lines[nbaName(p.name)]});
+function kotc(){
+  const night=courtTonight(), {excluded,defense,current,reports,lined}=night, trends=pageCode.court;
+  const found=trends?trends.callsTonight(kingInput(night),night.rows):new Map(), rows=night.rows.map(p=>({...p,...found.get(p.id)})).sort((a,b)=>(b.chance??0)-(a.chance??0)||b.lead-a.lead);
+  const only=calls.some(c=>c.id===S.f.kingCall)?S.f.kingCall:null, listed=only?rows.filter(p=>p.call===only):rows, cutoff=S.f.more?listed.length:25;
   const most=courtThresholds.map((_,i)=>Math.max(0,...[...defense.teams.values()].map(b=>b.counts[i])));
   const defBoard=teams().filter(t=>!S.f.todayTeams||gamesFor(t)).map(t=>{
     const board=defense.teams.get(t);
@@ -998,13 +1007,14 @@ function kotc(){
   const coverage=current?reports?'Today’s injury report is applied. Questionable and day-to-day players remain provisional.':
     'Today’s injury report is unavailable. Lead shares will appear after it loads.':'Availability is unverified for the selected date.';
   const thresholds=courtThresholds.map(n=>n+'+');
-  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Projected PRA is the player’s PRA per minute this season times his minutes (half his last '+courtRecentGames+' games, half the season), adjusted a little for the opponent. When he has betting lines, their points, rebounds and assists count for three quarters of it, because they were closer to what players did. “Lead %” is how often he has the most PRA of every player playing that day in 10,000 simulations, with ties split; “Lead game” counts only the two teams in his game, which is what the sportsbook bet is on. Fair odds convert “Lead %” to American odds with no margin; a promo or market paying more than that is a better-than-fair price. Lines is the PRA the betting lines expect, Avg is his season PRA, 40+ to 60+ count his games at that many, Opp top is the average best PRA the opponent allows, and Vs pos is what the opponent gives up to his position against the league. Swipe the chart for the bet, fair odds, minutes and boost.')}</h1>`+
+  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Projected PRA is the player’s PRA per minute this season times his minutes (half his last '+courtRecentGames+' games, half the season), adjusted a little for the opponent. When he has betting lines, their points, rebounds and assists count for three quarters of it, because they were closer to what players did. “Final %” starts from Lead % and the trends, then adds the player leans and the over/under lean. Top Target is 10% or more, Worth a Look 4%, Long Shot 1%, and Avoid is below that. “Lead %” is how often he has the most PRA of every player playing that day in 10,000 simulations, with ties split; “Lead game” counts only the two teams in his game, which is what the sportsbook bet is on. Fair odds convert “Lead %” to American odds with no margin; a promo or market paying more than that is a better-than-fair price. Lines is the PRA the betting lines expect, Avg is his season PRA, 40+ to 60+ count his games at that many, Opp top is the average best PRA the opponent allows, and Vs pos is what the opponent gives up to his position against the league. Swipe the chart for the bet, fair odds, minutes and boost.')}</h1>`+
     tools(btn('Historical Data','history','NBA')+(current?btn('Check injuries','nbaCourtCheck',''):'')+btn('Save image','export','King of the Court','primary right'))+slate({navOnly:true})+
     `<p class="subtle">${rows.length} players in the PRA field. ${coverage} Matchup boosts add up to 1.0 PRA before simulation. ${lined?rows.filter(p=>p.lines!=null).length+' players have betting lines, which count for three quarters of their projection.':'Betting lines are not out yet, so this uses our numbers alone.'}</p>`+
+    (rows.length&&found.size?callKey(rows,only):'')+
     (excluded.length?`<details><summary>${excluded.length} players removed for availability</summary><p class="subtle">${esc(excluded.join(', '))}</p></details>`:'')+
-    courtChart(rows.slice(0,cutoff),rows,thresholds)+
-    (rows.length>25?tools(btn(S.f.more?'Show less':'Show all '+rows.length,'flip','more')):'')+
-    kingSection({current,statuses,lines,ready:!current||reports>0})+
+    courtChart(listed.slice(0,cutoff),rows,thresholds)+
+    (listed.length>25?tools(btn(S.f.more?'Show less':'Show all '+listed.length,'flip','more')):'')+
+    (trends?trends.kingTrends(kingInput(night)):'')+
     courtTrackRecord()+
     box('Defense Board',tools(btn(S.f.todayTeams?'Show All Teams':'Hide Teams Not Playing','flip','todayTeams')+btn('Save image','export','Defense Board','primary'))+
     table(['Team','Tonight',...thresholds,'Top Opp PRA','vs PG','vs SG','vs SF','vs PF','vs C','GP'],defBoard,{sort:'kotc-defense',cls:'compact tiles board-teams'}),
@@ -1012,10 +1022,12 @@ function kotc(){
     box('Nightly Leaders',nightly(16)+tools(btn('Show more','history','NBA')))+box('Leader Trends',tools(toggles(['Pregame Rank','Spread & Total'],'trend')+btn('Save image','export','Leader Trends','primary'))+
       (S.f.trend==='Spread & Total'?table(['Game','Spread','Total'],S.games.map(g=>[versus(g),esc(g.odds?.details||'—'),g.odds?.total??'—'])):nightly(8)));
 }
-function kingSection({current,statuses,lines,ready}){
-  const trends=pageCode.court;if(!trends)return '';
-  const games=current&&!ready?[]:S.games;
-  return trends.kingTrends({date:S.day,totals:S.nbaTotals,leans:S.nbaLeans,players:players(),games,out:p=>courtOut(statuses.get(p.team)?.get(nbaName(p.name))),lines:p=>lines[nbaName(p.name)]});
+const callName=Object.fromEntries(calls.map(c=>[c.id,c.name]));
+// The color key above the chart. Each color is a button that shows only those players.
+function callKey(rows,only){
+  const n=id=>rows.filter(p=>p.call===id).length;
+  return `<div class="tools king-key">${btn('All','set','kingCall:All',only?'':'on')}${calls.map(c=>btn(`${c.many} ${n(c.id)}`,'set','kingCall:'+c.id,`call-${c.id} ${only===c.id?'on':''}`)).join('')}</div>
+    <p class="tiny">The color sums up the whole page: projection, betting lines, injuries, trends, the four leans and the over/under lean. Final % is the chance to win the slate after all of it. Tap a color to see only those players.</p>`;
 }
 // The King of the Court chart: one colored tile a number, red through tan to green. The colors compare players within a column.
 function courtChart(shown,field,thresholds){
@@ -1027,10 +1039,11 @@ function courtChart(shown,field,thresholds){
     const line=Number(m[2].replace('−','-')), own=teamCode('nba',m[1])===teamCode('nba',p.team)?line:-line;
     return own?signed(own,1):'PK';
   };
-  const cols=['#','Player',{t:'Lead %',cls:'lead'},'Proj','Lines','Avg',...thresholds,'Opp','Opp top','Vs pos','Total','Spread','Lead game','Most PRA in his game','Fair odds','Min L'+courtRecentGames,'Boost'];
+  const called=field.some(p=>p.call), best=top(p=>p.chance||0), cols=['#','Player',...(called?['Final %']:[]),{t:'Lead %',cls:'lead'},'Proj','Lines','Avg',...thresholds,'Opp','Opp top','Vs pos','Total','Spread','Lead game','Most PRA in his game','Fair odds','Min L'+courtRecentGames,'Boost'];
   return table(cols,shown.map((p,i)=>{
     const total=Number(p.g.odds?.total)||NaN, change=p.recentMinutes-p.seasonMinutes, vs=(p.mod-1)*100;
-    return [i+1,person(p),tile(p.lead>=.095?pct(p.lead,0):pct(p.lead,1),p.lead,p.lead/leadTop),tile(round(p.projected),p.projected,(p.projected-14)/28),p.lines==null?'—':tile(round(p.lines),p.lines,(p.lines-14)/28),tile(round(p.av),p.av,(p.av-14)/28),
+    const who=person(p);if(p.call)who.html=who.html.replace('</small></span>',`</small><b class="king-call">${callName[p.call]}</b></span>`),who.cls+=' call-'+p.call;
+    return [i+1,who,...(called?[tile(pct(p.chance||0,1),p.chance||0,(p.chance||0)/best)]:[]),tile(p.lead>=.095?pct(p.lead,0):pct(p.lead,1),p.lead,p.lead/leadTop),tile(round(p.projected),p.projected,(p.projected-14)/28),p.lines==null?'—':tile(round(p.lines),p.lines,(p.lines-14)/28),tile(round(p.av),p.av,(p.av-14)/28),
       ...p.counts.map((c,n)=>tile(c,c,most[n]?c/most[n]:0)),
       {html:`<span class="court-opp"><i>${p.g.a===p.team?'@':'vs'}</i>${team(p.opp)}</span>`,value:p.opp},
       p.oppTop==null?'—':tile(round(p.oppTop),p.oppTop,(p.oppTop-34)/8),tile(signed(vs,0)+'%',vs,.5+vs/24),

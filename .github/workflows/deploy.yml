@@ -340,6 +340,11 @@ jobs:
           python3 -I scripts/nba-totals/tonight.py site/data "$raw" || echo "::warning::NBA over/under leans could not refresh; keeping the last ones."
           python3 -I scripts/king-leans/tonight.py site/data "$raw" || echo "::warning::King of the Court leans could not refresh; keeping the last ones."
 
+      # The color of each King of the Court player before the first tip, and which colors the winners had.
+      - name: Save and grade King of the Court calls
+        continue-on-error: true
+        run: node scripts/track-king-calls.mjs || echo "::warning::King of the Court calls could not be saved; the previous record is still published."
+
       # Fanatics' NBA prop board, captured above, kept by day (the odds API drops pregame prices after games).
       - name: Archive Fanatics NBA props
         run: node scripts/archive-fanatics-nba.mjs || echo "::warning::Fanatics NBA archive failed; the board was not kept this run."

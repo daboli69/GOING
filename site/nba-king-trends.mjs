@@ -4,6 +4,7 @@ import {boards,CONDITIONS,kingBoard,kingSlate,sneaky} from './nba-king-core.mjs'
 import tested from './nba-king-trends-data.mjs';
 import versus from './nba-king-versus.mjs';
 import {current as S,badge,box,cell,empty,esc,table,team,tile,toggles} from './ui.mjs';
+import {calls,countCalls,kingCalls,slateSizes,tested as callTest} from './nba-king-calls.mjs';
 import {teamCode} from './market-watch-data.mjs';
 
 const pct=(x,n=0)=>(100*x).toFixed(n)+'%', code=t=>teamCode('nba',t), times=x=>x.toFixed(2)+'x';
@@ -17,6 +18,26 @@ export function homeSpread(g){
 export function kingTonight({date,players,games,out,lines}){
   return kingSlate({date,players:players.map(p=>({...p,pos:p.rawPos??p.pos})),games:games.map(g=>({id:g.id,a:g.a,h:g.h,spread:homeSpread(g),total:Number(g.odds?.total)||undefined})),playing:p=>!out(p),linesFor:lines,
     older:(p,opp)=>{const x=versus[p.id]?.[opp];return x?{n:x[0],pts:x[1],reb:x[2],ast:x[3],pra:x[1]+x[2]+x[3]}:null;}});
+}
+// The call on each player of the chart: id -> {call, chance}.
+export function callsTonight(input,rows){
+  const slate=input.games.length?kingTonight(input):{rows:[]};
+  return kingCalls({rows,board:kingBoard(slate,'pra',tested.boards.pra),leans:input.leans,totals:input.totals,date:input.date});
+}
+// Which colors the kings came from, by the size of the slate.
+export function callsBox(file){
+  const live=(file?.nights??[]).filter(n=>n.kings?.length), heads=['Slate',...calls.map(c=>c.name)], word=Object.fromEntries(calls.map(c=>[c.id,c.name])), look={cls:'compact tiles board-teams king-trends king-from'};
+  const lines=(count,value)=>[['all','All slates'],...slateSizes].filter(([id])=>count[id].nights).map(([id,name])=>[cell(`${name}<small class="muted">${count[id].nights} ${count[id].nights===1?'night':'nights'}</small>`,'left player-cell'),...calls.map(c=>value(count[id][c.id],count[id].nights))]);
+  const share=(t,n)=>tile(pct(t[1]/n),t[1]/n,.15+1.3*t[1]/n), each=t=>t[0]?tile(pct(t[2]/t[0],t[2]/t[0]<.1?1:0),t[2]/t[0],.15+2.5*t[2]/t[0]):'—';
+  const last=live.slice(-10).reverse().map(n=>{
+    const p=n.players.find(x=>String(x.id)===String(n.kings[0].id)), call=p?.call??'avoid';
+    return [esc(n.date),n.games,cell(n.kings.map(k=>esc(k.name)).join('<br>'),'player-cell'),n.pra,`<b class="king-call call-${call}">${word[call]}</b>`,p?pct(p.chance,1):'—'];
+  });
+  return box('Where the Kings Came From',`<p>How often the winner of the slate had each color, by the number of games that night.</p>
+    <h3>Live Record</h3>${live.length?table(heads,lines(countCalls(live),share),look)+`<h3>Last Nights</h3>`+table(['Date','Games','King','PRA','His Color','Final %'],last,{cls:'compact'}):'<p class="subtle">Starts with the slate of December 29. The colors are saved before the first tip and graded once every game is final.</p>'}
+    <h3>Tested: Share of Kings</h3>${table(heads,lines(callTest,share),look)}<p class="tiny">354 nights since October 2024, which had no part in setting the colors. An average night had ${(callTest.all.target[0]/354).toFixed(1)} top targets, ${(callTest.all.consider[0]/354).toFixed(1)} players worth a look and ${(callTest.all.long[0]/354).toFixed(1)} long shots. Everyone else was an avoid.</p>
+    <h3>Tested: How Often One Player Wins</h3>${table(heads,lines(callTest,each),look)}<p class="tiny">The smallest and largest slates have 53 nights each, so those rows can move a lot. The test used who actually played and had no betting lines, so live results may differ.</p>`,
+    'When players tie, they share the win in the share of kings.','in-picture');
 }
 // Mirrors ("no regular teammate is out") say the same thing twice, so a player shows the stronger half only.
 const chips=(why,most=3)=>[...why].sort((a,b)=>Math.abs(Math.log(b.lift2))-Math.abs(Math.log(a.lift2))).filter(t=>!(t.id==='mate'&&why.some(x=>['star','many','fresh'].includes(x.id)))).slice(0,most).map(t=>badge(t.label.replace(/ \(.*\)$/,''),t.lift2>=1?'g':'r')).join(' ');
@@ -94,7 +115,7 @@ export function kingTrends(input){
   const out=Object.entries(slate.out??{}).map(([t,l])=>`${esc(t)}: ${l.map(p=>esc(p.name)+(p.fresh?' (new)':'')).join(', ')}`);
   const good=b.trends.filter(t=>t.ok&&!odds.has(t.id)).sort((x,y)=>Math.abs(Math.log(y.lift2*y.lift))-Math.abs(Math.log(x.lift2*x.lift))), game=b.trends.filter(t=>odds.has(t.id)), rest=b.trends.filter(t=>!t.ok&&!odds.has(t.id)&&t.share>0), l=b.later, each=x=>(100*x/l.sneaky).toFixed(1);
   const better=l.led>l.expected*1.25;
-  return targetsBox(input.leans,input.totals,input.date,k==='pra'?board:kingBoard(slate,'pra',tested.boards.pra))+
+  return targetsBox(input.leans,input.totals,input.date,k==='pra'?board:kingBoard(slate,'pra',tested.boards.pra))+callsBox(input.calls)+
   box('Who Leads the Slate: Trends',`<div class="tools">${toggles(Object.values(boards),'kingBoard')}</div>
     <p>We checked ${tested.nights.toLocaleString('en-US')} nights since 2018, every day of the week. Our top pick led ${label==='PRA'?'in PRA':'in '+say} on <b>${pct(b.rank.first)}</b> of them. The leader came from outside our top five on <b>${pct(b.rank.fifteen+b.rank.rest)}</b>.</p>`+
     (board.length?`<h3>Tonight’s best chances</h3>${tonightList(board.slice(0,8),input.totals,k)}<p class="tiny">${lined?'Betting lines are out and count for most of this. They already know who is injured, so the trends count half.':'Betting lines are not out yet, so the trends count in full. This changes when lines and injury news arrive.'}${input.games.length<3?' The trends were tested on nights with three or more games, so read tonight with care.':''}</p>

@@ -1,0 +1,35 @@
+// King of the Court: one call per player from everything on the page. His chance to lead (projection, betting lines, injuries, trends, spread and total),
+// his own lean (scripts/king-leans) and his game's over/under lean (scripts/nba-totals). Weights and cutoffs: research/king-leans/tiers.py.
+export const calls=[{id:'target',name:'Top Target',many:'Top Targets',min:.1},{id:'consider',name:'Worth a Look',many:'Worth a Look',min:.04},{id:'long',name:'Long Shot',many:'Long Shots',min:.01},{id:'avoid',name:'Avoid',many:'Avoid',min:0}];
+export const callOf=chance=>calls.find(c=>chance>=c.min).id;
+// With betting lines the leans count half, as the trends do: the lines already know part of them.
+const weights={power:1.195,lean:.508,deep:.621,total:.097};
+// `rows`: the chart's players ({id,g,projected,lead}); `board`: the trends' PRA board; `leans`, `totals`: the two files. Returns id -> {id: call, chance}.
+export function kingCalls({rows,board=[],leans,totals,date}){
+  if(!rows.length)return new Map();
+  const trend=new Map(board.map(r=>[String(r.id),r.chance])), lined=!!board[0]?.lined, size=new Map((leans?.days?.[date]?.players??[]).map(p=>[String(p.id),p.size]));
+  const place=new Map([...rows].sort((a,b)=>b.projected-a.projected).map((r,i)=>[r.id,i])), half=lined?.5:1, power=lined?1:weights.power;
+  const z=rows.map(r=>{
+    const a=Math.max(1e-5,r.lead||0), b=Math.max(1e-5,trend.get(String(r.id))??a), x=size.get(String(r.id))??0, g=totals?.games?.[r.g?.id], ou=g?.date===date?g.size:0;
+    return power*(Math.log(a)+Math.log(b))/2+half*(weights.lean*x+(place.get(r.id)>=10?weights.deep*Math.min(0,x):0)+weights.total*ou);
+  }), top=Math.max(...z), e=z.map(v=>Math.exp(v-top)), sum=e.reduce((s,v)=>s+v,0);
+  return new Map(rows.map((r,i)=>[r.id,{call:callOf(Math.round(e[i]/sum*1000)/1000),chance:e[i]/sum}]));
+}
+export const slateSizes=[['2-4','2 to 4 games',2,4],['5-7','5 to 7 games',5,7],['8-10','8 to 10 games',8,10],['11+','11 or more',11,99]];
+// The 354 nights since October 2024, which had no part in setting the calls: [players, kings (a tie is shared), players who led].
+export const tested={all:{nights:354,target:[829,178.7,191],consider:[1345,67.5,76],long:[2980,68.7,77],avoid:[41875,39.2,49]},
+  '2-4':{nights:53,target:[147,33.8,35],consider:[181,10.8,13],long:[279,5.3,6],avoid:[2363,3,3]},'5-7':{nights:117,target:[289,63.3,70],consider:[472,23.3,26],long:[896,17.3,20],avoid:[10843,13,17]},
+  '8-10':{nights:131,target:[277,55.5,59],consider:[510,22.8,26],long:[1261,36,40],avoid:[18286,16.7,22]},'11+':{nights:53,target:[116,26,27],consider:[182,10.5,11],long:[544,10,11],avoid:[10383,6.5,7]}};
+// The same count for the nights saved before tip.
+export function countCalls(nights){
+  const zero=()=>({nights:0,...Object.fromEntries(calls.map(c=>[c.id,[0,0,0]]))}), out={all:zero(),...Object.fromEntries(slateSizes.map(([id])=>[id,zero()]))};
+  for(const n of nights){
+    const size=slateSizes.find(([,,a,b])=>n.games>=a&&n.games<=b)?.[0];if(!size||!n.kings?.length)continue;
+    const call=new Map(n.players.map(p=>[String(p.id),p.call]));
+    for(const t of [out.all,out[size]]){
+      t.nights++;for(const c of calls)t[c.id][0]+=c.id==='avoid'?n.field-n.players.filter(p=>p.call!=='avoid').length:n.players.filter(p=>p.call===c.id).length;
+      for(const k of n.kings){const c=call.get(String(k.id))??'avoid';t[c][1]+=1/n.kings.length;t[c][2]++;}
+    }
+  }
+  return out;
+}

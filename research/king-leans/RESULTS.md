@@ -36,3 +36,11 @@ The rules would have allowed a change; we left it because the first pick did not
 Live runs guess starters and use two seasons of box scores: on two replayed nights the sizes matched the tested ones at 0.95 to 0.97, with the same call for 98% and 85% of players.
 
 **Forward record from Dec 29, 2026:** `tracker/nba-leans.json`, last lean before tip, nights with three or more games. Frozen; judge after 60 nights: keep "Leaning Up" if they lead more often than the other favorites.
+
+## One color per player (`tiers.py`, same day, after the grading above)
+
+Chance after everything on the page: power 1.195 on the chance to lead, .508 per unit of the average lean, .621 more on a minus lean outside the ten highest projected, .097 per unit of the game's over/under lean. Fitted on
+2018-19 to 2023-24 only, log loss on the 354 later nights 2.718 to 2.642 (t 4.1; most of the first step is the power alone, 2.669). The over/under lean adds nothing by itself. Colors: Top Target 10%+, Worth a Look 4%+, Long Shot 1%+, Avoid below.
+Three sets of cutoffs were looked at on both periods; all told the same story. The later nights held 2.3 top targets on average with 49 to 50% of the kings, 3.8 worth a look (19%), 8.4 long shots (19%), the rest 11%.
+Live (`site/nba-king-calls.mjs`): the chance to lead is the geometric mean of the chart's and the trends'; with betting lines the leans count half and the power is 1. Neither could be tested on older seasons.
+`scripts/track-king-calls.mjs` saves the colors before the first tip and grades them: `tracker/nba-king-calls.json`, by slate size. Do not move the cutoffs before 60 nights are in.

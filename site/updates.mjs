@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.29',date:'2026-12-29',title:'Easier to get around, and prices that fill themselves in',items:[
+    ['New','Every player in the King of the Court chart now has a color: Top Target, Worth a Look, Long Shot or Avoid. It sums up everything on the page, and you can tap a color to see only those players. Where the Kings Came From tracks which colors win, by slate size.','up/promo-tools.html'],
     ['New','King of the Court now narrows tonight’s field for you: favorites leaning up, long shots worth a look, and players to cross off. The leans come from four searches of matchup, roster, schedule and form, tested on nights they had never seen.','up/promo-tools.html'],
     ['New','King of the Court now shows over/under leans for tonight’s games, from three separate methods, next to the players they suit. On games the methods had never seen, leans like these won 57%. The live record starts today.','up/promo-tools.html'],
     ['GOING UP','King of the Court trends now show what goes with a big night. When a top player goes 20% over his projected PRA, his game goes over the total 64% of the time. For rebounds it leans to the Under.','up/promo-tools.html'],
