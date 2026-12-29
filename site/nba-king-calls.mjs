@@ -38,3 +38,11 @@ export function countCalls(nights){
 export const winningPra={2:[51,51.3,48,54,20,49,78,90],3:[66,52.1,46,57,21,52,71,82],4:[93,54.8,49,60,8,28,62,77],5:[120,54.7,50,59,7,29,61,82],6:[157,55,50,59,6,26,57,82],7:[159,57.4,52,62,1,18,44,70],
   8:[167,57.6,53,61,1,15,47,74],9:[167,58.5,54,63,1,10,37,65],10:[127,57.7,52,62,0,14,41,72],11:[102,60.2,54,66,1,10,28,57],12:[46,60.1,56,64,0,4,22,57],13:[52,58.8,54,61,0,2,38,63]};
 export const winningGroups=[['2 to 4 games',210,53.1,48,57,15,40,69,82],['5 to 7 games',436,55.8,51,60,4,24,53,77],['8 to 10 games',461,57.9,53,62,1,13,42,70],['11 or more',200,59.8,54,64,0,6,30,58]];
+// His best PRA before tonight this season, colored by how close it is to the usual winning number (research/king-leans/been_there.py).
+export function seasonHigh(logs,day,need){
+  let best=null;
+  for(const l of logs??[])if(l[1]<day&&l[5]>0&&[l[6],l[8],l[9]].every(Number.isFinite)){const pra=l[6]+l[8]+l[9];if(!best||pra>best.pra)best={pra,date:l[1]};}
+  if(!best||!need)return best;
+  const short=need-best.pra;
+  return {...best,short,shade:short<=0?.95:short<5?.65:short<10?.45:short<15?.25:.05};
+}

@@ -4,8 +4,8 @@ import {mkdtemp,mkdir,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {callOf,calls,countCalls,kingCalls,slateSizes,tested,winningGroups,winningPra} from '../site/nba-king-calls.mjs';
-import {callsBox,numberBox} from '../site/nba-king-trends.mjs';
+import {callOf,calls,countCalls,kingCalls,seasonHigh,slateSizes,tested,winningGroups,winningPra} from '../site/nba-king-calls.mjs';
+import {callsBox,highsBox,numberBox} from '../site/nba-king-trends.mjs';
 
 const row=(id,lead,projected,g='g1')=>({id,lead,projected,g:{id:g}});
 test('a call sums to a full chance and a lean moves a player up or down',()=>{
@@ -42,4 +42,17 @@ test('the winning number shows tonight\'s slate size and its tables agree',()=>{
     const rows=sizes.map(k=>winningPra[k]), nights=rows.reduce((s,r)=>s+r[0],0), group=winningGroups[i];assert.equal(nights,group[1]);
     for(const [a,b,tolerance] of [[1,2,.15],[4,5,1],[5,6,1],[6,7,1],[7,8,1]])assert.ok(Math.abs(rows.reduce((s,r)=>s+r[0]*r[a],0)/nights-group[b])<=tolerance);
   }
+});
+test('the season high looks only at earlier games and is greener near the winning number',()=>{
+  const g=(date,pts,reb,ast,min=30)=>['1',date,'DAL','MIA','h',min,pts,0,reb,ast], logs=[g('2026-12-01',30,10,5),g('2026-12-05',40,12,8),g('2026-12-06',60,20,10,0),g('2026-12-29',70,20,10)];
+  const h=seasonHigh(logs,'2026-12-29',58.5);assert.deepEqual([h.pra,h.date],[60,'2026-12-05']);assert.equal(h.shade,.95);
+  assert.ok(seasonHigh(logs,'2026-12-03',58.5).shade<.3);assert.equal(seasonHigh([],'2026-12-29',58.5),null);assert.equal(seasonHigh(undefined,'2026-12-29'),null);
+});
+test('Big Night Watch lists marked players only, long shots first, and hides a hopeless chance',()=>{
+  const p=(id,name,chance,mark,why=[])=>({id,name,team:'MIL',opp:'OKC',game:'9',proj:27,high:44,base:.02,chance,boost:1,mark,why});
+  const leans={days:{'2026-12-29':{highs:[p('1','Long Shot',.054,true,['4 Regulars Out']),p('2','Has Been There',.001,true),p('3','Not Marked',.1,false),p('4','Star',.05,true),p('5','No Hope',.05,true),p('6','Ruled Out',.05,true)]}},highs:{marked:{players:9,beat:1,expected:.44,won:0},rest:{players:80,beat:2,expected:2.6,won:1}}};
+  const html=highsBox(leans,'2026-12-29',[{id:1,chance:.012},{id:'2',chance:.003},{id:'3',chance:.02},{id:'4',chance:.2},{id:'5',chance:.001}]), text=html.replace(/<[^>]+>/g,' ');
+  assert.ok(html.indexOf('Long Shot<')>0&&html.indexOf('>Star<')>html.indexOf('Has Been There'));assert.doesNotMatch(text,/Not Marked|No Hope|Ruled Out|0\.1% to beat|undefined|NaN/);
+  assert.match(text,/5\.4% to beat it/);assert.match(text,/Several Small Signs/);assert.match(text,/1 new high from 9 marked players, 0\.4 expected\. Everyone else: 2 from 80, 2\.6 expected/);
+  assert.equal(highsBox({days:{}},'2026-12-29',[]),'');assert.match(highsBox({days:{'2026-12-29':{highs:[]}}},'2026-12-29',[]),/No long shot is on watch/);
 });

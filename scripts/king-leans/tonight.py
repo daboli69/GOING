@@ -6,7 +6,7 @@ from datetime import datetime,timezone,timedelta
 from collections import defaultdict
 HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE)
 import numpy as np, pandas as pd
-import matchup,roster,schedule,player
+import matchup,roster,schedule,player,highs
 _s=importlib.util.spec_from_file_location('totals_tonight',os.path.join(HERE,'..','nba-totals','availability.py'));avail=importlib.util.module_from_spec(_s);_s.loader.exec_module(avail)
 
 SPREAD=dict(matchup=.6088,roster=1.6766,schedule=.6551,player=1.2174)  # each search's usual size
@@ -44,7 +44,7 @@ def project(box,dates=None):
     c=pd.DataFrame(out);c['chance']=.01;c['led']=0;c['place']=c.groupby('date').proj.rank(ascending=False,method='first').astype(int);c['games_tonight']=c.groupby('date').game_id.transform('nunique');return c
 
 def judge(games,box):
-    """games.csv and players.csv rows, tonight's included -> average edge and reasons for everyone tonight projected at 25 or more"""
+    """games.csv and players.csv rows, tonight's included -> average edge and reasons for everyone projected at 25 or more, and the chances of a new season high"""
     c=project(box);g=games.set_index('game_id');c=c[c.game_id.isin(g.index)];sp=c.game_id.map(g.home_spread_close);c['team_spread']=np.where(c.home==1,sp,-sp);c['total']=c.game_id.map(g.total_close);c['proj']=c.proj.round(3)
     with tempfile.TemporaryDirectory() as d:
         ids=lambda f:f.assign(game_id=f.game_id.astype('int64'))
@@ -55,7 +55,9 @@ def judge(games,box):
         for k in SPREAD:
             e=pd.read_csv(f'{d}/{k}.csv',dtype={'athlete_id':str,'game_id':str}).drop_duplicates(['athlete_id','game_id']).rename(columns={'edge':k,'why':'why_'+k})[['athlete_id','game_id',k,'why_'+k]];r=r.merge(e,on=['athlete_id','game_id'],how='left')
         r[list(SPREAD)]=r[list(SPREAD)].fillna(0);r['size']=sum(r[k]/SPREAD[k] for k in SPREAD)/4
-    return r
+        try:c=highs.add(c,box);ids(c).assign(athlete_id=c.athlete_id.astype('int64')).to_csv(d+'/candidates.csv',index=False);h=highs.judge(d)
+        except Exception as e:print(f'::warning::Season-high marks could not refresh: {e!r}');h=pd.DataFrame(columns=['date','game_id'])
+    return r,h
 
 def tonights(box,season,todays,report):
     """A box-score row for everyone expected to play tonight. Only that he plays and whether he starts is used, never the numbers."""
@@ -79,6 +81,15 @@ def record(days):
             r[k]['players']+=1;r[k]['led']+=p['id'] in d['won']
     return r
 
+def high_record(days):
+    """New season highs among players who played, with the mark and without, against the baseline; and slates won."""
+    r={k:dict(players=0,beat=0,expected=0.,won=0) for k in('marked','rest')}
+    for d in days:
+        on,beat=set(d['played']),set(d['beat'])
+        for p in d['highs']:
+            if p['id'] in on:x=r['marked' if p['mark'] else 'rest'];x['players']+=1;x['beat']+=p['id'] in beat;x['expected']=round(x['expected']+p['base'],4);x['won']+=p['id'] in d['won']
+    return r
+
 def main(data,raw,now=None):
     now=now or datetime.now(timezone.utc);read=avail.read;store=data+'/tracker/nba-leans.json';file=read(store,{'days':{}})
     hist=[r for r in read(data+'/nba-trends-games.json') if r[5] is not None and r[8] is not None and r[7] is not None]
@@ -90,12 +101,13 @@ def main(data,raw,now=None):
     for d,x in file['days'].items():
         n=b[b.game_date==d]
         if 'won' not in x and len(n) and set(x['games'])<=set(n.game_id):top=n.pra.max();x['won']=sorted(n[n.pra==top].athlete_id);x['pra']=int(top);x['who']=sorted(n[n.pra==top].athlete_display_name)
+        if 'won' in x and 'highs' in x and 'beat' not in x and len(n):got=n[pd.to_numeric(n.minutes,errors='coerce')>0].groupby('athlete_id').pra.max();x['played']=[p['id'] for p in x['highs'] if p['id'] in got.index];x['beat']=[p['id'] for p in x['highs'] if got.get(p['id'],0)>p['high']]
     if todays:
         ids={str(g['id']) for g in todays};cols='game_id season date home away home_score away_score home_spread_close total_close'.split()
         G=pd.DataFrame([r[:9] for r in hist if r[0] not in ids and r[1]>=season-1]+[[str(g['id']),g['season'],g['date'],g['h'],g['a'],None,None,g['sp'],g['tot']] for g in todays],columns=cols)
         for c in cols[5:]:G[c]=pd.to_numeric(G[c])
         G['overtimes']=G.game_id.map(overtimes(B)).fillna(0)
-        J=judge(G,pd.concat([B[~B.game_id.isin(ids)],tonights(B,season,todays,read(data+'/live/injuries-nba.json',{}))],ignore_index=True))
+        J,H=judge(G,pd.concat([B[~B.game_id.isin(ids)],tonights(B,season,todays,read(data+'/live/injuries-nba.json',{}))],ignore_index=True))
         for d in sorted({g['date'] for g in todays}):
             day=file['days'].setdefault(d,{'games':[],'players':[]});live={str(g['id']) for g in todays if g['date']==d};keep=[p for p in day['players'] if p['game'] not in live]
             for r in J[(J.date==d)&J.game_id.isin(live)].to_dict('records'):
@@ -103,8 +115,10 @@ def main(data,raw,now=None):
                 keep.append(dict(id=str(r['athlete_id']),name=r['name'],team=r['team'],opp=r['opp'],game=r['game_id'],proj=round(r['proj'],1),size=round(r['size'],3),lean=1 if r['size']>=UP else -1 if r['size']<=DOWN else 0,parts={k:round(r[k],2) for k in SPREAD},why=why))
             keep.sort(key=lambda p:-p['proj']);day['games']=sorted(set(day['games'])|{str(g['id']) for g in night if g['date']==d})
             for i,p in enumerate(keep):p['place']=i+1
-            day['players']=keep;day['at']=stamp(now)
-    done=[x for d,x in file['days'].items() if d>=START and 'won' in x and len(x['games'])>=3];file.update(updated=stamp(now),since=START,cut=[DOWN,UP],nights=len(done),record=record(done))
+            day['players']=keep;day['at']=stamp(now);near=[p for p in day.get('highs',[]) if p['game'] not in live]
+            for r in H[(H.date.astype(str)==d)&H.game_id.astype(str).isin(live)].to_dict('records'):near.append(dict(id=str(r['athlete_id']),name=r['name'],team=r['team'],opp=r['opp'],game=str(r['game_id']),proj=round(r['proj'],1),high=int(r['high']),base=round(r['base'],4),chance=round(r['chance'],4),boost=round(r['boost'],2),mark=bool(r['mark']),why=r['why']))
+            near.sort(key=lambda p:-p['chance']);day['highs']=near
+    done=[x for d,x in file['days'].items() if d>=START and 'won' in x and len(x['games'])>=3];file.update(updated=stamp(now),since=START,cut=[DOWN,UP],nights=len(done),record=record(done),highs=high_record([x for x in done if 'beat' in x]))
     json.dump(file,open(store+'.tmp','w'),separators=(',',':'));os.replace(store+'.tmp',store)
     print(f"King leans: {len(todays)} games ahead, {len(done)} nights settled.")
 stamp=lambda t:t.isoformat(timespec='seconds').replace('+00:00','Z')

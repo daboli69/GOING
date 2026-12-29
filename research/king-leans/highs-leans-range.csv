@@ -1,0 +1,7 @@
+lean,exact_rule,n,new_highs,expected_by_base,ratio,ratio_2019_21,ratio_2022_24,t_by_date,longshot_n,longshot_led,longshot_expected_by_final
+Big hole in the lineup,"Regulars (24+ min a game, 5+ games) not playing tonight who have missed 0-5 straight team games before tonight together average 40+ PRA",4808,316,168.9,1.87,2.01,1.79,7.7,1912,26,22.5
+Full lineup (minus lean),"No regular (24+ min a game) out tonight, counting absences up to 30 games long",14717,396,562.1,0.7,0.68,0.73,-8.0,5584,65,64.5
+First game back (minus lean),10 or more days since his last game,542,6,17.9,0.34,0.28,0.38,-4.5,195,1,2.2
+Hot last 3,Average PRA of last 3 games at least 0.6 of his game-to-game spread above projection,7122,280,222.2,1.26,1.26,1.26,3.6,2669,33,30.8
+Better last season,Last season average PRA (10+ games) at least 4 above this season average,3514,187,134.5,1.39,1.42,1.38,4.1,1256,15,14.7
+Cold shooting season,Season true shooting 53% or lower,5688,274,212.2,1.29,1.16,1.42,4.0,1675,16,16.3

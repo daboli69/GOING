@@ -730,3 +730,5 @@ Four agents searched matchup, roster, schedule and the player himself on 2018-19
 The same day: every player in the King of the Court chart has a color (`site/nba-king-calls.mjs`), the chart is sorted by the combined Final %, and `scripts/track-king-calls.mjs` keeps the record by slate size ("Where the Kings Came From").
 
 King of the Court also has "How Much PRA Wins the Slate" (`numberBox`, tables in `site/nba-king-calls.mjs`, checks in `research/king-leans/winning_number.py`). The tables are fixed numbers through December 28, 2026.
+
+King of the Court also has a High column and "Big Night Watch" (`highsBox`, `scripts/king-leans/highs.py`, `high_range.py`, `high_drivers.py`): who has a raised chance of a new season high, voted on by three separate searches (`research/king-leans/HIGHS-PREREG.md`). Frozen; record in `tracker/nba-leans.json` under `highs`.

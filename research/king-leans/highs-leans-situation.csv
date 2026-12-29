@@ -1,0 +1,7 @@
+lean,rule,n,new_highs,expected,ratio_old,ratio_new,t_date,longshot_n,longshot_led,longshot_final
+Two or more regulars newly out,2+ teammates with 24+ min a game are out and each has missed at most 4 games before tonight,4463,278,155.5,2.04,1.64,7.04,1748,19,20.3
+Teammates out leave 20+ usage beyond normal,"usage (FGA+.44FTA+TOV a game) of absent regulars (24+ min, 25 or fewer games missed) minus its average over his own games so far >= 20",5649,354,193.1,1.91,1.78,8.28,2191,24,25.7
+Healthier team than usual (minus),same number below 0,17426,408,603.9,0.65,0.7,-9.22,6421,78,74.3
+Fast opponent,opponent possessions a game 1.5+ above league average (10-game shrink),7978,347,285.8,1.21,1.22,3.31,3165,43,37.8
+Slow opponent (minus),opponent possessions a game 1.5+ below league average (10-game shrink),6845,171,219.9,0.69,0.87,-3.73,2536,31,28.6
+First game back (minus),player himself missed 3+ team games in a row before tonight,639,8,21.6,0.36,0.38,-4.58,233,1,2.7
