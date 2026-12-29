@@ -1231,7 +1231,7 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .king-call{display:block;color:var(--call);font-size:11px;font-weight:800;letter-spacing:.02em}
 .king-key .pill[class*="call-"]{border:2px solid var(--call)}.king-key .pill[class*="call-"].on{background:var(--call);color:#10151c}
 .king-from td:first-child small{display:block}
-@media(max-width:700px){.board.tiles.king-from th{white-space:normal}.board.tiles.king-from td:first-child{min-width:92px;padding:0 4px}.board.tiles.king-from .tile{padding:0 4px}}
+@media(max-width:700px){.board.tiles.king-from th{white-space:normal}.board.tiles.king-trends.king-from td:first-child{min-width:84px;max-width:104px;padding:0 4px}.board.tiles.king-from .tile{padding:0 3px;min-width:44px}}
 /* King of the Court trends */
 .king-list .king-why{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.king-list .tile{display:grid;place-items:center;min-width:64px;min-height:34px;border-radius:7px;color:#1a211c;font-weight:700}
 .board.tiles.king-trends td:first-child{white-space:normal;min-width:150px;max-width:230px;text-align:left;font-weight:600;color:var(--fg)}

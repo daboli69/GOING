@@ -44,3 +44,9 @@ Chance after everything on the page: power 1.195 on the chance to lead, .508 per
 Three sets of cutoffs were looked at on both periods; all told the same story. The later nights held 2.3 top targets on average with 49 to 50% of the kings, 3.8 worth a look (19%), 8.4 long shots (19%), the rest 11%.
 Live (`site/nba-king-calls.mjs`): the chance to lead is the geometric mean of the chart's and the trends'; with betting lines the leans count half and the power is 1. Neither could be tested on older seasons.
 `scripts/track-king-calls.mjs` saves the colors before the first tip and grades them: `tracker/nba-king-calls.json`, by slate size. Do not move the cutoffs before 60 nights are in.
+
+## How much PRA wins (`winning_number.py`)
+
+1,307 nights with two or more games, October 2018 to December 28, 2026. Points in the box scores match the final score for 19,815 of 19,822 teams; the 7 nights with a difference are left out and change nothing. All 64 nights this season that are
+in the site's own archive give the same winning number. One more game adds about 0.74 PRA (t 8.9 to 2023-24, t 5.9 since; the same sign in all nine seasons). Later nights against older ones: 2-4 games 53.3 and 52.8, 5-7 55.9 and 55.5,
+8-10 58.5 and 56.5 (t -3.1), 11+ 59.3 and 61.2. Slate size says little about one night: it cuts the average miss from 6.1 to 5.8 PRA.

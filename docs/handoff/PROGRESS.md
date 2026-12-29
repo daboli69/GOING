@@ -728,3 +728,5 @@ The same day the owner asked for player targets, not totals bets: King of the Co
 Four agents searched matchup, roster, schedule and the player himself on 2018-19 to 2023-24; graded once on the nights since (`research/king-leans/RESULTS.md`). `scripts/king-leans/tonight.py` runs in the same deploy step as the over/under leans and writes `tracker/nba-leans.json`. "Players to Target Tonight" now groups the ten highest projected players by lean, adds long shots and a cross-off list (`targetsBox`). Chances to lead are unchanged. Frozen until 60 nights have settled.
 
 The same day: every player in the King of the Court chart has a color (`site/nba-king-calls.mjs`), the chart is sorted by the combined Final %, and `scripts/track-king-calls.mjs` keeps the record by slate size ("Where the Kings Came From").
+
+King of the Court also has "How Much PRA Wins the Slate" (`numberBox`, tables in `site/nba-king-calls.mjs`, checks in `research/king-leans/winning_number.py`). The tables are fixed numbers through December 28, 2026.

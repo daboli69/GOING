@@ -33,3 +33,8 @@ export function countCalls(nights){
   }
   return out;
 }
+// The PRA that led the slate, by its number of games: [nights, average, middle half from, to, % of nights the leader had 45, 50, 55, 60 or less].
+// 1,307 nights from October 2018 to December 28, 2026 (research/king-leans/winning_number.py). The last row is 13 to 15 games.
+export const winningPra={2:[51,51.3,48,54,20,49,78,90],3:[66,52.1,46,57,21,52,71,82],4:[93,54.8,49,60,8,28,62,77],5:[120,54.7,50,59,7,29,61,82],6:[157,55,50,59,6,26,57,82],7:[159,57.4,52,62,1,18,44,70],
+  8:[167,57.6,53,61,1,15,47,74],9:[167,58.5,54,63,1,10,37,65],10:[127,57.7,52,62,0,14,41,72],11:[102,60.2,54,66,1,10,28,57],12:[46,60.1,56,64,0,4,22,57],13:[52,58.8,54,61,0,2,38,63]};
+export const winningGroups=[['2 to 4 games',210,53.1,48,57,15,40,69,82],['5 to 7 games',436,55.8,51,60,4,24,53,77],['8 to 10 games',461,57.9,53,62,1,13,42,70],['11 or more',200,59.8,54,64,0,6,30,58]];
