@@ -160,18 +160,26 @@ export function sender(env=process.env,post=fetch){
     for(let i=0;i<2;i++){
       const r=await post(url,{method:'POST',signal:AbortSignal.timeout(10000),...init}).catch(()=>null);
       if(r?.ok)return true;
-      if(r?.status!==429){console.log(`::warning::${name} did not accept the message (${r?'HTTP '+r.status:'no answer'}).`);return false;}
+      if(r?.status!==429){console.log(`::warning::${name} did not accept the message (${r?'HTTP '+r.status:'no answer'}).`);return r?.status===400?null:false;}
       await wait(Math.min(10,Number(r.headers?.get('retry-after'))||2)*1000);
     }
     console.log(`::warning::${name} is rate limiting.`);return false;
   };
   if(!webhook&&!topic)return null;
-  return async message=>{
+  // Discord refuses a whole card over one bad play, so a refused card (null) is sent again play by play. The good ones still arrive.
+  const deliver=async message=>{
     const {text,content=text,embeds,tag}=typeof message==='string'?{text:message}:message;
     const done=await Promise.all([
       webhook&&to('Discord',webhook,{headers:{'content-type':'application/json'},body:JSON.stringify({content,...(embeds?{embeds}:{}),allowed_mentions:{parse:[]}})}),
       topic&&to('ntfy','https://ntfy.sh/'+encodeURIComponent(topic),{headers:{Title:'GOING Book Lag',...(tag?{Tags:tag}:{})},body:text})]);
     return webhook?done[0]:done[1];
+  };
+  return async message=>{
+    const ok=await deliver(message), fields=message.embeds?.[0]?.fields;
+    if(ok!==null||!(fields?.length>1))return !!ok;
+    let sent=0;
+    for(const [i,f] of fields.entries())if(await deliver({...message,text:message.plays?.[i]?prop(message.plays[i]):message.text,content:f.name,embeds:[{...message.embeds[0],title:'Book Lag: 1 new play',fields:[f]}]}))sent++;
+    return sent>0;
   };
 }
 

@@ -18,6 +18,7 @@ export const UPDATES=[
     ['Fix','Best estimates show the right NFL kickoff times, and the TD Jackpot opens on the next week that still has a Sunday or Thursday game.','long/fanatics-td-jackpot.html'],
     ['Fix','NFL Suggested Parlays points out when a defense ranks one way per play and the other way per game, and names the injuries already counted in a projection.','long/suggested-parlays.html'],
     ['Fix','Zone Matchup Targets leaves out players who are ruled out, and the props pages name the missing teammates who play the most.','up/all-props.html'],
+    ['Fix','When a price is not from Fanatics or DraftKings, the bet button now says where those two books have the line, or that neither has it up.','up/all-props.html'],
     ['New','Book Lag shows past picks by day with each day’s record, and how DraftKings and Fanatics picks have done separately.','up/book-lag.html'],
     ['Fix','Book Lag picks say what became of each price: open now, gone, playing, or no action when he did not play. It also warns when both sides of a line are listed.','up/book-lag.html'],
     ['Fix','Players questionable for their next game were shown as Out from their last one. Injury lists now go by the next game.','up/injury-news.html'],

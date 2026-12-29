@@ -14,14 +14,16 @@ export function save(store,x){
   const now=Date.parse(x.at), kept=new Map(store.games(x.sport).map(g=>[g.id,g])), seen=store.seen(x.sport)??{}, read=seen.read??{};
   delete seen.read;
   for(const m of Array.isArray(x.read)?x.read:x.games.flatMap(g=>Object.keys(g?.m??{})))if(text(m,40))read[m]=x.at;
+  const skipped=new Set();
   for(const g of x.games){
     if(!text(g?.id)||!text(g.day,10)||!g.m||!Number.isFinite(Date.parse(g.iso)))throw new Error('unexpected format');
     const old=kept.get(g.id), m={...old?.m,...g.m};
     for(const k of Object.keys(m))if(empty(m[k]))delete m[k];
     const next={...g,m,e:{...old?.e,...g.e},main:{...old?.main,...g.main}};
     if(JSON.stringify(next).length<=LIMITS.game){store.putGame(g.id,x.sport,Date.parse(g.iso),next);kept.set(g.id,next);}
+    else skipped.add(g.id);   // too big to keep, so its old prices must not count as just checked
   }
-  for(const id of x.seen)if(kept.has(id))seen[id]=x.at;
+  for(const id of x.seen)if(kept.has(id)&&!skipped.has(id))seen[id]=x.at;
   for(const [id,g] of kept)if(now-Date.parse(g.iso)>LIMITS.overMs){store.dropGame(id);delete seen[id];}
   for(const id of Object.keys(seen))if(!kept.has(id))delete seen[id];
   store.putSeen(x.sport,{...seen,read});
@@ -30,12 +32,16 @@ export function save(store,x){
 
 const books=['f','d'];
 // The line a book has for this player and stat now, when the line asked for is gone.
+const linesOf=new WeakMap();   // a market's lines by player and side, worked out once
 function moved(market,key,book){
-  const [who,line,side]=key.split('|');let best=null;
-  for(const [k,v] of Object.entries(market??{})){
-    const [w,l,s]=k.split('|');
-    if(w===who&&s===side&&v[book]&&(best==null||Math.abs(l-line)<Math.abs(best-line)))best=Number(l);
+  if(!market)return null;
+  let index=linesOf.get(market);
+  if(!index){
+    linesOf.set(market,index=new Map());
+    for(const [k,v] of Object.entries(market)){const [w,l,s]=k.split('|'),at=w+'|'+s;if(!index.has(at))index.set(at,[]);index.get(at).push([Number(l),v]);}
   }
+  const [who,line,side]=key.split('|');let best=null;
+  for(const [l,v] of index.get(who+'|'+side)??[])if(v[book]&&(best==null||Math.abs(l-line)<Math.abs(best-line)))best=l;
   return best;
 }
 // One bet: {s:sport, d:day or null, g:"AWAY@HOME" or null, m:market, k:[key, second choice]}, or {s,d,g,main:true} for a game's main lines.

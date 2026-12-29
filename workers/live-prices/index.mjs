@@ -16,11 +16,21 @@ export async function sameKey(given,wanted){
   const [a,b]=await Promise.all([digest(given),digest(wanted)]);
   return a.reduce((d,x,i)=>d|x^b[i],0)===0;
 }
+// One visitor may ask for bets 90 times a minute; a page asks once a minute, and once for each stretch of a long table. The counts stay in memory only.
+const asks=new Map();let minute=0;
+export function tooMany(who,now=Date.now(),most=90){
+  const m=Math.floor(now/60000);
+  if(m!==minute){minute=m;asks.clear();}
+  const n=(asks.get(who)??0)+1;asks.set(who,n);
+  return n>most;
+}
 const mayWrite=(request,env)=>sameKey(request.headers.get('authorization')?.replace(/^Bearer /,''),env.WRITE_KEY);
 async function slips(path,request,env,headers,say){
   const read=path==='/bets';
   if(request.method!==(read?'POST':'PUT'))return say(405,{error:'method not allowed'});
   if(!read&&!await mayWrite(request,env))return say(401,{error:'not allowed'});
+  const who=request.headers.get('cf-connecting-ip');
+  if(read&&who&&tooMany(who))return say(429,{error:'too many requests'});
   const body=await request.text(), board=env.BOARD.get(env.BOARD.idFromName('slips'));
   if(body.length>(read?asked:limit))return say(413,{error:'too large'});
   if(read){const found=await board.findSlips(body);return found==null?say(400,{error:'unexpected format'}):new Response(found,{headers});}

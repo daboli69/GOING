@@ -6,8 +6,10 @@ const files={nba:1,targets:2};
 export class Board extends DurableObject{
   constructor(ctx,env){
     super(ctx,env);
-    for(const q of ['file(id INTEGER PRIMARY KEY, body TEXT)','games(id TEXT PRIMARY KEY, sport TEXT, start INTEGER, body TEXT)','seen(sport TEXT PRIMARY KEY, body TEXT)'])
+    for(const q of ['file(id INTEGER PRIMARY KEY, body TEXT)','slips(id TEXT PRIMARY KEY, sport TEXT, start INTEGER, body TEXT) WITHOUT ROWID','seen(sport TEXT PRIMARY KEY, body TEXT)'])
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS '+q);
+    // The first version kept games in a table that cost two written rows a game. This one costs one.
+    if(this.all("SELECT name FROM sqlite_master WHERE type='table' AND name='games'").length){this.all('INSERT OR IGNORE INTO slips SELECT id,sport,start,body FROM games');this.all('DROP TABLE games');}
   }
   all(q,...x){return this.ctx.storage.sql.exec(q,...x).toArray();}
   async read(what='nba'){return this.all('SELECT body FROM file WHERE id=?',files[what])[0]?.body??null;}
@@ -28,9 +30,9 @@ export class Board extends DurableObject{
   get store(){
     const memory=this.memory??=new Map();
     return {
-      games:sport=>[...(memory.get(sport)??memory.set(sport,new Map(this.all('SELECT id,body FROM games WHERE sport=?',sport).map(r=>[r.id,JSON.parse(r.body)]))).get(sport)).values()],
-      putGame:(id,sport,start,x)=>{this.all('INSERT OR REPLACE INTO games(id,sport,start,body) VALUES(?,?,?,?)',id,sport,start,JSON.stringify(x));memory.get(sport)?.set(id,x);},
-      dropGame:id=>{this.all('DELETE FROM games WHERE id=?',id);for(const m of memory.values())m.delete(id);},
+      games:sport=>[...(memory.get(sport)??memory.set(sport,new Map(this.all('SELECT id,body FROM slips WHERE sport=?',sport).map(r=>[r.id,JSON.parse(r.body)]))).get(sport)).values()],
+      putGame:(id,sport,start,x)=>{this.all('INSERT OR REPLACE INTO slips(id,sport,start,body) VALUES(?,?,?,?)',id,sport,start,JSON.stringify(x));memory.get(sport)?.set(id,x);},
+      dropGame:id=>{this.all('DELETE FROM slips WHERE id=?',id);for(const m of memory.values())m.delete(id);},
       seen:sport=>JSON.parse(this.all('SELECT body FROM seen WHERE sport=?',sport)[0]?.body??'null'),
       putSeen:(sport,x)=>{this.all('INSERT OR REPLACE INTO seen(sport,body) VALUES(?,?)',sport,JSON.stringify(x));}
     };

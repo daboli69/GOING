@@ -61,8 +61,8 @@ export function slipGames(sport,events,{markets,period,now=Date.now()}={}){
   return [...games.values()];
 }
 
-const againMs=20*60000, batch=700_000;
-// Returns send(sport, events, {markets, period}). Only games that changed are sent, and everything again every 20 minutes.
+const againMs=20*60000, farMs=3*3600000, farEveryMs=5*60000, batch=700_000;
+// Returns send(sport, events, {markets, period}). Only games that changed are sent (a game over 3 hours away at most every 5 minutes, to stay inside the free plan's daily writes), and everything again every 20 minutes.
 export function slipSender({token=process.env.CLOUDFLARE_API_TOKEN,url=process.env.SLIPS_URL?.trim()||'https://live.goingplaybook.com/slips',post=fetch,now=()=>Date.now(),log=console.log}={}){
   const key=liveKey(token), sent=new Map(), busy=new Set();
   if(!key)return async()=>null;
@@ -76,7 +76,7 @@ export function slipSender({token=process.env.CLOUDFLARE_API_TOKEN,url=process.e
     try{
       const at=new Date(now()).toISOString(), games=slipGames(sport,events,{...read,now:now()}), seen=games.map(g=>g.id);
       const news=games.map(g=>({g,text:JSON.stringify(g)})).map(x=>({...x,hash:createHash('sha256').update(x.text).digest('hex')}))
-        .filter(x=>{const old=sent.get(x.g.id);return !old||old.hash!==x.hash||now()-old.at>againMs;});
+        .filter(x=>{const old=sent.get(x.g.id);return !old||now()-old.at>againMs||old.hash!==x.hash&&(Date.parse(x.g.iso)-now()<farMs||now()-old.at>=farEveryMs);});
       const groups=[[]];let size=0;
       for(const x of news){if(size+x.text.length>batch&&groups.at(-1).length){groups.push([]);size=0;}groups.at(-1).push(x);size+=x.text.length;}
       if(!games.length)return 0;

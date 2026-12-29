@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { nbaGaps, nflGaps } from '../site/forecast-gaps.mjs';
 import { dateKey } from '../site/ui.mjs';
+import { teamKey } from '../site/bet-links.mjs';
 import { kickoff } from '../site/nfl-availability.mjs';
 import { activeStates, lineupLead } from './freshness-policy.mjs';
 
@@ -82,8 +83,18 @@ export const watched=[
   ['tracker/nba-closing-lines.json','updated','NBA closing lines',30,inSeason('10-22','06-20')],['tracker/nba-game-markets.json','updated','NBA game market record',30,inSeason('10-22','06-20')],
   ['models/nba.json','generated_at','NBA model feed',36,inSeason('10-22','06-20')],['models/nfl.json','generated_at','NFL model feed',36,inSeason('09-05','02-15')]];
 
+// The live Worker: the NBA Live file during games, and the bet links at any time a game is ahead or on.
+export function liveWorkerProblems({nbaLive,links},slate,now=Date.now()){
+  const out=[], games=Array.isArray(slate)?slate:[], on=games.filter(g=>['LIVE','CRIT'].includes(g.status)||g.status==='FUT'&&now-Date.parse(g.iso)>10*60000&&now-Date.parse(g.iso)<3*3600000);
+  const minutes=iso=>(now-Date.parse(iso))/60000;
+  if(on.length&&!(minutes(nbaLive?.updated)<=5))out.push({key:'nba-live',text:'NBA Live: '+(nbaLive?.updated?'last updated '+Math.round(minutes(nbaLive.updated))+' min ago':'no update found')+' with games on (limit 5 min)'});
+  const old=(links||[]).filter(x=>x&&!(minutes(x.at)<=60));
+  if(old.length)out.push({key:'bet-links',text:`Bet links: the prices for ${old.map(x=>x.game).join(', ')} were last checked over 60 min ago`});
+  return out;
+}
+
 // An advancing tracker timestamp does not prove that finished games are being graded.
-export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,saved,capture,alertRuns,nbaToday},now=Date.now()){
+export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,saved,capture,alertRuns,nbaToday,worker},now=Date.now()){
   const h=iso=>{
     const elapsed=now-Date.parse(iso);
     return Number.isFinite(elapsed)&&elapsed>=-120000?Math.max(0,elapsed)/3600000:Infinity;
@@ -116,6 +127,7 @@ export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParl
     for(const text of capture.problems||[])problems.push({key:'capture:'+text.replace(/[\d.]+/g,'#'),text:'Lab server prop capture: '+text});
   }
   problems.push(...alertLoopProblems(alertRuns,nbaToday,now));
+  if(worker)problems.push(...liveWorkerProblems(worker,nbaToday,now));
   if(saved&&saved!=='success')problems.push({key:'tracker:save',text:'The pick record was not saved this run. The site still shows it, but the next run starts from the last saved copy'});
   return problems;
 }
@@ -136,7 +148,12 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const capture=await fetch('https://raw.githubusercontent.com/daboli69/GOING/prop-archive/health.json',{signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
   const alertRuns=await fetch('https://api.github.com/repos/daboli69/going/actions/workflows/book-lag-alerts.yml/runs?per_page=10',{signal:AbortSignal.timeout(8000),
     headers:{accept:'application/vnd.github+json','user-agent':'going-health',...(process.env.GH_TOKEN?{authorization:'Bearer '+process.env.GH_TOKEN}:{})}}).then(r=>r.ok?r.json():null).then(x=>x?.workflow_runs).catch(()=>null);
-  const problems=healthProblems({alertRuns,nbaToday:slates[0],live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,capture,saved:process.env.TRACKER_SAVE});
+  // The next NBA game that has not started stands for the bet links.
+  const next=(slates[0]||[]).filter(g=>g.status==='FUT'&&Date.parse(g.iso)-Date.now()<6*3600000&&Date.parse(g.iso)>Date.now()).slice(0,1);
+  const ask=(path,init)=>fetch('https://live.goingplaybook.com'+path,{signal:AbortSignal.timeout(8000),...init}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const [nbaLive,found]=await Promise.all([ask('/nba'),next.length?ask('/bets',{method:'POST',body:JSON.stringify(next.map(g=>({s:'nba',main:true,d:null,g:teamKey('nba',g.a)+'@'+teamKey('nba',g.h)})))}):null]);
+  const worker={nbaLive,links:next.map((g,i)=>({game:g.a+' @ '+g.h,at:found?.[i]?.at}))};
+  const problems=healthProblems({worker,alertRuns,nbaToday:slates[0],live,archive,college,ufc,tracker,parlays,nflParlays,firstBasket,tdBoard,forecasts,feeds,capture,saved:process.env.TRACKER_SAVE});
   const previous=await fetch('https://goingplaybook.com/data/health.json?t='+Date.now(),{signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
   await writeFile(join(data,'health.json'),JSON.stringify({checked:new Date().toISOString(),problems:problems.map(p=>p.text),keys:problems.map(p=>p.key),items:withStart(problems,previous)}));
   console.log(problems.length?'Feed problems:\n- '+problems.map(p=>p.text).join('\n- '):'All feeds are fresh.');
