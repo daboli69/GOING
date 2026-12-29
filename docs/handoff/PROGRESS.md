@@ -732,3 +732,5 @@ The same day: every player in the King of the Court chart has a color (`site/nba
 King of the Court also has "How Much PRA Wins the Slate" (`numberBox`, tables in `site/nba-king-calls.mjs`, checks in `research/king-leans/winning_number.py`). The tables are fixed numbers through December 28, 2026.
 
 King of the Court also has a High column and "Big Night Watch" (`highsBox`, `scripts/king-leans/highs.py`, `high_range.py`, `high_drivers.py`): who has a raised chance of a new season high, voted on by three separate searches (`research/king-leans/HIGHS-PREREG.md`). Frozen; record in `tracker/nba-leans.json` under `highs`.
+
+Save Image on King of the Court makes a phone-width sheet for friends (`shareSheet` in `site/nba-king-trends.mjs`, saved by `pictureOf`); the full table has its own button. New boxes on the page no longer go into the picture.
