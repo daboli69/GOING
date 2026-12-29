@@ -16,7 +16,11 @@ A visitor taps a price and the sportsbook opens with that bet filled in. Fanatic
 
 - The full table is never published. The page can only ask about named bets (provider terms: no feed or mirror of its data).
 - A bet at another line is never linked in its place. The page says "line is now X" or "not up now".
-- Numbers not refreshed for three hours give no link. A game is dropped eight hours after it starts.
+- Once a game has started, its bets show the page's own price and "Started", with no link: the book would open an in-game bet at another
+  price. Only NBA Live (`live:true`) keeps its links.
+- Old numbers give no link: three hours when the game is far off, one hour within six hours of the start, ten minutes once it has
+  started. Each bet type has its own time, because the loops skip some (First basket, halves). A game is dropped eight hours after it starts.
+- If the Worker stops answering, links go away after five minutes and the page's own prices come back.
 - If the page's own price is from Fanatics or DraftKings, only that book is linked, with "was" when the price moved. Jackpot tickets
   always link Fanatics. For any other price, both books are linked.
 - A parlay price is shown on the button only when every leg is from a different game.

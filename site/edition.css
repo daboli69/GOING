@@ -1105,7 +1105,7 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .live-offer{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;padding:5px 0;border-top:1px solid var(--edge);font-size:14px}.live-offer>span:first-child{min-width:74px;font-weight:650}.live-offer small{color:var(--sub)}
 .live-games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px;margin-top:16px}.live-games .panel{margin:0}.live-more summary{cursor:pointer;padding:12px 2px;min-height:20px}
 .live-games td:not(.left){text-align:right;font-variant-numeric:tabular-nums}
-.live-now .game{white-space:nowrap}
+.live-now .score{white-space:nowrap}
 @media(pointer:coarse){:root[data-view=nba-live] main :is(.tools select,.tools .pill){min-height:44px}}
 @media(max-width:480px){.live-games table.board :is(th,td){padding-left:5px;padding-right:5px}.live-games th:last-child{max-width:44px;white-space:normal}.live-games td.player-cell{font-size:13px}}
 /* Sportsbook logos and prices that open a bet slip */

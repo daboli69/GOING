@@ -13,7 +13,7 @@ const code=t=>teamCode('nba',t);
 export function liveBanner(games,slim=false){
   const on=(games||[]).filter(g=>g.status==='LIVE');
   if(!on.length)return '';
-  const scores=on.slice(0,3).map(g=>`<span class="game">${esc(g.a)} ${g.sa??0}–${g.sh??0} ${esc(g.h)}</span>`).join(' · ')+(on.length>3?` · +${on.length-3} more`:'');
+  const scores=on.slice(0,3).map(g=>`<span class="score">${esc(g.a)} ${g.sa??0}–${g.sh??0} ${esc(g.h)}</span>`).join(' · ')+(on.length>3?` · +${on.length-3} more`:'');
   return `<a class="live-now ${slim?'slim':''}" href="${href('up/live.html')}"><i class="rec" aria-hidden="true"></i><span><strong>LIVE: ${on.length} NBA game${on.length===1?'':'s'}</strong><span>${scores}</span></span><b>Open <span aria-hidden="true">→</span></b></a>`;
 }
 export const liveScore=(a,h)=>known.games.find(g=>g.status==='LIVE'&&code(g.a)===code(a)&&code(g.h)===code(h))??null;

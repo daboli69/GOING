@@ -3,7 +3,7 @@
 // bet types those loops skip. A failure here is logged and never stops the caller.
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {gameLine,keyMissing,propOffers,proplineReader,readBoard} from './propline.mjs';
+import {gameLine,gameOf,keyMissing,propOffers,proplineReader,readBoard} from './propline.mjs';
 import {marketsOf,stats} from './propline-quotes.mjs';
 import {more} from '../site/book-lag-names.mjs';
 import {normName} from '../site/quote-core.mjs';
@@ -23,16 +23,21 @@ const first=new Set(['player_first_basket','player_first_field_goal','player_1st
   markets:(b.markets||[]).map(m=>first.has(m.key)?{...m,description:String(m.description??'').replace(/\b1st (?!half|quarter)/i,'')}:m)}))}));
 const shortest=-3000;   // a price shorter than this is on no page
 
+const wantedOf=(sport,{markets,period})=>{const asked=new Set(markets);return Object.entries(slipTable(sport)).filter(([k])=>asked.has(k.split(':')[0])&&(period==='all'||!/:[hq]\d$/.test(k))).map(([,name])=>name);};
 // Provider events -> one small file per game. `markets` are the ones the read asked for: one that came back empty is off the board.
 export function slipGames(sport,events,{markets,period,now=Date.now()}={}){
   events=plainFirst(events);
-  const table=slipTable(sport), asked=new Set(markets), games=new Map();
-  const wanted=Object.entries(table).filter(([k])=>asked.has(k.split(':')[0])&&(period==='all'||!/:[hq]\d$/.test(k))).map(([,name])=>name);
+  const table=slipTable(sport), wanted=wantedOf(sport,{markets,period}), games=new Map();
+  const add=game=>{
+    const a=teamKey(sport,game.a), h=teamKey(sport,game.h), id=[sport,game.date,a+'@'+h].join('|');
+    return games.get(id)??games.set(id,{id,day:game.date,a,h,iso:game.iso,e:{},m:Object.fromEntries(wanted.map(m=>[m,{}])),main:{}}).get(id);
+  };
+  // A game with every bet pulled is sent as well, empty, so its old prices go away.
+  for(const e of events){const game=gameOf(sport,e);if(game&&Date.parse(game.iso)-now<864e5)add(game);}
   for(const o of [...propOffers(sport,events,now,{lines:true}),...propOffers(sport,events,now,{lines:true,live:true})]){
     const c=letters[o.book], market=table[o.market];
     if(!c||!market||!o.ids||o.american<shortest||c==='f'&&(!o.ids[1]||!o.ids[2]))continue;
-    const a=teamKey(sport,o.game.a), h=teamKey(sport,o.game.h), id=[sport,o.game.date,a+'@'+h].join('|');
-    const g=games.get(id)??games.set(id,{id,day:o.game.date,a,h,iso:o.game.iso,e:{},m:Object.fromEntries(wanted.map(m=>[m,{}])),main:{}}).get(id);
+    const g=add(o.game), {a,h}=g;
     const who=!gameLine(o.market)?normName(o.player):o.player.includes('@')?a+'@'+h:teamKey(sport,o.player);
     const key=who+'|'+o.line+'|'+(o.side==='Under'?'U':o.kind==='milestone'?'M':'O');
     g.e[c]=String(o.ids[2]);
@@ -76,7 +81,7 @@ export function slipSender({token=process.env.CLOUDFLARE_API_TOKEN,url=process.e
       for(const x of news){if(size+x.text.length>batch&&groups.at(-1).length){groups.push([]);size=0;}groups.at(-1).push(x);size+=x.text.length;}
       if(!games.length)return 0;
       for(const group of groups){
-        await put({sport,at,seen,games:group.map(x=>x.g)});
+        await put({sport,at,seen,read:wantedOf(sport,read),games:group.map(x=>x.g)});
         for(const x of group)sent.set(x.g.id,{hash:x.hash,at:now()});
       }
       return news.length;

@@ -27,7 +27,7 @@ const old=o=>o?.age>90?` <small class="muted">${ageText(o.age*1000)}</small>`:''
 // `q` says which bet it is, so a tap can open it at that book.
 const price=(o,b,mark,q,bare)=>{
   if(o?.prices?.[b]==null)return '—';
-  const chip=bet({...q,sport:'nba',book:b,price:o.prices[b],bare});
+  const chip=bet({...q,sport:'nba',book:b,price:o.prices[b],bare,live:true});
   return mark?`<strong>${chip}</strong>`:chip;
 };
 const propBet=(p,g,side,line)=>({player:p.name,market:p.stat,side,line,game:g.a+'@'+g.h});
