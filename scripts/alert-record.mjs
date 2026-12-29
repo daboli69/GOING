@@ -92,7 +92,7 @@ export async function addGames(rows,read){
 async function main(){
   const key=process.env.PROPLINE_API_KEY;
   if(!key){console.log('Alert record: '+keyMissing+'.');return;}
-  const read=proplineReader(key,{reserve:300}), file=join(data,'tracker','alert-record.json');
+  const read=proplineReader(key,{reserve:50,behind:true}), file=join(data,'tracker','alert-record.json');
   const evFile=join(data,'tracker','ev-record.json'), saved=f=>readFile(f,'utf8').then(JSON.parse).catch(()=>[]);
   const [rows,evRows,tracked]=await Promise.all([saved(file),saved(evFile),readTracked()]), bets=[];
   const known=new Set([...rows.filter(r=>r.status!=='open'),...evRows.filter(r=>r.status&&r.status!=='open')].map(r=>r.ref));

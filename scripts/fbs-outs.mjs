@@ -52,7 +52,7 @@ async function main(){
   const games=(history||[]).filter(g=>g.type==='POST'&&g.as==null&&Date.parse(g.start)>now&&Date.parse(g.start)<now+5*86400000&&v2?.players?.[g.homeId]);
   if(!games.length){console.log('FBS outs: no bowl in the next five days.');return;}
   if(now-Date.parse(prior?.updated)<55*60000){console.log('FBS outs: read less than an hour ago.');return;}
-  const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:300});
+  const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:50,behind:true});
   const events=await readBoard(read,'fbs',MARKETS);
   const out={updated:new Date(now).toISOString(),games:readOuts(events,games,v2.players,prior?.games,now)};
   const f=join(college,'fbs-outs.json');await writeFile(f+'.tmp',JSON.stringify(out));await rename(f+'.tmp',f);

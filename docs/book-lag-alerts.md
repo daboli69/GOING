@@ -49,7 +49,7 @@ Each alert that was delivered is registered with PropLine as a one-unit bet, whi
 
 ## Limits
 * A gap that closes within a minute or two is missed.
-* PropLine allows 5,000 requests a day, reset at 00:00 UTC. The alerts use up to about 2,100 (about 330 of them before 9 AM), everything else about 1,500. Price Finder stops at 1,500 left and the other pages at 300, so the alerts run out last.
+* PropLine allows 5,000 requests a day, reset at 00:00 UTC. The alerts need about 1,900 and NBA Live about 1,100 on a full night. The site refreshes get the rest: each one reads a sport's prices once and shares the answer between its jobs (`PROPLINE_SHARED`, `readBoard`), and stops when what is left would only just cover the alerts and NBA Live until the reset (`needUntil` in `scripts/propline.mjs`). If the day still runs short, the alerts spread their checks out, to ten minutes apart at most, instead of stopping (`stretch`).
 * GitHub can be slow to start a run. Each run lasts up to 170 minutes, and every finished deploy queues the next one.
 
 `scripts/notify-book-lag.mjs` is the earlier version that ran inside the deploy. Nothing runs it now.

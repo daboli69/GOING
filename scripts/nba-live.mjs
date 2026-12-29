@@ -15,11 +15,11 @@ import {implied} from '../site/math.mjs';
 import {boxOf} from '../site/nba-live-game.mjs';
 import {opportunityMeans} from '../site/nba-opportunity.mjs';
 import {TARGET,edge,gameClock,kalshiChance,liveProjection,liveStats,statKey,targetOf,targetRecord} from '../site/nba-live-core.mjs';
-import {dayET,gameOf,legOf,propOffers,proplineReader,readBoard} from './propline.mjs';
+import {alertsPerHour,dayET,gameOf,legOf,needUntil,propOffers,proplineReader,readBoard} from './propline.mjs';
 import {liveKey} from './live-key.mjs';
 import {slipSender} from './bet-slips.mjs';
 
-export const RULES={everySec:10,pricesSec:20,slowSec:60,othersPerMin:2.2,slipsSec:55,worth:.005,heldGapSec:120,beforeMin:12,startWithinMin:45,minutes:340,patienceSec:3,reserve:350,lineSpread:3,oldPriceMin:3,pairedSec:90,idleSec:600};
+export const RULES={everySec:10,pricesSec:20,slowSec:60,othersPerMin:1.1,slipsSec:55,worth:.005,heldGapSec:120,beforeMin:12,startWithinMin:45,minutes:340,patienceSec:3,reserve:350,lineSpread:3,oldPriceMin:3,pairedSec:90,idleSec:600};
 const site='https://goingplaybook.com', code=t=>teamCode('nba',t), books={fanatics:'Fanatics',draftkings:'DraftKings'};
 export const markets=['h2h','spreads','totals',...Object.keys(liveStats)];
 const bookmakers='fanatics,draftkings,kalshi';
@@ -133,7 +133,7 @@ const json=async(url,ms=12000)=>{const r=await fetch(url,{signal:AbortSignal.tim
 const same=(a,b)=>code(a.a)===code(b.a)&&code(a.h)===code(b.h)&&Math.abs(Date.parse(a.iso)-Date.parse(b.iso))<3*36e5;
 
 // Seconds between price reads. Fast while the day's requests cover this and what the alerts and deploys still need today.
-export const pricesEvery=(usage,now,rules=RULES)=>usage&&usage.remaining<rules.reserve+rules.othersPerMin*Math.max(0,usage.reset-now)/6e4?rules.slowSec:rules.pricesSec;
+export const pricesEvery=(usage,now,rules=RULES)=>usage&&usage.remaining<rules.reserve+needUntil(now,usage.reset,alertsPerHour)+rules.othersPerMin*Math.max(0,usage.reset-now)/6e4?rules.slowSec:rules.pricesSec;
 
 // The gold cards' own test: the first time a player and stat qualifies in a game is logged at that price, and graded from the final box score.
 export function logTargets(picks,games,now=Date.now()){

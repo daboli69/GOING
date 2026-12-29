@@ -39,7 +39,7 @@ export async function readDraftKingsLines(games,{key=process.env.PROPLINE_API_KE
   const failed=markets.map(market=>({market})), bad={main:{quotes:[],failed},milestones:{quotes:[],failed}};
   if(!read&&!key){console.warn('DraftKings NBA lines: '+keyMissing+'.');return bad;}
   try{
-    const at=now(), events=await readBoard(read??proplineReader(key),'nba',Object.keys(nbaStats),'draftkings'), matched=joinNba(games,events,at);
+    const at=now(), events=await readBoard(read??proplineReader(key,{behind:true,timeout:90000}),'nba',Object.keys(nbaStats),'draftkings'), matched=joinNba(games,events,at);
     if(matched.size<games.length)console.warn('Odds provider matched '+matched.size+' of '+games.length+' NBA games.');
     if(!matched.size){
       // Books post player props on the morning of a game. Late at night, with only tomorrow left, an empty board is the right answer.

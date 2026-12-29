@@ -115,8 +115,8 @@ async function main(){
   // From midnight to 7 AM about once an hour, which leaves the day's requests for the overnight Book Lag checks.
   const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(now)), every=hour<7?RULES.nightEveryMin:RULES.everyMin;
   if(now-Date.parse(before?.updated)<every*60000){await writeFile(file,JSON.stringify(before));console.log('Price Finder was built in the last '+every+' minutes.');return;}
-  // The alerts come first: this page stops asking when 1,500 of the day's requests are left.
-  const read=proplineReader(key,{reserve:1500}), out={updated:new Date(now).toISOString(),day:new Date(now).toISOString().slice(0,10)};
+  // It asks the most of the page jobs (each bet's opening price, hit rate and parlay price), so it also leaves 25 an hour for the others.
+  const read=proplineReader(key,{reserve:(now,reset)=>100+25*(reset-now)/36e5,behind:true,timeout:90000}), out={updated:new Date(now).toISOString(),day:new Date(now).toISOString().slice(0,10)};
   // The sport read longest ago goes first, so a day short on requests does not always leave out the same one.
   for(const sport of ['nba','nfl'].sort((x,y)=>String(before?.[x]?.updated??'').localeCompare(String(before?.[y]?.updated??''))))try{out[sport]=await build(sport,read,before,now);}
     catch(e){console.log('::warning::Price Finder, '+sport+': '+e.message);if(before?.[sport])out[sport]=before[sport];}

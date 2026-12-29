@@ -2,6 +2,9 @@
 // Actions secret PROPLINE_API_KEY. It is read here on the server only; nothing in site/ may use it.
 // The plan allows 5,000 requests a day, reset at 00:00 UTC. One bulk request returns every upcoming game of a sport.
 import {setTimeout as wait} from 'node:timers/promises';
+import {mkdirSync,readFileSync,renameSync,statSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {join} from 'node:path';
 
 const host='https://api.prop-line.com/v1/';
 export const sportKey={nba:'basketball_nba',nfl:'football_nfl',fbs:'football_ncaaf'};
@@ -19,13 +22,40 @@ export const american=v=>Number.isSafeInteger(v)&&Math.abs(v)>=100?v:null;
 export const signed=v=>v>0?'+'+v:String(v);
 export const keyMissing='PROPLINE_API_KEY is not set';
 
+// The day's budget. The alerts and NBA Live come first, so every other job stops while what is left would only just cover them.
+// Requests an hour, by Eastern hour: the alerts read two sports every five minutes overnight, every two from 6 AM and every minute from 9 AM
+// until the last tip is near. NBA Live reads three times a minute from about 7 PM to 1 AM.
+export const alertsPerHour=hour=>hour<6||hour>=22?24:hour<9?60:120;
+export const livePerHour=hour=>hour>=19||hour<1?180:0;
+const hourET=t=>Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(t));
+export function needUntil(now,reset,rate=h=>alertsPerHour(h)+livePerHour(h)){
+  let sum=0;const step=10*60000;
+  for(let t=now;t<reset;t+=step)sum+=rate(hourET(t))*Math.min(step,reset-t)/36e5;
+  return Math.ceil(sum);
+}
+
+// Jobs of one site refresh share what they read (PROPLINE_SHARED names a folder; see deploy.yml). The first job that needs a sport's prices
+// reads every market and book once, and the others take their part from that answer. It also keeps the day's count between jobs.
+export const sharedForMin=3;
+const sharedDir=()=>process.env.PROPLINE_SHARED?.trim()||null;
+const savedJson=(file,maxAge)=>{try{return Date.now()-statSync(file).mtimeMs<maxAge?JSON.parse(readFileSync(file,'utf8')):null;}catch{return null;}};
+function saveJson(dir,name,value){try{mkdirSync(dir,{recursive:true});writeFileSync(join(dir,name+'.tmp'),JSON.stringify(value));renameSync(join(dir,name+'.tmp'),join(dir,name));}catch(e){console.log('::warning::A shared price read was not saved: '+e.message);}}
+export async function sharedRead(read,path,params){
+  const dir=sharedDir(), name=dir&&createHash('sha256').update(JSON.stringify([path,params])).digest('hex').slice(0,16)+'.json';
+  const kept=dir&&savedJson(join(dir,name),sharedForMin*60000);
+  if(kept)return kept;
+  const value=await read(path,params);
+  if(dir)saveJson(dir,name,value);
+  return value;
+}
+
 // read(path, params, body) -> parsed JSON. A busy answer (429, 503) or a dropped connection is retried after the wait the
-// provider asks for. `reserve` leaves that many of the day's requests for other jobs.
-export function proplineReader(key,{fetchImpl=fetch,reserve=0,tries=3,timeout=30000,sleep=wait}={}){
+// provider asks for. `reserve` leaves that many of the day's requests for other jobs, and `behind` also what the alerts and NBA Live need until the reset.
+export function proplineReader(key,{fetchImpl=fetch,reserve=0,behind=false,tries=3,timeout=30000,sleep=wait}={}){
   if(!key)throw new Error(keyMissing);
   const read=async(path,params={},body)=>{
     const u=read.usage;
-    if(u&&u.remaining<=reserve&&Date.now()<u.reset)throw new Error('the odds provider’s daily limit is nearly used ('+u.remaining+' requests left)');
+    if(u&&Date.now()<u.reset&&u.remaining<=(typeof reserve==='function'?reserve(Date.now(),u.reset):reserve)+(behind?needUntil(Date.now(),u.reset):0))throw new Error('the odds provider’s daily limit is nearly used ('+u.remaining+' requests left)');
     const url=new URL(path,host);
     for(const [k,v] of Object.entries(params))if(v!=null)url.searchParams.set(k,Array.isArray(v)?v.join(','):v);
     for(let i=1;;i++){
@@ -35,6 +65,7 @@ export function proplineReader(key,{fetchImpl=fetch,reserve=0,tries=3,timeout=30
           headers:{'X-API-Key':key,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
         const n=k=>Number(response.headers?.get('x-daily-'+k)??NaN);
         if(Number.isFinite(n('remaining')))read.usage={limit:n('limit'),used:n('used'),remaining:n('remaining'),reset:n('reset')*1000};
+        if(read.usage&&sharedDir())saveJson(sharedDir(),'usage.json',read.usage);
         if(response.ok)return await response.json();
         failure='HTTP '+response.status;again=response.status===429||response.status>=500;
         delay=1000*(Number(response.headers?.get('retry-after'))||i);
@@ -43,11 +74,32 @@ export function proplineReader(key,{fetchImpl=fetch,reserve=0,tries=3,timeout=30
       await sleep(delay);
     }
   };
-  read.usage=null;
+  read.usage=sharedDir()?savedJson(join(sharedDir(),'usage.json'),60*60000):null;
   return read;
 }
 // `ids` also asks for the books' own numbers of each bet, which the bet slip links need (site/bet-slip.mjs).
+export const wholeBoard={
+  books:['draftkings','fanatics','fanduel','betmgm','betrivers','hardrock','thescorebet','pinnacle','kalshi','bovada'],   // the provider takes ten at a time
+  nba:['player_points','player_rebounds','player_assists','player_threes','player_points_rebounds_assists','player_steals','player_blocks','player_double_double',
+    'player_triple_double','h2h','spreads','totals','player_first_basket','player_first_field_goal','player_most_pra','player_points_rebounds','player_points_assists',
+    'player_rebounds_assists','player_blocks_steals'],
+  nfl:['player_pass_yds','player_rush_yds','player_reception_yds','player_receptions','player_pass_tds','player_anytime_td','player_2plus_td','player_1st_td','h2h',
+    'spreads','totals','player_rush_attempts','player_pass_attempts','player_pass_completions','player_pass_interceptions']
+};
+const list=x=>Array.isArray(x)?x:String(x??'').split(',').filter(Boolean);
+// The part of a whole board that a smaller request would have returned.
+export function partOf(events,markets,bookmakers,period,ids){
+  const m=new Set(list(markets)), b=new Set(list(bookmakers));
+  return events.map(e=>({...e,bookmakers:(e.bookmakers||[]).filter(x=>b.has(x.key)).map(x=>({...x,markets:(x.markets||[]).filter(y=>m.has(y.key)&&(period==='all'||(y.period??null)===(period??null)))
+    .map(y=>ids?y:{...y,outcomes:(y.outcomes||[]).map(({book_outcome_id,book_market_id,...o})=>o)})})).filter(x=>x.markets.length)})).filter(e=>e.bookmakers.length);
+}
 export async function readBoard(read,sport,markets,bookmakers,period,ids){
+  const whole=wholeBoard[sport];
+  if(sharedDir()&&whole&&bookmakers&&list(markets).every(m=>whole.includes(m))&&list(bookmakers).every(b=>wholeBoard.books.includes(b))){
+    const events=await sharedRead(read,'sports/'+sportKey[sport]+'/odds',{markets:whole,bookmakers:wholeBoard.books,period:'all',includeBookIds:'true'});
+    if(!Array.isArray(events))throw new Error('the odds provider’s answer was unexpected');
+    return partOf(events,markets,bookmakers,period,ids);
+  }
   const events=await read('sports/'+sportKey[sport]+'/odds',{markets,bookmakers,period,includeBookIds:ids?'true':null});
   if(!Array.isArray(events))throw new Error('the odds provider’s answer was unexpected');
   return events;

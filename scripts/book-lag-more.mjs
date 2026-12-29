@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {ESPN,sportPath,compactInjuries} from '../site/feeds.mjs';
 import {more} from '../site/book-lag-names.mjs';
-import {gameOf,keyMissing,proplineReader,readBoard,sportKey} from './propline.mjs';
+import {gameOf,keyMissing,proplineReader,readBoard,sharedRead,sportKey} from './propline.mjs';
 import {bookQuotes,booksRead,marketsOf} from './propline-quotes.mjs';
 import {replayGame,RULE} from './propline-replay.mjs';
 import {openPlays,RULES} from './book-lag-alerts.mjs';
@@ -28,7 +28,7 @@ export function records(plays){
   return {all:record(rows),alerts:record(rows.filter(r=>r.gap>=RULES.moreGap-1e-9)),types:Object.entries(by).map(([stat,list])=>({stat,...record(list)})).sort((a,b)=>b.takeable-a.takeable)};
 }
 async function finished(read,sport,store){
-  const scores=await read('sports/'+sportKey[sport]+'/scores',{days_from:sport==='nfl'?10:4});
+  const scores=await sharedRead(read,'sports/'+sportKey[sport]+'/scores',{days_from:sport==='nfl'?10:4});
   const due=scores.filter(e=>e.status==='final'&&!store.games[e.id]&&gameOf(sport,e)?.date>=FIRST).slice(0,gamesPerRun);
   for(const event of due)try{
     const plays=await replayGame(read,sport,event,more[sport]);if(!plays)continue;
@@ -52,7 +52,7 @@ async function main(){
   // A fresh checkout has no earlier build, so the published one is used.
   const before=await readJson(file)??await fetch('https://goingplaybook.com/data/book-lag-more.json',{signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():null).catch(()=>null);
   if(now-Date.parse(before?.updated)<everyMin*60000){await save(file,before);console.log('Book Lag, added bets, was built in the last '+everyMin+' minutes.');return;}
-  const read=proplineReader(key,{reserve:300,timeout:60000}), trackerFile=join(data,'tracker','book-lag-more.json');
+  const read=proplineReader(key,{reserve:50,behind:true,timeout:90000}), trackerFile=join(data,'tracker','book-lag-more.json');
   const store=await readJson(trackerFile)??{games:{},plays:[]}, out={updated:new Date(now).toISOString(),since:FIRST,rule:{...RULE,alertGap:RULES.moreGap}};
   let changed=0, good=0;
   for(const sport of ['nba','nfl']){

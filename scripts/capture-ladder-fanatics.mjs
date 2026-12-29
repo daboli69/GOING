@@ -61,7 +61,7 @@ async function capture(out){
     game.aName=sides?.find(c=>c.homeAway==='away')?.team?.displayName;
     game.hName=sides?.find(c=>c.homeAway==='home')?.team?.displayName;
   }
-  const now=Date.now(), offers=await readBoard(proplineReader(key),'nba',['h2h',...Object.keys(fanaticsStats)],'fanatics,draftkings');   // DraftKings' spelling of names is used
+  const now=Date.now(), offers=await readBoard(proplineReader(key,{behind:true,timeout:90000}),'nba',['h2h',...Object.keys(fanaticsStats)],'fanatics,draftkings');   // DraftKings' spelling of names is used
   const games=fanaticsMoneylines(schedules,offers,now), props=fanaticsPlayerProps(schedules,offers,now);
   if(schedules.some(g=>Date.parse(g.iso)>now)&&!joinNba(schedules,offers,now).size)throw new Error('The odds provider matched none of today’s NBA games.');
   await mkdir(dirname(out),{recursive:true});

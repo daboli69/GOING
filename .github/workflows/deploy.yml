@@ -204,6 +204,10 @@ jobs:
         continue-on-error: true
         run: node scripts/market-watch.mjs --restore
 
+      # Every price read of this job goes through one shared answer per sport (scripts/propline.mjs), to stay inside the provider's daily limit.
+      - name: Share price reads between steps
+        run: echo "PROPLINE_SHARED=$RUNNER_TEMP/propline" >> "$GITHUB_ENV"
+
       - name: Capture Fanatics NBA odds for Christmas Ladder and Jackpot
         continue-on-error: true
         env:
@@ -423,7 +427,7 @@ jobs:
           restore-keys: book-lag-alerts-
 
       # Replays finished NFL games into the tracker, settles the alerts that were sent, and finds the best current prices.
-      # The alerts run in their own workflow; these steps leave them enough of the day's requests.
+      # The alerts run in their own workflow; these steps stop while what is left would only just cover the alerts and NBA Live.
       - name: NFL Book Lag, alert record and Price Finder
         timeout-minutes: 8
         env:

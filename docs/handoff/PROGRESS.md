@@ -673,7 +673,7 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 
 - Four research agents (free sources, paid feeds, our own chain, ESPN's cache). Findings in `docs/nba-live.md`, "Where the delay comes from".
 - Page: independent slots for file, scores and game; reads follow ESPN's `max-age`; silent sockets reopen. Job: runs last 340 minutes, slow odds no longer hold a pass, ESPN's play delay is logged.
-- Open for the owner: PropLine Streaming Lite ($39 a month), and the ESPN and Kalshi terms.
+- Open for the owner: the ESPN and Kalshi terms. (PropLine Streaming Lite, $39 a month: declined December 29.)
 
 ## 2026-12-29: Book Lag checks around the clock
 
@@ -708,3 +708,7 @@ Calculators: `site/calculators.mjs` (pure functions first, page below), route `c
 ## 2026-12-29: TD Jackpot trends
 
 `research/td-jackpot-trends/`: price timing (63 games of Fanatics, DraftKings and Kalshi price history) and 43 matchup spots over nine seasons. Early prices are not better and players sit more often (25% of three-leg tickets at five days, 6% at 90 minutes). Backup backs behind a questionable starter are the one early lead, from 7 games. No matchup trend beats its price. The page has a "When to Bet" box (`betTimes` in `site/nfl-td-jackpot-page.mjs`); ticket choice and its forward test are unchanged.
+
+## 2026-12-29: staying inside 5,000 odds requests a day
+
+The owner does not want a bigger plan. The day was heading past 5,000: about 130 requests an hour came from site refreshes that read the same prices up to ten times each. Now one refresh reads each sport once (all markets, ten books) and its jobs share the answer for three minutes. A filtered part was identical to the direct request (12,884 NBA and 6,384 NFL outcomes). Page jobs leave what the alerts and NBA Live need until the reset (`needUntil`), and the alerts slow down instead of stopping (`stretch`). Streaming stays off the list.

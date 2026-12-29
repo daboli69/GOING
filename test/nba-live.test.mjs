@@ -123,7 +123,7 @@ test('the page: scores, players, filters, an old file, a failed feed and no game
 
 test('prices are read every 20 seconds, and once a minute when the day’s requests would run short',async()=>{
   const usage=remaining=>({remaining,reset:now+10*36e5});
-  assert.equal(pricesEvery(null,now),20);assert.equal(pricesEvery(usage(4000),now),20);assert.equal(pricesEvery(usage(1500),now),60);
+  assert.equal(pricesEvery(null,now),20);assert.equal(pricesEvery(usage(4000),now),20);assert.equal(pricesEvery(usage(1000),now),60);
   let asked=0;const memory={}, read=async p=>{if(p.includes('closing'))return closing;asked++;return [liveEvent];}, run=t=>pass({read,get:getter(),memory,now:t});
   await run(now);await run(now+10000);assert.equal(asked,1);const {file}=await run(now+20000);assert.equal(asked,2);assert.equal(file.games[0].players[0].at.over.prices.Fanatics,150);
 });

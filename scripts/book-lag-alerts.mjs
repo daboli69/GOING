@@ -18,7 +18,7 @@ import {ESPN,scoreboard,sportPath,compactInjuries} from '../site/feeds.mjs';
 import {createHash} from 'node:crypto';
 import {normName} from '../site/quote-core.mjs';
 import {dataKey} from '../site/data-check.mjs';
-import {gameOf,proplineReader,readBoard,sportKey} from './propline.mjs';
+import {alertsPerHour,needUntil,gameOf,proplineReader,readBoard,sportKey} from './propline.mjs';
 import {joinNba} from './nba-book-lines.mjs';
 import {bookQuotes,booksRead,marketsOf,providerBet,stats} from './propline-quotes.mjs';
 import {betName,GRADES,more} from '../site/book-lag-names.mjs';
@@ -68,6 +68,12 @@ export const active=(games,now,rules=RULES)=>games.some(g=>(Date.parse(g.iso)-no
 export function checkEvery(games,now,rules=RULES){
   const hour=hourET(now), tonight=games.some(g=>dayET(Date.parse(g.iso))===dayET(now)&&(Date.parse(g.iso)-now)/minute>=rules.minLeadMin);
   return hour<rules.earlyHourET?rules.nightEveryMin:hour<rules.dayHourET?rules.earlyEveryMin:hour<rules.nightHourET||tonight?rules.everyMin:rules.nightEveryMin;
+}
+// A day that is short on requests spreads the checks out instead of stopping before the reset. It never waits longer than ten minutes.
+export function stretch(every,usage,now){
+  if(!usage||!(usage.reset>now))return every;
+  const need=needUntil(now,usage.reset,alertsPerHour), left=usage.remaining-20;
+  return left>=need?every:Math.min(10,Math.max(every,every*need/Math.max(1,left)));
 }
 // Between midnight and 6 AM a message arrives without a sound.
 export const asleep=(now,rules=RULES)=>hourET(now)<rules.earlyHourET;
@@ -300,7 +306,7 @@ export function logAlerts(entries,sent,quotes,checks,now,rules=RULES){
 }
 
 // The loop, with everything outside it passed in so the tests can drive it.
-export async function watch({source,send,load,save,minutes,track=async()=>{},rules=RULES,now=()=>Date.now(),sleep=wait,log=console.log}){
+export async function watch({source,send,load,save,minutes,track=async()=>{},usage=()=>null,rules=RULES,now=()=>Date.now(),sleep=wait,log=console.log}){
   const say=m=>send(asleep(now(),rules)?{...(typeof m==='string'?{text:m}:m),silent:true}:m);
   const end=now()+minutes*minute;let {_health,_log:entries=[],...state}=await load(), failures=_health?.failures||0, warned=!!_health?.warned, before=new Set();
   log('Restored '+Object.keys(state).length+' remembered plays');
@@ -338,6 +344,8 @@ export async function watch({source,send,load,save,minutes,track=async()=>{},rul
       if(failures>=rules.failuresBeforeWarning&&!warned)warned=await say(`Book Lag alerts are missing plays: ${failures} checks in a row failed (${e.message}). Still trying.`);
     }
     await save({...state,...(entries.length?{_log:entries}:{}),...(failures||warned?{_health:{failures,warned}}:{})});
+    const wanted=every;every=stretch(every,usage(),now());
+    if(every>wanted*1.2)log(`Requests are short today (${usage().remaining} left): the next check is in ${every.toFixed(1)} minutes.`);
     await sleep(Math.max(1000,started+every*minute-now()));
   }
   return state;
@@ -369,7 +377,7 @@ async function main(){
   // A run that ends with alerts failing and no warning delivered is marked failed, because Discord cannot report its own outage.
   let health=null;
   await watch({source:combine(sports.map(s=>sportSource(s,read,{slips,ev}))),send,minutes:dry?Number(process.env.LOOP_MINUTES)||.01:Number(process.env.LOOP_MINUTES)||60,
-    track:dry?undefined:tracker(read),
+    track:dry?undefined:tracker(read),usage:()=>read.usage,
     load:()=>readFile(file,'utf8').then(JSON.parse).catch(()=>({})),
     save:async state=>{health=state._health;if(dry)return;await mkdir(dirname(file),{recursive:true});await writeFile(file+'.tmp',JSON.stringify(state));await rename(file+'.tmp',file);}});
   if(health?.failures>=RULES.failuresBeforeWarning&&!health.warned){console.log('::error::Alerts were failing when this run ended, and the warning could not be delivered.');process.exitCode=1;}
