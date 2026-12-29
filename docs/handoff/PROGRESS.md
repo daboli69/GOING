@@ -589,3 +589,12 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - The NBA board shows the raw six-model chance, the one the tracker records. The rescaled one is only in the game detail.
 - Conclusions under records are computed (`fullVerdict`, `forwardSo`), not typed.
 - `onSchedule` in `scripts/best-estimate.mjs` replaces the provider's NFL start times.
+
+## 2026-12-28 (late): reliability
+
+- Worker: bet link games moved from table `games` to `slips` (`WITHOUT ROWID`, one written row a game). `/bets` allows 90 requests a minute per visitor. `test/live-worker.test.mjs` runs `board.mjs` against `node:sqlite`.
+- `slipSender`: a game over 3 hours away is sent at most every 5 minutes.
+- `health.mjs` checks the live Worker: NBA Live older than 5 minutes with games on, bet links older than 60 minutes.
+- Discord: a card refused with HTTP 400 is sent again play by play.
+- Price Finder: failed lookups are marked `failed` and tried again on the next build.
+- A failed NBA main-line read during a deploy is a warning; run on its own it still fails.

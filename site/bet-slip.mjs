@@ -84,7 +84,9 @@ export function drawBet({own,book,price,bare,live},r,now=Date.now()){
     const was=own===c&&!other&&price!=null&&Number(price)!==x[0]?` <small>was ${esc(american(price))}</small>`:'';
     return link(c,x,(bare?'':bookMark(BOOKS[c]))+esc(american(x[0]))+was,'Open this bet at '+BOOKS[c]+', '+american(x[0]));
   };
-  return own?chip(own):(book?bookPrice(book,price):'')+chip('f')+chip('d');
+  if(own)return chip(own);
+  const chips=chip('f')+chip('d'), at=['f','d'].filter(c=>r[c]?.line!=null).map(c=>BOOKS[c]+' '+esc(r[c].line)).join(' · ');
+  return (book?bookPrice(book,price):'')+(chips||`<span class="bet-chip plain off">${at||'not at Fanatics or DraftKings now'}</span>`);
 }
 const decimal=a=>a>0?1+a/100:1+100/-a, toAmerican=d=>d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));
 export function drawTicket({legs,books,name},replies,now=Date.now()){

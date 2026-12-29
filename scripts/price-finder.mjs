@@ -84,17 +84,19 @@ async function build(sport,read,before,now){
   const quiet=run=>run().catch(e=>{console.log('Price Finder, '+sport+': '+e.message);return null;});
   // Openings and hit rates change slowly: the last build's answers are reused for the same bet on the same day.
   const day=new Date(now).toISOString().slice(0,10), id=r=>[r.event,r.market,r.player,r.side,r.line,r.book].join('|');
-  const old=new Map(before?.day===day?(before[sport]?.rows||[]).map(r=>[id(r),r]):[]), need=rows.filter(r=>!old.has(id(r)));
+  const old=new Map(before?.day===day?(before[sport]?.rows||[]).map(r=>[id(r),r]):[]), need=rows.filter(r=>!old.has(id(r))||old.get(id(r)).failed);
   for(const r of rows){const o=old.get(id(r));if(o)Object.assign(r,{open:o.open,trend:o.trend});}
+  // A lookup that failed is tried again on the next build. One that found nothing is not.
   await Promise.all([...new Set(need.map(r=>r.event))].map(async event=>{
     const list=need.filter(r=>r.event===event), answer=await quiet(()=>read(`${base}/events/${event}/odds/closing`,{markets:[...new Set(list.map(r=>r.market))],bookmakers:'draftkings,fanatics'}));
-    for(const r of list)r.open=answer&&opening(r,answer);
+    for(const r of list){if(answer)r.open=opening(r,answer);else{r.open??=null;r.failed=true;}}
   }));
   const people=new Map();
   await Promise.all(need.map(async r=>{
     const who=(r.playerId??r.player)+'|'+r.market;
     if(!people.has(who))people.set(who,quiet(()=>read(`${base}/players/${encodeURIComponent(r.playerId??r.player)}/trends`,{market:r.market})));
-    r.trend=hitRate(r,await people.get(who));
+    const found=await people.get(who);
+    if(found)r.trend=hitRate(r,found);else{r.trend??=null;r.failed=true;}
   }));
   const games=[];
   for(const pair of pairs(rows)){
