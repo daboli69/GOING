@@ -6,8 +6,8 @@
 import {kalshiFee} from './track-core.mjs';
 export const PATTERN={slope:1.45,shrink:.75,offsets:{'Rush Attempts':-.38,'Passing':.37},minEdge:.04,minPrice:-200,maxPrice:150,
   evidence:{
-    'Rush Attempts':{note:'Overs hit 39% against 48% priced (217 lines); bets on the recalibrated side with 6+ points of edge hit 60.9% against 52.3% expected (169 bets, later weeks only).'},
-    'Passing':{note:'Overs hit 57% against 48% priced (188 lines); recalibrated bets with 6+ points of edge hit 65.6% against 51.7% expected (90 bets, later weeks only).'}}};
+    'Rush Attempts':{note:'Overs hit 39% against 48% priced (217 lines); bets on the recalibrated side with 6+ extra wins per 100 hit 60.9% against 52.3% expected (169 bets, later weeks only).'},
+    'Passing':{note:'Overs hit 57% against 48% priced (188 lines); recalibrated bets with 6+ extra wins per 100 hit 65.6% against 51.7% expected (90 bets, later weeks only).'}}};
 export const logit=p=>Math.log(p/(1-p));
 export const expit=x=>1/(1+Math.exp(-x));
 export const implied=a=>{const n=Number(String(a).replace('+',''));return !Number.isFinite(n)||n===0?null:n<0?-n/(-n+100):100/(n+100);};

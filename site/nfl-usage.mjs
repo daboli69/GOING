@@ -35,8 +35,9 @@ export function whoGetsWork(absent,players,teamGames,{minGames=2}={}){
       .sort((x,y)=>y.with-x.with).slice(0,absent.pos==='QB'||absent.pos==='RB'?1:3);
   }
   const top=gainers[0];
+  const known=withGames.length>=3;   // a share from one or two games says more about those games than about him
   const clarity=withoutGames.length<minGames?'projected':top&&absentShare>0&&top.delta>=absentShare*.5?'clear':'spread';
-  return {absent:{id:absent.id,name:absent.name,pos:absent.pos,share:absentShare},key,unit:label[key],
+  return {absent:{id:absent.id,name:absent.name,pos:absent.pos,share:known?absentShare:null},key,unit:label[key],
     withN:withGames.length,withoutN:withoutGames.length,gainers,clarity,note:positionNote(absent.pos,clarity,top)};
 }
 // How predictable the hand-off usually is at each position.
@@ -44,7 +45,7 @@ export function positionNote(pos,clarity,top){
   if(clarity==='clear')return top.name+' took most of the work in games without him.';
   if(clarity==='spread')return 'The work spread across several players in games without him.';
   if(pos==='QB')return top?'One backup: '+top.name+' takes the dropbacks.':'One backup takes the dropbacks.';
-  if(pos==='RB')return top?top.name+' is next on the depth chart; backfield work usually goes mostly to the RB2.':'Backfield work usually goes mostly to the RB2.';
+  if(pos==='RB')return top?top.name+' is next by carries; backfield work usually goes mostly to the RB2.':'Backfield work usually goes mostly to the RB2.';
   if(pos==='TE')return 'No games without him yet. TE targets often split between the TE2 and the slot.';
   return 'No games without him yet. WR1 targets usually spread across the other receivers, the TE and backs.';
 }

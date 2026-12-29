@@ -251,7 +251,7 @@ function ticketCard(ticket){
   const studCount=ticket.legs.filter(l=>l.stud).length, qual=ticket.legs.filter(l=>l.modeled?.criteria?.met).length;
   const swap=ticket.matchupOver?'<p class="subtle">'+esc('Chosen for its players ('+studCount+' studs, '+qual+' legs meeting the data criteria, '+
     ticketMatchup(ticket).toFixed(1)+' of 4 favorable matchup reads a leg; the alternative had '+ticket.matchupOver.studs+', '+ticket.matchupOver.qualified+
-    ' and '+ticket.matchupOver.reads.toFixed(1)+') over a ticket at '+pct(ticket.matchupOver.chance,1)+', within 2% of its chance.')+'</p>':'';
+    ' and '+ticket.matchupOver.reads.toFixed(1)+') over a ticket within 2% of its chance by GOING’s numbers.')+'</p>':'';
   return swap+grid(3,[metric('Estimated combined odds',american(1/ticket.decimal),
     references?references+' reference '+(references===1?'leg needs':'legs need')+' Fanatics verification':'Fanatics leg prices'),
     metric('Chance this parlay hits',pct(bookChance(ticket),1),'about 1 in '+Math.round(1/bookChance(ticket))+' by the book’s prices · GOING '+pct(ticket.chance,1)),
@@ -346,12 +346,12 @@ function ticketResults({tickets,limited,cycled,wide,longshot,mixedOnly},skip,{re
     'nbaJackpotNext',JSON.stringify([...tickets,...(longshot?[longshot]:[])].map(ticket=>nbaJackpotTicketKey(ticket.legs))),'outline')+
     (skip.size?btn('Back to top tickets','nbaJackpotTop','','outline'):''));
   const otherTickets=alternatives.map(ticket=>'<details class="details"><summary>'+esc(ticket.legs.length+' legs · '+
-    american(1/ticket.decimal)+' · '+pct(ticket.chance,1)+' chance it hits')+'</summary>'+ticketCard(ticket)+'</details>').join('');
+    american(1/ticket.decimal)+' · '+pct(bookChance(ticket),1)+' chance it hits by the book’s prices')+'</summary>'+ticketCard(ticket)+'</details>').join('');
   const range=wide?'<p role="status" class="subtle">No ticket reached +2000 with every leg priced from -400 to +400, so these tickets allow any leg price.</p>':
     mixedOnly?'<p role="status" class="subtle">No ticket reached +2000 with every leg priced from -400 to +400, so each of these has one longer leg.</p>':'';
   const mix=longshot?'<h3>With one longshot</h3><p class="subtle">One leg from +400 to +1500, the rest from -400 to +400.</p>'+
     '<details class="details"><summary>'+esc(longshot.legs.length+' legs · '+american(1/longshot.decimal)+' · '+
-      pct(longshot.chance,1)+' chance it hits')+'</summary>'+ticketCard(longshot)+'</details>':'';
+      pct(bookChance(longshot),1)+' chance it hits by the book’s prices')+'</summary>'+ticketCard(longshot)+'</details>':'';
   const notice=cycled?'<p role="status" class="subtle">No further tickets met +2000. Showing the top tickets again.</p>':
     limited?'<p role="status" class="subtle">Search limit reached. Showing the best results found.</p>':'';
   return controls+range+notice+ticketCard(best)+mix+(otherTickets?'<h3>Alternative tickets</h3>'+otherTickets:'');

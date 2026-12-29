@@ -143,7 +143,9 @@ export function assess(row,side,cfg,context){
     check('Defense vs role',favorable(d.rank,over)?null:'Defense rank vs role');
     if(favorable(d.rank,over)){
       matchup=1+clamp(direction*(d.value-d.league)/Math.max(Math.abs(d.league),d.scale||1),0,1);
-      say('matchup',row.opp+' ranks '+rankText(d.rank)+' vs '+d.role+' ('+d.label+')');
+      // The yards-per-game rank is the one the Matchup Map shows. When it says the opposite, say so instead of calling this support.
+      const split=d.perGame&&!favorable(d.perGame,over);
+      (split?warn:say)('matchup',row.opp+' ranks '+rankText(d.rank)+' vs '+d.role+' ('+d.label+')'+(split?', but '+rankText(d.perGame)+' by its total a game':''));
     }else against('matchup',row.opp+' ranks '+rankText(d.rank)+' vs '+d.role+' ('+d.label+')');
   }else check('Defense vs role','Defense sample vs role');
 
@@ -314,6 +316,7 @@ function evidenceSummary({ev,leg,row,side,d,season,last8,venue,qbSplit,qb,priorS
   const absences=row.absences||[];
   const lineupTone=tone(ev.lineup.reduce((a,x)=>a+x.tone,0));
   const lineupHead=absences.length?absences.map(a=>a.name+' out'+(a.delta==null?'':' ('+signed(a.delta)+' without)')).join(' · '):
+    row.workload?.absences?.length?row.workload.absences.join(', ')+' out (in the projection)':
     row.qbOut?'Starting QB '+row.qbOut+' out':row.status?leg.name+' '+row.status:'No key teammates ruled out';
   const projHead=td?(chance!=null&&prob!=null?`Estimated ${percent(chance)} vs ${percent(prob)} implied by the price`:'No projection for touchdown props'):
     row.projection==null?'Projection unavailable':`Projects ${format(row.projection)} vs line ${leg.line} (${signed(row.projection-leg.line)})`;

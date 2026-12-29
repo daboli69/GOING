@@ -407,7 +407,7 @@ function propTable(){
     const lastGame=cell(last==null?'—':last+' <small>'+signed(gap)+'</small>',gap==null?'':heat(gap,0,Math.max(1,avg*.2)),'Last game vs season average');
     return [...b,...fc,...(!all?[round(m==='Threes'?mean(l,r=>r[11]):p.min),round(m==='Points'?mean(l,r=>r[10]):m==='Threes'?mean(l,r=>r[11]):p.min)]:[]),lastGame,
       hitCell(l.slice(-5),k,line),hitCell(l.slice(-10),k,line),hitCell(l,k,line),hitCell(l.filter(x=>x[4]==='home'),k,line),hitCell(l.filter(x=>x[4]==='away'),k,line),
-      round(mean(vs)),type(p.id),opp?team(opp):'—',line==null?'—':reads.filter(x=>x!=null&&x>line).length,line==null?'—':reads.filter(x=>x!=null&&x<line).length,opp?round(teamStat(opp).game.pace):'—',esc(g?.odds?.details||'—'),g?.odds?.total??'—',line==null?'—':legEvidenceButton({player:p.id,stat:m,side:'Over',line}),cell(esc((S.injuries[teamName(p.team)]||[]).slice(0,2).map(x=>x.name).join(' · ')||'—'))];
+      round(mean(vs)),type(p.id),opp?team(opp):'—',line==null?'—':reads.filter(x=>x!=null&&x>line).length,line==null?'—':reads.filter(x=>x!=null&&x<line).length,opp?round(teamStat(opp).game.pace):'—',esc(g?.odds?.details||'—'),g?.odds?.total??'—',line==null?'—':legEvidenceButton({player:p.id,stat:m,side:'Over',line}),cell(esc(namedAbsences(p).map(x=>x.name).join(' · ')||'—'))];
   });
   const columns=ast?['Player','Line','Over','Under','AVG','AST/36','L5','Season','Targets','Types','Lineup','Read','Chances','Volume']:['Player',...(all?['Stat']:[]),'Line','Over','Under','AVG','Model','Fair O / U','No-vig Over','Expected return',...(!all?[a==='Threes'?'3PA':'MIN','Volume']:[]),'Last Game','L5','L10','Season','Home','Away','Opp Allows','Type','Matchup','O','U','Pace','Spread','Total','Evidence','Teammates on the report'];
   // The table comes first: filters sit in one panel (a sheet on phones) and the reading notes follow the table.
@@ -466,9 +466,18 @@ function shotZoneReport(list,zone){
   const {n,fg}=counts.zones.get(zone)||{n:0,fg:0};
   return {n,fg,p:div(fg,n),s:div(n,list.length)};
 }
+// The teammates on tonight's report who play the most, not the first two ESPN lists.
+function namedAbsences(p){
+  const memo=reset();memo.minutesByName??=new Map(players().map(x=>[nbaName(x.name),x.min||0]));
+  const list=nbaInjuryReport(p.team).filter(x=>nbaName(x.name)!==nbaName(p.name)).map(x=>({...x,min:memo.minutesByName.get(nbaName(x.name))||0})).sort((a,b)=>b.min-a.min);
+  const said=list.slice(0,2).map(x=>({name:x.name+' ('+(courtOut(x.status)?'out':x.status.toLowerCase())+')'}));
+  return list.length>2?[...said,{name:'+'+(list.length-2)+' more'}]:said;
+}
+// Players ruled out are left out, and a zone mix needs about 50 shots to mean much.
 function zoneTargets(){
-  const source=shots(),m=S.f.zoneMarket||'Points',mv=S.f.zoneView||'Best & Worst Spots', minimum=+(S.f.minimum||0);
-  let rows=scheduled().filter(p=>source.players[p.id]?.length>=minimum&&source.players[p.id]?.length>0).map(p=>{
+  const source=shots(),m=S.f.zoneMarket||'Points',mv=S.f.zoneView||'Best & Worst Spots', minimum=+(S.f.minimum??=50);
+  const absent=new Set(S.day===dateKey()?teams().flatMap(t=>nbaInjuryReport(t).filter(x=>courtOut(x.status)).map(x=>nbaName(x.name))):[]);
+  let rows=scheduled().filter(p=>!absent.has(nbaName(p.name))&&source.players[p.id]?.length>=minimum&&source.players[p.id]?.length>0).map(p=>{
     const g=gamesFor(p.team),opp=g.a===p.team?g.h:g.a,own=source.players[p.id],op=source.def[opp]||[];
     const z=zones.filter(z=>m==='Points'||z.includes('3')).map(z=>[z,shotZoneReport(own,z),shotZoneReport(op,z),shotZoneReport(source.all,z)]);
     const v=total(z,([,p,d,b])=>(p.s||0)*((d.p??b.p??0)-(b.p||0)));

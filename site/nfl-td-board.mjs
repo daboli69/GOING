@@ -155,7 +155,7 @@ export function tdBoardPage(data){
     tools(select('Exclude questionable','tdNoQ',['No','Yes'])+select('Due for a TD only','tdDue',['No','Yes'])+
       select('D/ST TDs count (first TD)','tdDst',['Yes','No'])+
       `<label class="field">Hold for one-sided prices % <input type="number" min="0" max="60" data-field="tdHold" value="${esc(f.tdHold)}"></label>`+select('Show','tdShow',['Top 40','All']));
-  const board=table(['#','Player','Market','Game','Expected TDs','Model','Price','No-vig','Edge (unproven)','Tags','Updated',''],shown.map((a,i)=>{
+  const board=table(['#','Player','Market','Game','Expected TDs','Model','Price','No-vig','Extra wins per 100 (unproven)','Tags','Updated',''],shown.map((a,i)=>{
     const r=a.r;
     return [i+1,cell(person(r.p).html+(r.status?' '+badge(r.status,'r'):''),'player-cell'),esc(a.market),esc(r.team+' vs '+r.opp+' · '+et(a.x.g)),round(r.lambda,2),
       cell(pct(a.model,1),heat(a.model,a.market==='First TD'?.06:.3,a.market==='First TD'?.03:.12)),

@@ -268,7 +268,7 @@ export function tdJackpotPage(data){
         cells.push(cell(input,'jackpot-edit'));
       }
       return [...cells,btn((blocked?'Unblock ':'Block ')+esc(row.p.name),blocked?'tdJackpotUnblock':'tdJackpotBlock',String(row.id),'outline')];
-    }),{wrap:'box',empty:'No scorers match this filter.'})+
+    }),{wrap:'box',limit:25,sort:'td-jackpot-scorers',empty:'No scorers match this filter.'})+
     (thursday?'':'<p class="subtle">Enter Fanatics Anytime TD odds from your betslip. Prices stay on this page until you leave. Questionable and doubtful players remain visible for research.</p>')):
     box(day+' scorers',empty('No pregame '+day+' scorers are available for this week. Try another game day or week.'));
   const defenses=box('Defensive weaknesses',

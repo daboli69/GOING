@@ -17,7 +17,7 @@ export const breakdowns={
   'Last 8 hit rate':l=>bucket(l.form?.last8?.rate,rates),
   'Sample hit rate':l=>bucket(l.form?.season?.rate,rates),
   'Venue hit rate':l=>bucket(l.form?.venue?.rate,rates),
-  'Shrunk chance vs price':l=>l.edge==null?'Unknown':bucket(l.edge,[[0,'Below the price'],[.05,'0–5 points above'],[.1,'5–10 points above'],[Infinity,'10+ points above']]),
+  'Shrunk chance vs price':l=>l.edge==null?'Unknown':bucket(l.edge,[[0,'Below the price'],[.05,'0–5 per 100 above'],[.1,'5–10 per 100 above'],[Infinity,'10+ per 100 above']]),
   'Game script':l=>{const s=l.context?.script;return s==null?'Unknown':s>=7?'Favored by 7+':s>=3?'Favored by 3–6.5':s>-3?'Close (under 3)':s>-7?'Underdog by 3–6.5':'Underdog by 7+';},
   'Team total':l=>bucket(l.context?.teamTotal,[[20,'Under 20'],[24,'20 to under 24'],[27,'24 to under 27'],[Infinity,'27+']]),
   'Weather':l=>{const w=l.context?.weather;return !w?'No forecast':w.roof==='dome'?'Dome':badWeather(w)?'Wind 15+ mph or rain':(w.wind??0)>=10?'Wind 10–14 mph':'Calm';},

@@ -42,7 +42,7 @@ export function evidenceBadge(route,evidence){
   const key=routeKey(route);
   if(OWN_BADGE.has(key))return '';
   const link=`<a href="${BASE}tracker.html">Pick Tracker</a>`;
-  if(OWN_RECORD.has(key))return `<p class="evidence-badge" data-level="0"><span class="badge">Evidence: not on the scale yet</span> <span class="tiny subtle">It keeps its own record, shown on its page or tracker once games are graded. This scale only covers tools in the ${link}.</span></p>`;
+  if(OWN_RECORD.has(key))return `<p class="evidence-badge" data-level="0"><span class="badge">Evidence: see this page’s own record</span></p>`;
   if(!ROUTE_TOOLS[key])return '';
   const e=evidence?.routes?.[key];
   if(!e)return `<p class="evidence-badge" data-level="0"><span class="badge">Evidence: no graded picks yet</span></p>`;

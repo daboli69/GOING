@@ -51,7 +51,7 @@ const absenceNote=code=>{
   return ' The model does not count current injuries. '+(list.length?`Listed for ${esc(code)} in the last week, ${esc(list.join('; '))}.`:`No one is newly listed for ${esc(code)} in the last week.`);};
 const estimateNote=(x,e,model)=>{const gap=newsGap(e,model);if(gap==null)return '';
   const absent=S.route.sport==='nba'&&x.status==='FUT'&&S.nbaReport?.injuries?absenceNote(gap>0?x.h:x.a):'';
-  return `<div class="callout"><strong>Check the news.</strong> The model gives ${esc(gap>0?x.h:x.a)} ${Math.round(Math.abs(gap)*100)} points more than the sportsbook does. ${absent?absent.trim():'The model may be missing an injury or lineup change, so check before you trust it.'} By itself a gap this wide has not been a reason to bet.${absent?` <a href="${href('up/injury-news.html')}">See Injury News</a>`:''}</div>`;};
+  return `<div class="callout"><strong>Check the news.</strong> The model gives ${esc(gap>0?x.h:x.a)} a ${Math.round(100*(gap>0?model:1-model))}% chance; the sportsbook’s odds say ${Math.round(100*(gap>0?e.p:1-e.p))}%. ${absent?absent.trim():'The model may be missing an injury or lineup change, so check before you trust it.'} By itself a gap this wide has not been a reason to bet.${absent?` <a href="${href('up/injury-news.html')}">See Injury News</a>`:''}</div>`;};
 const estimateInfo='Best estimate is the sportsbook’s own win chance with its margin removed: Pinnacle’s when posted, otherwise DraftKings’. It has been closer to the results than our models, and mixing the two did not improve it, so our models are shown beside it unchanged.';
 
 // Games with odds that the models have not forecast yet: this morning's NBA slate, next week's NFL games.
@@ -146,10 +146,12 @@ const bookLines=()=>{
   const open=S.games.filter(x=>x.status==='FUT'&&Date.parse(x.iso)>Date.now()).slice(0,16);
   return open.length?box('Bet these games',open.map(x=>`<div class="game-bet-block"><strong>${esc(x.a)} at ${esc(x.h)}</strong> <span class="tiny">${when(x.iso)}</span>${gameBets(S.route.sport,x.a,x.h,{tip:x.iso})}</div>`).join(''),'The lines Fanatics and DraftKings have up now. These are links, not picks.'):'';
 };
+// The winner and the margin come from separate models, so a close game can have one team to win and the other ahead on points.
+const byModels=(pick,lead,by)=>esc(lead+' by '+by)+(pick&&pick!==lead?' <small class="muted">about even: this is a separate model</small>':'');
 function nflPage(){
   const f=S.model,list=S.games;
-  const head=`<h1>Ensemble Forecasts ${info('The champion is the lab’s frozen ensemble of six models (logistic regression, XGBoost, decision tree, random forest and two neural networks). They read the same inputs, so 6-0 agreement is not six independent confirmations.')}</h1>`+
-    `<p class="subtle">${published(f.generated_at)}${S.mweeks.length?' · newest forecasts: '+nflWeekName(S.mweeks.at(-1)%100):''} · champion ${esc(f.source?.champion_version||'')} · ${marketLink('nfl')}</p>`+nflMissing();
+  const head=`<h1>Ensemble Forecasts ${info('The model pick combines six models (logistic regression, XGBoost, decision tree, random forest and two neural networks). They read the same inputs, so 6-0 agreement is not six independent confirmations.')}</h1>`+
+    `<p class="subtle">${published(f.generated_at)}${S.mweeks.length?' · newest forecasts: '+nflWeekName(S.mweeks.at(-1)%100):''} · ${marketLink('nfl')}</p>`+nflMissing();
   if(!list.length)return head+estimateBoard()+box('',empty('No forecasts are published for this week yet.'));
   const show=estimateShown();
   // Games still to be played lead the board, and next week's estimates wait below it until this week is done.
@@ -162,14 +164,14 @@ function nflPage(){
     return {act:'game',v:x.id,cls:'clickable'+(S.game?.id===x.id?' selection':''),cells:[
       gameCell(x),when(x.iso),...(show?[estimateCell(x,best)]:[]),
       changedQuarterbacks(g).length?cell(badge('QB changed','r')):t?cell(winPct(pf,t),heat(pf,.5,.12)):cell('—','none'),
-      changedQuarterbacks(g).length||c.margin_home==null?'—':esc(c.margin_home>=0?x.h+' by '+round(c.margin_home,1):x.a+' by '+round(-c.margin_home,1)),
+      changedQuarterbacks(g).length||c.margin_home==null?'—':byModels(t,c.margin_home>=0?x.h:x.a,round(Math.abs(c.margin_home),1)),
       esc(fc.disagreement?.vote||'—'),
       m==null?'—':esc((m>=.5?x.h:x.a)+' '+pct(m>=.5?m:1-m)),
       edge==null||!t?'—':esc(t+' '+signed((t===x.h?edge:-edge)*100,1)+'%'),
       g.final_score?esc(`${x.a} ${g.final_score.away}, ${x.h} ${g.final_score.home}`):'—',verdict(c.predicted_winner,winner)]};
   });
-  const board=box(nflWeekName(S.mweek%100)+' board',table(['Game','Kickoff',...(show?['Best estimate']:[]),'Champion pick','Projected margin','Vote','Market at forecast','Model − market','Final','Pick'],rows,{wrap:'box'}),
-    'Click a row for the full forecast. '+estimateInfo+' Market at forecast is the no-vig price when the forecast’s data was refreshed. Model − market is for the team picked: minus means the market likes that team more. A difference from the market is not a proven edge.');
+  const board=box(nflWeekName(S.mweek%100)+' board',table(['Game','Kickoff',...(show?['Best estimate']:[]),'Model pick','Projected margin','Vote','Market at forecast','Model − market','Final','Pick'],rows,{wrap:'box'}),
+    'Click a row for the full forecast. '+estimateInfo+' Market at forecast is the price, with its margin removed, when the forecast’s data was refreshed. Model − market is for the team picked: minus means the market likes that team more. A difference from the market is not a proven edge.');
   return head+(open.length?'':estimateBoard())+slate({period:nflWeekName(S.mweek%100)})+board+bookLines()+(open.length?estimateBoard():'')+nflAccuracyPanel(S.nflModelAccuracy||nflModelAccuracy(f))+(S.game?nflDetail(S.game)+nflRecord(f):'');
 }
 function nflAccuracyPanel(summary){
@@ -186,7 +188,7 @@ function nflAccuracyPanel(summary){
     const text=signed(-v.diff,3)+' ± '+round(1.96*v.se,3);
     return cell(esc(text)+' '+(v.clear?badge(v.diff<0?'Clearly better':'Clearly worse',v.diff<0?'g':'r'):'<span class="tiny">within noise</span>'));
   };
-  const market=sample.market?`<p class="subtle">Betting favorite (no-vig price at forecast), on the ${sample.market.games} of these games with a saved price: `+
+  const market=sample.market?`<p class="subtle">Betting favorite (price at forecast, margin removed), on the ${sample.market.games} of these games with a saved price: `+
     `${sample.market.won}–${sample.market.games-sample.market.won}, log loss ${round(sample.market.logLoss,3)} against the champion’s ${round(sample.market.championLogLoss,3)} on the same games.</p>`:'';
   return box('Model Accuracy',filter+
     `<p class="nba-accuracy-lead"><strong>${esc(best.name)} leads on log loss (${round(best.logLoss,3)})</strong> · most winners picked: ${esc(winsLeaders.join(', '))} (${topWins} of ${games})</p>`+
@@ -241,7 +243,7 @@ function nflRecord(f){
   const k=nflMarketRecord(f);
   const vsMarket=k.games?table(['Forecast','Games','Winner accuracy','Log loss'],[
     ['Champion ensemble',k.games,pct(k.modelAccuracy,1),round(k.modelLogLoss,3)],
-    ['Betting favorite (no-vig price at forecast)',k.games,pct(k.marketAccuracy,1),round(k.marketLogLoss,3)]],{cls:'compact'})+
+    ['Betting favorite (price at forecast, margin removed)',k.games,pct(k.marketAccuracy,1),round(k.marketLogLoss,3)]],{cls:'compact'})+
     `<p class="tiny">Final games still in this feed. Lower log loss is better. With ${k.games} games the gap between the two is within normal noise.</p>`:'';
   return box('Model record',`<h3 class="section-label">This season, graded as games finish (${esc(pr?.games??0)} of ${esc(pr?.required_games??'—')} games needed)</h3>`+pros+
     (vsMarket?`<h3 class="section-label">Against the betting favorite</h3>${vsMarket}`:'')+
@@ -284,7 +286,7 @@ function nbaMarketPanel(c){
   const behind=k.marketLogLoss<k.modelLogLoss;
   return box('Against the sportsbook',`<p class="subtle">${behind?'The closing line has been the better forecast so far. ':''}Lower log loss is better.</p>`+
     table(['Forecast','Games','Winner accuracy','Log loss'],rows,{cls:'compact'})+wf+
-    '<p class="tiny">The calibrated win chance is the published forecast rescaled by a fit that uses only earlier completed games. Through December 27 the rescaled number was no more accurate than the raw one, and both trailed the closing line (log loss 0.663, 0.659 and 0.638 on 219 games; lower is better). The Best estimate is the number to use. The tracker records the raw forecast.</p>',
+    '<p class="tiny">The calibrated win chance is the published forecast rescaled by a fit that uses only earlier completed games. The rescaled number has been no more accurate than the raw one, and both have trailed the closing line. The Best estimate is the number to use. The tracker records the raw forecast.</p>',
     'Closing moneylines come from ESPN and are archived after each game. Both forecasts are graded on the same games.');
 }
 function nbaPage(){
@@ -296,19 +298,19 @@ function nbaPage(){
   const overall=vs?.modelAccuracy??accuracy.all.rows.find(row=>row.combined)?.accuracy??tr.accuracy;
   const marginGames=tr.margin_miss?.games;
   const head=`<h1>Ensemble Forecasts ${info('Six statistical models trained on past games. The best estimate comes first: the sportsbook’s own chance with its margin removed. It has been the better forecast so far. The models use no betting prices and current injuries do not change the original forecast.')}</h1>`+
-    `<p class="subtle">${published(f.generated_at)}${S.mdates.length?' · newest forecasts: '+esc(dateLabel(S.mdates.at(-1),true)):''} · ${esc(m.evaluation_status||'')} · ${marketLink('nba')}</p>`+nbaMissing()+estimateBoard();
+    `<p class="subtle">${published(f.generated_at)}${S.mdates.length?' · newest forecasts: '+esc(dateLabel(S.mdates.at(-1),true)):''} · still being tested · ${marketLink('nba')}</p>`+nbaMissing();
   const record=grid(4,[metric('Graded games',esc(vs?.games||accuracy.all.games||tr.games||'—'),vs?'With a closing price':''),
     metric('Betting favorite won',pct(vs?.marketAccuracy,1),vs?'Log loss '+round(vs.marketLogLoss,3):''),
     metric('Six-model pick won',pct(overall,1),vs?'Log loss '+round(vs.modelLogLoss,3):''),
     metric('Average margin miss',tr.margin_miss?.points==null?'—':round(tr.margin_miss.points,1)+' pts',marginGames?'Score model · '+marginGames+' games':'')]);
   const leaderboard=nbaAccuracyPanel(accuracy)+nbaMarketPanel(calibration);
   const picker=S.mdates.length?tools(`<label class="field upper">Saved day <select data-field="mday" aria-label="Saved forecast day">${[...S.mdates].reverse().map(d=>`<option value="${d}" ${d===S.mday?'selected':''}>${esc(dateLabel(d,true))}</option>`).join('')}</select></label>`):'';
-  if(!S.games.length)return head+record+leaderboard+picker+box('',empty('No saved forecasts for this day.'));
+  if(!S.games.length)return head+record+leaderboard+picker+box('',empty('No saved forecasts for this day.'))+estimateBoard();
   const details=f.games||{},show=estimateShown();
   const rows=S.games.map(x=>{
     const d=details[x.id],raw=x.raw.p_home,p=applyPlatt(raw,fit),[t]=raw==null?[null]:favored(raw,x.h,x.a);
-    // The side is the six-model pick, the one the record grades. The rescaled chance only says how strong it is, at least 50%.
-    const pf=t&&p!=null?Math.max(.5,t===x.h?p:1-p):t?Math.max(raw,1-raw):null;
+    // The six-model pick and its chance, the ones the record grades and every other page shows. The rescaled chance is in the detail.
+    const pf=t?Math.max(raw,1-raw):null;
     const winner=x.status==='FINAL'&&x.sa!=null?(x.sh>x.sa?x.h:x.a):null;
     const e=d?.expected;
     return {act:'game',v:x.id,cls:'clickable'+(S.game?.id===x.id?' selection':''),cells:[
@@ -316,12 +318,12 @@ function nbaPage(){
       ...(show?[estimateCell(x,estimateOf(x))]:[]),
       t?cell(winPct(pf,t),heat(pf,.5,.12)):cell('No forecast','none'),
       d?.vote?esc(d.vote.tie?`${d.vote.home}-${d.vote.away} split`:d.vote.home>d.vote.away?`${d.vote.home}-${d.vote.away} ${x.h}`:`${d.vote.away}-${d.vote.home} ${x.a}`):'—',
-      e?esc((e.margin>=0?x.h:x.a)+' by '+round(Math.abs(e.margin),1)):'—',e?round(e.total,1):'—',
+      e?byModels(t,e.margin>=0?x.h:x.a,round(Math.abs(e.margin),1)):'—',e?round(e.total,1):'—',
       x.status==='FINAL'?esc(`${x.a} ${x.sa}, ${x.h} ${x.sh}`):'—',verdict(t,winner)]};
   });
   return head+record+picker+slate({period:dateLabel(S.mday,true)})+box(dateLabel(S.mday)+' board',table(['Game','Tip',...(show?['Best estimate']:[]),'Model pick','Vote','Score model spread','Total','Final','Pick'],rows,{wrap:'box'}),
-    'Click a row for the full forecast. '+estimateInfo+' The model pick is the side the six models favor; its chance is rescaled on earlier games. Spread and total come from a separate score model, not a sportsbook.')+
-    bookLines()+nbaGameMarkets()+(S.game?nbaDetail(S.game,details[S.game.id],fit):'')+leaderboard+(m.reality_check?`<div class="callout">${esc(m.reality_check)}</div>`:'');
+    'Click a row for the full forecast. '+estimateInfo+' The model pick is the side the six models favor; its chance is the six models combined. Spread and total come from a separate score model, not a sportsbook.')+
+    (S.game?nbaDetail(S.game,details[S.game.id],fit):'')+estimateBoard()+bookLines()+nbaGameMarkets()+leaderboard+(m.reality_check?`<div class="callout">${esc(m.reality_check)}</div>`:'');
 }
 function nbaDetail(x,d,fit){
   const best=estimateOf(x),lead=estimateMetrics(x,best);
