@@ -20,6 +20,11 @@ test('a pick gets the label Discord would give it, and a Discord label always wi
   assert.equal(label({name:'Nobody Known'})[0],'none');
   assert.equal(label({stat:'Double-double',line:.5})[0],'more');
 });
+test('labels still work when the published data also covers tomorrow’s games',()=>{
+  const both={...published,day:'2026-12-28',updated:new Date(now).toISOString(),nbaNext:{day:'2026-12-29',ranks:{},who:{}}};
+  const made=checksOf(both,'nba');assert.ok(made.has('nba:next'));
+  assert.equal(label({},{checks:{nba:made}})[0],'perfect');
+});
 test('once the game starts a pick keeps the label it had before it',()=>{
   const [,saved]=label();
   assert.equal(label({},{now:after,saved,checks:{}})[0],'perfect');
