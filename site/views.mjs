@@ -47,7 +47,7 @@ export const views={
   'nba-injury-news':{module:'injuryNews',load:'loadInjuryNews',page:'injuryNewsPage',key:'injuryNews',name:'Injury News',every:3*60000,stamp:x=>x.checked},
   'nfl-injury-news':{module:'injuryNews',load:'loadInjuryNews',args:['nfl'],page:'nflInjuryNewsPage',key:'nflInjuryNews',name:'Injury News',every:3*60000,stamp:x=>x.checked},
   'tonight':{module:'tonight',load:'loadTonight',page:'tonightPage',key:'tonight',name:'Tonight',every:3*60000,stamp:x=>x.read},
-  'plus-ev':{module:'plusEv',load:'loadPlusEv',page:'plusEvPage',key:'plusEv',name:'+EV Bets',every:60000,stamp:x=>x.feeds.map(f=>f.updated+f.late).join()},
+  'plus-ev':{module:'plusEv',load:'loadPlusEv',page:'plusEvPage',key:'plusEv',name:'+EV Bets',every:60000,stamp:x=>x.feeds.map(f=>f.updated+f.late).join()+x.record?.updated},
   'nba-price-finder':{...prices,pageArgs:['nba']},
   'nfl-price-finder':{...prices,pageArgs:['nfl']},
   'nfl-trends':{...trends,args:['nfl'],key:'nflTrends',name:'NFL Trends'},

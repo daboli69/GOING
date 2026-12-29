@@ -1,11 +1,14 @@
 // +EV Bets: Fanatics and DraftKings prices that pay more than the fair chance at the sharp markets the odds provider carries (Kalshi,
 // Novig and Pinnacle). The Book Lag loop reads every price once a minute anyway and passes its answer on, so this costs no extra requests.
 // Only the short list goes out, to GOING's Worker (/ev/nba and /ev/nfl), where site/plus-ev-page.mjs reads it.
+// A Strong bet seen in two checks in a row is registered once with the provider's bet tracker, which settles it. The Worker keeps the
+// tracked bets for ten days; scripts/ev-record.mjs copies them and their results to the record. Rule: research/sharp-books/FORWARD.md.
 // "All agree" is the rule tested in research/sharp-books/RESULTS.md: two or more sharp markets, each 2 to 10 wins per 100 above the price.
+import {createHash} from 'node:crypto';
 import {dec,imp,injuryLevels,normName} from '../site/quote-core.mjs';
 import {more} from '../site/book-lag-names.mjs';
 import {gameLine,propOffers,teamOf} from './propline.mjs';
-import {stats} from './propline-quotes.mjs';
+import {providerBet,stats} from './propline-quotes.mjs';
 import {liveKey} from './live-key.mjs';
 
 export const sharpBooks=['kalshi','novig','pinnacle'];
@@ -20,6 +23,9 @@ export function fairOver(book,over,under,rules=RULES){
   if(book==='pinnacle')return extra>=0&&extra<=rules.maxMargin?a/(a+b):null;
   return extra>=-.005&&extra<=rules.exchangeSpread+1e-9?(a+1-b)/2:null;
 }
+// One player, stat and side in one game is one idea, whatever its line.
+const ideaOf=r=>[r.game,r.tip,r.stat,normName(r.player),r.side].join('|');
+export const evPrefix='goingev-', evRef=(sport,r)=>evPrefix+createHash('sha256').update(sport+'|'+ideaOf(r)).digest('hex').slice(0,24);
 export function plusEv(sport,events,{now=Date.now(),injuries,rules=RULES}={}){
   const names={...stats[sport],...more[sport]}, hurt=injuryLevels(injuries,name=>teamOf(sport,name)), lines=new Map();
   for(const o of propOffers(sport,events,now,{lines:true})){
@@ -42,25 +48,44 @@ export function plusEv(sport,events,{now=Date.now(),injuries,rules=RULES}={}){
       if(need<rules.minChance||ev<rules.minEv||by.some(([,p])=>p-need>rules.maxGap)||status==='out')continue;
       rows.push({player:o.player,...(o.team?{team:o.team}:{}),stat:names[o.market],side,line:o.line,...(o.milestone!=null?{milestone:o.milestone}:{}),game:o.game.a+'@'+o.game.h,tip:o.game.iso,
         book:mine[o.book],american:o.american,fair:+chance.toFixed(4),ev:+ev.toFixed(4),by:Object.fromEntries(by.map(([b,p])=>[b,+p.toFixed(4)])),
-        agree:by.length>=2&&by.every(([,p])=>p-need>=rules.agreeGap),...(status==='questionable'?{questionable:true}:{}),checked:o.checked});
+        agree:by.length>=2&&by.every(([,p])=>p-need>=rules.agreeGap),...(status==='questionable'?{questionable:true}:{}),checked:o.checked,
+        source:{event:o.game.id,market:o.market.split(':')[0],...o.bet},...(more[sport][o.market]?{more:true}:{})});
     }
   }
   // A ladder of one stat is one idea, so only its best step is listed. Bets every sharp market backs come first.
   const best=new Map();
-  for(const r of rows.sort((a,b)=>b.agree-a.agree||b.ev-a.ev)){const k=[r.game,r.tip,r.stat,normName(r.player),r.side].join('|');if(!best.has(k))best.set(k,r);}
+  for(const r of rows.sort((a,b)=>b.agree-a.agree||b.ev-a.ev)){const k=ideaOf(r);if(!best.has(k))best.set(k,r);}
   return [...best.values()].slice(0,rules.rows);
 }
+const shown=({source,more:_,...r})=>r;   // what the page gets
+const keepMs=10*864e5, sameOffer=r=>[ideaOf(r),r.line,r.book].join('|');
+// Strong bets that were also there in the last check, on the same line at the same book, and are not tracked yet.
+export const newStrong=(sport,rows,before,tracked)=>{const have=new Set(tracked.map(t=>t.ref));return rows.filter(r=>r.agree&&before?.has(sameOffer(r))&&!have.has(evRef(sport,r)));};
 // Returns send(sport, events, injuries). A failure is logged and never stops the alerts.
-export function evSender({token=process.env.CLOUDFLARE_API_TOKEN,url=process.env.EV_URL?.trim()||'https://live.goingplaybook.com/ev/',post=fetch,now=()=>Date.now(),log=console.log}={}){
-  const key=liveKey(token), busy=new Set();
+export function evSender({read=null,token=process.env.CLOUDFLARE_API_TOKEN,url=process.env.EV_URL?.trim()||'https://live.goingplaybook.com/ev/',post=fetch,now=()=>Date.now(),log=console.log}={}){
+  const key=liveKey(token), busy=new Set(), before=new Map(), kept=new Map();
   if(!key)return async()=>null;
   return async(sport,events,injuries)=>{
     if(busy.has(sport))return null;
     busy.add(sport);
     try{
-      const rows=plusEv(sport,events,{now:now(),injuries});
+      const rows=plusEv(sport,events,{now:now(),injuries}), at=new Date(now()).toISOString();
+      // A new run picks up the bets the last one tracked. If they cannot be read, nothing is sent, so they are never overwritten.
+      if(!kept.has(sport)){
+        const old=await post(url+sport,{signal:AbortSignal.timeout(15000)});
+        if(!old.ok)throw new Error('the live Worker answered HTTP '+old.status);
+        kept.set(sport,(await old.json()).tracked??[]);
+      }
+      const tracked=kept.get(sport).filter(t=>now()-Date.parse(t.tip)<keepMs), fresh=read?newStrong(sport,rows,before.get(sport),tracked):[];
+      before.set(sport,new Set(rows.filter(r=>r.agree).map(sameOffer)));
+      if(fresh.length)try{
+        const answer=await read('bets',{},fresh.map(r=>providerBet({...r,sport},evRef(sport,r)))), no=new Set((answer.bets||[]).filter(b=>b.status==='rejected').map(b=>b.ref));
+        if(no.size)log('::warning::'+no.size+' +EV bets could not be tracked: '+[...new Set(answer.bets.filter(b=>b.status==='rejected').map(b=>b.reason))].join(', '));
+        for(const r of fresh)tracked.push({ref:evRef(sport,r),at,...(no.has(evRef(sport,r))?{refused:true}:{}),...shown(r)});
+      }catch(e){log('::warning::+EV bets were not tracked ('+sport+'): '+e.message);}
+      kept.set(sport,tracked);
       const r=await post(url+sport,{method:'PUT',redirect:'error',signal:AbortSignal.timeout(15000),headers:{authorization:'Bearer '+key,'content-type':'application/json'},
-        body:JSON.stringify({updated:new Date(now()).toISOString(),rows})});
+        body:JSON.stringify({updated:at,rows:rows.map(shown),tracked})});
       if(!r.ok)throw new Error('the live Worker answered HTTP '+r.status);
       return rows.length;
     }catch(e){log('::warning::+EV Bets were not updated ('+sport+'): '+e.message);return null;}

@@ -34,6 +34,7 @@ export const UPDATES=[
     ['GOING UP','NBA Live is faster: scores, the opened game and prices load side by side as soon as each has something new, one slow answer no longer holds up the rest, and a dropped connection is noticed and reopened.','up/live.html'],
     ['New','Book Lag now checks around the clock, for the lines books post late at night: every five minutes overnight, every two from 6 AM and every minute from 9 AM Eastern. Tomorrow’s NBA games count as soon as their lines are up.','up/book-lag.html'],
     ['New','+EV Bets for the NBA and NFL: every Fanatics and DraftKings price that pays more than the fair chance at the sharp markets (Kalshi, Novig and Pinnacle), checked every minute from 9 AM Eastern. Each bet shows how many of those markets back it, and opens on your slip.','plus-ev.html'],
+    ['New','+EV Bets keeps a record of every Strong bet: wins, losses, how many wins the prices needed, and units, for each sport and book.','plus-ev.html'],
     ['Fix','NBA Book Lag listed and counted some Fanatics bets twice, when a player’s name had two spellings or a bet was posted as both 20+ and Over 19.5. Each bet now counts once, in the record too.','up/book-lag.html']]},
   {version:'2026.12.28',date:'2026-12-28',title:'Live targets, faster scores, and tap to bet',items:[
     ['GOING UP','King of the Court is a color chart again, on phones too: lead chance, projection, 40+ to 60+ games, opponent, total and spread, one row a player.','up/promo-tools.html'],

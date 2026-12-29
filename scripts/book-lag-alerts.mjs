@@ -20,7 +20,7 @@ import {normName} from '../site/quote-core.mjs';
 import {dataKey} from '../site/data-check.mjs';
 import {gameOf,proplineReader,readBoard,sportKey} from './propline.mjs';
 import {joinNba} from './nba-book-lines.mjs';
-import {bookQuotes,booksRead,marketsOf,stats} from './propline-quotes.mjs';
+import {bookQuotes,booksRead,marketsOf,providerBet,stats} from './propline-quotes.mjs';
 import {betName,GRADES,more} from '../site/book-lag-names.mjs';
 import {bookLetter,slipLink} from '../site/bet-links.mjs';
 import {slipSender} from './bet-slips.mjs';
@@ -269,13 +269,9 @@ export function combine(sources,rules=RULES){
 
 // Every alert that was sent is registered with the provider as a one-unit bet. It settles them, so the page can show how the
 // alerts did (scripts/alert-record.mjs). With a record handle set, they also go to the public verified record.
-const moreBet=q=>q.source.selection?{selection:q.source.selection,...(/^(Over|Under)$/.test(q.source.selection)?{side:q.source.selection}:{}),
-  ...(q.source.point==null?{}:{point:q.source.point}),...(q.source.period?{period:q.source.period}:{}),...(q.source.team?{team:q.source.team}:{})}:
-  /double|_td$/.test(q.source.market)?{selection:q.player,side:q.side==='Over'?'Yes':'No'}:{selection:q.player,side:q.side,point:q.line};
 export function tracker(read,{handle=process.env.PROPLINE_RECORD_HANDLE?.trim(),log=console.log}={}){
   return async plays=>{
-    const bets=plays.filter(q=>q.source).map(q=>({ref:alertRef(q),stake:1,sport_key:sportKey[q.sport.toLowerCase()],
-      event_id:Number(q.source.event),market:q.source.market,...(q.more?moreBet(q):{selection:q.player,side:q.side,point:q.line}),price:Number(q.american)}));
+    const bets=plays.filter(q=>q.source).map(q=>providerBet(q,alertRef(q)));
     if(!bets.length)return;
     for(const path of ['bets',...(handle?['record/picks']:[])])try{
       const answer=await read(path,{},bets), rejected=(answer.bets||answer.picks||[]).filter(b=>b.status==='rejected');
@@ -368,7 +364,7 @@ async function main(){
     console.log('Test message sent.');return;
   }
   const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:0}), file=process.env.STATE_FILE||'.alerts/state.json';
-  const slips=dry?null:slipSender(), ev=dry?null:evSender();
+  const slips=dry?null:slipSender(), ev=dry?null:evSender({read});
   const sports=['nba',...(process.env.NFL_ALERTS?.trim().toLowerCase()==='off'?[]:['nfl'])];
   // A run that ends with alerts failing and no warning delivered is marked failed, because Discord cannot report its own outage.
   let health=null;
