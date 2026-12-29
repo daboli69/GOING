@@ -83,6 +83,12 @@ export const copyTicket=(title,legs)=>tools(btn('Copy ticket','copyTicket',[titl
 export const badge=(s,cls='')=>`<span class="badge ${cls}">${esc(s)}</span>`;
 export const cell=(html,cls='',title='')=>({html,cls,title});
 export const group=(t,span)=>({t,span});
+// A chart cell: the number on a tile from red (0) through tan to green (1).
+const ramp=[[0,227,178,182],[.35,228,211,182],[.65,217,231,184],[1,176,227,184]];
+export function tile(html,value,t){
+  const x=Math.min(1,Math.max(0,Number.isFinite(t)?t:0)), i=Math.max(1,ramp.findIndex(r=>r[0]>=x)), [a,b]=[ramp[i-1],ramp[i]], k=(x-a[0])/(b[0]-a[0]);
+  return {html:`<span class="tile" style="background:rgb(${[1,2,3].map(n=>Math.round(a[n]+(b[n]-a[n])*k)).join()})">${html}</span>`,value};
+}
 // opts.cards turns each row into a card on a phone, one letter a column (the last letter repeats): T the bet or player, P its price on the
 // right, s plain text on the second line, S the number that matters on the right, w half a line with its label, m a small labelled number,
 // x only after a tap on Details, - never. A computer shows the same table as before.
