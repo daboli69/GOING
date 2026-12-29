@@ -1,4 +1,4 @@
-// Book Lag alerts for the NBA and NFL: compare Fanatics and DraftKings with Kalshi every minute and send new plays to the owner's
+// Book Lag alerts for the NBA and NFL: compare Fanatics and DraftKings with Kalshi around the clock and send new plays to the owner's
 // Discord (and, optionally, phone). Run by .github/workflows/book-lag-alerts.yml, separate from the site deploy: waiting for a deploy
 // added about 15 minutes to every alert.
 //   node scripts/book-lag-alerts.mjs            the loop: ends when no game is an hour or more away, or after LOOP_MINUTES
@@ -24,10 +24,11 @@ import {bookQuotes,booksRead,marketsOf,stats} from './propline-quotes.mjs';
 import {betName,GRADES,more} from '../site/book-lag-names.mjs';
 import {bookLetter,slipLink} from '../site/bet-links.mjs';
 import {slipSender} from './bet-slips.mjs';
+import {teamCode} from '../site/market-watch-data.mjs';
 export {GRADES};
 
 const site='https://goingplaybook.com', minute=60000;
-export const RULES={minGap:.02,moreGap:.03,maxGap:.10,minChance:.10,minLeadMin:60,maxPerPass:10,keepDays:5,logDays:10,everyMin:1,nflDays:3,slateEveryMin:10,startHourET:9,failuresBeforeWarning:10};
+export const RULES={minGap:.02,moreGap:.03,maxGap:.10,minChance:.10,minLeadMin:60,maxPerPass:10,keepDays:5,logDays:10,everyMin:1,earlyEveryMin:2,nightEveryMin:5,earlyHourET:6,dayHourET:9,nightHourET:21,nflDays:3,slateEveryMin:10,failuresBeforeWarning:10};
 export const alertPrefix='going-';
 const SHORT={Points:'points',Rebounds:'rebounds',Assists:'assists',Threes:'threes','Passing yards':'passing yards','Rushing yards':'rushing yards','Receiving yards':'receiving yards',Receptions:'catches','Passing TDs':'passing TDs'};
 const prop=q=>q.more?betName(q):q.market==='Anytime TD'?q.player+(q.side==='Over'?' to score a TD':' not to score a TD'):`${q.player} ${q.side} ${q.line} ${SHORT[q.market]||q.market}`;
@@ -59,7 +60,16 @@ export function remember(state,open,sent,now,rules=RULES){
   for(const q of sent)next[playId(q)]=stamp;
   return next;
 }
-export const active=(games,now,rules=RULES)=>hourET(now)>=rules.startHourET&&games.some(g=>(Date.parse(g.iso)-now)/minute>=rules.minLeadMin);
+export const active=(games,now,rules=RULES)=>games.some(g=>(Date.parse(g.iso)-now)/minute>=rules.minLeadMin);
+
+// Minutes to the next check. Every minute from 9 AM until an hour before the night's last start, every two from 6 AM, every five overnight,
+// when books post the next day's lines. The provider allows 5,000 requests a day and every check costs one per sport.
+export function checkEvery(games,now,rules=RULES){
+  const hour=hourET(now), tonight=games.some(g=>dayET(Date.parse(g.iso))===dayET(now)&&(Date.parse(g.iso)-now)/minute>=rules.minLeadMin);
+  return hour<rules.earlyHourET?rules.nightEveryMin:hour<rules.dayHourET?rules.earlyEveryMin:hour<rules.nightHourET||tonight?rules.everyMin:rules.nightEveryMin;
+}
+// Between midnight and 6 AM a message arrives without a sound.
+export const asleep=(now,rules=RULES)=>hourET(now)<rules.earlyHourET;
 
 // Every play says whether tonight's matchup leans its way, then what the season says. The matchup is what this opponent allows to the
 // player's position in the play's own stat (rank 1 allows the least): the easiest third for that side leans for it, the hardest third
@@ -102,6 +112,8 @@ const matchupKey=q=>[q.sport==='NFL'?'nfl':'nba',normName(q.player),q.market].jo
 // The season data of one play. A line the tracker followed has its own record. Any other line (a longshot, an alternate, a combined stat)
 // is counted from the player's games, newest first, with the same opponent rank.
 export function said(q,checks){
+  const next=q.sport==='NFL'?null:checks.get('nba:next');
+  if(next&&dayET(Date.parse(q.tip))!==next.day)return saidNext(q,checks,next);
   const line=checks.get(checkKey(q)), any=checks.get(matchupKey(q)), nfl=q.sport==='NFL', games=any?.games, recentN=nfl?8:10;
   if(line)return line;
   const {games:_,...rest}=any??{}, rank=any&&Object.keys(rest).length?rest:undefined;
@@ -109,12 +121,21 @@ export function said(q,checks){
   const hit=list=>list.filter(v=>(v>q.line)===(q.side==='Over')).length, last=games.slice(0,recentN);
   return {...rank,season:[hit(games),games.length],recent:hit(last)/last.length,recentN:last.length};
 }
+// The same for a game on another day than the published data: the opponent comes from the game, its rank from the last recorded ones.
+function saidNext(q,checks,{ranks,who}){
+  const [team,position]=who[normName(q.player)]??[], sides=String(q.matchup??'').split('@').map(t=>teamCode('nba',t)), at=sides.indexOf(teamCode('nba',team??''));
+  const opp=team&&at>=0&&sides.length===2?sides[1-at]:null, rank=opp&&ranks[[opp,position,q.market].join('|')];
+  const games=checks.get(matchupKey(q))?.games, own=new Map(games?[[matchupKey(q),{games}]]:[]), c=said(q,own);
+  return rank||c?{...c,...(rank?{opp,position,rank:rank[0],of:rank[1]}:{})}:undefined;
+}
 // The published season data as one map: tracked lines, and for each player and stat the opponent rank and every game value.
 export function checksOf(published,sport){
   const by=new Map();
   for(const [k,c] of Object.entries(published?.[sport+'Matchups']||{}))by.set(sport+'|'+k,c);
   for(const [k,games] of Object.entries({...published?.[sport+'Season'],...published?.[sport+'Games']}))by.set(sport+'|'+k,{...by.get(sport+'|'+k),games});
   for(const [k,c] of Object.entries(published?.[sport]||{}))by.set(sport+'|'+k,c);
+  const next=published?.[sport+'Next'];
+  if(next)by.set(sport+':next',{day:published.day,who:next.who,ranks:Object.fromEntries(Object.entries(next.ranks).map(([k,r])=>{const [opp,...rest]=k.split('|');return [[teamCode(sport,opp),...rest].join('|'),r];}))});
   return by;
 }
 const tenth=x=>(100*x).toFixed(1)+'%', extraWins=gap=>{const n=Math.round(gap*100);return n+' extra win'+(n===1?'':'s');};
@@ -168,10 +189,10 @@ export function sender(env=process.env,post=fetch){
   if(!webhook&&!topic)return null;
   // Discord refuses a whole card over one bad play, so a refused card (null) is sent again play by play. The good ones still arrive.
   const deliver=async message=>{
-    const {text,content=text,embeds,tag}=typeof message==='string'?{text:message}:message;
+    const {text,content=text,embeds,tag,silent}=typeof message==='string'?{text:message}:message;
     const done=await Promise.all([
-      webhook&&to('Discord',webhook,{headers:{'content-type':'application/json'},body:JSON.stringify({content,...(embeds?{embeds}:{}),allowed_mentions:{parse:[]}})}),
-      topic&&to('ntfy','https://ntfy.sh/'+encodeURIComponent(topic),{headers:{Title:'GOING Book Lag',...(tag?{Tags:tag}:{})},body:text})]);
+      webhook&&to('Discord',webhook,{headers:{'content-type':'application/json'},body:JSON.stringify({content,...(embeds?{embeds}:{}),...(silent?{flags:4096}:{}),allowed_mentions:{parse:[]}})}),
+      topic&&to('ntfy','https://ntfy.sh/'+encodeURIComponent(topic),{headers:{Title:'GOING Book Lag',...(tag?{Tags:tag}:{}),...(silent?{Priority:'low'}:{})},body:text})]);
     return webhook?done[0]:done[1];
   };
   return async message=>{
@@ -190,14 +211,14 @@ export function sportSource(sport,read,{rules=RULES,get=json,slips=null}={}){
   let slow=null;
   const refresh=async now=>{
     const date=dayET(now), [board,injuries,published]=await Promise.all([
-      sport==='nba'?get(`${ESPN}/${sportPath.nba}/scoreboard?dates=${date.replaceAll('-','')}`):read('sports/'+sportKey.nfl+'/events'),
+      sport==='nba'?Promise.all([date,dayET(now+864e5)].map(d=>get(`${ESPN}/${sportPath.nba}/scoreboard?dates=${d.replaceAll('-','')}`))).then(l=>({events:l.every(j=>Array.isArray(j?.events))?[...new Map(l.flatMap(j=>j.events).map(e=>[e.id,e])).values()]:null})):read('sports/'+sportKey.nfl+'/events'),
       get(`${ESPN}/${sportPath[sport]}/injuries`),get(site+'/data/alert-checks.json',20000).catch(()=>null)]);
     if(!Array.isArray(sport==='nba'?board?.events:board))throw new Error('schedule format was unexpected');
     if(!Array.isArray(injuries?.injuries))throw new Error('Injury report format was unexpected');
-    slow={at:now,date,slate:sport==='nba'?scoreboard(board,'nba').map(g=>({...g,date})):board.map(e=>gameOf('nfl',e)).filter(Boolean).map(g=>({...g,status:'FUT'})),
+    slow={at:now,date,slate:sport==='nba'?scoreboard(board,'nba').map(g=>({...g,date:dayET(Date.parse(g.iso))})):board.map(e=>gameOf('nfl',e)).filter(Boolean).map(g=>({...g,status:'FUT'})),
       injuries:compactInjuries(injuries),
-      // Yesterday's file describes yesterday's opponents, so it is not used.
-      checks:published?.day===date?checksOf(published,sport):new Map()};
+      // Yesterday's file describes yesterday's opponents. The NBA part also covers other days (saidNext), the NFL part does not.
+      checks:published?.day===date||sport==='nba'&&published?.nbaNext&&now-Date.parse(published.updated)<36*36e5?checksOf(published,sport):new Map()};
   };
   return {
     sport,
@@ -212,12 +233,14 @@ export function sportSource(sport,read,{rules=RULES,get=json,slips=null}={}){
       const events=await readBoard(read,sport,asked.markets,booksRead,'all',true).catch(()=>{asked={markets:Object.keys(stats[sport])};return readBoard(read,sport,asked.markets,booksRead,undefined,true);});
       slips?.(sport,events,asked);   // not waited for: the bet slip links never hold back an alert
       const matched=sport==='nba'?joinNba(wanted,events,now):new Map(wanted.map(g=>[g.id,g]));
+      // Overnight the next day's lines may not be up yet. That is not a failure while every game is half a day away.
+      const today=wanted.some(g=>Date.parse(g.iso)-now<12*36e5);
+      if(!matched.size&&!today)return {quotes:[],unread:[]};
       if(!matched.size)throw new Error('the odds provider matched none of '+wanted.length+' '+sport.toUpperCase()+' games');
       const checked=bookQuotes(sport,events,{now:Date.now(),injuries:slow.injuries,games:matched,table});
       // Kalshi opens some NFL stats days after the books do, so a missing one is not a failure. On game day, none at all is.
       const none=sport==='nfl'&&checked.quotes.length>0&&!checked.quotes.some(q=>q.fairSrc)&&checked.unread.length>=new Set(checked.quotes.map(q=>q.market)).size;
-      const today=wanted.some(g=>Date.parse(g.iso)-now<12*36e5);
-      return sport==='nfl'?{...checked,unread:none&&today?['any NFL stat at Kalshi']:[]}:checked;
+      return {...checked,unread:!today?[]:sport!=='nfl'?checked.unread:none?['any NFL stat at Kalshi']:[]};
     }
   };
 }
@@ -278,21 +301,25 @@ export function logAlerts(entries,sent,quotes,checks,now,rules=RULES){
 
 // The loop, with everything outside it passed in so the tests can drive it.
 export async function watch({source,send,load,save,minutes,track=async()=>{},rules=RULES,now=()=>Date.now(),sleep=wait,log=console.log}){
+  const say=m=>send(asleep(now(),rules)?{...(typeof m==='string'?{text:m}:m),silent:true}:m);
   const end=now()+minutes*minute;let {_health,_log:entries=[],...state}=await load(), failures=_health?.failures||0, warned=!!_health?.warned, before=new Set();
   log('Restored '+Object.keys(state).length+' remembered plays');
   while(now()<end){
-    const started=now();
+    const started=now();let every=rules.everyMin;
     try{
       const games=await source.slate(started);
       if(!active(games,started,rules)){log('No game to watch right now.');return entries.length?{...state,_log:entries}:state;}
+      every=checkEvery(games,started,rules);
       const {quotes,unread}=await source.quotes(games,started), open=openPlays(quotes,now(),rules), sent=[];
       // About a third of NFL plays are gone within a minute, and as many of the added bet types, so those are sent once two checks in a row
       // have seen them.
       const fresh=newPlays(open.filter(q=>q.sport!=='NFL'&&!q.more||before.has(playId(q))),state,now(),rules);
+      // One that still needs its second look gets it a minute later, also at night.
+      if(newPlays(open.filter(q=>!before.has(playId(q))&&(q.sport==='NFL'||q.more)),state,now(),rules).length)every=rules.everyMin;
       before=new Set(open.map(playId));
       // A message that fails is not remembered, so its plays are tried again on the next pass.
       let refused=0;
-      for(const m of messages(fresh,source.checks()))if(await send(m))sent.push(...m.plays);else refused+=m.plays.length;
+      for(const m of messages(fresh,source.checks()))if(await say(m))sent.push(...m.plays);else refused+=m.plays.length;
       state=remember(state,open,sent,now(),rules);
       entries=logAlerts(entries,sent,quotes,source.checks(),now(),rules);
       if(sent.length)await track(sent);
@@ -304,14 +331,14 @@ export async function watch({source,send,load,save,minutes,track=async()=>{},rul
       // What could be read has been sent; a pass with a stat missing still counts toward the warning.
       if(unread.length)throw new Error('no prices for '+unread.join(', '));
       if(refused)throw new Error('Discord did not accept '+refused+' play'+(refused===1?'':'s'));
-      if(warned)warned=!await send('Book Lag alerts are working again.');
+      if(warned)warned=!await say('Book Lag alerts are working again.');
       failures=0;
     }catch(e){
       failures++;log('::warning::Pass failed: '+e.message);
-      if(failures>=rules.failuresBeforeWarning&&!warned)warned=await send(`Book Lag alerts are missing plays: ${failures} checks in a row failed (${e.message}). Still trying.`);
+      if(failures>=rules.failuresBeforeWarning&&!warned)warned=await say(`Book Lag alerts are missing plays: ${failures} checks in a row failed (${e.message}). Still trying.`);
     }
     await save({...state,...(entries.length?{_log:entries}:{}),...(failures||warned?{_health:{failures,warned}}:{})});
-    await sleep(Math.max(1000,started+rules.everyMin*minute-now()));
+    await sleep(Math.max(1000,started+every*minute-now()));
   }
   return state;
 }

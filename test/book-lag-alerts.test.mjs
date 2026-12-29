@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {combine,openPlays,newPlays,remember,logAlerts,messages,active,sender,tracker,watch,grade,matchup,record,samples,season,GRADES,RULES} from '../scripts/book-lag-alerts.mjs';
+import {combine,openPlays,newPlays,remember,logAlerts,messages,active,sender,tracker,watch,grade,matchup,record,samples,season,GRADES,RULES,checkEvery,sportSource,checksOf,said} from '../scripts/book-lag-alerts.mjs';
 import {judged,mergeBets,mergeLog} from '../scripts/alert-record.mjs';
-import {checks,matchups,nflRow} from '../scripts/alert-checks.mjs';
+import {lookahead,checks,matchups,nflRow} from '../scripts/alert-checks.mjs';
 
 const now=Date.parse('2026-12-23T22:00:00Z'), minute=60000;
 const q=(o={})=>({status:'ok',player:'A Player',market:'Points',line:19.5,side:'Over',book:'Fanatics',american:105,fair:.56,gap:.045,tip:'2026-12-24T00:30:00Z',flags:[],...o});
@@ -98,12 +98,25 @@ test('a busy pass stays inside Discord’s card limits without losing a play',()
   assert.deepEqual(out.flatMap(m=>m.plays),plays.map(p=>({...p,grade:'none'})));
   for(const m of out){assert.ok(m.content.length<=2000&&m.embeds[0].fields.length<=25&&JSON.stringify(m.embeds).length<6000);}
 });
-test('it watches from 9 AM Eastern until an hour before the last tip',()=>{
-  const games=[{iso:'2026-12-24T00:30:00Z'}];
-  assert.equal(active(games,now),true);
-  assert.equal(active(games,Date.parse('2026-12-23T13:30:00Z')),false);
-  assert.equal(active(games,Date.parse('2026-12-23T23:45:00Z')),false);
-  assert.equal(active([],now),false);
+test('it checks around the clock: every minute by day, every two from 6 AM, every five overnight',()=>{
+  const games=[{iso:'2026-12-24T00:30:00Z'}], at=(t,list=games)=>checkEvery(list,Date.parse(t));
+  assert.equal(active(games,now),true);assert.equal(active(games,Date.parse('2026-12-23T08:00:00Z')),true);
+  assert.equal(active(games,Date.parse('2026-12-23T23:45:00Z')),false,'less than an hour to the last tip');assert.equal(active([],now),false);
+  assert.deepEqual(['2026-12-23T07:00:00Z','2026-12-23T11:00:00Z','2026-12-23T14:00:00Z','2026-12-23T22:00:00Z'].map(t=>at(t)),[5,2,1,1]);
+  assert.equal(at('2026-12-24T02:30:00Z',[{iso:'2026-12-24T03:40:00Z'}]),1,'a late game tonight');assert.equal(at('2026-12-24T02:30:00Z',[{iso:'2026-12-25T00:30:00Z'}]),5,'only tomorrow is left');
+});
+test('overnight messages are silent, and a play that needs a second look gets it in a minute',async()=>{
+  let t=Date.parse('2026-12-23T07:00:00Z');const sent=[],naps=[];
+  await watch({source:{slate:async()=>[{iso:'2026-12-24T00:30:00Z'}],quotes:async()=>({quotes:[q({more:true,gap:.05})],unread:[]}),checks:()=>new Map()},send:async m=>{sent.push(m);return true;},load:async()=>({}),save:async()=>{},minutes:9,now:()=>t,sleep:async ms=>{naps.push(ms/minute);t+=ms;},log:()=>{}});
+  assert.deepEqual([sent.length,sent[0].silent,naps],[1,true,[1,5,5]]);
+  const posts=[], say=sender({DISCORD_WEBHOOK_URL:'https://x.test'},async(u,i)=>{posts.push(JSON.parse(i.body));return {ok:true};});await say({text:'a',silent:true});await say('b');assert.deepEqual(posts.map(p=>p.flags),[4096,undefined]);
+});
+test('a line on tomorrow’s game gets tomorrow’s opponent, not tonight’s',()=>{
+  const rows=[{name:'A Player',team:'GS',opp:'BOS',stat:'Points',capturedAt:'2',context:{position:'SG',posRank:{rank:2,total:30}}},{name:'Someone',team:'BOS',opp:'MIA',stat:'Points',capturedAt:'1',context:{position:'SG',posRank:{rank:28,total:30}}}];
+  const by=checksOf({day:'2026-12-23',nbaNext:lookahead(rows),nbaMatchups:{'a player|Points':{opp:'BOS',position:'SG',rank:2,of:30}},nbaSeason:{'a player|Points':Array.from({length:20},(_,i)=>i%4?25:10)}},'nba');
+  const tonight=said(q({matchup:'GSW@BOS'}),by), next=said(q({matchup:'MIA@GSW',tip:'2026-12-25T00:30:00Z'}),by);
+  assert.deepEqual([tonight.opp,tonight.rank,next.opp,next.rank,next.season],['BOS',2,'MIA',28,[15,20]]);
+  assert.equal(said(q({player:'New Name',matchup:'MIA@GSW',tip:'2026-12-25T00:30:00Z'}),by),undefined);
 });
 test('no secret means no sender; a message cannot ping anyone; a rate limit is retried; a refusal is reported',async()=>{
   assert.equal(sender({}),null);
@@ -209,4 +222,12 @@ test('NFL yards alerts use what the defense allows per game, not its efficiency 
   assert.deepEqual(row({rank:{rank:25,total:32},perGame:{rank:4,total:32}}),{rank:4,total:32});
   assert.equal(row({rank:{rank:25,total:32}}),null);
   assert.deepEqual(nflRow({stat:'Receptions',context:{defense:{rank:{rank:9,total:32}}}}).context.posRank,{rank:9,total:32});
+});
+
+test('the NBA list holds today and tomorrow, one ESPN request a day, and no lines yet is not a failure at night',async()=>{
+  const asked=[], night=Date.parse('2026-12-23T07:00:00Z'), event=(id,date)=>({id,date,status:{type:{state:'pre'}},competitions:[{competitors:[{homeAway:'away',team:{abbreviation:'NO'}},{homeAway:'home',team:{abbreviation:'TOR'}}]}]});
+  const get=async u=>{asked.push(u);return u.includes('scoreboard')?{events:u.includes('20261223')?[event('1','2026-12-24T00:30Z')]:[event('2','2026-12-25T00:30Z')]}:u.includes('injuries')?{injuries:[]}:null;};
+  const s=sportSource('nba',async()=>[],{get}), games=await s.slate(night);
+  assert.deepEqual(games.map(g=>g.date),['2026-12-23','2026-12-24']);assert.deepEqual(asked.filter(u=>u.includes('scoreboard')).map(u=>u.split('dates=')[1]),['20261223','20261224']);
+  assert.deepEqual(await s.quotes(games,night),{quotes:[],unread:[]});await assert.rejects(s.quotes(games,Date.parse('2026-12-23T20:00:00Z')),/matched none/);
 });

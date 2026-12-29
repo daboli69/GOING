@@ -674,3 +674,7 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Four research agents (free sources, paid feeds, our own chain, ESPN's cache). Findings in `docs/nba-live.md`, "Where the delay comes from".
 - Page: independent slots for file, scores and game; reads follow ESPN's `max-age`; silent sockets reopen. Job: runs last 340 minutes, slow odds no longer hold a pass, ESPN's play delay is logged.
 - Open for the owner: PropLine Streaming Lite ($39 a month), and the ESPN and Kalshi terms.
+
+## 2026-12-29: Book Lag checks around the clock
+
+`scripts/book-lag-alerts.mjs` no longer waits for 9 AM Eastern. `checkEvery` sets the pace: every minute from 9 AM until an hour before the last start, every two minutes from 6 AM, every five overnight, and one minute after a play that still needs its second look. The NBA list now holds today and tomorrow (one ESPN request a day each; a date range is refused with a 400). `alert-checks.json` has `nbaNext` (each player's team and position, each opponent's last rank by position), so a play on tomorrow's game is labeled with tomorrow's opponent. Messages from midnight to 6 AM use Discord's silent flag. Price Finder runs about hourly from midnight to 7 AM to pay for the extra requests. In the replay of 90 games, 27% of the added NBA bet types first appeared before 9 AM. Play rules, labels and forward tests did not change.
