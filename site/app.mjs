@@ -33,6 +33,13 @@ const isMulti=id=>['endzone','ice','hat','crease'].includes(id);
 const isModel=id=>/-models$/.test(id);
 const nbaTicketView=id=>id==='nba-parlays'||id==='nba-parlay-tracker';
 const nbaDraftPricing=id=>id==='nba-parlays'||id==='nba-jackpot'||id==='nba-sgp';
+// Pages that show the prop leans (site/nba-prop-leans.mjs).
+const leanViews=new Set(['nba-prop-leans','nba-props','nba-parlays','nba-jackpot']);
+const loadLeans=async id=>{
+  const [leans,totals,board]=await Promise.all([readSnapshot('tracker/nba-stat-leans.json',8000).catch(()=>null),id==='nba-prop-leans'?readSnapshot('tracker/nba-totals.json',8000).catch(()=>null):null,id==='nba-parlays'?null:readFanaticsBoard().catch(()=>null)]);
+  const changed=!!leans&&leans.updated!==S.propLeans?.updated;S.propLeans=leans||S.propLeans||null;S.nbaTotals=totals||S.nbaTotals||null;S.f.nbaLeanBoard=board??S.f.nbaLeanBoard;S.f.leansAt=Date.now();
+  return changed;
+};
 const readFanaticsBoard=()=>readSnapshot('market-watch/ladder-fanatics-nba.json',3500);
 // Fanatics Anytime TD prices captured at deploy for the GOING LONG jackpot.
 const readFanaticsTd=()=>readSnapshot('market-watch/fanatics-nfl-td.json',3500).then(x=>Array.isArray(x?.quotes)?x.quotes:null).catch(()=>null);
@@ -571,6 +578,7 @@ async function load(){
     // Fair price columns: the GOING UP opportunity projections built at the last archive refresh.
     if(id==='nba-props'||id==='nba-jackpot')S.opportunity=await readSnapshot('models/nba-opportunity.json',20000).catch(()=>null)||S.opportunity||null;
     if(id==='court')await Promise.all([['nbaTotals','totals'],['nbaLeans','leans'],['kingCalls','king-calls']].map(async([k,f])=>{S[k]=await readSnapshot('tracker/nba-'+f+'.json',8000).catch(()=>null)||S[k]||null;}));
+    if(leanViews.has(id)&&s==='nba')await loadLeans(id);
     if(id==='court')S.courtQuotes=await courtQuotes(d)??(S.courtQuotes?.day===d?S.courtQuotes:null);
     if(id==='nba-jackpot'||id==='nba-spots')S.nbaGames=await readSnapshot('nba-trends-games.json',20000).catch(()=>null)||S.nbaGames||[];
     if(id==='nba-jackpot')S.nbaSituations=await readSnapshot('models/nba-situations.json',20000).catch(()=>null)||S.nbaSituations||null;
@@ -1489,6 +1497,8 @@ async function tickOpenView(s,token){
   if(s==='nba'&&!trackerOf(S.route.id)){
     await tickNbaInputs();
     if(token!==req||isEditing())return;
+    // The leans follow the injury news; a new file comes about every 20 minutes.
+    if(S.route.id==='nba-prop-leans'&&S.day===dateKey()&&Date.now()-(S.f.leansAt??0)>5*60000&&await loadLeans(S.route.id)&&token===req&&!isEditing()&&!document.querySelector('#dialog')?.open)render({keepPosition:true});
   }
   if(S.route.id==='home'){
     if(await tickHomeClocks()&&token===req)render();

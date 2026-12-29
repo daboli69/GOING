@@ -9,7 +9,7 @@ const num=x=>parseFloat(x)||0, clear=c=>!c||c==='transparent'||/^rgba\(.*, 0\)$|
 // What a button saves: a sheet made for sharing, the box it is in, or else the first chart after it.
 export function pictureOf(button,main){
   const box=button.closest('.panel');if(box)return box;
-  const sheet=button.dataset.v==='King of the Court'&&main.querySelector('.share-sheet');if(sheet)return sheet;
+  const sheet=['King of the Court','Prop Leans'].includes(button.dataset.v)&&main.querySelector('.share-sheet');if(sheet)return sheet;
   for(let row=button.closest('.tools');row&&row!==main;row=row.parentElement)
     for(let x=row.nextElementSibling;x;x=x.nextElementSibling)if(x.matches('.tablewrap,table')||x.querySelector('table'))return x;
   return main;

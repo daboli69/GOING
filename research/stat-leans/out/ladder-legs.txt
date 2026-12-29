@@ -1,0 +1,16 @@
+every leg 14226 {'said': 0.847, 'plain': 0.74, 'hit': 0.845}
+       said  plain    hit
+stat                     
+ast   0.855  0.754  0.843
+pra   0.838  0.693  0.839
+pts   0.863  0.752  0.868
+reb   0.831  0.744  0.834
+tpm   0.840  0.779  0.825
+strongest lean first 5 1724 {'said': 0.845, 'plain': 0.712, 'hit': 0.845} {2025: 0.839, 2026: 0.849, 2027: 0.852}
+strongest lean first 10 3253 {'said': 0.844, 'plain': 0.726, 'hit': 0.843} {2025: 0.844, 2026: 0.84, 2027: 0.849}
+ ticket of 3 nights 312 hit 0.622 said 0.603 plain 0.373
+ ticket of 5 nights 219 hit 0.443 said 0.434 plain 0.209
+likeliest first 5 1724 {'said': 0.92, 'plain': 0.85, 'hit': 0.915} {2025: 0.891, 2026: 0.938, 2027: 0.918}
+likeliest first 10 3253 {'said': 0.903, 'plain': 0.828, 'hit': 0.903} {2025: 0.888, 2026: 0.921, 2027: 0.896}
+ ticket of 3 nights 312 hit 0.788 said 0.796 plain 0.642
+ ticket of 5 nights 219 hit 0.635 said 0.651 plain 0.449

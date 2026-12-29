@@ -6,6 +6,9 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.29',date:'2026-12-29',title:'Easier to get around, and prices that fill themselves in',items:[
+    ['New','Prop Leans: a color chart of tonight’s players in points, rebounds, assists, threes, steals, blocks and combos. Green leans Over, red leans Under. Tap a number for the reason, alternate lines with their chance, and buttons to add the bet to your slip. It follows the injury news until tip.','up/prop-leans.html'],
+    ['New','Prop Leans also lists the likeliest legs for a parlay and which props go with an Over or Under game. Tested on 367 nights the leans had never seen; the live record starts today.','up/prop-leans.html'],
+    ['GOING UP','Player Props, Suggested Parlays and the NBA Jackpot now say when a player leans Over or Under tonight, with the main reason. Jackpot tickets are still picked the same way.','up/all-props.html'],
     ['Changed','Save Image on King of the Court now makes a clean, phone-sized sheet to send to friends: who to target, why, and each player’s chance. Save Full Chart keeps the full table.','up/promo-tools.html'],
     ['New','King of the Court has a High column (best PRA this season) and Big Night Watch: players with a raised chance to beat it tonight, long shots first. Tested on 354 nights.','up/promo-tools.html'],
     ['New','King of the Court now shows how much PRA it usually takes to win a slate, by the number of games that night, from 1,307 nights since 2018.','up/promo-tools.html'],

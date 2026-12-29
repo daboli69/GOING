@@ -734,3 +734,7 @@ King of the Court also has "How Much PRA Wins the Slate" (`numberBox`, tables in
 King of the Court also has a High column and "Big Night Watch" (`highsBox`, `scripts/king-leans/highs.py`, `high_range.py`, `high_drivers.py`): who has a raised chance of a new season high, voted on by three separate searches (`research/king-leans/HIGHS-PREREG.md`). Frozen; record in `tracker/nba-leans.json` under `highs`.
 
 Save Image on King of the Court makes a phone-width sheet for friends (`shareSheet` in `site/nba-king-trends.mjs`, saved by `pictureOf`); the full table has its own button. New boxes on the page no longer go into the picture.
+
+## 2026-12-29: Prop Leans
+
+Four agents searched for what moves a player above or below his projection in ten stats; graded once on nights since October 2024, all passed (`research/stat-leans/RESULTS.md`). `scripts/stat-leans/tonight.py` runs in the same deploy step as the King of the Court leans and writes `tracker/nba-stat-leans.json` (tonight's leans, likeliest legs, and the record from today). Page: `up/prop-leans.html` (`site/nba-prop-leans-page.mjs`); shared notes and the tap-open details are in `site/nba-prop-leans.mjs`, also used on Player Props, Suggested Parlays and the NBA Jackpot. The Jackpot's frozen ticket rule is unchanged. Rules and cutoffs are frozen until 60 nights have settled.

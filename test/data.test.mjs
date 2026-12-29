@@ -8,9 +8,10 @@ import {moved,routes} from '../site/config.mjs';
 import {together,lineStats} from '../scripts/lines-data.mjs';
 
 test('every tool has one unique path inside its sport section',()=>{
-  assert.equal(routes.length,126);
+  assert.equal(routes.length,127);
   assert.ok(routes.some(r=>r.id==='nba-injury-news'&&r.path==='up/injury-news.html'));
   assert.ok(routes.some(r=>r.id==='nba-trends'&&r.path==='up/trends.html'));
+  assert.ok(routes.some(r=>r.id==='nba-prop-leans'&&r.group==='Bets'&&r.path==='up/prop-leans.html'));
   assert.ok(routes.some(r=>r.id==='nba-spots'&&r.group==='Research'&&r.path==='up/schedule-spots.html'));
   assert.ok(routes.some(r=>r.id==='nba-fair'&&r.group==='Record'&&r.path==='up/fair-prices.html'));
   assert.ok(routes.some(r=>r.id==='nhl-ensemble'&&r.group==='Forecasts'&&r.path==='goal/models.html'));

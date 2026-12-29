@@ -325,10 +325,10 @@ jobs:
       - name: Refresh NBA trends
         run: node scripts/nba-trends.mjs || echo "::warning::NBA trends could not refresh; keeping the last published trends."
 
-      # Over/under leans (research/nba-totals) and player leans (research/king-leans) for King of the Court: needs tonight's totals and injuries from the steps above. At most every 20 minutes.
-      - name: NBA over/under and King of the Court leans
+      # Over/under leans (research/nba-totals) and player leans (research/king-leans) for King of the Court, and prop leans (research/stat-leans) for Prop Leans: needs tonight's totals and injuries from the steps above. At most every 20 minutes.
+      - name: NBA over/under, King of the Court and prop leans
         continue-on-error: true
-        timeout-minutes: 4
+        timeout-minutes: 6
         run: |
           f=site/data/tracker/nba-leans.json; m=$(date -u +%-m)
           if [ "$m" -ge 7 ] && [ "$m" -le 9 ]; then exit 0; fi
@@ -339,6 +339,7 @@ jobs:
           for s in $((y-1)) $y; do curl -sfL --retry 2 -m 60 -o "$raw/box-$s.csv" "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_$s.csv"; done
           python3 -I scripts/nba-totals/tonight.py site/data "$raw" || echo "::warning::NBA over/under leans could not refresh; keeping the last ones."
           python3 -I scripts/king-leans/tonight.py site/data "$raw" || echo "::warning::King of the Court leans could not refresh; keeping the last ones."
+          python3 -I scripts/stat-leans/tonight.py site/data "$raw" || echo "::warning::Prop leans could not refresh; keeping the last ones."
 
       # The color of each King of the Court player before the first tip, and which colors the winners had.
       - name: Save and grade King of the Court calls

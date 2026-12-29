@@ -23,6 +23,7 @@ import {typeLetters as letters,minimumTypeShots,shotMixLabels,eligibleShot,shotM
 import {currentStint,evidenceGroups,exactRecord,firstBasketHistory,pastDefenseRanks,propStats,propValue,roleTrend,sharedAvailability,teamStrength} from './nba-role-data.mjs';
 import {playerTracking} from './nba-tracking-stats.mjs';
 import {pageCode} from './page-code.mjs';
+import {leanNote,openLean} from './nba-prop-leans.mjs';
 import {showRotations,verifyStarters} from './nba-rotation-view.mjs';
 import {evidenceBody,exactQuoteComparison,formatQuoteTime,legEvidenceButton} from './nba-evidence-view.mjs';
 
@@ -389,7 +390,7 @@ function propTable(){
     const over=price?.over!=null?market(price.over,play):market('—',play), under=price?.under!=null?market(price.under,{...play,side:'Under',odds:price.under}):'—';
     const saved=savedPlays.filter(x=>x.sport==='nba'&&x.date===S.day&&x.id===p.id&&x.market===m&&String(x.game)===String(g?.id)&&line!=null&&x.line!=null&&Number.isFinite(Number(x.line))&&Number(x.line)!==Number(line));
     const alt=side=>saved.some(x=>(x.side||'Over')===side)?' '+badge('✓ Alt','g'):'';
-    const b=[person(p),...(all?[badge(m)]:[]),line??'—',over+alt('Over'),under+alt('Under'),cell(round(avg),heat(avg,line??(m==='Points'?12:2),m==='Points'?4:1))];
+    const lean=leanNote(p.id,m), who=person(p), b=[all||!lean?who:{...who,html:who.html+lean},...(all?[badge(m)+lean]:[]),line??'—',over+alt('Over'),under+alt('Under'),cell(round(avg),heat(avg,line??(m==='Points'?12:2),m==='Points'?4:1))];
     const fc=ast?[]:fairCells(fairFor(p,m,price));
     if(ast){
       const data=assistData(p,opp),[targets,types,lineup]=data.signals;
@@ -1185,6 +1186,7 @@ function showPropEvidence([id,stat,side,line]){
 }
 
 export function nbaAction(act,v,target){
+  if(act==='leanOpen'){openLean(v);return false;}
   if(act==='nbaPropEvidence'){showPropEvidence(JSON.parse(v));return false;}
   if(act==='nbaPRAEvidence'){
     const [id,side]=JSON.parse(v),input=document.querySelector('#nba-pra-line');
@@ -1243,7 +1245,7 @@ export function nbaAction(act,v,target){
   return false;
 }
 export function nbaPage(){
-  return ({'nba-props':propTable,'nba-roles':()=>pageCode['nba-roles'].roleBoard({...roleData(),tracking:playerTracking(S.f.nbaTrackingStats,S.day),trackingThrough:S.f.nbaTrackingStats?.through}),
+  return ({'nba-props':propTable,'nba-prop-leans':()=>pageCode['nba-prop-leans'].propLeansPage({file:S.propLeans,board:S.f.nbaLeanBoard,totals:S.nbaTotals,players:players(),games:S.games}),'nba-roles':()=>pageCode['nba-roles'].roleBoard({...roleData(),tracking:playerTracking(S.f.nbaTrackingStats,S.day),trackingThrough:S.f.nbaTrackingStats?.through}),
     'nba-jackpot':()=>pageCode['nba-jackpot'].nbaJackpotPage({rows:S.f.nbaJackpotQuotes?.length?parlayData(S.f.nbaJackpotQuotes).rows:[],
       referenceRows:parlayData().rows,
       alternates:S.f.nbaPriceBoard?.builderQuotes?.length?parlayData(S.f.nbaPriceBoard.builderQuotes).rows:[],
