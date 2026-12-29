@@ -96,7 +96,7 @@ export function menuEntries(items){
   return out;
 }
 // Site-wide pages that also belong in a sport's menu, before or after its own pages.
-const shared={nba:{Tonight:{first:[['Every Game Tonight','tonight.html']]},Parlays:{first:[['Payout Builder','payout-builder.html']]},Record:{first:[['Pick Tracker','tracker.html']]}}};
+const shared={nba:{Tonight:{first:[['Every Game Tonight','tonight.html']]},Parlays:{first:[['Payout Builder','payout-builder.html'],['Bet Calculators','calculators.html']]},Record:{first:[['Pick Tracker','tracker.html']]}}};
 shared.nfl={'This Week':shared.nba.Tonight,Parlays:shared.nba.Parlays,Record:shared.nba.Record};
 // A sport's menu as shown: [group, entries], each entry as in menuEntries.
 export const sportMenu=sport=>Object.entries(menus[sport]??{}).map(([group,items])=>[group,[...(shared[sport]?.[group]?.first??[]).map(([t,p])=>[t,p,[p]]),...menuEntries(items)]]);
@@ -104,12 +104,14 @@ export const sportMenu=sport=>Object.entries(menus[sport]??{}).map(([group,items
 export const relatedPages=[
   ['up/book-lag.html','up/price-finder.html','up/injury-news.html','payout-builder.html'],
   ['long/book-lag.html','long/price-finder.html','long/injury-news.html','payout-builder.html'],
-  ['long/td-board.html','long/td-data.html','long/fanatics-td-jackpot.html','long/promo-tools.html'],
+  ['long/td-board.html','long/td-data.html','long/fanatics-td-jackpot.html','long/promo-tools.html','calculators.html'],
   ['up/injury-news.html','up/role-changes.html','up/all-props.html'],
   ['long/injury-news.html','long/game-previews.html','long/player-props.html#receiving'],
-  ['up/fanatics-nba-jackpot.html','up/promo-tools.html','up/first-basket.html'],
+  ['up/fanatics-nba-jackpot.html','up/promo-tools.html','up/first-basket.html','calculators.html'],
   ['up/matchup-keys.html','up/standouts.html','up/zones.html','up/league.html'],
   ['long/game-previews.html','long/opening-drives.html','long/weather.html'],
+  ['calculators.html','payout-builder.html','plus-ev.html','plays.html'],
+  ['payout-builder.html','calculators.html','plus-ev.html','plays.html'],
   ['up/suggested-parlays.html','payout-builder.html','up/fanatics-nba-jackpot.html'],
   ['long/suggested-parlays.html','payout-builder.html','long/fanatics-td-jackpot.html'],
   ['tracker.html','up/research-log.html','up/fair-prices.html','up/parlay-tracker.html','long/parlay-tracker.html']
@@ -140,6 +142,7 @@ export const routes=[
   {group:'',title:'+EV Bets',path:'plus-ev.html',id:'plus-ev',sport:'going'},
   {group:'',title:'Best Bets',path:'best-bets.html',id:'best-bets',sport:'going'},
   {group:'',title:'Payout Builder',path:'payout-builder.html',id:'payout-builder',sport:'going'},
+  {group:'',title:'Bet Calculators',path:'calculators.html',id:'calculators',sport:'going'},
   {group:'',title:'My Plays',path:'plays.html',id:'myplays',sport:'going'},
   {group:'',title:'Pick Tracker',path:'tracker.html',id:'tracker',sport:'going'},
   {group:'',title:'Source Tracker',path:'sources.html',id:'sources',sport:'going'},
@@ -160,6 +163,8 @@ export const viewDefaults={
   'nfl-td-jackpot':{jackpotDay:'Sunday',jackpotDefense:'rush',jackpotOpp:'',jackpotMinChance:'0',jackpotQuestionable:'No',jackpotExposure:'2'},
   'nfl-trends':{trendsView:'This Week',trendsFrom:'1999',trendIds:''},
   'fbs-trends':{trendsView:'This Week',trendsFrom:'',trendIds:''},
+  'calculators':{calc:'Profit Boost',pbPrice:'+300',pbOther:'-400',pbBoost:'50',pbStake:'25',pbCap:'',bbAmount:'50',bbPrice:'+400',bbOther:'-550',hgPays:'260',hgStake:'20',hgOther:'-110',hgOwn:'-110',
+    hpNumber:'3',hpKind:'Push to win',hpPrice:'-110',hpOffer:'-130',foA:'-120',foB:'+100',foOffer:'',plLegs:'-110, -110, +150',plStake:'10',plMargin:'5',dbBonus:'100',dbTimes:'5',dbCost:'4.5',tbA:'+120',tbB:'-110',tbStake:'100',kpCents:'55'},
   'payout-builder':{bkBook:'Fanatics',bkPreset:'Steady (about +250)',bkStake:75,bkTarget:500,bkFan:'FanCash (winnings only)',bkMax:5,bkData:'Hide legs where the data disagrees',bkNfl:'No'},
   'nfl-tdboard':{tdMarket:'Anytime TD',tdPos:'All',tdMinEdge:'4',tdMinOdds:'',tdMaxOdds:'',tdMinRz:'0',tdMinSnap:'0',tdMaxSpread:'20',tdMinTotal:'0',
     tdWeather:'Any',tdNoQ:'No',tdDue:'No',tdDst:'Yes',tdHold:'20',tdShow:'Top 40',tdLegs:'3',tdPerGame:'Yes',tdStack:'No'},

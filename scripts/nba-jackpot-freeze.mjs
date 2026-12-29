@@ -2,7 +2,7 @@
 // saved: open the published Jackpot page in headless Chrome, read the five entries it shows (and the book-only entries
 // built from the same legs at the same minute), and keep the last capture before the slate's first tip. The page drops games
 // that have started, so the first tip comes from the day's schedule, not from the entries. Nights before RESTART are left
-// out: the first four were saved after their first tip, and Dec 22 and 23 used the selection before research/jackpot-v3. Then grade every
+// out: Dec 29 is the first night of the selection from research/jackpot-trends (void risk in, spread, total and back-to-back signals out). Then grade every
 // earlier night against GOING's tracked Kalshi and DraftKings legs: results, and each leg's closing value
 // (log of the closing fair chance over the chance at the freeze).
 //   node scripts/nba-jackpot-freeze.mjs [--html dump.html] [--now ISO]
@@ -13,7 +13,7 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {bookChance} from '../site/market-chance.mjs';
 
-export const RESTART='2026-12-24';
+export const RESTART='2026-12-29';
 const root=fileURLToPath(new URL('../',import.meta.url)), tracker=join(root,'site','data','tracker');
 const SITE=process.env.SITE_URL||'https://goingplaybook.com/';
 const arg=k=>{const i=process.argv.indexOf(k);return i>0?process.argv[i+1]:null;};

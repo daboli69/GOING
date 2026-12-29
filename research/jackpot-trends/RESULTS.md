@@ -56,3 +56,21 @@ Trends about missing teammates are left out of this table: a player who sits is 
 
 ## Limits
 Missing teammates come from box scores, so they include players ruled out after some prices were read. Nine-season lines are made from averages, not real sportsbook lines. Prices cover one and a half months.
+
+## 2026-12-29: used in the ticket builder
+The user asked to build tickets with these findings, so the Jackpot forward test restarted on this date. The December 24 to 28 run ended at 3 graded nights, 0 winning nights (0.59 expected), 34 of 67 legs.
+
+Changes: the spread, total and back-to-back price signals were removed. Each leg's chance is multiplied by the chance that he plays. Unders win near-ties (within 2%).
+
+Chance a posted player sits, by time to tip (`v1.py`, 3,130 to 3,907 player-games):
+
+| Hours to tip | Back-to-back | Others |
+|---|---|---|
+| 0.4 | 1.3% | 0.3% |
+| 0.75 | 1.8% | 0.7% |
+| 1.5 | 4.5% | 1.5% |
+| 3 | 6.2% | 2.3% |
+| 5 | 7.3% | 2.5% |
+| 8 | 12.8% | 3.1% |
+
+"Others" is every other spot together, third games in four nights included.

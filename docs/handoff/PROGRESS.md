@@ -698,3 +698,9 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 ## 2026-12-29: Jackpot trends
 
 `research/jackpot-trends/`: 37 spots (weekday, spread, total, rest, injuries, minutes) tested on nine seasons of box scores and against this season's prices. None beats its price. Missing teammates and rising minutes are large but priced in. Void risk is the usable part: 10.3% on back-to-backs against 3.2%. The Jackpot page text no longer says blowouts and back-to-backs beat their prices; the frozen model weights are unchanged.
+
+## 2026-12-29: NBA Jackpot construction and Bet Calculators
+
+Jackpot: tickets are chosen by price chance x projection pull x chance the player plays (`sitRates` in `site/nba-jackpot-players.mjs`, by hours to tip and back-to-back, from `research/jackpot-trends/`). The spread, total and back-to-back price signals are gone because they did not repeat. Unders win near-ties. The page shows void risk and a time to bet. The forward test restarted on 2026-12-29 (`RESTART` in `scripts/nba-jackpot-freeze.mjs`); the December 24 to 28 run had 0 winning nights of 3, against 0.59 expected.
+
+Calculators: `site/calculators.mjs` (pure functions first, page below), route `calculators.html`, no data load. NFL margins are a fixed table from 3,258 games, 2015 to December 26, 2026.

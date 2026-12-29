@@ -88,7 +88,7 @@ test('player candidates reuse Suggested Parlays and keep the minutes adjustment 
   const [base]=jackpotProps([row],[],{},now);
   assert.ok(adjusted.modelChance>base.modelChance&&adjusted.modelChance-base.modelChance<=.025);
   assert.equal(adjusted.chance,base.chance);
-  assert.ok(Math.abs(base.chance-bookChance(row.quote.over,row.quote.provider))<1e-12);
+  assert.ok(Math.abs(base.priceChance-bookChance(row.quote.over,row.quote.provider))<1e-12);
   assert.match(adjusted.reasons.join(' '),/Recent minutes 30\.0 vs 20\.0/);
   assert.ok(adjusted.reasons.some(reason=>reason.includes('5/5 at similar minutes')));
   assert.deepEqual(jackpotProps([{...row,out:true}],[],{1:history},now),[]);
@@ -166,7 +166,7 @@ test('quoted plus-money alternates can form a three-leg ticket above their main 
   assert.equal(ticket.legs.length,3);
   assert.ok(ticket.decimal>=21);
   assert.ok(ticket.legs.every(leg=>leg.price==='+180'&&leg.line===12.5&&leg.milestone===13));
-  assert.ok(ticket.legs.every(leg=>Math.abs(leg.chance-bookChance('+180','DraftKings'))<1e-10&&leg.basis==='DraftKings'));
+  assert.ok(ticket.legs.every(leg=>Math.abs(leg.priceChance-bookChance('+180','DraftKings'))<1e-10&&leg.basis==='DraftKings'));
   assert.ok(ticket.legs.every(leg=>Math.abs(leg.modelChance-(4+10/2.8)/20)<1e-10));
   const stale={...alternates[0],quote:{...alternates[0].quote,capturedAt:date+'T12:59Z'}};
   assert.deepEqual(jackpotProps([],[stale],{},now),[]);
