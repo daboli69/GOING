@@ -334,7 +334,7 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
 
 /* Primary actions share the current league's accent. */
 .site-header{max-width:1480px;width:calc(100% - 24px);margin:14px auto 0;border:1px solid var(--rim);border-radius:12px;box-shadow:inset 0 1px #ffffff10,0 8px 26px #0002}
-.nav-toggle{display:none}
+.nav-toggle,.ev-top{display:none}
 .pill,.explore{border-radius:9px}
 :is(.pill.primary,.site-header .explore){
  --glow:color-mix(in srgb,var(--accent) 36%,transparent);
@@ -385,6 +385,9 @@ main:has(.draft-layout)>p.subtle{max-width:105ch;margin:8px 0 12px}
  .nav-toggle{display:inline-grid;place-items:center;background:none;border:0;color:var(--fg);width:36px;height:40px;padding:0;cursor:pointer}
  .site-header .icon{border-radius:50%;width:36px;height:36px;min-width:36px;min-height:36px}
  .brand .sport-wordmark{width:100px}.head-actions{gap:5px}
+ .ev-nav{display:none}.ev-top{display:inline-grid;place-items:center;min-height:38px;padding:0 9px;border:1px solid var(--edge);border-radius:9px;color:var(--fg);font-weight:700;font-size:13px;text-decoration:none}
+  .ev-top+.explore .explore-word{display:none}
+ .ev-top.active{color:var(--accent);border-color:var(--accent-bd)}
  .site-header .explore{padding:0 14px;min-height:38px;font-size:13px}
 
 }
@@ -1113,6 +1116,7 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
  .board.cards tbody td{display:block;position:static;padding:0;border:0;background:none;box-shadow:none;text-align:left;width:auto;min-width:0;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;font-size:13px}
  .board.cards td[data-card=title]{order:1;flex:1 1 52%;font-size:15px;font-weight:680;line-height:1.3}
  .board.cards td[data-card=price]{order:2;flex:0 0 auto;max-width:46%;margin-left:auto;text-align:right;font-weight:650}
+ .board.cards td[data-card=price] .bet-chip{white-space:normal;flex-wrap:wrap;max-width:100%}.board.cards td[data-card=price] .bet-chip small{flex-basis:100%;text-align:left;line-height:1.25}
  .board.cards td[data-card=price] .bet-chips{justify-content:flex-end}
  .board.cards tbody tr:before{content:"";order:3;flex:0 0 100%;height:0;margin-top:-5px}
  .board.cards td[data-card=sub]{order:4;color:var(--sub);font-weight:450}

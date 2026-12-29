@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {evSender,fairOver,plusEv} from '../scripts/plus-ev.mjs';
 import {evRows,plusEvPage,support} from '../site/plus-ev-page.mjs';
+import {menus,moved,routes} from '../site/config.mjs';
 import {handle} from '../workers/live-prices/index.mjs';
 
 const now=Date.parse('2026-12-29T20:00:00Z'), at=new Date(now-60000).toISOString(), iso='2026-12-30T00:30:00Z';
@@ -44,9 +45,16 @@ test('the list goes to the Worker, which only takes it with the key',async()=>{
 });
 test('the page puts the best backed bets first, filters, and says when prices are old',()=>{
   const row=o=>({player:'A Player',stat:'Points',side:'Over',line:20.5,game:'NY@TOR',tip:iso,book:'Fanatics',american:110,fair:.51,ev:.07,by:{kalshi:.51},agree:false,...o});
-  const d={updated:at,rows:[row({ev:.2,by:{kalshi:.7,novig:.4}}),row({player:'B Player'}),row({player:'C Player',agree:true,ev:.05,by:{kalshi:.5,novig:.5}}),row({player:'TOR',stat:'Spread',line:4.5,book:'DraftKings'}),row({player:'Gone',tip:at})]};
+  const feed=(sport,rows,late=false)=>({sport,updated:at,late,rows}), d={feeds:[feed('nba',[row({ev:.2,by:{kalshi:.7,novig:.4}}),row({player:'B Player'}),row({player:'C Player',agree:true,ev:.05,by:{kalshi:.5,novig:.5}}),row({player:'TOR',stat:'Spread',line:4.5,book:'DraftKings'}),row({player:'Gone',tip:at})]),feed('nfl',[])]};
   assert.deepEqual(evRows(d,{},now).map(r=>r.back[0]),['Strong','One Market','One Market','Split']);
   assert.deepEqual([evRows(d,{evBook:'DraftKings'},now).length,evRows(d,{evType:'Game lines'},now).length,evRows(d,{evSupport:'Two'},now).length],[1,1,1]);
-  const html=plusEvPage(d,'nba',now);assert.match(html,/TOR -4\.5/);assert.match(html,/not proven/);assert.doesNotMatch(html,/undefined|NaN|\p{Extended_Pictographic}/u);
-  assert.match(plusEvPage({...d,late:true},'nba',now),/These prices are old/);assert.match(plusEvPage({updated:at,rows:[]},'nfl',now),/fills in by itself/);
+  const html=plusEvPage(d,now);assert.match(html,/TOR -4\.5/);assert.match(html,/not proven/);assert.doesNotMatch(html,/undefined|NaN|\p{Extended_Pictographic}/u);
+  const old={feeds:[feed('nba',d.feeds[0].rows,true),feed('nfl',[row({player:'Nfl Player',stat:'Receptions'})])]};
+  assert.deepEqual(evRows(old,{},now).map(r=>r.sport),['nfl']);assert.equal(evRows(old,{evSport:'NBA'},now).length,0);
+  assert.match(plusEvPage(old,now),/No fresh NBA prices/);assert.match(plusEvPage({feeds:[feed('nba',[]),feed('nfl',[])]},now),/fills in by itself/);
+});
+
+test('+EV is a section of its own: one page, in no sport’s menu, and the first addresses still lead there',()=>{
+  assert.equal(routes.find(r=>r.id==='plus-ev').path,'plus-ev.html');assert.doesNotMatch(JSON.stringify(menus),/plus-ev/);
+  assert.deepEqual([moved['up/plus-ev.html'],moved['long/plus-ev.html']],['plus-ev.html','plus-ev.html']);
 });
