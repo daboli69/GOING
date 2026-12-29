@@ -72,7 +72,7 @@ export function trackerAction(act,v){
   return true;
 }
 const ago=iso=>{if(!iso)return 'not yet';const m=Math.round((Date.now()-Date.parse(iso))/60000);return m<2?'just now':m<90?m+' min ago':m<36*60?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago';};
-const record=s=>`${s.won}–${s.lost}${s.push?' · '+s.push+' pushes':''}${s.void?' · '+s.void+' void':''}`;
+const record=s=>`${s.won.toLocaleString()}–${s.lost.toLocaleString()}${s.push?' · '+s.push+' pushes':''}${s.void?' · '+s.void+' void':''}`;
 const unitsText=x=>x==null?'—':signed(x,1)+'u';
 const captureTime=iso=>new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'});
 const brierCell=s=>brier(s)==null?'—':round(brier(s),3);
@@ -218,7 +218,7 @@ export function trackerPage(){
     metric('Decided picks',(all.won+all.lost).toLocaleString('en-US'),record(all)),
     metric('Hit rate, priced picks',pct(rate(priced),1),even==null?'No priced results yet':'Needed '+pct(even,1)+' to break even'),
     metric('Hit rate, no price',pct(rate(unpriced),1),unpriced.won+unpriced.lost?(unpriced.won+unpriced.lost).toLocaleString('en-US')+' picks, mostly favorites to win':'Every pick here has a price'),
-    metric('Net units',unitsText(all.stake?all.units:null),all.stake+' priced decisions'),
+    metric('Net units',unitsText(all.stake?all.units:null),all.stake.toLocaleString()+' priced decisions'),
     metric('ROI after fees',roi(all)==null?'—':signed(roi(all)*100,1)+'%',all.stake?roiNote(all):'Awaiting priced results'),
     metric('Extra wins against the price',per100(edgeOverPrice(all)),edgeT(all)==null?'Awaiting priced results':luckNote(edgeT(all))+' (t '+round(edgeT(all),1)+') · '+
       (picksNeeded(all)==null?'not ahead of the price yet':picksNeeded(all)===0?'enough picks to be more than luck':picksNeeded(all).toLocaleString('en-US')+' more picks to be more than luck')),

@@ -1,4 +1,4 @@
-import {current as S,logo,btn,esc,dateLabel,color} from './ui.mjs';
+import {current as S,logo,btn,esc,dateLabel,color,matchupNote,matchupWord,ordinal,stacked,tile} from './ui.mjs';
 import {nflName} from './nfl-availability.mjs';
 import {round} from './math.mjs';
 import {favorable} from './parlay-core.mjs';
@@ -27,14 +27,13 @@ export function compareRoles(off,def,stat){
   return rows;
 }
 const format=(row,k='season')=>round(row[k],['td','efficiency'].includes(row.stat)?2:1);
-function meter(row,level,off){
-  const r=level==null?null:row.rank;
+// Both tiles run the same way: green is a lot produced or a lot allowed, which helps the offense.
+const share=(row,level)=>level==null||!row.rank?null:((row.rank.rank+row.rank.end)/2-1)/(row.rank.total-1);
+function meter(row,t,off){
+  const r=t==null?null:row.rank;
   const first=off&&r?r.total-r.end+1:r?.rank,last=off&&r?r.total-r.rank+1:r?.end;
-  const width=r?100*((r.rank+r.end)/2)/r.total:0;
-  const rank=r?'#'+first+(first===last?'':'–'+last)+' / '+r.total:'Unranked';
-  return `<div class="duel-meter ${level===1?'high':level===-1?'low':''}">
-    <div><b>${format(row)}</b><small>${rank}</small></div>
-    <i><span style="width:${width}%"></span></i></div>`;
+  const text=stacked(format(row),r?ordinal(first)+(first===last?'':'–'+ordinal(last)):'Not ranked');
+  return r?tile(text,r.rank,t).html:`<span class="tile plain">${text}</span>`;
 }
 function contributors(rows,group,status){
   if(!rows?.length)return '';
@@ -69,27 +68,20 @@ export function matchupMap(data,g,report=[]){
   const stat=Object.hasOwn(modes,S.f.mapStat)?S.f.mapStat:'yards';
   const rows=compareRoles(off,def,stat);
   const side=(t,k)=>btn(logo(t)+' '+esc(t)+' offense','set','mapSide:'+k,(home?'home':'away')===k?'on':'');
-  const high=rows.filter(r=>r.x===1&&r.y===1),low=rows.filter(r=>r.x===-1&&r.y===-1);
-  const text=(items,empty)=>items.length?items.map(x=>x.a.label).join(' · '):empty;
-  const team=(t,title,n)=>`<div>${logo(t)}<div><b>${esc(t+' '+title)}</b><small>${n} games</small></div></div>`;
+  const team=(t,title)=>`<span class="matchup-side">${logo(t)}<span>${esc(t)}<br>${title}</span></span>`;
   const metric=stat==='opps'?'Attempts, carries or targets per game':stat==='efficiency'?'Yards per attempt, carry or target':stat==='explosive'?'10+ yard runs and 20+ yard catches per game':modes[stat]+' per game';
   return `<section class="duel" style="--club:${color(attack)};--rival:${color(defend)}">
-    <div class="film-head"><h2>Matchup map</h2><div class="film-switch">${side(g.a,'away')}${side(g.h,'home')}</div></div>
+    <div class="film-head"><h2>Matchup Map</h2><div class="film-switch">${side(g.a,'away')}${side(g.h,'home')}</div></div>
     ${!rows.length?'<p class="duel-note">No prior play-by-play available for both teams.</p>':`
     <div class="duel-tabs">${Object.entries(modes).map(([k,label])=>btn(label,'set','mapStat:'+k,k===stat?'on':'')).join('')}</div>
-    <div class="duel-highlights" aria-live="polite">
-      <div><small>↑ High output · High allowance</small><strong>${text(high,'No matching roles')}</strong></div>
-      <div><small>↓ Low output · Low allowance</small><strong>${text(low,'No matching roles')}</strong></div>
-    </div>
-    <div class="duel-teams">${team(attack,'offense',off.games)}<strong>${metric}</strong>${team(defend,'allows',def.games)}</div>
     <p class="duel-mobile">${metric}</p>
-    ${rows.map(r=>`<details class="duel-row"><summary>
-      ${meter(r.a,r.x,true)}<span class="duel-role"><b>${esc(r.a.label)}${['outside','slot'].includes(r.a.group)?'*':''}</b>
-      <small class="${r.x===1&&r.y===1?'high':r.x===-1&&r.y===-1?'low':''}">${r.label}</small></span>
-      ${meter(r.b,r.y,false)}</summary>${evidence(r,attack,defend,off,status)}</details>`).join('')}
-    <p class="duel-note">Bars show league rank. Longer means more produced or allowed. Offense #1 produces most. Defense #1 allows least. Tap a role for recent form and league averages.</p>
+    <div class="duel-teams"><span>Role</span>${team(attack,'Offense')}${team(defend,'Defense')}<span>Matchup</span></div>
+    ${rows.map(r=>{const o=share(r.a,r.x),d=share(r.b,r.y),both=o==null||d==null?null:(o+d)/2;return `<details class="duel-row"><summary>
+      <span class="duel-role"><b>${esc(r.a.label)}${['outside','slot'].includes(r.a.group)?'*':''}</b></span>
+      ${meter(r.a,o,true)}${meter(r.b,d,false)}${both==null?'<span class="tile plain">—</span>':tile(matchupWord(both),both,both).html}</summary>${evidence(r,attack,defend,off,status)}</details>`;}).join('')}
+    <div class="duel-note">${matchupNote}<p>Tap a role for recent form, league averages and who gets the work.</p></div>
     <details class="duel-method"><summary>How to read this · through ${esc(dateLabel(data.latest,true))}</summary>
-    <p>Green marks the highest third, coral the lowest. Ties crossing a boundary stay neutral. Estimated WR splits need 12 assigned targets on each side. Both sides need at least four games and eight ranked teams for a comparison. Efficiency also requires enough opportunities.</p>
+    <p>Estimated WR splits need 12 assigned targets on each side. Both sides need at least four games and eight ranked teams for a comparison. Efficiency also requires enough opportunities.</p>
     <p>Only prior completed games with play-by-play for both sides count. * Slot and outside roles are estimates. All WRs includes unclassified receivers. Passing and receiving overlap. These are raw team averages without opponent or injury adjustments. High volume can reflect game script. These labels do not change player forecasts.</p></details>`}
   </section>`;
 }

@@ -35,7 +35,7 @@ test('menus and see-also links lead to real pages',()=>{
 });
 test('dates and game names read the same everywhere',()=>{
   const now=Date.parse('2026-12-29T12:00:00Z');
-  assert.equal(readableDate('2026-12-27',now),'Dec 27');assert.equal(readableDate('2025-01-05',now),'Jan 5, 2025');assert.equal(readableDate('2026-12-27 and more',now),'2026-12-27 and more');
+  assert.equal(readableDate('2026-12-27',now),'Dec 27');assert.equal(readableDate('2025-01-05',now),'Jan 5, 2025');assert.equal(readableDate('2026-12-27 and more',now),'Dec 27 and more');
   assert.equal(gameName('GSW@PHX'),'GS @ PHX');assert.equal(gameName('WAS@DAL','nfl'),'WAS @ DAL');
   assert.equal(gameNames('MEM · SAS@MEM','nba'),'MEM · SA @ MEM');assert.equal(gameNames('WAS@JAX',null),'WAS @ JAX');assert.equal(gameNames('me@example.com','nba'),'me@example.com');
   assert.equal(fold('More','<p>x</p>'),'<p>x</p>','open where there is no phone');

@@ -2,7 +2,7 @@ import {bet as slipBet,gameBets} from './bet-slip.mjs';
 import {nflWeekName,restWarning} from './season.mjs';
 import {href,nflTeams} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,american,implied,signed,seasonLimit,poissonTail} from './math.mjs';
-import {current as S,dateKey,esc,box,grid,card,metric,logo,color,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,notes,person,market,basePlay,gamesFor,propOdds,gameDay,final,local,dialog,badge,playCheck,propQuotes,store} from './ui.mjs';
+import {current as S,dateKey,esc,box,grid,card,metric,logo,color,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,notes,person,market,basePlay,gamesFor,propOdds,gameDay,final,local,dialog,badge,playCheck,propQuotes,store,matchupTable,matchupNote} from './ui.mjs';
 import {allowedRanks,clamp,format as fmt} from './parlay-core.mjs';
 import {markets as parlayMarkets,tdMarkets,badWeather} from './nfl-parlay-engine.mjs';
 import {bucket,isRush,offenseTd,bucketRates,impliedPoints,impliedTds,rushShare,anytime,firstTdChance,shrink,log5,tdRegression,tdSettings} from './nfl-td.mjs';
@@ -73,17 +73,13 @@ function tdValues(t,against,mode){
 function tdCompare(t,o,m){
   const a=tdValues(t,false,m), b=tdValues(o,true,m);
   const lg=[false,true].map(d=>names.map(t=>tdValues(t,d,m)));
-  const classify=(v,i,d)=>{
-    const row=lg[Number(d)].map(x=>x[i][2]).filter(x=>x!=null).sort((a,b)=>a-b);
-    if(v==null||!row.length)return 'none';
-    const low=row[Math.floor(row.length*.30)],hi=row[Math.floor(row.length*.68)];
-    return v<=low&&v<hi?(d?'good heat':'bad heat'):v>=hi&&v>low?(d?'bad heat':'good heat'):'mid heat';
-  };
   const format=(z,k)=>m!=='type'||k===4?pct(z):round(z,2);
-  return table(['',{t:logo(t)+' OFF',span:2,cls:'teamhead',style:'--team:'+color(t)},{t:logo(o)+' DEF',span:2,cls:'teamhead',style:'--team:'+color(o)},'ADV'],
-    a.map(([label,x,p],k)=>{const [,y,q]=b[k];const av=classify(p,k,false),dv=classify(q,k,true);
-      return [cell(esc(label),'plain'),cell(x,av),cell(format(p,k),av),cell(y,dv),cell(format(q,k),dv),cell(av.startsWith('good')&&dv.startsWith('bad')?logo(t):'--','none')];}),
-    {extra:['','Total',m==='type'?'Per Game':'%','Total',m==='type'?'Per Game':'%','']});
+  // Tied teams share the better place. The small number beside it is the count.
+  const side=([,count,v],k,d)=>{
+    const all=lg[Number(d)].map(x=>x[k][2]).filter(x=>x!=null);
+    return {text:format(v,k),note:count,rank:v==null||!all.length?null:1+all.filter(x=>d?x<v:x>v).length};
+  };
+  return matchupTable(t,o,a.map((x,k)=>({name:esc(x[0]),off:side(x,k,false),def:side(b[k],k,true)})),names.length)+`<p class="tiny">${m==='type'?'Per game':'Share of touchdowns'}, then place in the league and the count.</p>`;
 }
 function footballPlayers(t){
   const set={};
@@ -129,7 +125,7 @@ function targets(t,o){
   const vals=['type','pos','dist'].map(m=>{
     const a=tdValues(t,false,m),b=tdValues(o,true,m);return a.filter((x,i)=>x[2]!=null&&b[i][2]!=null&&x[1]>0&&b[i][1]>0).sort((x,y)=>y[2]-x[2]).slice(0,2).map(x=>x[0]);
   });
-  return card(versus({a:t,h:o}),`<div class="chips">${vals.map((list,i)=>badge(['TYPE','POSITION','DISTANCE'][i]+': '+(list.join(' · ')||'—'),i?'g':'')).join('')}</div><p class="tiny">Season scoring distribution and opposing defense</p>`);
+  return card(versus({a:t,h:o}),`<div class="chips">${vals.map((list,i)=>badge(['Type','Position','Distance'][i]+': '+(list.join(' · ')||'—'),i?'g':'')).join('')}</div><p class="tiny">Season scoring distribution and opposing defense</p>`);
 }
 function tdPage(){
   const [a,h]=matchup(),v=S.f.view||'Season TDs';
@@ -176,7 +172,7 @@ function drivesPage(){
 }
 function gameLines(g){
   const o=g?.odds||{spread:g?.spread,total:g?.total,am:g?.am,hm:g?.hm,details:g?.spread!=null?g.h+' '+signed(-g.spread):null};
-  return {spread:o.details??'—',total:o.total??'—',ml:o.am!=null||o.hm!=null?`${g.a} ${o.am??'—'} / ${g.h} ${o.hm??'—'}`:'—',o};
+  return {spread:o.details??'—',total:o.total??'—',ml:o.am!=null||o.hm!=null?[[g.a,o.am],[g.h,o.hm]].map(([t,p])=>t+' '+(p==null?'—':(+p>0?'+':'')+String(p).replace(/^\+/,''))).join(' / '):'—',o};
 }
 function recent(t){
   return table(['WK','OPP','Half','Final','W/L','Spread','ATS','Total','O/U'],pool(t).slice(-6).reverse().map(g=>{
@@ -191,18 +187,27 @@ function scheme(t,def=false){
     epa:mean(p.filter(x=>x[17]!=null),x=>x[17]),suc:mean(p.filter(x=>x[16]!=null),x=>x[16]),ypp:mean(p,x=>x[2]),throw:div(pass.length,p.length),ppg:mean(s.list,x=>def?(x.g.a===t?x.g.sh:x.g.sa):(x.g.a===t?x.g.sa:x.g.sh))};
 }
 const schemeFields=[['Points','ppg',22],['Total Yards','yd',330],['Pass Yards','passyd',215],['Rush Yards','rushyd',110],['Yards / Play','ypp',5.4],['EPA / Play','epa',0],['Success Rate','suc',.44],['Pass Rate','throw',.56]];
+// Every team's numbers through this week, kept until the week or the archive changes, so each stat can be ranked across the league.
+let schemeMemo={};
+function schemeRows(adjust){
+  if(schemeMemo.archive!==S.data||schemeMemo.week!==S.week||schemeMemo.year!==S.year)schemeMemo={archive:S.data,week:S.week,year:S.year,rows:{}};
+  return schemeMemo.rows[adjust]??=(()=>{
+    const names=[...new Set(allGames().filter(g=>+g.id.slice(0,4)===S.year).flatMap(g=>[g.a,g.h]))], raw=new Map(names.flatMap(t=>[false,true].map(d=>[t+d,scheme(t,d)])));
+    const value=(t,d,k,avg)=>{
+      const x=raw.get(t+d), v=x?.[k];if(v==null||!adjust)return v;
+      const faced=mean(x.s.list.map(q=>raw.get(q.o+!d)?.[k]).filter(n=>n!=null));return faced==null?v:v-(faced-avg);
+    };
+    return {names,value};
+  })();
+}
 function schemeTable(a,b,adjust=false){
-  const vals=scheme(a),defs=scheme(b,true);
-  return table(['Per Game',logo(a)+' Off',logo(b)+' Def','ADV'],schemeFields.map(([n,k,avg])=>{
-    let x=vals[k],y=defs[k];
-    if(adjust&&x!=null&&y!=null){
-      const oppositionA=mean(vals.s.list.map(q=>scheme(q.o,true)[k]).filter(v=>v!=null));
-      const oppositionB=mean(defs.s.list.map(q=>scheme(q.o,false)[k]).filter(v=>v!=null));
-      x=oppositionA==null?x:x-(oppositionA-avg);y=oppositionB==null?y:y-(oppositionB-avg);
-    }
-    const f=v=>['suc','throw'].includes(k)?pct(v,1):round(v,k==='epa'?3:1),tol=Math.abs(avg)*.08||.07;
-    return [esc(n),cell(f(x),heat(x,avg,tol)),cell(f(y),heat(y,avg,tol,true)),cell(x>avg+tol&&y>avg+tol?logo(a):'--','none')];
-  }));
+  const {names,value}=schemeRows(adjust);
+  return matchupTable(a,b,schemeFields.map(([n,k,avg])=>{
+    const f=v=>['suc','throw'].includes(k)?pct(v,1):round(v,k==='epa'?3:1);
+    const side=(t,d)=>{const v=value(t,d,k,avg), all=names.map(q=>value(q,d,k,avg)).filter(q=>q!=null);
+      return {text:f(v),rank:v==null?null:1+all.filter(q=>d?q<v:q>v).length};};
+    return {name:esc(n),off:side(a,false),def:side(b,true),colored:k!=='throw'};   // passing often is a style, not good or bad
+  }),names.length);
 }
 function nflPreview(){
   const g=S.game,a=g?.a,h=g?.h;
@@ -218,7 +223,7 @@ function nflPreview(){
   if(v==='Matchup Map')return top+header+map();
   if(v==='Defense Targets')return top+header+targets();
   const o=gameLines(g),weights=local('nfl-model',{Offense:35,Defense:35,'Recent form':20,'Home field':10});
-  const statsBox=box('General Stats & Scheme',tools(toggles(['Raw Stats','vs Opponents'],'scheme'))+grid(2,[schemeTable(a,h,S.f.scheme==='vs Opponents'),schemeTable(h,a,S.f.scheme==='vs Opponents')]),'Success rate is the share of plays with positive expected points added. Opponent adjustment compares each team with the opponents it faced.');
+  const statsBox=box('General Stats & Scheme',tools(toggles(['Raw Stats','vs Opponents'],'scheme'))+grid(2,[schemeTable(a,h,S.f.scheme==='vs Opponents'),schemeTable(h,a,S.f.scheme==='vs Opponents')],'matchup-pair')+matchupNote,'Success rate is the share of plays with positive expected points added. Opponent adjustment compares each team with the opponents it faced.');
   const picks=pickTracker(g,o);
   if(v==='Build Your Model'){
     const x=scheme(a),y=scheme(h),w=Object.values(weights).reduce((a,b)=>a+b,0)||1;

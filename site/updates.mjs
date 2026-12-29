@@ -16,7 +16,11 @@ export const UPDATES=[
     ['Fix','A player whose latest news says probable or doubtful is no longer listed as questionable.','up/injury-news.html'],
     ['GOING UP','Props where the model is far from the market are no longer colored green, because that usually means the model is missing something.','up/all-props.html'],
     ['Site','On a phone, the lower sections of the NBA Jackpot page start closed.','up/fanatics-nba-jackpot.html'],
-    ['Site','Dates and game names are written the same way on every page.',null]]},
+    ['Site','Dates and game names are written the same way on every page.',null],
+    ['GOING UP','Matchup Keys is now a color chart: each offense beside the defense it faces, with their places in the league. Green helps the offense, red helps the defense.','up/matchup-keys.html'],
+    ['GOING LONG','The NFL Matchup Map, General Stats, TD Data and Defense Targets use the same color chart.','long/game-previews.html'],
+    ['Fix','NBA turnover defense was ranked backward, so the defenses that force the most turnovers looked like the worst. That is fixed on Matchup Keys, Slate Standouts and the League Stats Chart.','up/matchup-keys.html'],
+    ['Site','Titles, headings, buttons and labels use normal capitals on every page instead of all caps or a mix.',null]]},
   {version:'2026.12.28',date:'2026-12-28',title:'Live targets, faster scores, and tap to bet',items:[
     ['GOING UP','King of the Court is a color chart again, on phones too: lead chance, projection, 40+ to 60+ games, opponent, total and spread, one row a player.','up/promo-tools.html'],
     ['New','Tonight: your bets, the picks still open, injury news and every NBA and NFL game today, on one page.','tonight.html'],

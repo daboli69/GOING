@@ -4,7 +4,7 @@ import {series,rankMeter} from './visuals.mjs';
 import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
 import {nbaPropTabs,href} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone,american} from './math.mjs';
-import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,tile,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,et,dateKey,dateAdd,store} from './ui.mjs';
+import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,tile,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,et,dateKey,dateAdd,store,matchupTable,matchupNote,ordinal,stacked} from './ui.mjs';
 import {courtOut,courtDefense,courtField,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
 import {absenceFactor,teamOuts,statKey as jackpotKey} from './nba-jackpot-players.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
@@ -92,7 +92,8 @@ function teamStat(t,window='Season'){
   const game={pace:mean([poss(l),poss(other)].filter(x=>x!=null)),net:o.ortg!=null&&d.ortg!=null?o.ortg-d.ortg:null,margin:mean(l,r=>r[4]-r[5]),avgTotal:mean(l,r=>r[4]+r[5])};
   return m.team[key]={t,o,d,game,l,other};
 }
-const ordinal=n=>n==null?'—':n+((n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));
+// Where the lower number is better: what a defense allows (but not the turnovers it forces or its own rebounds), and an offense's turnovers.
+const lowIsBetter=(side,key)=>side==='d'?!['oreb','tov'].includes(key):side==='o'&&key==='tov';
 function ranks(list,access,inv=false){
   return new Map(list.filter(x=>access(x)!=null).sort((a,b)=>(access(b)-access(a))*(inv?-1:1)).map((x,i)=>[x.t,i+1]));
 }
@@ -126,7 +127,7 @@ function league(){
   const w=S.f.window||'Season';
   const list=teams().map(t=>teamStat(t,w));
   const colsets=[['o',offenseFields],['d',defFields],['game',gameMetrics]];
-  const metrics=colsets.map(([k,fields])=>fields.map(([,key])=>ranks(list,x=>x[k][key],k==='d'&&key!=='oreb'||k==='o'&&key==='tov')));
+  const metrics=colsets.map(([k,fields])=>fields.map(([,key])=>ranks(list,x=>x[k][key],lowIsBetter(k,key))));
   return slate()+box('League Stats Chart',tools(toggles(periods,'window')+btn(S.f.rank?'Show Values':'Show Rank','flip','rank')+btn(S.f.todayTeams?'All Teams':"Today's Teams Only",'flip','todayTeams'))+
     table(['Team',...colsets.flatMap(([,f])=>f.map(([n])=>n))],list.filter(x=>!S.f.todayTeams||gamesFor(x.t)).sort((a,b)=>(b.game.net??-100)-(a.game.net??-100)).map(x=>[team(x.t),...colsets.flatMap(([k,f],i)=>f.map(([,key],j)=>{
       const rank=metrics[i][j].get(x.t),v=x[k][key];return cell(S.f.rank?ordinal(rank):display(key,v),heat(rank,15.5,5,true),ordinal(rank)+' in the league');
@@ -205,19 +206,14 @@ function matchupDetail(g,key){
 }
 
 function getSummary(g,w){
-  const a=teamStat(g.a,w),h=teamStat(g.h,w), league=teams().map(t=>teamStat(t,w));
-  const fields=[['Pts / Possession','ortg'],['Pace','pace'],['Transition Share','trans'],['Three Pointers','threes'],['Free Throw Rate','ftr'],['Offensive Rebounds','oreb'],['Turnover %','tov'],['Paint FG%','paintFg'],['Mid-Range FG%','midFg']];
-  const ranksFor=(k,key)=>ranks(league,x=>x[k][key],k==='d'&&key!=='oreb'||k==='o'&&key==='tov');
-  const heading=(t,side)=>`<span class="matchup-summary-team">${logo(t)} <span>${esc(t)} ${side}</span></span>`;
-  return table([heading(g.a,'OFF'),heading(g.h,'DEF'),'Category',heading(g.h,'OFF'),heading(g.a,'DEF')],fields.map(([n,k])=>{
-    const heatCell=(x,b)=>{
-      const rk=ranksFor(b,k).get(x.t);
-      const value=`<span class="matchup-summary-value"><span>${ordinal(rk)}</span> <small>${display(k,x[b][k])}</small></span>`;
-      return cell(matchupMetric(value,k),heat(rk,15,6,true));
-    };
-    const b=k==='pace'?'game':'o',d=k==='pace'?'game':'d';
-    return [heatCell(a,b),heatCell(h,d),cell(matchupMetric(n,k)),heatCell(h,b),heatCell(a,d)];
-  }),{groups:[group('Scoring',5)],wrap:'box',cls:'matchup-summary'});
+  const league=teams().map(t=>teamStat(t,w)), fields=[['Points per 100','ortg'],['Pace','pace'],['Fast Break Share','trans'],['Threes Made','threes'],['Free Throw Rate','ftr'],['Rebound Share','oreb'],['Turnover Rate','tov'],['Paint FG%','paintFg'],['Mid-Range FG%','midFg']];
+  const place=(k,key)=>ranks(league,x=>x[k][key],lowIsBetter(k,key));
+  const sideTable=(a,d)=>matchupTable(a,d,fields.map(([n,k])=>{
+    // Both teams set the pace, so a fast team helps the offense from either side. 1st is the fastest.
+    const pace=k==='pace', own=pace?'game':'o', their=pace?'game':'d', x=teamStat(a,w), y=teamStat(d,w), r=place(their,k).get(d);
+    return {name:matchupMetric(n,k,'link'),off:{text:display(k,x[own][k]),rank:place(own,k).get(a)},def:{text:display(k,y[their][k]),rank:r,...(pace&&r!=null?{t:1-(r-1)/(league.length-1)}:{})}};
+  }),league.length);
+  return grid(2,[sideTable(g.a,g.h),sideTable(g.h,g.a)],'matchup-pair')+matchupNote;
 }
 function keys(){
   const g=S.game,w=S.f.window||'Season',v=S.f.view||'Summary',top=slate();
@@ -225,10 +221,11 @@ function keys(){
   const under=Date.parse(g.iso)<=Date.now();
   const heading=tools(`${versus(g)}<span class="right"></span>${under?`<a class="pill" href="${href('up/live.html')}">Live lines</a><span class="tiny">Before tip:</span>`:''}${badge('Spread  '+(g.odds?.details??'—'))}${badge('Total  '+(g.odds?.total??'—'))}${badge('ML  '+g.a+' '+(g.odds?.am??'—')+' / '+g.h+' '+(g.odds?.hm??'—'))}`)+gameBets('nba',g.a,g.h,{tip:g.iso})+grid(2,[g.a,g.h].map(t=>card(logo(t)+' '+t+' Injuries',injuryList(t))));
   let body='';
-  if(v==='Summary')body=`<div style="max-width:780px;margin:auto">${getSummary(g,w)}</div>`;
+  if(v==='Summary')body=`${getSummary(g,w)}`;
   if(v==='Categories')body=grid(2,[g.a,g.h].map(t=>{
     const x=teamStat(t,w);
-    return card(teamName(t),table(['Metric','Offense','Defense'],offenseFields.map(([n,k])=>[matchupMetric(n,k),matchupMetric(display(k,x.o[k]),k),matchupMetric(display(k,x.d[k]),k)])));
+    const league=teams().map(q=>teamStat(q,w)), at=(side,k)=>{const r=ranks(league,q=>q[side][k],lowIsBetter(side,k)).get(t);return r==null?'—':tile(stacked(display(k,x[side][k]),ordinal(r)),r,1-(r-1)/(league.length-1));};
+    return card(teamName(t),table(['Stat','Offense','Defense'],offenseFields.map(([n,k])=>[matchupMetric(n,k,'link'),at('o',k),at('d',k)]),{cls:'compact tiles board-teams matchup',wrap:'fit'})+'<p class="tiny">Green is near the top of the league for this team, red near the bottom.</p>');
   }));
   if(v==='Overview')body=grid(2,[g.a,g.h].map(t=>teamBanner(t)+grid(3,[['PPG','ppg'],['ORtg','ortg'],['3PM','threes'],['Pace','pace'],['Net rating','net'],['Avg margin','margin']].map(([n,k])=>metric(n,matchupMetric(display(k,teamStat(t,w).o[k]??teamStat(t,w).game[k]),k))))))+getSummary(g,w);
   if(v==='Rotations & History')body=grid(2,[g.a,g.h].map(t=>teamBanner(t)+table(['Player','MIN','PTS','AST','REB'],players().filter(p=>p.team===t).sort((a,b)=>b.min-a.min).slice(0,12).map(p=>[person(p),round(p.min),...[6,8,9].map(k=>round(mean(p.logs,r=>r[k])))]))+table(['Date','Opp','Score','Margin'],teamStat(t,w).l.slice(-6).reverse().map(r=>[esc(r[1]),team(r[2]),r[4]+'–'+r[5],signed(r[4]-r[5],0)]))));
@@ -433,7 +430,7 @@ function standouts(){
     const o=t===g.a?g.h:g.a,x=teamStat(t,w),y=teamStat(o,w);
     for(const [cat,n,k] of features){
       const p=k==='pace'?'game':'o',q=k==='pace'?'game':'d';
-      const rr=ranks(all,a=>a[p][k],k==='tov').get(t),dd=ranks(all,a=>a[q][k],q==='d'&&k!=='oreb').get(o);
+      const rr=ranks(all,a=>a[p][k],lowIsBetter(p,k)).get(t),dd=ranks(all,a=>a[q][k],lowIsBetter(q,k)).get(o);
       if(rr==null||dd==null)continue;
       const strength=dd-rr;
       if(Math.abs(strength)<8)continue;

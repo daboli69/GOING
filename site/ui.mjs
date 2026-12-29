@@ -72,12 +72,11 @@ export const select=(label,k,opts,upper=false)=>`<label class="field ${upper?'up
 export const search=(label='Search players')=>`<input type="search" data-field="search" placeholder="${esc(label)}" aria-label="${esc(label)}" value="${esc(current.f.search||'')}">`;
 export const tools=(inner,cls='')=>`<div class="tools ${cls}">${inner}</div>`;
 export const info=(text)=>` <button type="button" class="info" aria-label="How to read this" ${action('info',text)}>i</button>`;
-// A date that stands alone, as pages keep it ("2026-12-27"), in words: "Dec 27", with the year when it is more than about ten months away.
-export function readableDate(text,now=Date.now()){
-  const m=/^\s*(\d{4})-(\d\d)-(\d\d)\s*$/.exec(text), at=m?Date.parse(m[0].trim()+'T12:00:00Z'):NaN;
-  if(!Number.isFinite(at))return text;
-  return new Date(at).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',...(Math.abs(now-at)>300*86400000?{year:'numeric'}:{})});
-}
+// A date as pages keep it ("2026-12-27"), in words: "Dec 27", with the year when it is more than about ten months away.
+export const readableDate=(text,now=Date.now())=>text.replace(/(?<![\w/-])\d{4}-\d\d-\d\d(?![\w-])/g,d=>{
+  const at=Date.parse(d+'T12:00:00Z');
+  return Number.isFinite(at)?new Date(at).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',...(Math.abs(now-at)>300*86400000?{year:'numeric'}:{})}):d;
+});
 // "GSW@PHX" as readers see it everywhere else: "GS @ PHX".
 const shortCodes={GSW:'GS',NYK:'NY',SAS:'SA',NOP:'NO',UTA:'UTAH',WAS:'WSH',PHO:'PHX'};
 export const gameName=(g,sport='nba')=>String(g??'').split('@').map(t=>sport==='nba'?shortCodes[t.trim()]??t.trim():t.trim()).join(' @ ');
@@ -101,6 +100,20 @@ const ramp=[[0,227,178,182],[.35,228,211,182],[.65,217,231,184],[1,176,227,184]]
 export function tile(html,value,t){
   const x=Math.min(1,Math.max(0,Number.isFinite(t)?t:0)), i=Math.max(1,ramp.findIndex(r=>r[0]>=x)), [a,b]=[ramp[i-1],ramp[i]], k=(x-a[0])/(b[0]-a[0]);
   return {html:`<span class="tile" style="background:rgb(${[1,2,3].map(n=>Math.round(a[n]+(b[n]-a[n])*k)).join()})">${html}</span>`,value};
+}
+// One team's offense against the other's defense, a stat a row. Every color means the same thing: green helps the offense, red helps the
+// defense. Rank 1 is the best offense or the best defense. `off` and `def` are {text,rank,note}; a row without ranks is shown without color.
+export const ordinal=n=>n==null?'—':n+((n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));
+export const matchupWord=t=>t==null?'—':t>=.64?'Good':t<=.36?'Tough':'Even';
+export const stacked=(value,small)=>`<b>${value}</b><small>${small}</small>`;
+export const matchupNote='<p class="tiny matchup-note"><i class="key-good"></i> Helps the offense <i class="key-bad"></i> Helps the defense. 1st is the best offense or the best defense.</p>';
+export function matchupTable(a,d,rows,teams){
+  const side=(t,name)=>`<span class="matchup-side">${logo(t)}<span>${esc(t)}<br>${name}</span></span>`;
+  return table(['Stat',side(a,'Offense'),side(d,'Defense'),'Matchup'],rows.map(({name,off,def,colored=true})=>{
+    const last=teams-1, o=off.rank==null?null:1-(off.rank-1)/last, x=def.t??(def.rank==null?null:(def.rank-1)/last), both=o==null||x==null||!colored?null:(o+x)/2;
+    const one=(s,t)=>t==null||!colored?stacked(s.text,colored?'Not ranked':ordinal(s.rank)):tile(stacked(s.text,ordinal(s.rank)+(s.note==null?'':' · '+s.note)),s.rank,t);
+    return [name,one(off,o),one(def,x),both==null?'—':tile(matchupWord(both),both,both)];
+  }),{cls:'compact tiles board-teams matchup',wrap:'fit'});
 }
 // opts.cards turns each row into a card on a phone, one letter a column (the last letter repeats): T the bet or player, P its price on the
 // right, s plain text on the second line, S the number that matters on the right, w half a line with its label, m a small labelled number,
@@ -158,7 +171,7 @@ export function slate(opts={}){
     const multi=opts.multi&&current.f.multi;
     const on=opts.multi?(multi||[]).includes(g.id):current.game?.id===g.id&&!current.f.allGames;
     const caption=liveGame(g)?(g.sa==null||g.sh==null?'':`${g.sa}–${g.sh} · `)+'Live':s==='nfl'?dateLabel(gameDay(g),true).replace(/, (\w+) (\d+)/,(_,m,d)=>', '+(1+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(m))+'/'+d):final(g)?opts.score?`${g.sa}　　　　　 ${g.sh}`:'Final':liveGame(g)?`${g.sa}–${g.sh} · Live`:et(g);
-    const b=opts.primetime&&g.time>='19:00'?badge('PRIMETIME','g'):opts.tall&&s==='nhl'&&current.lineups?.[g.a]&&current.lineups?.[g.h]?badge('✓ LINEUP','g'):'';
+    const b=opts.primetime&&g.time>='19:00'?badge('Prime Time','g'):opts.tall&&s==='nhl'&&current.lineups?.[g.a]&&current.lineups?.[g.h]?badge('✓ Lineup','g'):'';
     return `<button style="--away:${color(g.a,s)};--home:${color(g.h,s)}" class="game ${opts.tall?'tall ':''}${on?'on':''}" ${action(opts.multi?'multi':'game',g.id)} aria-label="${g.a} @ ${g.h} ${esc(caption)}" aria-pressed="${!!on}"><span class="game-logo">${logo(g.a)}<span>@</span>${logo(g.h)}</span><span>${esc(caption)}</span>${b}</button>`;
   }).join(''):'<span class="subtle">No games on this slate.</span>'}</div>`,'','slate');
 }
@@ -253,7 +266,7 @@ export function saveImage(title,selector='main'){
   canvas.width=photo?Math.max(640,n*320+46):1450;
   canvas.height=110+(photo?Math.max(1,Math.ceil(cards.length/n))*96:tokens.length*31);
   ctx.fillStyle=v('bg');ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.fillStyle=v('accent-text');ctx.font='bold 29px '+v('body');ctx.fillText(title.toUpperCase(),24,43,canvas.width-48);
+  ctx.fillStyle=v('accent-text');ctx.font='bold 29px '+v('body');ctx.fillText(title,24,43,canvas.width-48);
   ctx.fillStyle=v('sub');ctx.font='16px '+v('body');ctx.fillText((sections[current.route.sport]?.name||'GOING')+' · '+dateLabel(current.day,true),24,71);
   const txt=x=>x.innerText.replace(/\s+/g,' ').trim();
   if(photo){

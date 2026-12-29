@@ -637,3 +637,9 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Deploys: `tracker-store.sh` downloads the `tracker` branch only when the working copy is missing or older. The GOING GOAL state has its own cache and is rebuilt hourly.
 - The alert loop runs 60 minutes instead of 170, so new code and the alert log arrive within the hour. The next queued run takes over.
 - NFL pages use our own injury and projection copies when they are under 20 minutes old, unless a game starts within 3 hours.
+
+## 2026-12-29: capitals and Matchup Keys
+
+- `site/text-case.mjs` sets capitals as text reaches the page (`watchText`, a MutationObserver, so dialogs and live updates are covered): Title Case for headings, tabs, buttons, table headings and number labels; other notes only get a capital first letter. It also does the minus signs, dates and game names that `platform.mjs` did. Add a brand written in lowercase to `own`, an acronym to `upper`, or put `data-keep-case` on an element to leave it alone. The CSS has no `text-transform:uppercase` any more.
+- `matchupTable` in `site/ui.mjs`: Stat, offense, defense, Matchup. Used by NBA Matchup Keys, NFL General Stats and TD Data; the Matchup Map and Defense Targets use the same tiles. Good is an average league place of .64 or more, Tough .36 or less.
+- `lowIsBetter(side,key)` in `site/nba.mjs`: a defense wants a high opponent turnover rate. It was ranked the other way.

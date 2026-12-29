@@ -90,7 +90,7 @@ function hPreview(){
   const low=t=>rate(shotsFor(t),r=>zone(r)===areas[0]);
   const teamTiles=t=>{const x=stats(t), rec=[x.w,x.l,x.ot].map(v=>v??'—').join('–');
     return teamBanner(t,rec+(x.pts?' · '+x.pts+' pts':''))+grid(5,[metric('Goal Diff / Game',signed(x.gf==null||x.ga==null?null:x.gf-x.ga,2)),metric('Goals / Game',round(x.gf,2)),metric('Allowed / Game',round(x.ga,2)),metric('Shot Share',pct(x.sf==null||x.sa==null?null:div(x.sf,x.sf+x.sa),1)),metric('Low Slot Share',pct(low(t),1)),metric('Power Play',pct(x.pp,1)),metric('Penalty Kill',pct(x.pk,1))]);};
-  const compared=(t,o)=>{const x=stats(t),y=stats(o);return table(['',logo(t)+' '+t+' OFF',logo(o)+' '+o+' ALLOWS'],[['Goals / Game',round(x.gf,2),round(y.ga,2)],['Shots / Game',round(x.sf),round(y.sa)],['Special Teams',pct(x.pp,1),pct(y.pk,1)],['Low Slot Share',pct(low(t),1),pct(rate(shotsFor(o,true),r=>zone(r)===areas[0]),1)]]);};
+  const compared=(t,o)=>{const x=stats(t),y=stats(o);return table(['',logo(t)+' '+t+' Offense',logo(o)+' '+o+' Allows'],[['Goals / Game',round(x.gf,2),round(y.ga,2)],['Shots / Game',round(x.sf),round(y.sa)],['Special Teams',pct(x.pp,1),pct(y.pk,1)],['Low Slot Share',pct(low(t),1),pct(rate(shotsFor(o,true),r=>zone(r)===areas[0]),1)]]);};
   const zoned=(t,o)=>{const own=shotsFor(t),opp=shotsFor(o,true);return table(['Zone','Shot Share','Opp Allows','Goals'],areas.map(z=>{const a=own.filter(x=>zone(x)===z),b=opp.filter(x=>zone(x)===z);return [z,pct(div(a.length,own.length)),pct(div(b.length,opp.length)),a.filter(x=>x[5]===2).length];}));};
   const recent=t=>table(['Date','Opp','Score','Result'],before(t).slice(-7).reverse().map(g=>{const a=g.a===t;return [esc(g.date),team(a?g.h:g.a),(a?g.sa:g.sh)+'–'+(a?g.sh:g.sa),(a?g.sa>g.sh:g.sh>g.sa)?badge('W','g'):badge('L','r')];}));
   return newSlate()+hero(g)+box('The Line',gameLines(g)+`<p class="tiny">${oddsNote(g)}</p>`)+box('The Teams',grid(2,[a,h].map(t=>'<div>'+teamTiles(t)+'</div>'),'ice-teams'))+
@@ -244,7 +244,7 @@ function propsPage(){
   list.sort((a,b)=>Number(final(a.g))-Number(final(b.g))||(b.edge??-1)-(a.edge??-1)||(b.proj??0)-(a.proj??0));
   const E=edgesProven()?'Edge':'Edge (signal)';
   const baseCols=best?['#','Player','Side','Chance','Model','Fair','Odds','Good To',E,'Notes','Puck Drop','Result']:
-    ['#',saves?'Goalie':'Player',saves?'Starter':'Line',goals?'Anytime':'Side',...(goals?['Zone','G','xG']:name==='Points'?['P']:['AVG','PROJ']),'Fair','Model',E,'Result'];
+    ['#',saves?'Goalie':'Player',saves?'Starter':'Line',goals?'Anytime':'Side',...(goals?['Zone','G','xG']:name==='Points'?['P']:['Avg','Proj']),'Fair','Model',E,'Result'];
   const extras=adv?['TOI','Last 5','Opp Adjustment','Games']:[], cols=[...baseCols,...extras];
   const rows=list.slice(0,S.f.more?list.length:100).map((f,i)=>{
     const {p,g,m,x,line,side,edge,prob,rating,avg,proj,recent,opp,match,model}=f,price=side==='Over'?x?.over:x?.under;

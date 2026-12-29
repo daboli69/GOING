@@ -1,6 +1,8 @@
 import {bet as slipBet,startBetSlips} from './bet-slip.mjs';
 import {drawBar,playOf,slipAction,toggleLeg,watchPlaced} from './my-slip.mjs';
 import {directory,dressPage,mobileNav} from './platform.mjs';
+import {watchText} from './text-case.mjs';
+const plainText=x=>x?.textContent.toLowerCase().replace(/[^\p{L}\d]+/gu,'');   // the same heading before and after its capitals are set
 import {menus,sportMenu,routes,sections,christmasLadder,christmasOpen,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,inSeason} from './config.mjs';
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,store,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
@@ -106,7 +108,7 @@ function render(options={}){
   // Sideways scroll of each table, opened details (on live refreshes) and the focused button survive a redraw.
   const same=S.loaded&&document.documentElement.dataset.view===S.route.id;
   const sideways=same?[...main.querySelectorAll('.tablewrap')].map(x=>x.scrollLeft):[];
-  const panels=same&&options.keepPosition?[...main.querySelectorAll('details')].map(x=>[x.querySelector('summary')?.textContent,x.open]):[];
+  const panels=same&&options.keepPosition?[...main.querySelectorAll('details')].map(x=>[plainText(x.querySelector('summary')),x.open]):[];
   const pressed=same&&!focus&&main.contains(active)&&active.dataset.act?`[data-act="${CSS.escape(active.dataset.act)}"]`+(active.dataset.v!=null?`[data-v="${CSS.escape(active.dataset.v)}"]`:''):null;
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':trackerOf(S.route.id)?'Loading every tracked leg (well over 100,000 of them). This takes a few seconds the first time.':'Loading the slate…'));
@@ -116,7 +118,7 @@ function render(options={}){
   }
   if(panels.length){
     const next=[...main.querySelectorAll('details')];
-    if(next.length===panels.length)next.forEach((x,i)=>{if(x.querySelector('summary')?.textContent===panels[i][0])x.open=panels[i][1];});
+    if(next.length===panels.length)next.forEach((x,i)=>{if(plainText(x.querySelector('summary'))===panels[i][0])x.open=panels[i][1];});
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
   if(sideways.some(Boolean)){const next=main.querySelectorAll('.tablewrap');if(next.length===sideways.length)next.forEach((x,i)=>{x.scrollLeft=sideways[i];});}
@@ -1147,6 +1149,7 @@ document.addEventListener('change',e=>{
 });
 // Pages that change after an async fetch (box-score grading, backup restore) ask for a redraw.
 document.addEventListener('going:render',()=>render());
+watchText();
 window.addEventListener('resize',positionNavMenu);
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&menu&&!$('#dialog').open){
