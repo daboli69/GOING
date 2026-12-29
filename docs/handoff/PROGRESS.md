@@ -620,3 +620,8 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - `ticket(..., {min})`: warns when a cross-game total is under the Jackpot minimum.
 - TD Board: Fanatics Anytime TD prices fill in when Kalshi has none (hold setting applied). They never rank a player or make a pick, because early one-sided prices mostly show roles the model has wrong. `scripts/track.mjs` does not load them, so the saved record is unchanged.
 - Held on purpose: changing `propOdds` to prefer Fanatics would change which price the Pick Tracker records.
+
+## 2026-12-28 (late): King of the Court chart
+
+- `tile(html,value,t)` in `site/ui.mjs` draws a number on a red-to-green tile (t from 0 to 1); tables use it with `cls:'compact tiles'`. `courtChart` in `site/nba.mjs` scales each column. On a phone the player column stays put and the rest scrolls sideways.
+- The spread is from the player's own team's side.

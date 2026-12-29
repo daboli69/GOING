@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'Live targets, faster scores, and tap to bet',items:[
+    ['GOING UP','King of the Court is a color chart again, on phones too: lead chance, projection, 40+ to 60+ games, opponent, total and spread, one row a player.','up/promo-tools.html'],
     ['New','Tonight: your bets, the picks still open, injury news and every NBA and NFL game today, on one page.','tonight.html'],
     ['New','When the other book pays more for the same bet, its price now shows beside the first one.','up/book-lag.html'],
     ['GOING LONG','New Injury News page for the NFL, and a player search on both injury pages.','long/injury-news.html'],

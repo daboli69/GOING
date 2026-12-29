@@ -1182,3 +1182,25 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 @media(max-width:760px){#slip-bar{left:12px;right:12px;bottom:calc(var(--dock,0px) + 10px);justify-content:center}html[data-slip] #toast{bottom:calc(var(--dock,0px) + 66px)}html[data-slip] body{padding-bottom:calc(var(--dock,0px) + 62px)}}
 .bet-chip.better{border-style:dashed}.tonight-mine{padding-left:18px}.tonight-mine li{padding:4px 0}.game-bet-block{padding:10px 0;border-bottom:1px solid var(--edge)}
 .bet-button.low{background:#d99a2b;color:#1b1200}.tiny.warn{color:var(--fg)}
+/* Chart tables: every number on its own colored tile (King of the Court). The player stays in place while the rest scrolls sideways. */
+.board.tiles{border-collapse:separate;border-spacing:3px 4px}
+.board.tiles th{white-space:nowrap;text-align:center;font-size:12px}
+.board.tiles td{padding:0;border:0;text-align:center;white-space:nowrap;background:none}
+.board.tiles td:first-child{color:var(--sub);font-weight:700;padding:0 6px}
+.board.tiles .tile{display:grid;place-items:center;min-width:48px;min-height:42px;padding:0 7px;border-radius:7px;color:#1a211c;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.board.tiles:not(.board-teams) td:nth-child(2){text-align:left;padding:2px 10px 2px 4px}
+.board.tiles .court-opp{display:inline-flex;align-items:center;gap:5px;padding:0 8px}.court-opp i{font-style:normal;color:var(--sub)}
+.board.tiles td .bet-chips{padding:0 6px}
+@media(max-width:700px){
+ .board.tiles{border-spacing:2px 3px}
+ .board.tiles .tile{min-width:42px;min-height:40px;padding:0 5px;font-size:14px}
+ .board.tiles:not(.board-teams) :is(th,td):nth-child(2){position:sticky;left:0;z-index:2;background:var(--panel);width:154px;min-width:154px;max-width:154px;white-space:normal;font-size:13px;line-height:1.2;padding:2px 4px}
+ .board.tiles:not(.board-teams) :is(th,td):first-child{display:none}
+ .board.tiles.board-teams :is(th,td):first-child{position:sticky;left:0;z-index:2;background:var(--panel)}
+}
+@media(max-width:700px){
+ .board.tiles:not(.board-teams) td:nth-child(2) .person{font-size:12.5px;letter-spacing:-.015em;gap:5px}
+ .board.tiles:not(.board-teams) td:nth-child(2) small{font-size:11px;letter-spacing:-.01em;white-space:nowrap}
+ .board.tiles:not(.board-teams) td:nth-child(2) img{max-width:26px;max-height:30px}
+ .board.tiles:not(.board-teams) td:nth-child(2) small img{max-width:15px;max-height:15px}
+}

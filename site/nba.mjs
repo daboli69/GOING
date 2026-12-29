@@ -4,11 +4,12 @@ import {series,rankMeter} from './visuals.mjs';
 import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
 import {nbaPropTabs,href} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone,american} from './math.mjs';
-import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,et,dateKey,dateAdd,store} from './ui.mjs';
+import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,tile,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,et,dateKey,dateAdd,store} from './ui.mjs';
 import {courtOut,courtDefense,courtField,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
 import {absenceFactor,teamOuts,statKey as jackpotKey} from './nba-jackpot-players.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
 import {propQuotes} from './ui.mjs';
+import {teamCode} from './market-watch-data.mjs';
 import {nbaName} from './nba-names.mjs';
 import {kalshiOver} from './market-chance.mjs';
 import {nbaFairChain,verdictText} from './fair-price.mjs';
@@ -973,37 +974,51 @@ function kotc(){
     }
   });
   const cutoff=S.f.more?rows.length:25;
+  const most=courtThresholds.map((_,i)=>Math.max(0,...[...defense.teams.values()].map(b=>b.counts[i])));
   const defBoard=teams().filter(t=>!S.f.todayTeams||gamesFor(t)).map(t=>{
     const board=defense.teams.get(t);
-    return [team(t),gamesFor(t)?'✓':'—',...(board?.counts||courtThresholds.map(()=>0)),round(board?.top),
-      ...['PG','SG','SF','PF','C'].map(k=>round(board?.rates[k]?.pra)),board?.gp||0];
+    return [team(t),gamesFor(t)?'✓':'—',...(board?.counts||courtThresholds.map(()=>0)).map((c,i)=>tile(c,c,most[i]?c/most[i]:0)),board?.top==null?'—':tile(round(board.top),board.top,(board.top-34)/8),
+      ...['PG','SG','SF','PF','C'].map(k=>{const v=board?.rates[k]?.pra, usual=defense.league[k]?.pra;return v==null?'—':tile(round(v),v,usual?.5+(v/usual-1)*100/24:.5);}),board?.gp||0];
   });
   const coverage=current?reports?'Today’s injury report is applied. Questionable and day-to-day players remain provisional.':
     'Today’s injury report is unavailable. Lead shares will appear after it loads.':'Availability is unverified for the selected date.';
   const thresholds=courtThresholds.map(n=>n+'+');
-  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Projected PRA is the player’s PRA per minute this season times his average minutes over the last '+courtRecentGames+' games, adjusted for the opponent. “Leads the night” is how often he has the most PRA of every player playing that day in 10,000 simulations, with ties split; “Leads his game” counts only the two teams in his game, which is what the sportsbook bet is on. Fair odds convert “Leads the night” to American odds with no margin; a promo or market paying more than that is a better-than-fair price.')}</h1>`+
+  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Projected PRA is the player’s PRA per minute this season times his average minutes over the last '+courtRecentGames+' games, adjusted for the opponent. “Lead %” is how often he has the most PRA of every player playing that day in 10,000 simulations, with ties split; “Lead game” counts only the two teams in his game, which is what the sportsbook bet is on. Fair odds convert “Lead %” to American odds with no margin; a promo or market paying more than that is a better-than-fair price. Avg is his season PRA, 40+ to 60+ count his games at that many, Opp top is the average best PRA the opponent allows, and Vs pos is what the opponent gives up to his position against the league. Swipe the chart for the bet, fair odds, minutes and boost.')}</h1>`+
     tools(btn('Historical Data','history','NBA')+(current?btn('Check injuries','nbaCourtCheck',''):'')+btn('Save image','export','King of the Court','primary right'))+slate({navOnly:true})+
     `<p class="subtle">${rows.length} players in the PRA field. ${coverage} Matchup boosts add up to 1.0 PRA before simulation.</p>`+
     (excluded.length?`<details><summary>${excluded.length} players removed for availability</summary><p class="subtle">${esc(excluded.join(', '))}</p></details>`:'')+
-    table(['#','Player','Leads the night','Fair odds for the night','Leads his game','Most PRA in his game','Proj PRA','Min L'+courtRecentGames,'Matchup Boost','Avg PRA',...thresholds,'Opp','Opp Top PRA','Vs Pos','Total','Spread'],
-      rows.slice(0,cutoff).map((p,i)=>[i+1,person(p),cell(pct(p.lead,1),heat(p.lead,.065,.035)),american(p.lead),pct(p.gameLead,1),slipBet({sport:'nba',player:p.name,market:'Most PRA',day:S.day})||'—',cell(round(p.projected),heat(p.projected,26,10)),
-        cell(round(p.recentMinutes)+minuteTrend(p),Math.abs(p.recentMinutes-p.seasonMinutes)>=2?heat(p.recentMinutes-p.seasonMinutes,0,2):''),
-        cell((p.type?'Type '+esc(p.type):'Type unavailable')+(p.matchup.boost?
-          `<details class="court-boost"><summary>+${round(p.matchup.boost)} PRA</summary><small class="muted">Base ${round(p.base)} PRA · ${esc(p.matchup.reasons.join(' · '))}</small></details>`:'<br>—')),
-        round(p.av),...p.counts.map(c=>cell(c,heat(c,1,.5))),team(p.opp),round(p.oppTop),signed((p.mod-1)*100,0)+'%',
-        p.g.odds?.total??'—',esc(p.g.odds?.details??'—')]),{sort:'kotc',cls:'compact',cards:'-TmmSPmmx',empty:'No eligible players to project for this slate.'})+
+    courtChart(rows.slice(0,cutoff),rows,thresholds)+
     (rows.length>25?tools(btn(S.f.more?'Show less':'Show all '+rows.length,'flip','more')):'')+
     courtTrackRecord()+
     box('Defense Board',tools(btn(S.f.todayTeams?'Show All Teams':'Hide Teams Not Playing','flip','todayTeams')+btn('Save image','export','Defense Board','primary'))+
-    table(['Team','Tonight',...thresholds,'Top Opp PRA','vs PG','vs SG','vs SF','vs PF','vs C','GP'],defBoard,{sort:'kotc-defense'}),
+    table(['Team','Tonight',...thresholds,'Top Opp PRA','vs PG','vs SG','vs SF','vs PF','vs C','GP'],defBoard,{sort:'kotc-defense',cls:'compact tiles board-teams'}),
     'Position columns show PRA allowed per 48 player minutes.')+
     box('Nightly Leaders',nightly(16)+tools(btn('Show more','history','NBA')))+box('Leader Trends',tools(toggles(['Pregame Rank','Spread & Total'],'trend')+btn('Save image','export','Leader Trends','primary'))+
       (S.f.trend==='Spread & Total'?table(['Game','Spread','Total'],S.games.map(g=>[versus(g),esc(g.odds?.details||'—'),g.odds?.total??'—'])):nightly(8)));
 }
-const minuteTrend=p=>{
-  const change=p.recentMinutes-p.seasonMinutes;
-  return Math.abs(change)>=2?`<br><small class="muted">${signed(change,0)} vs season</small>`:'';
-};
+// The King of the Court chart: one colored tile a number, red through tan to green. The colors compare players within a column.
+function courtChart(shown,field,thresholds){
+  const top=f=>Math.max(...field.map(f)), totals=field.map(p=>Number(p.g.odds?.total)).filter(x=>x>0), low=Math.min(...totals), high=Math.max(...totals);
+  const leadTop=top(p=>p.lead), most=courtThresholds.map((_,i)=>top(p=>p.counts[i]));
+  const spread=p=>{
+    const m=String(p.g.odds?.details??'').match(/^([A-Z]+)\s+([-+−]?\d+(?:\.\d+)?)$/);
+    if(!m)return /^(pk|pick|even)/i.test(p.g.odds?.details??'')?'PK':'—';
+    const line=Number(m[2].replace('−','-')), own=teamCode('nba',m[1])===teamCode('nba',p.team)?line:-line;
+    return own?signed(own,1):'PK';
+  };
+  const cols=['#','Player',{t:'Lead %',cls:'lead'},'Proj','Avg',...thresholds,'Opp','Opp top','Vs pos','Total','Spread','Lead game','Most PRA in his game','Fair odds','Min L'+courtRecentGames,'Boost'];
+  return table(cols,shown.map((p,i)=>{
+    const total=Number(p.g.odds?.total)||NaN, change=p.recentMinutes-p.seasonMinutes, vs=(p.mod-1)*100;
+    return [i+1,person(p),tile(p.lead>=.095?pct(p.lead,0):pct(p.lead,1),p.lead,p.lead/leadTop),tile(round(p.projected),p.projected,(p.projected-14)/28),tile(round(p.av),p.av,(p.av-14)/28),
+      ...p.counts.map((c,n)=>tile(c,c,most[n]?c/most[n]:0)),
+      {html:`<span class="court-opp"><i>${p.g.a===p.team?'@':'vs'}</i>${team(p.opp)}</span>`,value:p.opp},
+      p.oppTop==null?'—':tile(round(p.oppTop),p.oppTop,(p.oppTop-34)/8),tile(signed(vs,0)+'%',vs,.5+vs/24),
+      Number.isFinite(total)?tile(total,total,high>low?(total-low)/(high-low):.5):'—',esc(spread(p)),
+      tile(pct(p.gameLead,0),p.gameLead,p.gameLead/.5),slipBet({sport:'nba',player:p.name,market:'Most PRA',day:S.day})||'—',american(p.lead),
+      {...tile(round(p.recentMinutes),p.recentMinutes,.5+change/8),title:signed(change,0)+' against his season average'},
+      {html:p.matchup.boost?'+'+round(p.matchup.boost):'—',value:p.matchup.boost||0,title:p.matchup.reasons.join(' · ')}];
+  }),{sort:'kotc',cls:'compact tiles',empty:'No eligible players to project for this slate.'});
+}
 function courtTrackRecord(){
   const memo=reset(), record=memo.courtRecord??=courtRecord(players(),{before:S.day,slates:10});
   if(!record.length)return '';
