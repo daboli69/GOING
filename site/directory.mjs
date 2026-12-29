@@ -19,7 +19,7 @@ const words=[
   [/^n(ba|fl)-injury-news$/,'hurt injured status out doubtful questionable who is playing news'],
   [/^(nba-jackpot|nfl-td-jackpot|court|endzone|crease|ice|hat)$/,'promo promos fanatics parlay jackpot free'],
   [/^(payout-builder)$/,'fanatics parlay bet slip build draftkings bonus bet'],
-  [/^(n(ba|fl)-(book-lag|price-finder))$/,'best price better odds kalshi fanatics draftkings alerts discord value bet slip line shopping'],
+  [/^(n(ba|fl)-(book-lag|price-finder|plus-ev))$/,'ev +ev plus ev positive expected value sharp pinnacle novig best price better odds kalshi fanatics draftkings alerts discord value bet slip line shopping'],
   [/^market-watch$/,'best price kalshi odds compare lines'],
   [/^nba-props$/,'props 3s threes three pointers pra points rebounds assists double double steals blocks over under'],
   [/^nba-book-lag$/,'pra double double triple double steals blocks'],

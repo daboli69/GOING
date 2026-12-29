@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {evSender,fairOver,plusEv} from '../scripts/plus-ev.mjs';
+import {evRows,plusEvPage,support} from '../site/plus-ev-page.mjs';
+import {handle} from '../workers/live-prices/index.mjs';
+
+const now=Date.parse('2026-12-29T20:00:00Z'), at=new Date(now-60000).toISOString(), iso='2026-12-30T00:30:00Z';
+const market=(over,under,line=20.5,seen=at)=>({key:'player_points',description:'Points',last_update:seen,period:null,suspended_at:null,outcomes:[['Over',over],['Under',under]].filter(x=>x[1]!=null).map(([name,price])=>({name,description:'A Player',price,point:line,last_seen_at:seen}))});
+const event=books=>[{id:'1',home_team:'Toronto Raptors',away_team:'New York Knicks',commence_time:iso,live:false,is_outright:false,bookmakers:Object.entries(books).map(([key,m])=>({key,markets:[].concat(m)}))}];
+
+test('the fair chance: middle of an exchange’s narrow price, Pinnacle without its margin',()=>{
+  assert.ok(Math.abs(fairOver('kalshi',-122,117)-.5444)<.001);
+  assert.equal(fairOver('novig',-150,110),null,'too wide to be a price');
+  assert.equal(fairOver('pinnacle',-110,-110),.5);assert.equal(fairOver('pinnacle',-200,-110),null);assert.equal(fairOver('kalshi',null,110),null);
+});
+test('a price is listed against the sharp markets, and strong only when two or more are well above it',()=>{
+  const [r,...rest]=plusEv('nba',event({fanatics:market(110,-140),draftkings:market(100,-125),kalshi:market(-105,102),novig:market(-104,102)}),{now});
+  assert.equal(rest.length,0);assert.deepEqual([r.book,r.american,r.side,r.agree,r.stat,Object.keys(r.by)],['Fanatics',110,'Over',true,'Points',['kalshi','novig']]);
+  assert.ok(Math.abs(r.ev-(r.fair*2.1-1))<.001);assert.equal(support(r)[0],'Strong');
+  const one=plusEv('nba',event({fanatics:market(110,-140),pinnacle:market(-110,-110)}),{now})[0];
+  assert.equal(one.agree,false);assert.equal(support(one)[0],'Pinnacle Only');
+});
+test('old prices, players out, sharp markets far apart and gaps too good to be true are left out',()=>{
+  const list=(books,o={})=>plusEv('nba',event(books),{now,...o}).length, k=market(-105,102);
+  assert.equal(list({fanatics:market(110,-140),kalshi:k}),1);
+  assert.equal(list({fanatics:market(110,-140,20.5,new Date(now-20*60000).toISOString()),kalshi:k}),0);
+  assert.equal(list({fanatics:market(110,-140),kalshi:k},{injuries:{'Toronto Raptors':[{name:'A Player',status:'Out'}]}}),0);
+  assert.equal(list({fanatics:market(110,-140),kalshi:k,novig:market(-160,157)}),0);
+  assert.equal(list({fanatics:market(200,-260),kalshi:k}),0);
+  assert.equal(list({fanatics:market(110,-140,21.5),kalshi:k}),0,'another line is another bet');
+  assert.equal(list({fanatics:[market(110,-140),market(140,-180,21.5)],kalshi:[k,market(120,-122,21.5)]}),1,'one step of a ladder');
+});
+test('the list goes to the Worker, which only takes it with the key',async()=>{
+  const files={}, env={WRITE_KEY:'k',BOARD:{idFromName:n=>n,get:n=>({read:async w=>files[n+w]??null,write:async(b,w)=>{files[n+w]=b;}})}};
+  const ask=(path,o)=>handle(new Request('https://live.goingplaybook.com'+path,o),env);
+  assert.deepEqual(await (await ask('/ev/nba')).json(),{updated:null,rows:[]});
+  const put=(key,body)=>ask('/ev/nba',{method:'PUT',headers:{authorization:'Bearer '+key},body});
+  assert.equal((await put('no','{"rows":[]}')).status,401);assert.equal((await put('k','{"games":[]}')).status,400);
+  assert.equal((await put('k','{"updated":"x","rows":[]}')).status,200);
+  assert.equal((await (await ask('/ev/nba')).json()).updated,'x');assert.equal((await (await ask('/ev/nfl')).json()).updated,null);assert.equal((await ask('/ev/mlb')).status,404);
+  const sent=[], send=evSender({token:'x',now:()=>now,log(){},post:async(u,i)=>{sent.push([u,JSON.parse(i.body).rows.length]);return new Response('{}');}});
+  assert.equal(await send('nba',event({fanatics:market(110,-140),kalshi:market(-105,102)})),1);assert.match(sent[0][0],/\/ev\/nba$/);
+  assert.equal(await evSender({token:'x',log(){},post:async()=>new Response('',{status:500})})('nba',[]),null,'a failure never reaches the alerts');
+});
+test('the page puts the best backed bets first, filters, and says when prices are old',()=>{
+  const row=o=>({player:'A Player',stat:'Points',side:'Over',line:20.5,game:'NY@TOR',tip:iso,book:'Fanatics',american:110,fair:.51,ev:.07,by:{kalshi:.51},agree:false,...o});
+  const d={updated:at,rows:[row({ev:.2,by:{kalshi:.7,novig:.4}}),row({player:'B Player'}),row({player:'C Player',agree:true,ev:.05,by:{kalshi:.5,novig:.5}}),row({player:'TOR',stat:'Spread',line:4.5,book:'DraftKings'}),row({player:'Gone',tip:at})]};
+  assert.deepEqual(evRows(d,{},now).map(r=>r.back[0]),['Strong','One Market','One Market','Split']);
+  assert.deepEqual([evRows(d,{evBook:'DraftKings'},now).length,evRows(d,{evType:'Game lines'},now).length,evRows(d,{evSupport:'Two'},now).length],[1,1,1]);
+  const html=plusEvPage(d,'nba',now);assert.match(html,/TOR -4\.5/);assert.match(html,/not proven/);assert.doesNotMatch(html,/undefined|NaN|\p{Extended_Pictographic}/u);
+  assert.match(plusEvPage({...d,late:true},'nba',now),/These prices are old/);assert.match(plusEvPage({updated:at,rows:[]},'nfl',now),/fills in by itself/);
+});

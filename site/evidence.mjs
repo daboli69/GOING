@@ -21,7 +21,7 @@ export const ROUTE_TOOLS={
   'mlb:yard-top':['yard-top'],'mlb:yard-board':['yard-heat70'],'mlb:yard-hits':['yard-hits','yard-hrr'],'mlb:yard-ks':['yard-ks']
 };
 // Pick tools that keep their own record on the page instead of in the Pick Tracker: not on the scale yet.
-export const OWN_BADGE=new Set(['nba:nba-book-lag','nfl:nfl-book-lag','nba:nba-price-finder','nfl:nfl-price-finder','nfl:nfl-teasers','nfl:nfl-prop-pattern']);
+export const OWN_BADGE=new Set(['nba:nba-plus-ev','nfl:nfl-plus-ev','nba:nba-book-lag','nfl:nfl-book-lag','nba:nba-price-finder','nfl:nfl-price-finder','nfl:nfl-teasers','nfl:nfl-prop-pattern']);
 export const OWN_RECORD=new Set(['nba:nba-parlays','nba:nba-sgp','nba:court','nba:basket','nba:nba-jackpot','nba:nba-trends','nba:nba-fair',
   'nfl:nfl-tdboard','nfl:nfl-parlays','nfl:nfl-target-odds','nfl:nfl-sgp','nfl:endzone','nfl:nfl-td-jackpot',
   'nfl:nfl-trends','nfl:nfl-weather','nhl:nhl-ensemble','nhl:crease','nhl:ice','nhl:hat','cbb:cbb-ensemble','cbb:college-slate','fbs:fbs-ensemble','fbs:college-slate','fbs:fbs-trends']);

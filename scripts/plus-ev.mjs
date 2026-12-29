@@ -1,0 +1,69 @@
+// +EV Bets: Fanatics and DraftKings prices that pay more than the fair chance at the sharp markets the odds provider carries (Kalshi,
+// Novig and Pinnacle). The Book Lag loop reads every price once a minute anyway and passes its answer on, so this costs no extra requests.
+// Only the short list goes out, to GOING's Worker (/ev/nba and /ev/nfl), where site/plus-ev-page.mjs reads it.
+// "All agree" is the rule tested in research/sharp-books/RESULTS.md: two or more sharp markets, each 2 to 10 wins per 100 above the price.
+import {dec,imp,injuryLevels,normName} from '../site/quote-core.mjs';
+import {more} from '../site/book-lag-names.mjs';
+import {gameLine,propOffers,teamOf} from './propline.mjs';
+import {stats} from './propline-quotes.mjs';
+import {liveKey} from './live-key.mjs';
+
+export const sharpBooks=['kalshi','novig','pinnacle'];
+const mine={fanatics:'Fanatics',draftkings:'DraftKings'};
+export const RULES={maxAgeMin:10,leadMin:5,days:7,minChance:.10,minEv:.01,agreeGap:.02,maxGap:.10,maxApart:.08,exchangeSpread:.04,maxMargin:.10,rows:80};
+// The chance of the Over at one sharp market. Kalshi and Novig are exchanges: the middle of a narrow bid and ask. Pinnacle is a
+// sportsbook: its margin is taken out of both sides equally.
+export function fairOver(book,over,under,rules=RULES){
+  const a=imp(over), b=imp(under);
+  if(a==null||b==null)return null;
+  const extra=a+b-1;
+  if(book==='pinnacle')return extra>=0&&extra<=rules.maxMargin?a/(a+b):null;
+  return extra>=-.005&&extra<=rules.exchangeSpread+1e-9?(a+1-b)/2:null;
+}
+export function plusEv(sport,events,{now=Date.now(),injuries,rules=RULES}={}){
+  const names={...stats[sport],...more[sport]}, hurt=injuryLevels(injuries,name=>teamOf(sport,name)), lines=new Map();
+  for(const o of propOffers(sport,events,now,{lines:true})){
+    const start=Date.parse(o.game.iso)-now;
+    if(!names[o.market]||now-Date.parse(o.checked)>rules.maxAgeMin*60000||start<rules.leadMin*60000||start>rules.days*864e5)continue;
+    const id=[o.game.id,o.market,normName(o.player),o.line].join('|'), line=lines.get(id)??lines.set(id,{Over:{},Under:{}}).get(id), old=line[o.side][o.book];
+    if(sharpBooks.includes(o.book)&&o.kind==='milestone')continue;
+    if(!old||mine[o.book]&&dec(o.american)>dec(old.american))line[o.side][o.book]=o;
+  }
+  const rows=[];
+  for(const line of lines.values()){
+    const fair=sharpBooks.flatMap(b=>{const p=line.Over[b]&&line.Under[b]?fairOver(b,line.Over[b].american,line.Under[b].american,rules):null;return p==null?[]:[[b,p]];});
+    if(!fair.length||Math.max(...fair.map(f=>f[1]))-Math.min(...fair.map(f=>f[1]))>rules.maxApart)continue;
+    for(const side of ['Over','Under']){
+      const offers=Object.keys(mine).map(b=>line[side][b]).filter(Boolean).sort((x,y)=>dec(y.american)-dec(x.american)), o=offers[0];
+      if(!o)continue;
+      const need=imp(o.american), by=fair.map(([b,p])=>[b,side==='Over'?p:1-p]), chance=by.reduce((s,[,p])=>s+p,0)/by.length, ev=chance*dec(o.american)-1;
+      const team=[o.game.a,o.game.h], status=gameLine(o.market)?null:hurt(o.player,team);
+      // More than 10 wins per 100 above the price is nearly always an old price or news.
+      if(need<rules.minChance||ev<rules.minEv||by.some(([,p])=>p-need>rules.maxGap)||status==='out')continue;
+      rows.push({player:o.player,...(o.team?{team:o.team}:{}),stat:names[o.market],side,line:o.line,...(o.milestone!=null?{milestone:o.milestone}:{}),game:o.game.a+'@'+o.game.h,tip:o.game.iso,
+        book:mine[o.book],american:o.american,fair:+chance.toFixed(4),ev:+ev.toFixed(4),by:Object.fromEntries(by.map(([b,p])=>[b,+p.toFixed(4)])),
+        agree:by.length>=2&&by.every(([,p])=>p-need>=rules.agreeGap),...(status==='questionable'?{questionable:true}:{}),checked:o.checked});
+    }
+  }
+  // A ladder of one stat is one idea, so only its best step is listed. Bets every sharp market backs come first.
+  const best=new Map();
+  for(const r of rows.sort((a,b)=>b.agree-a.agree||b.ev-a.ev)){const k=[r.game,r.tip,r.stat,normName(r.player),r.side].join('|');if(!best.has(k))best.set(k,r);}
+  return [...best.values()].slice(0,rules.rows);
+}
+// Returns send(sport, events, injuries). A failure is logged and never stops the alerts.
+export function evSender({token=process.env.CLOUDFLARE_API_TOKEN,url=process.env.EV_URL?.trim()||'https://live.goingplaybook.com/ev/',post=fetch,now=()=>Date.now(),log=console.log}={}){
+  const key=liveKey(token), busy=new Set();
+  if(!key)return async()=>null;
+  return async(sport,events,injuries)=>{
+    if(busy.has(sport))return null;
+    busy.add(sport);
+    try{
+      const rows=plusEv(sport,events,{now:now(),injuries});
+      const r=await post(url+sport,{method:'PUT',redirect:'error',signal:AbortSignal.timeout(15000),headers:{authorization:'Bearer '+key,'content-type':'application/json'},
+        body:JSON.stringify({updated:new Date(now()).toISOString(),rows})});
+      if(!r.ok)throw new Error('the live Worker answered HTTP '+r.status);
+      return rows.length;
+    }catch(e){log('::warning::+EV Bets were not updated ('+sport+'): '+e.message);return null;}
+    finally{busy.delete(sport);}
+  };
+}

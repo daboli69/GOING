@@ -14,6 +14,7 @@ export const loaders={
   nflWeather:()=>import('./nfl-weather-page.mjs'),
   boards:()=>import('./evidence-boards.mjs'),
   bookLag:()=>import('./book-lag-page.mjs'),
+  plusEv:()=>import('./plus-ev-page.mjs'),
   priceFinder:()=>import('./price-finder-page.mjs'),
   nbaTrends:()=>import('./nba-trends.mjs'),
   injuryNews:()=>import('./nba-injury-news.mjs'),
@@ -30,6 +31,7 @@ export const loaders={
   nflParlayTracker:()=>import('./nfl-parlay-tracker.mjs'),
 };
 const minutes=5*60000;
+const plusEv={module:'plusEv',load:'loadPlusEv',page:'plusEvPage',name:'+EV Bets',every:60000,stamp:x=>x.updated+x.late};
 // load: the module's data function (args: what to pass it), stored on the shared state under key.
 // page: the module's page function. It gets the stored data, then any pageArgs.
 // every: how often an open page checks for newer data. stamp: what changes when the data does.
@@ -46,6 +48,8 @@ export const views={
   'nba-injury-news':{module:'injuryNews',load:'loadInjuryNews',page:'injuryNewsPage',key:'injuryNews',name:'Injury News',every:3*60000,stamp:x=>x.checked},
   'nfl-injury-news':{module:'injuryNews',load:'loadInjuryNews',args:['nfl'],page:'nflInjuryNewsPage',key:'nflInjuryNews',name:'Injury News',every:3*60000,stamp:x=>x.checked},
   'tonight':{module:'tonight',load:'loadTonight',page:'tonightPage',key:'tonight',name:'Tonight',every:3*60000,stamp:x=>x.read},
+  'nba-plus-ev':{...plusEv,args:['nba'],pageArgs:['nba'],key:'nbaPlusEv'},
+  'nfl-plus-ev':{...plusEv,args:['nfl'],pageArgs:['nfl'],key:'nflPlusEv'},
   'nba-price-finder':{...prices,pageArgs:['nba']},
   'nfl-price-finder':{...prices,pageArgs:['nfl']},
   'nfl-trends':{...trends,args:['nfl'],key:'nflTrends',name:'NFL Trends'},
