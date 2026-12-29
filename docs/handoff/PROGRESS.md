@@ -690,3 +690,7 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 ## 2026-12-29: Strong +EV record
 
 `scripts/plus-ev.mjs` registers each Strong bet with the odds provider's bet tracker (refs `goingev-…`) after two checks in a row, and keeps the tracked bets in the Worker's `/ev` file (`tracked`, ten days). `scripts/alert-record.mjs` settles them in the same read as the alerts and writes `tracker/ev-record.json` (all) and `ev-record.json` (page), with the logic in `scripts/ev-record.mjs`. The rule is fixed in `research/sharp-books/FORWARD.md`.
+
+## 2026-12-29: Save image draws the real layout
+
+`site/save-image.mjs` (loaded on click) replaces the old table redraw in `ui.mjs`. It lays out a full-width copy of the box or chart out of view and paints what the browser computed: backgrounds, borders, text, images. Charts over 32 rows are cut to the top 25. It does not draw CSS pseudo-elements or shadows.
