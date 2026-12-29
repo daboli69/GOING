@@ -172,7 +172,7 @@ export function sgpPage({desk,games,table}){
   const ladders=[...desk.ladders.values()];
   const priced=games.filter(g=>ladders.some(l=>l.game.id===g.id));
   const nav=box('',slate({navOnly:true}),'','slate');
-  if(!priced.length)return nav+`<div class="ledger"><header class="ledger-head"><div class="ledger-kicker">GOING UP · Price Desk</div><h1>Same-Game Pricer</h1></header>`+
+  if(!priced.length)return `<h1>Same-Game Pricer</h1>`+nav+`<div class="ledger">`+
     `<p class="ledger-empty">${games.length?`No Kalshi prop ladders for ${esc(dateLabel(S.day))} yet. They usually post the morning of the games.`:`No NBA games on ${esc(dateLabel(S.day))}.`}</p></div>`;
   if(!priced.some(g=>g.id===S.f.sgpGame))S.f.sgpGame=priced[0].id;
   const game=priced.find(g=>g.id===S.f.sgpGame);
@@ -197,10 +197,8 @@ export function sgpPage({desk,games,table}){
     `<div class="ledger-quote"><small>Win chance</small><strong>${percent(chance?.win)}</strong><span>${chance?.push>0?'Push '+percent(chance.push):oddsText(fairAmerican(fairLeg(chance)))}</span></div>`+
     button('Add leg','sgpAdd','','primary')+`</div>`;
   const median=ladder.median==null?'':` The ladder’s middle is ${ladder.median.toFixed(1)}.`;
-  return nav+`<div class="ledger">`+
-    `<header class="ledger-head"><div class="ledger-kicker">GOING UP · Price Desk · ${esc(dateLabel(S.day))}</div><h1>Same-Game Pricer</h1>`+
-    `<p class="ledger-dek">Fair odds for any line, and for legs combined in one game, taken from the Kalshi prop ladders. `+
-    `Use it to check what a same-game parlay is really worth before you take the book’s price.</p></header>`+
+  return `<h1>Same-Game Pricer</h1><p class="subtle">Fair odds for any line, and for legs combined in one game, taken from the Kalshi prop ladders. `+
+    `Use it to check what a same-game parlay is really worth before you take the book’s price.</p>`+nav+`<div class="ledger">`+
     `<nav class="ledger-tabs">${gameButtons}</nav>`+
     `<section class="ledger-section"><h2>Build a ticket</h2>${builder}</section>`+
     `<section class="ledger-section"><h2>Ticket ${legs().length?button('Clear','sgpClear','','quiet'):''}</h2>${ticketTable(ticket)}${ticket.legs.length?slipTicket(ticket.legs.map(l=>({...slip(l,l.side,l.line),label:l.name+' '+l.side+' '+l.line+' '+l.stat})),{name:'parlay'}):''}${verdict(ticket)}</section>`+

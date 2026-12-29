@@ -1,4 +1,4 @@
-// GOING UP Parlay Leg Tracker: the shared tracker page (parlay-tracker-ui.mjs) with the NBA breakdowns.
+// GOING UP NBA Leg Tracker: the shared tracker page (parlay-tracker-ui.mjs) with the NBA breakdowns.
 import {esc,table,grid,metric} from './ui.mjs';
 import {legKey} from './parlay-core.mjs';
 import {markets,nbaLegEstimate} from './nba-parlay-engine.mjs';
@@ -42,7 +42,7 @@ export function linkedQuote(rows,query){
     at<=Date.parse(l.observedAt)&&Date.parse(l.observedAt)<Date.parse(l.tip)&&legKey(l)===key)??null;
 }
 const prior=5;
-const nba=createTracker({prefix:'parlay-legs',title:'Parlay Leg Tracker',suggested:'up/suggested-parlays.html',markets,prior,breakdowns,
+const nba=createTracker({prefix:'parlay-legs',title:'NBA Leg Tracker',suggested:'up/suggested-parlays.html',markets,prior,breakdowns,
   linkedQuote,screenNotes,estimateLabel:'Smoothed season',
   estimateHelp:`Brier and calibration use (hits + ${prior}) / (decided games + ${prior*2}). Suggestions use price.`,
   receipt:(l,season)=>grid(3,[

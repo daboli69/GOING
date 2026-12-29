@@ -92,7 +92,7 @@ test('a prop pattern that is losing its forward test leaves Best Bets, the build
   assert.deepEqual([early.tierB.length,winning.tierB.length,winning.held],[1,1,[]]);
   assert.doesNotMatch(testingStrip(losing),/Prop Pattern/);assert.match(testingStrip(winning),/NFL Prop Pattern: 1 open/);
   const page=propPatternPage({pattern:{capturedAt:'2026-12-28T15:00Z',offsets:{},evidence:{},picks:[],record:{since:'2026-12-22',decision:300,pending:0,n:77,won:34,hit:.44,paid:.565,edge:-.123,low:-.23,high:-.01,verdict:'open'}}});
-  assert.ok(page.indexOf('losing its forward test')<page.indexOf('Tier B evidence')&&page.indexOf('34 of 77')<page.indexOf('No plays'));
+  assert.ok(page.indexOf('losing its forward test')<page.indexOf('Why it is being tested')&&page.indexOf('34 of 77')<page.indexOf('No plays'));
 });
 test('a missing or impossible price has no implied chance',()=>{
   assert.deepEqual([null,'',0,50,-200].map(impliedChance),[null,null,null,null,2/3]);

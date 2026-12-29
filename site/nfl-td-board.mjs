@@ -141,7 +141,7 @@ export function tdBoardPage(data){
   const f=S.f, every=tdAnalysis(data), ahead=every.filter(a=>a.x.g.sa==null&&!(Date.parse(kickoff(a.x.g.date,a.x.g.time))<=Date.now())), all=ahead.length?ahead:every;
   const rows=all.filter(passes).sort((a,b)=>(b.edge??-1)-(a.edge??-1)||b.model-a.model);
   const shown=f.tdShow==='All'?rows:rows.slice(0,40);
-  const head=`<h1>TD Board</h1><p class="subtle">Expected touchdowns from opportunity, not past TD counts: every carry and target counts at the league's TD rate for where it happened (inside the 5, inside the 10, end-zone targets, …), the player's share of his team's expected TDs is applied to the touchdowns the market implies for his team, and P(at least one) = 1 − e^(−expected TDs). First TD = P(team scores the first TD) × P(he scores it | team does). ${esc(nflWeekName(S.week))}.</p>`;
+  const head=`<h1>TD Board</h1><p class="subtle">Touchdown chances from each player’s work near the goal line, beside the price. ${esc(nflWeekName(S.week))}.</p><details><summary>How this works</summary><p class="subtle">Expected touchdowns from opportunity, not past TD counts: every carry and target counts at the league's TD rate for where it happened (inside the 5, inside the 10, end-zone targets, …), the player's share of his team's expected TDs is applied to the touchdowns the market implies for his team, and P(at least one) = 1 − e^(−expected TDs). First TD = P(team scores the first TD) × P(he scores it | team does).</p></details>`;
   if(!data.rows.length)return head+box('',empty('No games this week yet.'));
   const controls=tools(select('Market','tdMarket',['Anytime TD','First TD','Both'])+select('Position','tdPos',['All','QB','RB','WR','TE'])+
       `<label class="field">Min. extra wins per 100 <input type="number" step=".5" data-field="tdMinEdge" value="${esc(f.tdMinEdge)}"></label>`+
@@ -155,14 +155,14 @@ export function tdBoardPage(data){
     tools(select('Exclude questionable','tdNoQ',['No','Yes'])+select('Due for a TD only','tdDue',['No','Yes'])+
       select('D/ST TDs count (first TD)','tdDst',['Yes','No'])+
       `<label class="field">Hold for one-sided prices % <input type="number" min="0" max="60" data-field="tdHold" value="${esc(f.tdHold)}"></label>`+select('Show','tdShow',['Top 40','All']));
-  const board=table(['#','Player','Market','Game','Expected TDs','Model','Price','No-vig','Extra wins per 100 (unproven)','Tags','Updated',''],shown.map((a,i)=>{
+  const board=table(['#','Player','Market','Game','Expected TDs','Model','Price','Market chance','Extra wins per 100 (unproven)','Tags','Updated',''],shown.map((a,i)=>{
     const r=a.r;
     return [i+1,cell(person(r.p).html+(r.status?' '+badge(r.status,'r'):''),'player-cell'),esc(a.market),esc(r.team+' vs '+r.opp+' · '+et(a.x.g)),round(r.lambda,2),
       cell(pct(a.model,1),heat(a.model,a.market==='First TD'?.06:.3,a.market==='First TD'?.03:.12)),
       `<input class="fb-price" type="text" inputmode="numeric" placeholder="+250" aria-label="${esc(a.market)} price for ${esc(r.p.name)}" data-td-price="${esc(a.market+'|'+r.id)}" value="${esc(a.price)}">${bet(tdBet(a))}`,
       a.fair==null?'—':pct(a.fair,1),a.edge==null?'—':cell((a.edge>=0?'+':'')+pct(a.edge,1),heat(a.edge,0,.03)),
       esc(a.tags.join(' · ')||'—'),esc(a.manual?'Your price':updated(a.quoteTime)),btn('Why','tdWhy',a.market+'|'+r.id,'outline')+btn('Scratch','tdOut',r.id,'outline')];
-  }),{wrap:'box',cls:'compact',empty:'No players pass these filters.'});
+  }),{wrap:'box',cls:'compact',cards:'-TssxSPmmxx',empty:'No players pass these filters.'});
   const picks=rows.filter(isPick);
   const legs=ticket(picks);
   const pickCards=picks.length?grid(1,picks.slice(0,12).map(a=>card(`${esc(a.r.p.name)} · ${esc(a.r.team)} · ${esc(a.market)} <span class="subtle">model ${pct(a.model,1)} · no-vig ${pct(a.fair,1)} · edge ${pct(a.edge,1)} · expected TDs ${round(a.r.lambda,2)}</span>`,

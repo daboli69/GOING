@@ -170,7 +170,7 @@ function nflPage(){
       edge==null||!t?'—':esc(t+' '+signed((t===x.h?edge:-edge)*100,1)+'%'),
       g.final_score?esc(`${x.a} ${g.final_score.away}, ${x.h} ${g.final_score.home}`):'—',verdict(c.predicted_winner,winner)]};
   });
-  const board=box(nflWeekName(S.mweek%100)+' board',table(['Game','Kickoff',...(show?['Best estimate']:[]),'Model pick','Projected margin','Vote','Market at forecast','Model − market','Final','Pick'],rows,{wrap:'box'}),
+  const board=box(nflWeekName(S.mweek%100)+' board',table(['Game','Kickoff',...(show?['Best estimate']:[]),'Model pick','Projected margin','Vote','Market at forecast','Model − market','Final','Pick'],rows,{wrap:'box',cards:show?'TsmPmmmmmm':'TsPmmmmmm'}),
     'Click a row for the full forecast. '+estimateInfo+' Market at forecast is the price, with its margin removed, when the forecast’s data was refreshed. Model − market is for the team picked: minus means the market likes that team more. A difference from the market is not a proven edge.');
   return head+(open.length?'':estimateBoard())+slate({period:nflWeekName(S.mweek%100)})+board+bookLines()+(open.length?estimateBoard():'')+nflAccuracyPanel(S.nflModelAccuracy||nflModelAccuracy(f))+(S.game?nflDetail(S.game)+nflRecord(f):'');
 }
@@ -321,7 +321,7 @@ function nbaPage(){
       e?byModels(t,e.margin>=0?x.h:x.a,round(Math.abs(e.margin),1)):'—',e?round(e.total,1):'—',
       x.status==='FINAL'?esc(`${x.a} ${x.sa}, ${x.h} ${x.sh}`):'—',verdict(t,winner)]};
   });
-  return head+record+picker+slate({period:dateLabel(S.mday,true)})+box(dateLabel(S.mday)+' board',table(['Game','Tip',...(show?['Best estimate']:[]),'Model pick','Vote','Score model spread','Total','Final','Pick'],rows,{wrap:'box'}),
+  return head+record+picker+slate({period:dateLabel(S.mday,true)})+box(dateLabel(S.mday)+' board',table(['Game','Tip',...(show?['Best estimate']:[]),'Model pick','Vote','Score model spread','Total','Final','Pick'],rows,{wrap:'box',cards:show?'TsmPmmmmm':'TsPmmmmm'}),
     'Click a row for the full forecast. '+estimateInfo+' The model pick is the side the six models favor; its chance is the six models combined. Spread and total come from a separate score model, not a sportsbook.')+
     (S.game?nbaDetail(S.game,details[S.game.id],fit):'')+estimateBoard()+bookLines()+nbaGameMarkets()+leaderboard+(m.reality_check?`<div class="callout">${esc(m.reality_check)}</div>`:'');
 }

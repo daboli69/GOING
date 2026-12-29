@@ -50,11 +50,13 @@ export const color=(t,s=current.route.sport)=>{
   const c=s==='nfl'?nflTeams[t]?.[1]:s==='nhl'?nhlColors[t]:s==='mlb'?mlbTeams[t]?.[2]:s==='nba'?(current.route?.sport==='nba'?current.data?.teams?.[t]?.[2]:null)??nbaPalette[t]:current.data?.teams?.[t]?.[2];
   return '#'+(/^[\da-f]{6}$/i.test(c||'')?c:'657795');
 };
+// Navy logos that disappear on the dark cards: ESPN keeps a version with a light outline.
+const dark={nfl:new Set(['NYG','nyg'])};
 export function logoURL(t,s=current.route.sport){
   if(s==='nhl')return 'https://assets.nhle.com/logos/nhl/svg/'+t+(typeof document!=='undefined'&&document.documentElement?.dataset?.theme==='light'?'_light.svg':'_dark.svg');
   if(s==='mlb')return 'https://www.mlbstatic.com/team-logos/team-cap-on-dark/'+(mlbTeams[t]?.[1]??0)+'.svg';
   const code=s==='nfl'?nflTeams[t]?.[2]||t:({WSH:'wsh',UTAH:'utah'}[t]||t);
-  return espnLogo(s+'/500/'+(code||'').toLowerCase()+'.png');
+  return espnLogo(s+(dark[s]?.has(code)?'/500-dark/':'/500/')+(code||'').toLowerCase()+'.png');
 }
 // ESPN's logo files are 500x500 (about 75 KB each); the largest place GOING shows one is 43px. Its image resizer serves
 // the same logo at 96px, about 5 KB, sharp on high-density screens.
@@ -81,7 +83,14 @@ export const copyTicket=(title,legs)=>tools(btn('Copy ticket','copyTicket',[titl
 export const badge=(s,cls='')=>`<span class="badge ${cls}">${esc(s)}</span>`;
 export const cell=(html,cls='',title='')=>({html,cls,title});
 export const group=(t,span)=>({t,span});
+// opts.cards turns each row into a card on a phone, one letter a column (the last letter repeats): T the bet or player, P its price on the
+// right, s plain text on the second line, S the number that matters on the right, w half a line with its label, m a small labelled number,
+// x only after a tap on Details, - never. A computer shows the same table as before.
+const cardWords={T:'title',P:'price',s:'sub',S:'stat',w:'half',m:'meta',x:'extra','-':'none'};
 export function table(cols,rows,opts={}){
+  const code=opts.cards, slot=i=>code?cardWords[code[Math.min(i,code.length-1)]]:'', details=!!code?.includes('x');
+  const names=code?cols.map(h=>String((typeof h==='object'?h.t:h)??'').replace(/<[^>]*>/g,' ').trim()):[];
+  const spot=i=>code?` data-card="${slot(i)}" data-label="${names[i]||''}"`:'';
   if(!rows.length)return empty(opts.empty||'No rows match these filters.');
   const sorted=opts.sort?sortRows(rows,opts.sort):rows;
   // opts.limit draws the first rows of a long sorted table and adds a Show more button; sorting still covers every row.
@@ -94,9 +103,9 @@ export function table(cols,rows,opts={}){
     const aria=active?`aria-sort="${current.sort.desc?'descending':'ascending'}"`:'';
     const arrow=active?` <span aria-hidden="true">${current.sort.desc?'▾':'▴'}</span>`:'';
     const label=sortable?`<button class="sort-heading" type="button" ${action('sort',opts.sort+':'+i)}>${p.t}${arrow}</button>`:p.t;
-    return `<th class="${p.cls||''} ${i===0?'left':''}" ${p.span?`colspan="${p.span}"`:''} ${p.style?`style="${p.style}"`:''} ${aria}>${label}</th>`;
+    return `<th${code&&slot(i)==='none'?' data-card="none"':''} class="${p.cls||''} ${i===0?'left':''}" ${p.span?`colspan="${p.span}"`:''} ${p.style?`style="${p.style}"`:''} ${aria}>${label}</th>`;
   }).join('');
-  return `<div class="tablewrap ${opts.wrap||''}"><table class="board ${opts.cls||'standard'}"><thead>${opts.groups?`<tr>${opts.groups.map(g=>`<th colspan="${g.span}" class="${g.t?'th-group':''}">${g.t}</th>`).join('')}</tr>`:''}<tr>${headers}</tr>${opts.extra?`<tr>${opts.extra.map(x=>`<th>${x}</th>`).join('')}</tr>`:''}</thead><tbody>${shown.map(r=>{const x=Array.isArray(r)?{cells:r}:r;return `<tr class="${x.cls||''}" ${x.act?action(x.act,x.v):''}>${x.cells.map(c=>typeof c==='object'&&c!==null?`<td class="${c.cls||''}" ${c.title?`title="${esc(c.title)}"`:''}>${c.html??'—'}</td>`:`<td>${c??'—'}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div>`+more;
+  return `<div class="tablewrap ${opts.wrap||''}"><table class="board ${opts.cls||'standard'}${code?' cards':''}${code&&opts.sort?' sortable':''}"><thead>${opts.groups?`<tr>${opts.groups.map(g=>`<th colspan="${g.span}" class="${g.t?'th-group':''}">${g.t}</th>`).join('')}</tr>`:''}<tr>${headers}</tr>${opts.extra?`<tr>${opts.extra.map(x=>`<th>${x}</th>`).join('')}</tr>`:''}</thead><tbody>${shown.map(r=>{const x=Array.isArray(r)?{cells:r}:r;return `<tr class="${x.cls||''}" ${x.act?action(x.act,x.v):''}>${x.cells.map((c,i)=>typeof c==='object'&&c!==null?`<td class="${c.cls||''}"${spot(i)} ${c.title?`title="${esc(c.title)}"`:''}>${c.html??'—'}</td>`:`<td${spot(i)}>${c??'—'}</td>`).join('')}${details?`<td class="card-details">${btn('Details','rowMore','','outline')}</td>`:''}</tr>`;}).join('')}</tbody></table></div>`+more;
 }
 function sortRows(rows,name){
   const s=current.sort;if(s?.table!==name)return rows;

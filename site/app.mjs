@@ -377,10 +377,12 @@ function start(){
 const failed=msg=>navigator.onLine?msg:'You are offline, and this page has not been opened on this device before. It loads once you are back online.';
 // Requested with the page's data, not after the first draw, so the strip rarely arrives late and pushes the page down.
 // One line under the title on every NBA, NFL and NHL page: when prices were last read, and when the model last ran.
+// Pages that say when their own prices were read. A second, different time only confuses.
+const ownTime=new Set(['nba-live','nba-book-lag','nfl-book-lag','nba-price-finder','nfl-price-finder','nfl-teasers','nfl-prop-pattern','nba-trends','nfl-trends','payout-builder']);
 let freshness,freshAt=0;
 function placeFreshness(main){
   const sport=S.route.sport;
-  if(!['nba','nfl','nhl'].includes(sport)||S.route.id==='nba-live')return;   // NBA Live shows its own time
+  if(!['nba','nfl','nhl'].includes(sport)||ownTime.has(S.route.id))return;
   const put=x=>{
     if(!x||S.route.sport!==sport||main.querySelector('.freshness'))return;
     const at=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',...(dateKey(new Date(t))===dateKey()?{}:{month:'short',day:'numeric'})});
@@ -947,6 +949,7 @@ document.addEventListener('click',e=>{
     return;
   }
   if(act==='flip'){trackFilters(()=>{S.f[v]=!S.f[v];render();});return;}
+  if(act==='rowMore'){const row=t.closest('tr'),open=row.classList.toggle('open');t.textContent=open?'Less':'Details';return;}
   if(act==='moreRows'){const i=v.lastIndexOf(':');S.f['rows:'+v.slice(0,i)]=Number(v.slice(i+1));render();return;}
   if(act==='player'){M[S.route.sport]?.player(v);return;}
   if(act==='line'){showLine(JSON.parse(v));return;}
@@ -1301,7 +1304,7 @@ async function refreshNflInputs(force,quiet){
     if(target&&!changed&&!force&&checked){
       const label=$('[data-nfl-target-checked]');
       if(label)label.textContent=' · Last checked '+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',
-        day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(now));
+        day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'}).format(new Date(now));
     }
     if(force&&(!quiet||!checked))toast(checked?'Injury reports checked':'Live injury report unavailable');
   }catch(e){console.error(e);if(force&&!quiet&&token===req)toast('Could not check for updates');}

@@ -31,7 +31,7 @@ export async function homeLoad(){
 const eastern={timeZone:'America/New_York'};
 const clockTime=new Intl.DateTimeFormat('en-US',{...eastern,hour:'numeric',minute:'2-digit'});
 const clockDate=new Intl.DateTimeFormat('en-US',{...eastern,month:'short',day:'numeric'});
-const fullDate=new Intl.DateTimeFormat('en-US',{...eastern,year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+const fullDate=new Intl.DateTimeFormat('en-US',{...eastern,year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'});
 const dayKey=new Intl.DateTimeFormat('en-CA',{...eastern,year:'numeric',month:'2-digit',day:'2-digit'});
 const minutesFormat=new Intl.NumberFormat('en-US');
 const elapsed=(ms,now)=>minutesFormat.format(Math.max(0,Math.floor((now-ms)/60000)))+' min ago';
@@ -110,7 +110,7 @@ export function accuracyBoard(report){
     <tbody>${rows}</tbody></table>`:'';
 }
 const record=r=>r?.games?`${pct(r.accuracy,1)} <span class="muted">of ${r.games} graded${r.games<30?' · small sample, not a verdict':''}</span>`:null;
-const quick={nba:['NBA Live','Ensemble Forecasts','Slate Standouts','All Props','Shot Charts','Suggested Parlays','Parlay Leg Tracker'],nfl:['Ensemble Forecasts','Game Previews','TD Data','Best Plays','Suggested Parlays','NFL Leg Tracker'],nhl:['Game Previews','Line Matchups','Best Plays','Shots'],mlb:['HR Board','Top Plays','Game Scan','Model Record'],
+const quick={nba:['NBA Live','Ensemble Forecasts','Slate Standouts','All Props','Shot Charts','Suggested Parlays','NBA Leg Tracker'],nfl:['Ensemble Forecasts','Game Previews','TD Data','Best Plays','Suggested Parlays','NFL Leg Tracker'],nhl:['Game Previews','Line Matchups','Best Plays','Shots'],mlb:['HR Board','Top Plays','Game Scan','Model Record'],
   cbb:['Winner Forecasts','Ensemble Forecasts','Team Stats','Player Leaders'],cwb:['Slate Standouts','Team Stats','Player Leaders'],fbs:['Game Previews','Game Lines','Team Stats'],
   ufc:['Fight Cards','Ensemble Forecasts','Fighter Stats','Fight Lines']};
 const link=(s,t)=>{const r=Object.values(menus[s]).flat().find(x=>x[0]===t);return r?`<a class="pill" href="${href(r[1])}">${esc(t)}</a>`:'';};

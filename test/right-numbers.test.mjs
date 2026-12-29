@@ -56,3 +56,9 @@ test('claims are worked out from the record on the page',async()=>{
   assert.match(forwardSo({spread:{n:9,clv:-1.83},total:{n:8,clv:-1}}),/graded 17 bets so far.*away from our number/);assert.match(forwardSo(null),/no graded bets/);
   assert.deepEqual(onSchedule([{a:'PHI',h:'SF',iso:'2027-01-03T21:05:00.000Z'},{a:'X',h:'Y',iso:'z'}],[{a:'PHI',h:'SF',sa:null,date:'2027-01-03',time:'16:25'}]).map(x=>x.iso),['2027-01-03T21:25:00.000Z','z']);
 });
+test('a table with a card layout names each cell, and keeps the plain table for a computer',async()=>{
+  const {table}=await import('../site/ui.mjs');
+  const html=table(['Bet','Price','Why'],[['A','+110','B']],{cards:'TPx'});
+  assert.match(html,/class="board standard cards"/);assert.match(html,/data-card="title" data-label="Bet">A/);assert.match(html,/data-card="price"/);assert.match(html,/card-details.*Details/);
+  assert.doesNotMatch(table(['Bet'],[['A']]),/data-card|card-details/);
+});

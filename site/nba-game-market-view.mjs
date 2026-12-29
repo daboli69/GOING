@@ -4,7 +4,7 @@ import {marketLean,marketResults,pregameNbaMarkets} from './nba-game-markets.mjs
 import {seasonFor} from './season.mjs';
 
 const timestamp=iso=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',
-  day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(iso));
+  day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'}).format(new Date(iso));
 const label=(side,margin)=>side+' '+signed(-margin,1);
 const grade=result=>result?badge(result,result==='Hit'?'g':result==='Miss'?'r':''):'';
 const seasonOf=day=>day?seasonFor('nba',day):null;

@@ -21,11 +21,12 @@ function trendLine(t,team,withResult,g){
   const m=MARKETS[t.market], rec=`${t.w}-${t.l}${t.p?'-'+t.p:''}`;
   const subject=t.market==='ou'?`${team.team} games`:team.team;
   const sayRecord=t.market==='ou'?`went over ${rec}`:`${t.market==='su'?'won':'covered'} ${rec}`;
-  const back=t.market==='ou'?`Trend points to the ${t.pick}`:`Trend points to ${t.pick} ${t.market==='su'?'to win':'to cover'}`;
-  const exp=t.market==='su'&&t.expected!=null?` · market expected ${Math.round(100*t.expected)}%`:'';
+  const exp=t.market==='su'&&t.expected!=null?` · the odds expected ${Math.round(100*t.expected)}%`:'';
   const odds=!withResult&&Date.parse(g.tip)>Date.now()?linePick('nba',g.a,g.h,{market:t.market,pick:t.pick,tip:g.tip}):'';   // a price during the game is a different bet
-  return `<li><strong>${esc(back)}</strong> ${withResult?resultBadge(t.result):''} ${odds}<br>`+
-    `<span class="subtle">${esc(`${subject} ${sayRecord} (${pctText(t.w,t.l)}) when: ${describe(t.ids)}${exp}`)}</span></li>`;
+  const pick=t.market==='ou'?t.pick:`${t.pick} ${t.market==='su'?'to win':'to cover'}`;
+  return `<li class="nfl-trend"><div class="nfl-trend-top">${badge(pick)} ${withResult?resultBadge(t.result):''} ${odds}</div>`+
+    `<p class="nfl-trend-text">${logo(team.team,'nba')} ${esc(team.team)} · ${esc(describe(t.ids))}</p>`+
+    `<p class="nfl-trend-record">${esc(`${subject} ${sayRecord} (${pctText(t.w,t.l)})${exp}`)}</p></li>`;
 }
 
 function gameCard(g,withResult){
@@ -34,18 +35,18 @@ function gameCard(g,withResult){
   const a=g.a||away?.team, h=g.h||home?.team;
   const line=home?.line??(g.sp??null), total=home?.total??g.tot;
   const final=home?.final;
-  const head=`<h3>${logo(a,'nba')} ${esc(a)} @ ${logo(h,'nba')} ${esc(h)}</h3><p class="subtle">${esc([h+' '+lineText(line),total!=null?'total '+total:null,g.tip?time(g.tip):null,
+  const head=`<div class="nfl-trend-head"><h2>${logo(a,'nba')} ${esc(a)} <span class="muted">@</span> ${esc(h)} ${logo(h,'nba')}</h2></div><p class="tiny">${esc([h+' '+lineText(line),total!=null?'total '+total:null,g.tip?time(g.tip):null,
     final?`final margin ${h} ${final.margin>0?'+':''}${final.margin}`:null].filter(Boolean).join(' · '))}</p>`;
-  const body=teams.map(t=>t.trends.length?`<p><strong>${esc(t.team)}</strong></p><ul class="trend-list">${t.trends.map(x=>trendLine(x,t,withResult,g)).join('')}</ul>`:
+  const body=teams.map(t=>t.trends.length?`<ul class="nfl-trend-list">${t.trends.map(x=>trendLine(x,t,withResult,g)).join('')}</ul>`:
     `<p class="subtle">${esc(t.team)}: no strong trend (needs 40+ games and 60% one way).</p>`).join('');
-  return `<div class="card">${head}${body}</div>`;
+  return `<article class="panel nfl-trend-game">${head}${body}</article>`;
 }
 
 function tonightPage(d){
   const games=d.tonight?.games||[];
   if(!games.length)return box('Tonight',empty('No games left to start today. Trends for the next slate appear after the next refresh.'));
-  return box('Tonight · '+dateLabel(d.tonight.date),`<p class="subtle">For each team, the strongest situational record it carries into tonight, at most one per market: straight up, against the spread and the total. Records count every regular-season game since 2022-23 with ESPN’s closing line. They are mined from thousands of combinations, so some look strong by chance. The price beside a trend is Fanatics’ line now, which can differ from the line above it; tap it to open the bet. The Track Record tab grades every trend published here.</p>`+
-    grid(2,games.map(g=>gameCard(g,false))));
+  return `<h2 class="nfl-trend-week">${esc(dateLabel(d.tonight.date))}</h2><details><summary>How this works</summary><p class="subtle">For each team, the strongest situational record it carries into tonight, at most one per market: straight up, against the spread and the total. Records count every regular-season game since 2022-23 with ESPN’s closing line. They are mined from thousands of combinations, so some look strong by chance. The price beside a trend is Fanatics’ line now, which can differ from the line above it; tap it to open the bet. The Track Record tab grades every trend published here.</p></details>`+
+    grid(2,games.map(g=>gameCard(g,false)));
 }
 function yesterdayPage(d){
   const y=d.yesterday;
@@ -86,7 +87,7 @@ export function nbaTrendsPage(state){
   if(!state)return box('GOING UP Trends',empty('Loading trends…'));
   S.f.nbaTrendView??='Tonight';
   const view=S.f.nbaTrendView, d=state.trends;
-  const head='<h1>Trends</h1><p class="subtle">NBA situational trends: rest and back-to-back order, travel and time zones, altitude, favorite or underdog, recent results and streaks, against every game since 2022-23 with closing lines. Updated '+esc(new Date(d.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+' ET.</p>'+
+  const head='<h1>Trends</h1><p class="subtle">The strongest past pattern for each team tonight, from every game since 2022-23. Tap a price to open the bet at Fanatics. Updated '+esc(new Date(d.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+' ET.</p>'+
     tools(VIEWS.map(v=>toggle(v,'nbaTrendView',v)).join(''));
   const body=view==='Yesterday'?yesterdayPage(d):view==='Track Record'?recordPage(d):view==='Trend Builder'?builderPage(state):tonightPage(d);
   return head+(view==='Tonight'||view==='Yesterday'?recordLine(d):'')+body;
@@ -94,7 +95,7 @@ export function nbaTrendsPage(state){
 // The record leads the picks, as on the NFL Trends page.
 function recordLine(d){
   const r=d.record?.all, n=(r?.w||0)+(r?.l||0);if(!n)return '';
-  return `<p class="callout"><strong>Every trend graded since ${esc(d.record.since||d.today)}: ${r.w}-${r.l} (${pctText(r.w,r.l)}).</strong> ${r.w/n>.524?'That is a short record, not proof of an edge.':'These trends have not shown an edge. Treat them as background, not picks.'}</p>`;
+  return `<p class="callout"><strong>Every trend graded since ${esc(dateLabel(d.record.since||d.today,true))}: ${r.w}-${r.l} (${pctText(r.w,r.l)}).</strong> ${r.w/n>.524?'That is a short record, not proof of an edge.':'These trends have not shown an edge. Treat them as background, not picks.'}</p>`;
 }
 
 export function nbaTrendsAction(act,v){

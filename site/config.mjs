@@ -51,7 +51,7 @@ export const menus={
     Props:[['Book Lag','up/book-lag.html','nba-book-lag'],['Price Finder','up/price-finder.html','nba-price-finder'],['All Props','up/all-props.html','nba-props'],['Points','up/points.html','nba-props'],['Threes','up/threes.html','nba-props'],['Assists','up/assists.html','nba-props'],['Rebounds','up/rebounds.html','nba-props'],['Assist Spots','up/assist-spots.html','nba-props'],['1st Basket','up/first-basket.html','basket']],
     Parlays:[['Suggested Parlays','up/suggested-parlays.html','nba-parlays'],['Same-Game Pricer','up/same-game-pricer.html','nba-sgp']],
     Promos:[['King of the Court','up/promo-tools.html','court'],['Fanatics NBA Jackpot','up/fanatics-nba-jackpot.html','nba-jackpot']],
-    Record:[['Parlay Leg Tracker','up/parlay-tracker.html','nba-parlay-tracker'],['Fair Price Calibration','up/fair-prices.html','nba-fair'],['Research Log','up/research-log.html','nba-lab']]
+    Record:[['NBA Leg Tracker','up/parlay-tracker.html','nba-parlay-tracker'],['Fair Price Calibration','up/fair-prices.html','nba-fair'],['Research Log','up/research-log.html','nba-lab']]
   },
   nhl:{
     Forecasts:[['Ensemble Forecasts','goal/models.html','nhl-ensemble'],['Market Watch','goal/market-watch.html','market-watch']],

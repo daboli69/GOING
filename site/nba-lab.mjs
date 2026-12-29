@@ -51,9 +51,7 @@ export function labPage(lab){
   const pairs=lab?.correlations?.['same player']?Object.entries(lab.correlations['same player']).sort((a,b)=>b[1].r-a[1].r)
     .map(([pair,{n,r}])=>`<tr><td>${esc(pair.replace('+',' and '))}</td><td class="num">${r>0?'+':''}${r.toFixed(2)}</td><td class="num">${count(n)}</td></tr>`).join(''):'';
   const sample=lab?.sample?`${count(lab.sample.legs)} graded legs, ${dateLabel(lab.sample.from)} to ${dateLabel(lab.sample.through)}. Rebuilt ${new Date(lab.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} ET.`:'';
-  return `<div class="ledger">`+
-    `<header class="ledger-head"><div class="ledger-kicker">GOING UP · Price Desk</div><h1>Research Log</h1>`+
-    `<p class="ledger-dek">NBA ideas GOING tested against the betting market, including the ones that failed. An idea is kept only if it beats the market’s own price on games it was not fitted on.</p></header>`+
+  return `<h1>Research Log</h1><p class="subtle">NBA ideas GOING tested against the betting market, including the ones that failed. An idea is kept only if it beats the market’s own price on games it was not fitted on.</p><div class="ledger">`+
     `<section class="ledger-section"><h2>The record</h2><div class="ledger-scroll"><table class="ledger-table"><tbody>${rows}</tbody></table></div></section>`+
     `<section class="ledger-section"><h2>Forward tests</h2>${forward}</section>`+
     (cal?`<section class="ledger-section"><h2>Is the market’s price honest?</h2><p class="ledger-note">Kalshi’s two-sided fair chance against what happened. ${esc(sample)}</p>${cal}</section>`:'')+

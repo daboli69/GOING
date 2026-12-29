@@ -299,7 +299,13 @@ function filterSheet(main){
   return {panel,button};
 }
 
+// One minus sign everywhere. Many pages build their own odds text, so it is set here, once the page is drawn.
+function minusSigns(main){
+  const walk=document.createTreeWalker(main,NodeFilter.SHOW_TEXT);
+  for(let n;(n=walk.nextNode());)if(n.data.includes('-'))n.data=n.data.replace(/(^|[\s(:/$])-(?=[\d.$])/g,'$1−');
+}
 export function dressPage(main,route){
+  minusSigns(main);
   stopSectionNav?.();
   const changed=root.dataset.view!==route.id;
   const reopen=drawer&&!changed&&compact.matches&&lastEvent!=='parlayGenerate';

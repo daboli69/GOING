@@ -409,14 +409,14 @@ function propTable(){
       hitCell(l.slice(-5),k,line),hitCell(l.slice(-10),k,line),hitCell(l,k,line),hitCell(l.filter(x=>x[4]==='home'),k,line),hitCell(l.filter(x=>x[4]==='away'),k,line),
       round(mean(vs)),type(p.id),opp?team(opp):'—',line==null?'—':reads.filter(x=>x!=null&&x>line).length,line==null?'—':reads.filter(x=>x!=null&&x<line).length,opp?round(teamStat(opp).game.pace):'—',esc(g?.odds?.details||'—'),g?.odds?.total??'—',line==null?'—':legEvidenceButton({player:p.id,stat:m,side:'Over',line}),cell(esc(namedAbsences(p).map(x=>x.name).join(' · ')||'—'))];
   });
-  const columns=ast?['Player','Line','Over','Under','AVG','AST/36','L5','Season','Targets','Types','Lineup','Read','Chances','Volume']:['Player',...(all?['Stat']:[]),'Line','Over','Under','AVG','Model','Fair O / U','No-vig Over','Expected return',...(!all?[a==='Threes'?'3PA':'MIN','Volume']:[]),'Last Game','L5','L10','Season','Home','Away','Opp Allows','Type','Matchup','O','U','Pace','Spread','Total','Evidence','Teammates on the report'];
+  const columns=ast?['Player','Line','Over','Under','AVG','AST/36','L5','Season','Targets','Types','Lineup','Read','Chances','Volume']:['Player',...(all?['Stat']:[]),'Line','Over','Under','AVG','Model','Fair O / U','Market Over','Expected return',...(!all?[a==='Threes'?'3PA':'MIN','Volume']:[]),'Last Game','L5','L10','Season','Home','Away','Opp Allows','Type','Matchup','O','U','Pace','Spread','Total','Evidence','Teammates on the report'];
   // The table comes first: filters sit in one panel (a sheet on phones) and the reading notes follow the table.
   const changed=[S.f.position&&!/^all/i.test(S.f.position),S.f.search,S.f.gameFilter&&S.f.gameFilter!=='All games',S.f.markets&&S.f.markets.length<Object.keys(nbaKeys).length&&all,...Object.values(filters).map(r=>r?.min||r?.max)].filter(Boolean).length;
   const how=info('Click a player to open the game log. K marks a public Kalshi quote. DraftKings main lines fill markets without recent exchange quotes. Guard and forward sub-positions are inferred from box scores when the feed only lists G or F.');
   return navProps()+slate({date:true})+
     `<section class="panel slate" data-sheet="${changed}">`+tools(toggles(['With A Line','Every Player'],'pricing')+(!S.f.allGames?btn('All games','flip','allGames'):'')+btn(expanded?'Fewer filters':'More filters','flip','filters','outline sheet-hide')+(all?Object.keys(nbaKeys).map(k=>btn(k,'marketFilter',k,S.f.markets?.includes(k)??true?'on':'')).join(''):'')+`<span class="tiny">${list.length} ${priced?'priced markets':'player and market rows'}${!S.odds.length?' · No player price feed connected. Season averages are available under Every Player.':''}</span>`+how,'tight')+
       `<div class="sheet-more"${expanded?' data-open':''}>`+(tools(select('Position','position',positions)+search()+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+tools(bounds)+savedScreens)+'</div></section>'+
-    table(columns,rows,{cls:'wide',wrap:'box',sort:'nba-props',limit:50,empty:priced?'No prices match these filters. Choose Every Player to see the public game logs.':'No players match these filters.',
+    table(columns,rows,{cls:'wide',wrap:'box',sort:'nba-props',limit:50,cards:ast?'TSwwmxmmxxxmx':all?'TsSwwmmxxmmxx':'TSwwmmxxmxxmxx',empty:priced?'No prices match these filters. Choose Every Player to see the public game logs.':'No players match these filters.',
       groups:ast?[group('',6),group('Hit Rate – Over Tonight’s Line',2),group('Reads',4),group('Tonight’s Game',2)]:[group('',all?6:5),group('Fair Price',4),group('',all?1:3),group('Hit Rate – Over Tonight’s Line',5),group('Reads',5),group('Tonight’s Game',5)]})+
     (ast?'':fairNote())+
     `<p class="callout">The angle with the best early results is <a href="${href('up/book-lag.html')}">Book Lag</a>, lines a book prices below Kalshi, and it is still being tested.</p>`;
@@ -991,7 +991,7 @@ function kotc(){
         cell((p.type?'Type '+esc(p.type):'Type unavailable')+(p.matchup.boost?
           `<details class="court-boost"><summary>+${round(p.matchup.boost)} PRA</summary><small class="muted">Base ${round(p.base)} PRA · ${esc(p.matchup.reasons.join(' · '))}</small></details>`:'<br>—')),
         round(p.av),...p.counts.map(c=>cell(c,heat(c,1,.5))),team(p.opp),round(p.oppTop),signed((p.mod-1)*100,0)+'%',
-        p.g.odds?.total??'—',esc(p.g.odds?.details??'—')]),{sort:'kotc',cls:'compact',empty:'No eligible players to project for this slate.'})+
+        p.g.odds?.total??'—',esc(p.g.odds?.details??'—')]),{sort:'kotc',cls:'compact',cards:'-TmmSPmmx',empty:'No eligible players to project for this slate.'})+
     (rows.length>25?tools(btn(S.f.more?'Show less':'Show all '+rows.length,'flip','more')):'')+
     courtTrackRecord()+
     box('Defense Board',tools(btn(S.f.todayTeams?'Show All Teams':'Hide Teams Not Playing','flip','todayTeams')+btn('Save image','export','Defense Board','primary'))+
