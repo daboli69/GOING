@@ -31,7 +31,7 @@ def show(n,e,l):
 T={n:show(n,'e'+n,'l'+n) for n in N}
 o=sorted((norm.sf(t),n) for n,t in T.items());run=0;ok=[]
 for i,(p,n) in enumerate(o):
-    run=max(run,min(1,p*(4-i)));print(n,'Holm p',round(run,4));ok+=[n]*(run<=.05)
+    run=max(run,min(1,p*(4-i)));print(n,'Holm p',round(run,4));ok+=[n] if run<=.05 else []
 print('passed',ok);h=Q.late
 if ok:
     for w,c in(('e','eALL'),('l','lALL')):
