@@ -643,3 +643,8 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - `site/text-case.mjs` sets capitals as text reaches the page (`watchText`, a MutationObserver, so dialogs and live updates are covered): Title Case for headings, tabs, buttons, table headings and number labels; other notes only get a capital first letter. It also does the minus signs, dates and game names that `platform.mjs` did. Add a brand written in lowercase to `own`, an acronym to `upper`, or put `data-keep-case` on an element to leave it alone. The CSS has no `text-transform:uppercase` any more.
 - `matchupTable` in `site/ui.mjs`: Stat, offense, defense, Matchup. Used by NBA Matchup Keys, NFL General Stats and TD Data; the Matchup Map and Defense Targets use the same tiles. Good is an average league place of .64 or more, Tough .36 or less.
 - `lowIsBetter(side,key)` in `site/nba.mjs`: a defense wants a high opponent turnover rate. It was ranked the other way.
+
+## 2026-12-29: no emoji on the site
+
+- `emoji` in `site/text-case.mjs` removes them as text reaches the page, and a test keeps them out of `site/`. The ↗ arrow counts: iPhones draw it as an emoji. Discord alerts keep their icons (`GRADES` in `book-lag-names.mjs`).
+- Every sport on the homepage uses the same `card`.

@@ -20,6 +20,8 @@ export const UPDATES=[
     ['GOING UP','Matchup Keys is now a color chart: each offense beside the defense it faces, with their places in the league. Green helps the offense, red helps the defense.','up/matchup-keys.html'],
     ['GOING LONG','The NFL Matchup Map, General Stats, TD Data and Defense Targets use the same color chart.','long/game-previews.html'],
     ['Fix','NBA turnover defense was ranked backward, so the defenses that force the most turnovers looked like the worst. That is fixed on Matchup Keys, Slate Standouts and the League Stats Chart.','up/matchup-keys.html'],
+    ['Home','NHL, college and UFC now have the same cards as NBA and NFL. On phones their links were squeezed into a thin column.',''],
+    ['Site','No more emojis. Book Lag labels use color instead: gold for a perfect match, green for good, red for a conflict.','up/book-lag.html'],
     ['Site','Titles, headings, buttons and labels use normal capitals on every page instead of all caps or a mix.',null]]},
   {version:'2026.12.28',date:'2026-12-28',title:'Live targets, faster scores, and tap to bet',items:[
     ['GOING UP','King of the Court is a color chart again, on phones too: lead chance, projection, 40+ to 60+ games, opponent, total and spread, one row a player.','up/promo-tools.html'],
@@ -246,7 +248,7 @@ export const UPDATES=[
 export const latest=UPDATES[0];
 
 const href=p=>p==null?null:BASE+p;
-const itemHtml=([area,text,path])=>'<li><span class="badge">'+esc(area)+'</span> '+esc(text)+(path!=null?' <a href="'+href(path)+'">Open ↗</a>':'')+'</li>';
+const itemHtml=([area,text,path])=>'<li><span class="badge">'+esc(area)+'</span> '+esc(text)+(path!=null?' <a href="'+href(path)+'">Open →</a>':'')+'</li>';
 const dateText=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'});
 // New things first, fixes folded, so a long day stays readable.
 const grouped=items=>{
@@ -262,7 +264,7 @@ export function updatesPage(){
 // The homepage panel: the newest version and a link to the rest.
 export function whatsNew(show=4){
   return '<section class="panel whats-new"><h2 class="heading">What’s new · '+esc(dateText(latest.date))+'</h2><p class="subtle">'+esc(latest.title)+'</p>'+
-    '<ul class="updates-list">'+latest.items.slice(0,show).map(itemHtml).join('')+'</ul><a class="pill" href="'+href('updates.html')+'">All site updates ↗</a></section>';
+    '<ul class="updates-list">'+latest.items.slice(0,show).map(itemHtml).join('')+'</ul><a class="pill" href="'+href('updates.html')+'">All site updates →</a></section>';
 }
 // The pop-up: once per new version, on any page except Site Updates itself.
 const seenKey='going-updates-seen';

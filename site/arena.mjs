@@ -54,7 +54,7 @@ export function tickArena(now){
     const info=counter.closest('.arena-info'), go=info.querySelector('a');
     info.querySelector('strong').textContent=`${live.sa}–${live.sh}`;
     counter.textContent='Live · '+(live.detail||'now');
-    go.href=href('up/live.html');go.innerHTML='Open NBA Live <span aria-hidden="true">↗</span>';
+    go.href=href('up/live.html');go.innerHTML='Open NBA Live <span aria-hidden="true">→</span>';
   }
   for(const x of document.querySelectorAll('.arena-rail [data-arena-teams]')){const g=liveScore(...x.dataset.arenaTeams.split('|'));if(g){x.textContent=`Live ${g.sa}–${g.sh}`;x.classList.add('on-air');}}
   if(now>=start)document.querySelector('.arena-field')?.remove();
@@ -74,7 +74,7 @@ function face(g){
       <small>${s.toUpperCase()}${s==='nfl'&&g.week?' / Week '+esc(g.week):''}</small>
       <strong>${clock}<em> ${period} ET</em></strong>
       <span class="arena-count" data-arena-start="${start}" ${s==='nba'?`data-arena-teams="${esc(a+'|'+h)}"`:''}>${startLabel(start)}</span>
-      <a href="${url}" class="pill primary">${s==='nba'?'Matchup keys':'Game preview'} <span aria-hidden="true">↗</span></a>
+      <a href="${url}" class="pill primary">${s==='nba'?'Matchup keys':'Game preview'} <span aria-hidden="true">→</span></a>
     </div>${club(h)}
     <div class="arena-venue">${s==='nfl'?`<a class="arena-map" href="${url}&amp;view=map"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 4h12m-6 6h12M1 16h9"/></svg> Matchup map</a>${start>Date.now()?`<a class="arena-field" href="${url}&amp;view=field">Matchup field →</a>`:''}`:''}<span>${esc(g.venue||a+' at '+h)}</span></div>
   </div>`;
