@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boards,CONDITIONS,kingBoard,kingSlate,leadChances,sneaky} from '../site/nba-king-core.mjs';
 import tested from '../site/nba-king-trends-data.mjs';
-import {homeSpread,kingTrends} from '../site/nba-king-trends.mjs';
+import {homeSpread,kingTrends,totalsBox} from '../site/nba-king-trends.mjs';
 import {current as S} from '../site/ui.mjs';
 
 const teams=['BOS','NY','LAL','GS','MIA','DAL'], day=i=>`2026-12-${String(i+1).padStart(2,'0')}`;
@@ -34,4 +34,14 @@ test('every condition has a tested result and a weight on every board, and the p
   for(const label of Object.values(boards)){S.f={kingBoard:label};const html=kingTrends({date:'2026-12-14',players,games:games.map(g=>({...g,odds:{details:g.h+' '+g.spread,total:g.total}})),out:()=>false,lines:()=>null});
     assert.match(html,/(Star|Third) \w+<\/strong>/);assert.match(html,/Held up/);assert.match(html,/What Goes With a Big Night/);assert.doesNotMatch(html,/undefined|NaN/);}
   assert.match(kingTrends({date:'2026-12-14',players,games:[],out:()=>false,lines:()=>null}),/No slate/);
+});
+test('over/under leans name the players they suit, count the record and stay away from other days',()=>{
+  S.route={sport:'nba',id:'court'};
+  const g=(id,lean,x={})=>({id,date:'2026-12-29',a:'BOS',h:'NY',total:220.5,size:lean?1.3:.2,lean,strong:!!lean,parts:{score:1,players:-.5,schedule:2},...x});
+  const file={games:{1:g('1','Over'),2:g('2',null),3:g('3','Under',{won:true,points:201}),4:g('4','Over',{date:'2026-12-28'})},record:{all:{w:1,l:0,units:.91}}};
+  const board=[{game:'1',name:'Big Star'},{game:'3',name:'Glass Man'}], html=totalsBox(file,'2026-12-29','pra',board), reb=totalsBox(file,'2026-12-29','reb',board);
+  assert.equal(html.split('<li>').length-1,3);
+  assert.match(html,/team scoring, line and schedule\. Suits a big PRA night from Big Star/);assert.match(html,/Goes against a big PRA night from Glass Man/);assert.match(html,/No lean/);assert.match(html,/ended 201/);assert.match(html,/1-0, \+0\.9 units/);
+  assert.match(reb,/Goes against a big rebound night from Big Star/);assert.match(reb,/Suits a big rebound night from Glass Man/);
+  assert.equal(totalsBox(null,'2026-12-29','pra',board),'');assert.equal(totalsBox(file,'2026-12-20','pra',board),'');
 });
