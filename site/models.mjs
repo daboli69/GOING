@@ -213,7 +213,7 @@ function nflDetail(x){
   const models=table(['Model',`${x.h} win`,`${x.a} win`,`${x.h} margin`],[
     {cls:'',cells:[cell('<strong>Champion (combined)</strong>'),cell(pct(p),heat(p,.5,.12)),cell(pct(1-p),heat(1-p,.5,.12)),signed(c.margin_home,1)]},
     ...(fc.models||[]).map(r=>[esc(r.label),cell(pct(r.p_home),heat(r.p_home,.5,.12)),cell(pct(1-r.p_home),heat(1-r.p_home,.5,.12)),signed(r.margin_home,1)])],{cls:'compact'});
-  const stages=g.stages?.length?table(['Stage','Saved',`${x.h} win`],g.stages.map(s=>[esc(s.stage),when(s.archived_at),pct(s.p_home)]),{cls:'compact'}):empty('No earlier stages saved.');
+  const stages=g.stages?.length?table(['Stage','Saved',`${x.h} win`],g.stages.map(s=>[esc(s.stage.replaceAll('_',' ')),when(s.archived_at),pct(s.p_home)]),{cls:'compact'}):empty('No earlier stages saved.');
   const challengers=g.challengers?.length?table(['Challenger',`${x.h} win`],g.challengers.map(r=>[esc(r.label),cell(pct(r.p_home),heat(r.p_home,.5,.12))]),{cls:'compact'}):empty('No challenger forecasts for this game.');
   const side=(k,abbr)=>{
     const q=g.player_intel?.qb?.[k]||{},l=g.player_intel?.lineups?.[k]||{};
