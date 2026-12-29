@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boards,CONDITIONS,kingBoard,kingSlate,leadChances,sneaky} from '../site/nba-king-core.mjs';
 import tested from '../site/nba-king-trends-data.mjs';
-import {homeSpread,kingTrends,totalsBox} from '../site/nba-king-trends.mjs';
+import {homeSpread,kingTrends,targetsBox,totalsBox} from '../site/nba-king-trends.mjs';
 import {current as S} from '../site/ui.mjs';
 
 const teams=['BOS','NY','LAL','GS','MIA','DAL'], day=i=>`2026-12-${String(i+1).padStart(2,'0')}`;
@@ -44,4 +44,12 @@ test('over/under leans name the players they suit, count the record and stay awa
   assert.match(html,/team scoring, line and schedule\. Suits a big PRA night from Big Star/);assert.match(html,/Goes against a big PRA night from Glass Man/);assert.match(html,/No lean/);assert.match(html,/ended 201/);assert.match(html,/1-0, \+0\.9 units/);
   assert.match(reb,/Goes against a big rebound night from Big Star/);assert.match(reb,/Suits a big rebound night from Glass Man/);
   assert.equal(totalsBox(null,'2026-12-29','pra',board),'');assert.equal(totalsBox(file,'2026-12-20','pra',board),'');
+});
+test('players to target are the ten highest projected in games that lean Over',()=>{
+  const at='2026-12-29', game=(id,lean)=>({id,date:at,total:220.5,lean,strong:false}), file={games:{1:game('1','Over'),2:game('2','Under'),3:game('3',null)}};
+  const board=Array.from({length:14},(_,i)=>({id:'p'+i,name:'Man '+i,team:'T'+i%6,opp:'X',home:true,game:String(i%3+1),proj:45-i,chance:.1})), html=targetsBox(file,at,board), [main,rest]=html.split('Also in Those Games'), [also,care]=rest.split('Be Careful With');
+  assert.deepEqual([...main.matchAll(/Man \d+/g)].map(String),['Man 0','Man 3','Man 6','Man 9']);
+  assert.deepEqual([...also.matchAll(/Man \d+/g)].map(String),['Man 12']);assert.deepEqual([...care.matchAll(/Man \d+/g)].map(String),['Man 1','Man 4','Man 7']);
+  assert.equal(html.split('>First option<').length-1,4);assert.doesNotMatch(html,/undefined|NaN/);
+  assert.equal(targetsBox(null,at,board),'');assert.equal(targetsBox(file,'2026-12-20',board),'');assert.match(targetsBox({games:{3:game('3',null)}},at,board),/None of the ten/);
 });

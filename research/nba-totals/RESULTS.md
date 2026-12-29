@@ -29,3 +29,10 @@ Every bet is counted at -110, which was not always the price.
 
 **Forward test, from Dec 29, 2026.** Rule frozen: average edge of 0.954 or more; the last lean and total before tip count, at -110. `tracker/nba-totals.json`. Judge after 200 leans:
 keep it if above 52.4%; drop the lean from the page if it is below 50%.
+
+## Which players to target (`targets.py`, Dec 29, 2026, after the grading above)
+
+PRA beyond projection, games leaning Over against games with no lean: the ten highest projected players of the night +0.56 (t 1.9) on the older games, +0.44 (t 1.0) on the
+held-back ones, +0.50 (t 2.0, 2,158 player games) together. All players at 25+ projected: +0.18 (t 1.3). Under leans, top ten: -1.30 (t -1.8, 283). First options, second options and lead guards
+showed no steady extra. When a game does go over (known only afterwards) first options finish 3.3 to 3.4 PRA higher than when it goes under, second options 2.5, third 2.4. A lean moves the chance of the
+Over by about 9 in 100, so an effect of a few tenths is what the link should give. The page uses it to choose between similar players; the lead chances are unchanged.

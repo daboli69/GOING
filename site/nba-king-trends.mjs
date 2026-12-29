@@ -36,8 +36,24 @@ export function totalsBox(file,date,k,board){
   return box('Over/Under Leans',`<p>Three separate methods judge each total: team scoring, who is playing, and the line with the schedule. We show a lean only when their average is strong.</p>
     <ul class="live-better king-list king-totals">${games.map(line).join('')}</ul>
     <p class="tiny"><b>Tested:</b> on 2,940 games since October 2024 that no method had seen, leans like these went 379-285 (57%). At -110 you need 52.4%. This season alone they were even, 39-39. <b>Live since December 29:</b> ${r&&r.w+r.l?`${r.w}-${r.l}, ${r.units>=0?'+':''}${r.units.toFixed(1)} units at -110`:'no finished leans yet'}. Treat it as a lean, not a proven edge.</p>
-    <p class="tiny">A lean does not change anyone’s chance to lead. We tested that too, and it did not help. Use it to pair bets, and check the total and injuries again before tip.</p>`,
+    <p class="tiny">A lean does not change anyone’s chance to lead. We tested that too, and it did not help. Use it to choose games and pair bets, and check the total and injuries again before tip.</p>`,
     'Leans use the current total and injury report, and update until tip. A strong lean is in the top tenth of games we tested. The record uses the last lean and total before tip.','in-picture');
+}
+// Whom to look at first: the ten highest projected players of the night, sorted by which way their games lean (research/nba-totals/targets.py).
+export function targetsBox(file,date,board){
+  const leans=new Map(Object.values(file?.games??{}).filter(g=>g.date===date&&g.lean).map(g=>[String(g.id),g]));
+  if(!board.length||!Object.values(file?.games??{}).some(g=>g.date===date))return '';
+  const order=[...board].sort((a,b)=>b.proj-a.proj), first=new Set(), seen=new Set();
+  for(const p of order)if(!seen.has(p.team)){seen.add(p.team);first.add(p.id);}
+  const ten=order.slice(0,10), of=(list,lean)=>list.filter(p=>leans.get(String(p.game))?.lean===lean), over=of(ten,'Over'), more=of(order.slice(10).filter(p=>p.proj>=25),'Over').slice(0,8), under=of(ten,'Under'), high=order[0].proj;
+  const show=l=>`<ul class="live-better king-list">${l.map(p=>{const g=leans.get(String(p.game));return `<li><span><span><strong>${esc(p.name)}</strong> <small class="muted">${esc(p.team)} ${p.home?'vs':'@'} ${esc(p.opp)} · total ${g.total}</small></span><span class="king-why">${badge('Game leans '+g.lean+(g.strong?', strong':''),g.lean==='Over'?'g':'r')}${first.has(p.id)?badge('First option'):''}</span></span><span>${tile(p.proj.toFixed(1),p.proj,.5+(p.proj-high*.75)/(high*.5)).html}<small class="muted">projected PRA</small></span></li>`;}).join('')}</ul>`;
+  return box('Players to Target Tonight',`<p>The ten highest projected players, narrowed to games that lean Over before tip.</p>
+    ${over.length?show(over):empty('None of the ten highest projected players is in a game that leans Over right now.')}
+    ${more.length?`<h3>Also in Those Games</h3>${show(more)}<p class="tiny">Outside the top ten the lean added almost nothing in our test, so these are longer shots.</p>`:''}
+    ${under.length?`<h3>Be Careful With</h3>${show(under)}`:''}
+    <p class="tiny"><b>How much it helps:</b> top-ten players finished about half a PRA better in games that leaned Over than in games with no lean, both before and after October 2024. That is small and could still be partly luck. In games that leaned Under they finished about 1.3 worse, from only 283 player games. So use it to choose between similar players, not to move a weaker one ahead of a better one.</p>
+    <p class="tiny"><b>Why it is not more:</b> when a game does go over, a team’s first option finishes about 3 PRA higher than when it goes under. But games that lean Over still go under about 4 times in 10.</p>`,
+    'First option is the highest projected player on his team tonight. The projections already count injuries, minutes and the opponent.','in-picture');
 }
 function tonightList(rows,totals,k){
   const top=Math.max(...rows.map(r=>r.chance));
@@ -77,7 +93,8 @@ export function kingTrends(input){
   const out=Object.entries(slate.out??{}).map(([t,l])=>`${esc(t)}: ${l.map(p=>esc(p.name)+(p.fresh?' (new)':'')).join(', ')}`);
   const good=b.trends.filter(t=>t.ok&&!odds.has(t.id)).sort((x,y)=>Math.abs(Math.log(y.lift2*y.lift))-Math.abs(Math.log(x.lift2*x.lift))), game=b.trends.filter(t=>odds.has(t.id)), rest=b.trends.filter(t=>!t.ok&&!odds.has(t.id)&&t.share>0), l=b.later, each=x=>(100*x/l.sneaky).toFixed(1);
   const better=l.led>l.expected*1.25;
-  return box('Who Leads the Slate: Trends',`<div class="tools">${toggles(Object.values(boards),'kingBoard')}</div>
+  return targetsBox(input.totals,input.date,k==='pra'?board:kingBoard(slate,'pra',tested.boards.pra))+
+  box('Who Leads the Slate: Trends',`<div class="tools">${toggles(Object.values(boards),'kingBoard')}</div>
     <p>We checked ${tested.nights.toLocaleString('en-US')} nights since 2018, every day of the week. Our top pick led ${label==='PRA'?'in PRA':'in '+say} on <b>${pct(b.rank.first)}</b> of them. The leader came from outside our top five on <b>${pct(b.rank.fifteen+b.rank.rest)}</b>.</p>`+
     (board.length?`<h3>Tonight’s best chances</h3>${tonightList(board.slice(0,8),input.totals,k)}<p class="tiny">${lined?'Betting lines are out and count for most of this. They already know who is injured, so the trends count half.':'Betting lines are not out yet, so the trends count in full. This changes when lines and injury news arrive.'}${input.games.length<3?' The trends were tested on nights with three or more games, so read tonight with care.':''}</p>
     <h3>Sneaky picks</h3>${extra.length?tonightList(extra.slice(0,6),input.totals,k):near.length?'<p>Nobody clears the bar right now. The closest:</p>'+tonightList(near,input.totals,k):empty('Nobody outside the top five stands out right now.')}
