@@ -1,6 +1,6 @@
 # Book Lag alerts (Discord and phone)
 
-`.github/workflows/book-lag-alerts.yml` compares Fanatics and DraftKings NBA and NFL props with Kalshi every minute, from 9 AM Eastern until an hour before the last start, and messages you when a new play appears. It runs apart from the site deploy, which used to add about 15 minutes to every alert.
+`.github/workflows/book-lag-alerts.yml` compares Fanatics and DraftKings NBA and NFL props with Kalshi around the clock and messages you when a new play appears: every minute from 9 AM Eastern until an hour before the last start, every two minutes from 6 AM, and every five minutes overnight, when books post the next day's NBA lines. Messages between midnight and 6 AM arrive without a sound. A play on tomorrow's game gets its label from the player's season and the last recorded rank of that opponent. It runs apart from the site deploy, which used to add about 15 minutes to every alert.
 
 ## Set it up
 The prices need the repository secret `PROPLINE_API_KEY` (PropLine dashboard, API keys).
@@ -49,7 +49,7 @@ Each alert that was delivered is registered with PropLine as a one-unit bet, whi
 
 ## Limits
 * A gap that closes within a minute or two is missed.
-* PropLine allows 5,000 requests a day, reset at 00:00 UTC. The alerts use up to about 1,800, everything else about 1,500. Price Finder stops at 1,500 left and the other pages at 300, so the alerts run out last.
+* PropLine allows 5,000 requests a day, reset at 00:00 UTC. The alerts use up to about 2,100 (about 330 of them before 9 AM), everything else about 1,500. Price Finder stops at 1,500 left and the other pages at 300, so the alerts run out last.
 * GitHub can be slow to start a run. Each run lasts up to 170 minutes, and every finished deploy queues the next one.
 
 `scripts/notify-book-lag.mjs` is the earlier version that ran inside the deploy. Nothing runs it now.

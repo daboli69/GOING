@@ -31,7 +31,8 @@ export const UPDATES=[
     ['GOING UP','King of the Court now counts betting lines in each projection and has a new Lines column. On 37 past slates, projections with the lines were closer to what players did, and the lead chances were better too.','up/promo-tools.html'],
     ['GOING UP','King of the Court has a Trends section for PRA, points, rebounds and assists: what the leaders of 1,186 nights had in common, tonight’s best chances, and sneaky picks from outside the top five. The strongest trend is good teammates being out. The spread barely matters.','up/promo-tools.html'],
     ['Fix','King of the Court gave too much weight to easy and hard matchups. Six seasons showed about a third of that is right.','up/promo-tools.html'],
-    ['GOING UP','NBA Live is faster: scores, the opened game and prices load side by side as soon as each has something new, one slow answer no longer holds up the rest, and a dropped connection is noticed and reopened.','up/live.html']]},
+    ['GOING UP','NBA Live is faster: scores, the opened game and prices load side by side as soon as each has something new, one slow answer no longer holds up the rest, and a dropped connection is noticed and reopened.','up/live.html'],
+    ['New','Book Lag now checks around the clock, for the lines books post late at night: every five minutes overnight, every two from 6 AM and every minute from 9 AM Eastern. Tomorrow’s NBA games count as soon as their lines are up.','up/book-lag.html']]},
   {version:'2026.12.28',date:'2026-12-28',title:'Live targets, faster scores, and tap to bet',items:[
     ['GOING UP','King of the Court is a color chart again, on phones too: lead chance, projection, 40+ to 60+ games, opponent, total and spread, one row a player.','up/promo-tools.html'],
     ['New','Tonight: your bets, the picks still open, injury news and every NBA and NFL game today, on one page.','tonight.html'],

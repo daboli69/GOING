@@ -14,7 +14,7 @@ const data=process.env.GOING_DATA||fileURLToPath(new URL('../site/data/',import.
 export const bookNames={draftkings:'DraftKings',fanatics:'Fanatics',fanduel:'FanDuel',betmgm:'BetMGM',betrivers:'BetRivers',hardrock:'Hard Rock',
   thescorebet:'theScore',pinnacle:'Pinnacle',kalshi:'Kalshi',bovada:'Bovada',unibet:'Unibet',novig:'Novig',betonlineag:'BetOnline',lowvig:'LowVig'};
 const mine=new Set(['draftkings','fanatics']), noTicket=new Set(['pinnacle','kalshi']);   // read for the fair chance, not shown as a place to bet
-export const RULES={books:3,agree:.06,minEv:0,maxEv:.15,leadMin:20,maxAgeMin:15,rows:25,pairs:3,everyMin:25,days:4};
+export const RULES={books:3,agree:.06,minEv:0,maxEv:.15,leadMin:20,maxAgeMin:15,rows:25,pairs:3,everyMin:25,nightEveryMin:55,days:4};
 const median=v=>{const s=[...v].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
 const lineKey=o=>[o.game.id,o.market,o.player,o.line].join('|');
 
@@ -112,7 +112,9 @@ async function main(){
   if(!key){console.log('Price Finder: '+keyMissing+'.');return;}
   // A fresh checkout has no earlier build, so the published one is used.
   const before=await readFile(file,'utf8').then(JSON.parse).catch(()=>fetch('https://goingplaybook.com/data/price-finder.json',{signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():null).catch(()=>null));
-  if(now-Date.parse(before?.updated)<RULES.everyMin*60000){await writeFile(file,JSON.stringify(before));console.log('Price Finder was built in the last '+RULES.everyMin+' minutes.');return;}
+  // From midnight to 7 AM about once an hour, which leaves the day's requests for the overnight Book Lag checks.
+  const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(now)), every=hour<7?RULES.nightEveryMin:RULES.everyMin;
+  if(now-Date.parse(before?.updated)<every*60000){await writeFile(file,JSON.stringify(before));console.log('Price Finder was built in the last '+every+' minutes.');return;}
   // The alerts come first: this page stops asking when 1,500 of the day's requests are left.
   const read=proplineReader(key,{reserve:1500}), out={updated:new Date(now).toISOString(),day:new Date(now).toISOString().slice(0,10)};
   // The sport read longest ago goes first, so a day short on requests does not always leave out the same one.

@@ -36,6 +36,18 @@ export function matchups(sport,rows,today){
   }
   return out;
 }
+// For a game on another day: each player's team and position, and what every team allows to each position, as last recorded. The alerts use
+// them for the next day's NBA lines, which books post the night before.
+export function lookahead(rows){
+  const ranks={}, who={}, at={}, newest=(key,r)=>!(at[key]>String(r.capturedAt))&&!!(at[key]=String(r.capturedAt));
+  for(const r of rows||[]){
+    const {position,posRank}=r.context||{};if(!position)continue;
+    if(r.team&&newest('p|'+r.name,r))who[normName(r.name)]=[r.team,position];
+    const key=[r.opp,position,r.stat].join('|');
+    if(r.opp&&posRank?.rank&&newest(key,r))ranks[key]=[posRank.rank,posRank.total];
+  }
+  return {ranks,who};
+}
 export function checks(sport,rows,today){
   const nfl=sport==='nfl', wanted=usable(sport,rows,today), out={};
   for(const [key,row] of indexRows(wanted)){
@@ -83,16 +95,17 @@ export function nflSeason(archive,wanted,season){
   return out;
 }
 async function main(){
-  const now=Date.now(), today=dayET(now), days=[0,1,2,3].map(i=>dayET(now+i*864e5)), out={updated:new Date(now).toISOString(),day:today};
+  const now=Date.now(), today=dayET(now), days=[-6,-5,-4,-3,-2,-1,0,1,2,3].map(i=>dayET(now+i*864e5)), out={updated:new Date(now).toISOString(),day:today};
   for(const [sport,prefix] of [['nba','parlay-legs'],['nfl','nfl-parlay-legs']]){
     const index=await readJson(join(data,'tracker',prefix+'-index.json')), rows=[];
-    for(const f of (index?.parts&&trackerFiles(index,prefix)||[]).filter(f=>days.some(d=>f.key.startsWith(d))))
+    for(const f of (index?.parts&&trackerFiles(index,prefix)||[]).filter(f=>days.slice(prefix==='parlay-legs'?0:6).some(d=>f.key.startsWith(d))))
       rows.push(...await readJson(join(data,'tracker',f.stem+'.json'))||[]);
+    if(sport==='nba')out.nbaNext=lookahead(rows);
     out[sport]=checks(sport,rows,today);out[sport+'Matchups']=matchups(sport,rows,today);
   }
   const names=sport=>new Set(Object.keys({...out[sport],...out[sport+'Matchups']}).map(k=>k.split('|')[0])), year=seasonFor('nfl',today);
   const nba=await readJson(join(data,`nba-${seasonFor('nba',today)}.json`));
-  out.nbaGames=gameValues(nba);out.nbaSeason=nbaSeason(nba,names('nba'));
+  out.nbaGames=gameValues(nba);out.nbaSeason=nbaSeason(nba,new Set([...names('nba'),...Object.keys(out.nbaNext.who)]));
   out.nflSeason=nflSeason(await readJson(join(data,`nfl-${year}.json`)),names('nfl'),year);
   const file=join(data,'alert-checks.json');
   await writeFile(file+'.tmp',JSON.stringify(out));await rename(file+'.tmp',file);

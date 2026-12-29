@@ -1,5 +1,5 @@
 name: Book Lag alerts
-# Checks NBA and NFL prices every minute from 9 AM Eastern and sends new Book Lag plays to the owner (scripts/book-lag-alerts.mjs).
+# Checks NBA and NFL prices around the clock (every minute from 9 AM Eastern, every two from 6 AM, every five overnight) and sends new Book Lag plays to the owner (scripts/book-lag-alerts.mjs).
 # Every finished deploy queues a run, so there is always one waiting to take over; with no game to watch it stops in seconds.
 on:
   workflow_run:
