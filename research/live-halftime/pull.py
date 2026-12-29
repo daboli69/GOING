@@ -1,6 +1,6 @@
 import subprocess,json,sys,os,re,time
 from concurrent.futures import ThreadPoolExecutor
-S=os.environ['RAW_ROOT'];H=os.environ['KEY_HEADER_FILE']  # a file holding the X-API-Key header, kept outside the repository;B='https://api.prop-line.com/v1/sports/basketball_nba/'
+S=os.environ['RAW_ROOT'];H=os.environ['KEY_HEADER_FILE'];B='https://api.prop-line.com/v1/sports/basketball_nba/'  # H: a file holding the X-API-Key header, kept outside the repository
 RES=int(os.environ.get('RES','1000'));stop=[False]
 def get(path,out):
   r=subprocess.run(['curl','-s','--compressed','-m','90','-D',out+'.h','-H','@'+H,B+path,'-o',out],capture_output=True)

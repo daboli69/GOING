@@ -27,3 +27,24 @@ Results come from the play-by-play. A player who does not appear after the momen
 **Pass.** On the locked games: profit per bet above zero and won-minus-needed with t of 3 or more, clustered by game,
 at least 20 games and 100 bets. The t bar covers several rules being tried. Speed is reported apart: how many minutes a
 book's price takes to follow a Kalshi move.
+
+## Final rules (added 2026-12-28 evening, before any locked game was pulled, one test pull of game 1027455 aside)
+
+All 115 explore games are in. About 115 cells were looked at in total. Two corrections came first:
+
+- The first look had allowed prices up to 15 minutes old. The rule above says 3 minutes. `final.py` applies it to the book and to
+  Kalshi, and for R2 and R3 the same price must still be there a minute later. With that, the game-line leads at DraftKings and
+  Fanatics mostly disappeared: they were old prices.
+- The projection (H3) never predicted better than Kalshi alone, so it has no final rule.
+
+The three rules, each read once on games from 2026-12-17 ET (code: `rules()` in `final.py`):
+
+- **R1.** The owner's rule (H1) at Fanatics, at halftime, over the pregame line (within 1). Explore: a clear loss. It is tested because it is
+  the question that started the study.
+- **R2.** A Fanatics prop at least 4 per 100 better than Kalshi's midpoint, at the first of the three moments it happens. One bet per
+  player, stat and side.
+- **R3.** A DraftKings moneyline, spread or total at least 3 per 100 better than Kalshi's midpoint, at the first of the two
+  third-quarter moments it happens. One bet per game and market.
+
+The pass bar is unchanged: profit above zero, t of 3 or more, at least 20 games and 100 bets. Game 1027455 (opened once to check the
+data format, results not read) stays in. A rule that does not pass is not flagged on the site.
