@@ -1224,6 +1224,14 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .live-plays li:first-child{border-top:0}.live-plays small,.live-plays strong{font-variant-numeric:tabular-nums}.live-plays .score{color:var(--fg)}
 .live-totals :is(th,td){text-align:center}
 .board.tiles.live-box :is(th,td):first-child{text-align:left;font-weight:600;color:var(--fg);max-width:150px;white-space:normal}
+/* King of the Court calls: one color per player in the chart, its key and the record */
+.call-target{--call:#3ddc84}.call-consider{--call:#ffc93c}.call-long{--call:#5aa9ff}.call-avoid{--call:#ff6b6b}
+:root[data-theme=light] .call-target{--call:#0c7a43}:root[data-theme=light] .call-consider{--call:#946200}:root[data-theme=light] .call-long{--call:#1c62c4}:root[data-theme=light] .call-avoid{--call:#c0322f}
+.board.tiles td[class*="call-"]{border:2px solid var(--call);border-radius:9px}
+.king-call{display:block;color:var(--call);font-size:11px;font-weight:800;letter-spacing:.02em}
+.king-key .pill[class*="call-"]{border:2px solid var(--call)}.king-key .pill[class*="call-"].on{background:var(--call);color:#10151c}
+.king-from td:first-child small{display:block}
+@media(max-width:700px){.board.tiles.king-from th{white-space:normal}.board.tiles.king-from td:first-child{min-width:92px;padding:0 4px}.board.tiles.king-from .tile{padding:0 4px}}
 /* King of the Court trends */
 .king-list .king-why{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.king-list .tile{display:grid;place-items:center;min-width:64px;min-height:34px;border-radius:7px;color:#1a211c;font-weight:700}
 .board.tiles.king-trends td:first-child{white-space:normal;min-width:150px;max-width:230px;text-align:left;font-weight:600;color:var(--fg)}
