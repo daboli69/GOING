@@ -231,6 +231,16 @@ function tickets(rows,source,profile,prefs){
     copyTicket('GOING TD Jackpot ticket',ticket.legs.map(({row,price})=>row.p.name+' anytime TD, '+row.team+' vs '+row.opp+', '+odds(price)))+'</div>')));
 }
 
+// research/td-jackpot-trends: 63 games, November 27 to December 26, 2026; Fanatics prices of +350 or shorter.
+// [hours before kickoff, chance one of three players sits, chance a +1000 ticket hits]
+export const betTimes=[[120,.25,.049],[72,.18,.057],[48,.15,.059],[24,.09,.064],[6,.09,.067],[1.5,.06,.066],[.5,.03,.069]];
+const whenToBet=thursday=>box('When to Bet','<p><strong>'+(thursday?'Bet Thursday night, after the inactive lists come out 90 minutes before kickoff.':'Bet on Sunday, after the 1 PM games post their inactive lists around 11:30 AM ET.')+
+  '</strong> Early prices were no better, and early tickets more often had a player who ended up sitting.</p>'+
+  table(['Before Kickoff','One of Three Sits','+1000 Ticket Hits'],betTimes.map(([h,sits,hits])=>[h>=24?h/24+(h===24?' day':' days'):h===1.5?'90 minutes':h===.5?'30 minutes':h+' hours',pct(sits,0),pct(hits,1)]),{cls:'compact'})+
+  '<p class="subtle">The one case for betting early: a backup running back when the starter might not play. When the starter did sit, prices from two days before paid far more than they should, but when he played they were poor bets. That comes from a few games, so it is an idea to watch, not a rule.</p>'+
+  '<p class="subtle">Players on teams expected to score 24 or more, and running backs on big favorites, do score more often. The prices already include it, so tickets do not get extra credit for it.</p>'+
+  '<p class="tiny">From 63 games, November 27 to December 26, 2026, at Fanatics prices of +350 or shorter. Matchup trends come from nine seasons. Check the contest’s rules for what happens when a player on your ticket sits.</p>');
+
 export function tdJackpotPage(data){
   const {rows,blocks,prefs}=inputs(data);
   const profile=defense();
@@ -287,5 +297,5 @@ export function tdJackpotPage(data){
     games.size>=3?tickets(rows,'fanatics',profile,prefs)+tickets(rows,'reference',profile,prefs):
       games.size?box('Ticket builder',empty('Building a ticket requires three pregame Sunday games. Browse the scorers below.')):'';
   const failed=restWarning(S.week)+(S.week>18?'<p class="callout"><strong>Playoffs:</strong> a Sunday ticket needs players from three Sunday games. Later rounds have only one or two, so tickets run out here until next season, and the test of these estimates picks up again then.</p>':'')+jackpotFailures(S.jackpotRecord);
-  return header+failed+options+ticketPanels+candidates+defenses+jackpotRecordBox(S.jackpotRecord,{sport:'nfl'});
+  return header+failed+options+ticketPanels+whenToBet(thursday)+candidates+defenses+jackpotRecordBox(S.jackpotRecord,{sport:'nfl'});
 }

@@ -704,3 +704,7 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 Jackpot: tickets are chosen by price chance x projection pull x chance the player plays (`sitRates` in `site/nba-jackpot-players.mjs`, by hours to tip and back-to-back, from `research/jackpot-trends/`). The spread, total and back-to-back price signals are gone because they did not repeat. Unders win near-ties. The page shows void risk and a time to bet. The forward test restarted on 2026-12-29 (`RESTART` in `scripts/nba-jackpot-freeze.mjs`); the December 24 to 28 run had 0 winning nights of 3, against 0.59 expected.
 
 Calculators: `site/calculators.mjs` (pure functions first, page below), route `calculators.html`, no data load. NFL margins are a fixed table from 3,258 games, 2015 to December 26, 2026.
+
+## 2026-12-29: TD Jackpot trends
+
+`research/td-jackpot-trends/`: price timing (63 games of Fanatics, DraftKings and Kalshi price history) and 43 matchup spots over nine seasons. Early prices are not better and players sit more often (25% of three-leg tickets at five days, 6% at 90 minutes). Backup backs behind a questionable starter are the one early lead, from 7 games. No matchup trend beats its price. The page has a "When to Bet" box (`betTimes` in `site/nfl-td-jackpot-page.mjs`); ticket choice and its forward test are unchanged.
