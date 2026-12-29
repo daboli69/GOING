@@ -738,3 +738,7 @@ Save Image on King of the Court makes a phone-width sheet for friends (`shareShe
 ## 2026-12-29: Prop Leans
 
 Four agents searched for what moves a player above or below his projection in ten stats; graded once on nights since October 2024, all passed (`research/stat-leans/RESULTS.md`). `scripts/stat-leans/tonight.py` runs in the same deploy step as the King of the Court leans and writes `tracker/nba-stat-leans.json` (tonight's leans, likeliest legs, and the record from today). Page: `up/prop-leans.html` (`site/nba-prop-leans-page.mjs`); shared notes and the tap-open details are in `site/nba-prop-leans.mjs`, also used on Player Props, Suggested Parlays and the NBA Jackpot. The Jackpot's frozen ticket rule is unchanged. Rules and cutoffs are frozen until 60 nights have settled.
+
+## 2026-12-29: Build Your Parlay
+
+`site/nba-parlay-maker.mjs` is a box at the top of Suggested Parlays and on Prop Leans: stake, payout, legs (2 to 10 or Any), sides, stats, same game or not, bonus bet, with Keep, Swap and Remove. It picks the likeliest legs that reach the payout from the Fanatics board (`solve`, a price-weighted search with swaps), then checks each picked leg with `pricesFor` and replaces any that are gone. A leg's chance is the price without the margin, moved by GOING's own chance by at most 3 in 100: on 90,243 graded Overs about two thirds of the claimed difference was real, and it is not proven at Fanatics. No record is kept for these tickets.

@@ -7,6 +7,7 @@ import {poolRecordBox} from './jackpot-record-view.mjs';
 import {createParlays,parlayPool,parlayPoolSummary,staleQuoteNotice,timeLabel} from './parlay-ui.mjs';
 import {nbaTicketsKey,resolveNbaTicketLeg} from './nba-parlay-results.mjs';
 import {discrepancyTable,legEvidenceButton,milestoneGrid} from './nba-evidence-view.mjs';
+import {makerBox} from './nba-parlay-maker.mjs';
 import {leanNote} from './nba-prop-leans.mjs';
 export {toAmerican,fromAmerican} from './parlay-ui.mjs';
 
@@ -98,9 +99,9 @@ const nba=createParlays({
   summary:f=>[f.hit+'% min. hit rate',f.sample+'-game type sample',f.spread+' max spread',f.total+' min. total'],
   period:()=>S.day,periodLabel:()=>S.day,
   nav:()=>slate({navOnly:true,date:true}),
-  intro:()=>tools(`<a class="pill" href="${href('up/parlay-tracker.html')}">Parlay Leg Record</a>`+
+  intro:()=>makerBox({file:S.propLeans,board:S.f.nbaLeanBoard,games:S.games,date:S.day})+tools(`<a class="pill" href="${href('up/parlay-tracker.html')}">Parlay Leg Record</a>`+
     btn('Check for updates','nbaParlayCheck',''))+
-    `<p class="subtle">DraftKings main lines · Estimates use price. No ticket here is expected to profit. For Fanatics prices, use the <a href="${href('payout-builder.html')}">Payout Builder</a>.</p>`+
+    `<p class="subtle">The suggested ticket below uses DraftKings main lines. Estimates use price. No ticket here is expected to profit.</p>`+
     '<details class="draft-guide"><summary>How we rank legs and what they returned</summary><p class="subtle">Price sets the estimate: the book’s margin is removed using both sides of the line when both are quoted, otherwise a small margin is taken off. Tickets prioritize roughly −190 to −700, then hit chance. Both sides appear when feasible. From Nov. 13 to Dec. 8, those DraftKings legs returned −3.6% (2,505 legs, 95% range −6.3% to −0.9%). Other prices returned −6.5%.</p></details>'+
     (S.f.nbaPriceBoard?.source==='mirror'&&S.odds.length?'<p class="subtle">Main lines loaded from the separate NBA price feed.</p>':
       ['partial','unavailable'].includes(S.f.nbaPriceBoard?.source)&&S.odds.length?
