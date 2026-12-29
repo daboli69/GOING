@@ -1,5 +1,5 @@
 // NBA Live, one game: the box score, the plays and the team totals, read from ESPN by the page itself every few seconds. Prices still come from
-// GOING's live file. ESPN is usually 5 to 25 seconds behind the court (measured Dec 28), and nothing is added on top of that here.
+// GOING's live file. ESPN is usually 5 to 25 seconds behind the court (measured Dec 28), and its answers are kept for ten seconds (espnReader).
 import {ESPN,scoreboard,sportPath} from './feeds.mjs';
 import {gameClock} from './nba-live-core.mjs';
 import {teamCode} from './market-watch-data.mjs';
@@ -41,6 +41,21 @@ export function lately(g,seconds=180){
   return out;
 }
 
+// ESPN keeps each answer for about ten seconds and says how many are left (cache-control: max-age). Asking sooner returns the same copy, so the next
+// read is just after that. `wait()` is how long, in milliseconds. A slow answer is given up on after four seconds; after that it gets longer.
+export function espnReader(get=(...x)=>fetch(...x)){
+  let next=4000, patience=4000, fails=0;
+  const read=async url=>{
+    try{
+      const r=await get(url,{cache:'no-cache',signal:AbortSignal.timeout(patience)});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const left=Number(/max-age=(\d+)/.exec(r.headers.get('cache-control')??'')?.[1]??NaN), j=await r.json();
+      next=Number.isFinite(left)?Math.min(15000,Math.max(1,left)*1000+300):4000;patience=4000;fails=0;
+      return j;
+    }catch{next=Math.min(60000,1000*2**fails++);patience=Math.min(12000,patience*1.5);return null;}
+  };
+  return {read,wait:()=>next};
+}
 // Scores of the day and the opened game, straight from ESPN. A read that fails keeps the last answer.
 const seen={day:null,games:[],at:0,last:null,open:new Map()};
 export async function readScores(read,now=Date.now()){
@@ -65,11 +80,13 @@ export async function readGame(read,id,now=Date.now()){
   if(g)seen.open.set(id,{...g,at:now});
   return seen.open.get(id)??null;
 }
+// At the same clock the higher score is the newer one: points come in while the clock stands still.
+const newer=(y,x)=>y.status==='FINAL'||x.status!=='FINAL'&&(playedAt(y)>playedAt(x)||playedAt(y)===playedAt(x)&&!(y.sa+y.sh<x.sa+x.sh));
 // Puts the newer of the two on each game of the live file: score and clock from the scoreboard, player stats from the opened box score.
 // A line he has passed in the meantime is closed: its last price is no longer there.
 export function freshen(games,{scores=[],open=null}={}){
   const out=games.map(g=>{
-    const s=scores.find(x=>x.id===g.id), b=open?.id===g.id?open:null, best=[g,s,b].filter(Boolean).filter(x=>x.status!=='FUT').reduce((x,y)=>y.status==='FINAL'||playedAt(y)>=playedAt(x)&&x.status!=='FINAL'?y:x,g);
+    const s=scores.find(x=>x.id===g.id), b=open?.id===g.id?open:null, best=[g,s,b].filter(Boolean).filter(x=>x.status!=='FUT').reduce((x,y)=>newer(y,x)?y:x,g);
     const next=best===g?g:{...g,status:best.status,period:best.period,clock:best.clock,detail:best.detail,sa:best.sa,sh:best.sh};
     if(!b||b.status!=='FINAL'&&playedAt(b)<playedAt(g))return next;
     const by=new Map(b.players.map(p=>[p.name+'|'+p.team,p])), dead=(l,have)=>l.line<have;

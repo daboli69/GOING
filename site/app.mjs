@@ -1501,7 +1501,7 @@ async function tickOpenView(s,token){
   }
 }
 setInterval(tickScores,60000);
-setInterval(()=>{if(views[S.route?.id]?.every<60000&&document.visibilityState==='visible')void tickScores();if(S.route?.id==='nba-live'&&M.nbaLive)tickLiveAge(M.nbaLive.ageText);followLive();},5000);   // pages that ask for a faster check
+setInterval(()=>{if(views[S.route?.id]?.every<60000&&document.visibilityState==='visible')void tickScores();if(S.route?.id==='nba-live'&&M.nbaLive)tickLiveAge(M.nbaLive.ageText);followLive();},1000);   // pages that ask for a faster check
 // A Sunday or Thursday game that has not started: the days the TD Jackpot runs on.
 const jackpotAhead=g=>[0,4].includes(new Date(g.date+'T12:00:00Z').getUTCDay())&&g.sa==null&&Date.parse(kickoff(g.date,g.time))>Date.now();
 // NBA Live is told when a new file is there and loads it at once.

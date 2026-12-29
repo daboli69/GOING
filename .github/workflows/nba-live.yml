@@ -1,5 +1,5 @@
 name: NBA Live
-# During NBA games, sends live scores and prices to the NBA Live page once a minute (scripts/nba-live.mjs). Every finished deploy queues a
+# During NBA games, sends live scores and prices to the NBA Live page every ten seconds (scripts/nba-live.mjs). Every finished deploy queues a
 # run, so one is always waiting to take over. With no game on or about to start it stops in seconds.
 on:
   workflow_run:
@@ -21,7 +21,7 @@ jobs:
   live:
     if: github.repository == 'daboli69/GOING'
     runs-on: ubuntu-latest
-    timeout-minutes: 175
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
