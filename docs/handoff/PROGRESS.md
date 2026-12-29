@@ -668,3 +668,9 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 
 - `research/king-trends` (PREREG, RESULTS): 1,186 slates since 2018-19. `site/nba-king-core.mjs` counts the conditions for the page and the research; `nba-king-trends-data.mjs` and `nba-king-versus.mjs` are made by `publish.mjs`. Weights are fitted on 2018-24 and frozen.
 - The King of the Court chart now uses 0.3 of the opponent adjustment and half recent, half season minutes (`courtOpponentWeight`).
+
+## 2026-12-29: NBA Live delay
+
+- Four research agents (free sources, paid feeds, our own chain, ESPN's cache). Findings in `docs/nba-live.md`, "Where the delay comes from".
+- Page: independent slots for file, scores and game; reads follow ESPN's `max-age`; silent sockets reopen. Job: runs last 340 minutes, slow odds no longer hold a pass, ESPN's play delay is logged.
+- Open for the owner: PropLine Streaming Lite ($39 a month), and the ESPN and Kalshi terms.

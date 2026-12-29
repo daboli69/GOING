@@ -1,12 +1,12 @@
 // NBA Live: scores, players against their pregame lines, and live book prices next to Kalshi. The file comes from GOING's live Worker
 // (workers/live-prices), written every ten seconds during games by scripts/nba-live.mjs. A socket says when a new one is there.
-// Scores, and the box score of the opened game, are read from ESPN by the page itself every five seconds (nba-live-game.mjs).
+// Scores, and the box score of the opened game, are read from ESPN by the page itself as soon as ESPN has a new copy (nba-live-game.mjs).
 import {bet,bookMark,bookPrice,teamBet} from './bet-slip.mjs';
 import {action,btn,current as S,badge,dataURL,get,local,dateKey,box,cell,empty,esc,et,select,table,team,toggles,tools} from './ui.mjs';
 import {readJson} from './pro-refresh.mjs';
 import {howToRead} from './plain-chance.mjs';
 import {edge,TARGET} from './nba-live-core.mjs';
-import {freshen,gamePanel,racePanel,readGame,readScores} from './nba-live-game.mjs';
+import {espnReader,freshen,gamePanel,racePanel,readGame,readScores} from './nba-live-game.mjs';
 import {betName} from './book-lag-names.mjs';
 import {todayPlays} from './book-lag-page.mjs';
 
@@ -39,34 +39,53 @@ export function followed(picks,plays,d){
 // Where a bet stands: an Over is hit once he passes the line, an Under is lost then. Nothing else is settled before the end.
 export const standing=(f,p,over)=>p.have>f.line?f.side==='Over'?'hit':'lost':over?f.side==='Over'?'lost':'hit':p.heading==null?'open':(p.heading>f.line)===(f.side==='Over')?'ahead':'behind';
 // The socket: open only while this page is on screen. When it is down the page asks every 30 seconds, as before.
-let socket=null, retry=0, news=true, readAt=0, ask=null;
+// A phone can lose the connection without being told, so one that has been silent for 25 seconds while games are on is opened again.
+let socket=null, retry=0, heard=0, news=true, ask=null;
 export function keepLive(open,onNews){
   ask=onNews;
   if(typeof WebSocket==='undefined')return;
   if(!open){if(socket){const s=socket;socket=null;s.onclose=null;s.close();}return;}
+  if(socket&&Date.now()-heard>25000&&slots.file.value?.games.length){const s=socket;socket=null;s.onopen=s.onmessage=s.onclose=null;s.close();}
   if(socket||Date.now()<retry)return;
-  retry=Date.now()+10000;
+  retry=Date.now()+10000;heard=Date.now();
   try{
     const s=socket=new WebSocket(liveURL.replace('https','wss')+'/live');
-    s.onopen=s.onmessage=()=>{news=true;onNews();};
+    s.onopen=s.onmessage=()=>{heard=Date.now();news=true;onNews();};
     s.onclose=s.onerror=()=>{if(socket===s)socket=null;};
   }catch{socket=null;}
 }
 // The game whose box score is open: the one picked, or the only one on.
 const nameOf=g=>g.a+' at '+g.h;
 const chosen=(games,f=S.f||{})=>{const live=games.filter(g=>g.status==='LIVE');return games.find(g=>nameOf(g)===f.liveGame)??(live.length===1?live[0]:null);};
-let lastFile=null;
-export async function loadNbaLive(read=readJson,now=Date.now(),direct=typeof document!=='undefined'){
-  if(!direct)return loadFile(read,now);
-  // GOING's own file only when the socket says there is a new one, or every 30 seconds without it.
-  const due=news||!lastFile||now-readAt>=29000;
-  if(due){news=false;readAt=now;}
-  const [file,scores]=await Promise.all([due?loadFile(read,now):lastFile,readScores(read,now).catch(()=>null)]);
-  lastFile=file;
-  const all=[...scores?.games??[],...scores?.earlier??[]], pick=chosen(all), open=pick?await readGame(read,pick.id,now).catch(()=>null):null;
-  const good=now-(scores?.at??0)<60000, games=good?freshen(file.games,{scores:scores.games,open}):file.games;
+// The live file, the scores and the opened game are read side by side, each on its own clock. What has arrived is shown at once and nothing waits
+// for a slow answer: when one comes in, the page is told (`ask`).
+export function slot(run,wait){
+  const s={value:null,at:0,next:0,busy:null,pull(now=Date.now(),force=false){
+    if(!s.busy&&(force||now>=s.next))s.busy=Promise.resolve().then(()=>run(now)).catch(()=>null).then(v=>{s.busy=null;s.at=Date.now();s.next=s.at+wait(v);if(v!=null)s.value=v;ask?.();});
+    return s.busy;
+  }};
+  return s;
+}
+const scoreReader=espnReader(), gameReader=espnReader(), quiet=v=>v?.games.length&&!v.games.some(g=>g.status==='LIVE')?20000:0;
+let read=readJson, gameId=null;
+const slots={file:slot(now=>loadFile(read,now),()=>29000),scores:slot(now=>readScores(scoreReader.read,now),v=>Math.max(scoreReader.wait(),quiet(v))),
+  game:slot(now=>readGame(gameReader.read,gameId,now),v=>v?.status==='FINAL'?10*60000:gameReader.wait())};
+export async function loadNbaLive(reader=readJson,now=Date.now(),direct=typeof document!=='undefined'){
+  if(!direct)return loadFile(reader,now);
+  read=reader;
+  // The live file only when the socket says there is a new one, or every 30 seconds without it.
+  const back=now-slots.file.at>=29000, fresh=news&&!slots.file.busy;if(fresh)news=false;
+  const waiting=[slots.file.pull(now,fresh),slots.scores.pull(now)];
+  // First visit, or back after a while: give the answers a moment instead of drawing old numbers first.
+  if(back)await Promise.race([Promise.all(waiting),new Promise(r=>setTimeout(r,2000))]);
+  if(!slots.file.value)await slots.file.busy;
+  const file=slots.file.value??{games:[],soon:[],updated:null,failed:true}, scores=slots.scores.value;
+  const all=[...scores?.games??[],...scores?.earlier??[]], pick=chosen(all);
+  if((pick?.id??null)!==gameId){gameId=pick?.id??null;slots.game.next=0;}
+  if(gameId&&pick.status!=='FUT')slots.game.pull(now);
+  const open=slots.game.value?.id===gameId?slots.game.value:null, good=now-(scores?.at??0)<60000, games=good?freshen(file.games,{scores:scores.games,open}):file.games;
   return {...file,games,late:ageOf(file,now)>lateAfter,open,done:all.filter(g=>g.status==='FINAL'),statsAt:good?scores.at:null,
-    mark:[file.updated,...games.map(g=>[g.status,g.sa,g.sh,g.detail]),open?.id,open?.plays.length,open?.status,...(open?.players??[]).map(p=>p.min+p.have['Pts+Reb+Ast']+p.pf)].join()};
+    mark:[file.updated,...games.map(g=>[g.status,g.sa,g.sh,g.detail]),open?.id,open?.plays.length,...Object.values(open?.plays.at(-1)??{}),open?.status,open?.sa,open?.sh,open?.detail,...(open?.players??[]).map(p=>p.min+p.have['Pts+Reb+Ast']+p.pf)].join()};
 }
 async function loadFile(read,now){
   const [d,picks]=await Promise.all([read(liveURL).catch(()=>null),typeof document==='undefined'?[]:tonight(now).catch(()=>[])]);
@@ -156,7 +175,7 @@ function followBox(picks){
 export function nbaLivePage(d,now=Date.now()){
   since=Math.max(0,ageOf(d,now)??0);
   const f=S.f||{}, live=d.games.filter(g=>g.status!=='FINAL'), game=[...live,...d.done??[]].some(g=>nameOf(g)===f.liveGame)?f.liveGame:'All games', stats=['Points','Rebounds','Assists','Threes','Pts+Reb+Ast','Steals','Blocks','All'], picks=followed(d.picks,local('plays',[]),d);
-  const top='<h1>NBA Live</h1><p class="subtle">Pick a game for its box score and plays. Scores and that box score are checked every 5 seconds; ESPN itself runs a few seconds behind the court. Prices follow the books, which send new ones about once a minute. For tracking only: none of this is a proven pick.</p>';
+  const top='<h1>NBA Live</h1><p class="subtle">Pick a game for its box score and plays. Scores and that box score come in as soon as ESPN has them, usually 5 to 25 seconds behind the court. Prices follow the books, which send new ones about once a minute. For tracking only: none of this is a proven pick.</p>';
   const chip=(v,html)=>`<button type="button" class="live-chip ${game===v?'on':''}" aria-pressed="${game===v}" ${action('set','liveGame:'+v)}>${html}</button>`, done=d.done??[], gameChip=g=>chip(nameOf(g),`<b>${esc(g.a)} ${g.sa}–${g.sh} ${esc(g.h)}</b><small>${esc(state(g))}</small>`);
   const chipRow=html=>`<div class="live-chips" role="group" aria-label="Pick a game">${html}</div>`;
   const ended=done.find(g=>nameOf(g)===f.liveGame), panel=g=>{if(d.open?.id!==g.id)globalThis.setTimeout?.(()=>ask?.(),0);return gamePanel(d.open?.id===g.id?d.open:null);};

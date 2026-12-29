@@ -19,7 +19,7 @@ import {dayET,gameOf,legOf,propOffers,proplineReader,readBoard} from './propline
 import {liveKey} from './live-key.mjs';
 import {slipSender} from './bet-slips.mjs';
 
-export const RULES={everySec:10,pricesSec:20,slowSec:60,othersPerMin:2.2,slipsSec:55,worth:.005,heldGapSec:120,beforeMin:12,startWithinMin:45,minutes:165,reserve:350,lineSpread:3,oldPriceMin:3,pairedSec:90,idleSec:600};
+export const RULES={everySec:10,pricesSec:20,slowSec:60,othersPerMin:2.2,slipsSec:55,worth:.005,heldGapSec:120,beforeMin:12,startWithinMin:45,minutes:340,patienceSec:3,reserve:350,lineSpread:3,oldPriceMin:3,pairedSec:90,idleSec:600};
 const site='https://goingplaybook.com', code=t=>teamCode('nba',t), books={fanatics:'Fanatics',draftkings:'DraftKings'};
 export const markets=['h2h','spreads','totals',...Object.keys(liveStats)];
 const bookmakers='fanatics,draftkings,kalshi';
@@ -177,6 +177,17 @@ export function praRace({slate,boxes,games,projections,pre={},most=12}){
   }
   return {rows:rows.sort((a,b)=>(b.heading??b.pra)-(a.heading??a.pra)||b.pra-a.pra).slice(0,most),left:slate.filter(g=>g.status==='FUT').length};
 }
+// How old ESPN's newest plays are when we first see them, for the log. A game's first read only sets the starting point.
+export function noteDelay(memory,id,summary,now=Date.now()){
+  const seen=(memory.plays??={})[id], plays=summary?.plays||[];
+  if(seen)for(const p of plays)if(!seen.has(p.id)){const age=(now-Date.parse(p.wallclock))/1000;if(age>=0&&age<180)(memory.delays??=[]).push(age);}
+  memory.plays[id]=new Set(plays.map(p=>p.id));
+}
+export function delayNote(memory,most=60){
+  const l=memory.delays??[];if(l.length<most)return '';
+  l.sort((a,b)=>a-b);memory.delays=[];
+  return ` · ESPN’s last ${l.length} plays: ${Math.round(l[l.length>>1])}s old when seen, ${Math.round(l[Math.floor(.9*l.length)])}s for the slowest tenth`;
+}
 // One pass. `memory` carries pregame lines and projections from pass to pass.
 export async function pass({read,get=json,slips=null,memory,now=Date.now(),rules=RULES}){
   const days=[dayET(now-6*36e5),dayET(now)].filter((d,i,l)=>l.indexOf(d)===i);
@@ -194,12 +205,15 @@ export async function pass({read,get=json,slips=null,memory,now=Date.now(),rules
   if(!Object.keys(memory.projections??{}).length)memory.projections=projectionMap(await get(site+'/data/models/nba-opportunity.json',30000).catch(()=>null));
   const problems=[];
   // Between two price reads the last answer is used again: every price keeps the time it was seen, and old ones drop out by themselves.
-  if(!memory.board||Math.abs(now-memory.board.at)>=pricesEvery(read.usage,now,rules)*1000-1500){
+  // A slow provider does not hold up the scores: after three seconds the pass goes on with the prices it has, and the next one picks up the answer.
+  if(!memory.reading&&(!memory.board||Math.abs(now-memory.board.at)>=pricesEvery(read.usage,now,rules)*1000-1500))memory.reading=(async()=>{
     try{
       memory.board={at:now,events:await readBoard(read,'nba',markets,bookmakers,undefined,true)};
       if(!(now-memory.slipsAt<rules.slipsSec*1000)){memory.slipsAt=now;slips?.('nba',memory.board.events,{markets});}   // keeps the bet slip links current during games
-    }catch(e){problems.push(e.message);}
-  }
+    }catch(e){memory.oddsError=e.message;}finally{memory.reading=null;}
+  })();
+  if(memory.reading)await (memory.board?Promise.race([memory.reading,wait(rules.patienceSec*1000)]):memory.reading);
+  if(memory.oddsError){problems.push(memory.oddsError);memory.oddsError=null;}
   const events=memory.board?.events??[];
   const eventOf=new Map();
   for(const e of events){const g=gameOf('nba',e), m=g&&slate.find(x=>same(x,g));if(m)eventOf.set(m.id,{...g,live:e.live});}
@@ -213,7 +227,7 @@ export async function pass({read,get=json,slips=null,memory,now=Date.now(),rules
       if(Object.keys(lines).length)memory.pre[g.id]=lines;
     }
     // No player stats this time: keep the last ones, with the score and clock from the scoreboard.
-    const fresh=await get(`${ESPN}/${sportPath.nba}/summary?event=${g.id}`).then(boxOf).catch(()=>null), good=!!fresh?.players.length;
+    const fresh=await get(`${ESPN}/${sportPath.nba}/summary?event=${g.id}`).then(j=>{noteDelay(memory,g.id,j);return boxOf(j);}).catch(()=>null), good=!!fresh?.players.length;
     if(good)memory.box[g.id]=fresh;else problems.push(g.a+' at '+g.h+' player stats');
     const last=memory.box[g.id]??{players:[]}, box=good&&fresh.period>0?fresh:{...last,status:'LIVE',period:g.period,clock:g.clock,detail:g.detail,sa:g.sa,sh:g.sh};
     const idle=idlePlayers(memory.minutes??={},g.id,box,rules);
@@ -242,7 +256,7 @@ export async function watch({read,get=json,slips=null,put,load=async()=>null,tar
       const {file,next,...tested}=await pass({read,get,slips,memory,now:started,rules});
       if(file){
         await put({...file,pre:memory.pre});sent++;
-        log(`${file.updated} · ${file.games.length} live games · ${file.games.reduce((n,g)=>n+g.players.length,0)} player lines · ${Math.round((now()-started)/1000)}s`+(file.problems.length?' · missing: '+file.problems.join('; '):''));
+        log(`${file.updated} · ${file.games.length} live games · ${file.games.reduce((n,g)=>n+g.players.length,0)} player lines · ${Math.round((now()-started)/1000)}s`+(file.problems.length?' · missing: '+file.problems.join('; '):'')+delayNote(memory));
       }else{
         // The last game just ended: say so once, so the page does not show old prices as live.
         if(sent)await put({updated:new Date(now()).toISOString(),games:[],soon:[],problems:[],...tested,pre:memory.pre});

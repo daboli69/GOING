@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TARGET,chanceToPass,edge,gameClock,kalshiChance,liveProjection,targetOf,targetRecord} from '../site/nba-live-core.mjs';
-import {praRace,boxOf,closingLines,gradeTargets,idlePlayers,logTargets,pricesEvery,liveGame,pass,RULES,watch} from '../scripts/nba-live.mjs';
+import {delayNote,noteDelay,praRace,boxOf,closingLines,gradeTargets,idlePlayers,logTargets,pricesEvery,liveGame,pass,RULES,watch} from '../scripts/nba-live.mjs';
 import {liveKey} from '../scripts/live-key.mjs';
 import {handle} from '../workers/live-prices/index.mjs';
-import {bestGap,betterPrices,followed,standing,loadNbaLive,nbaLivePage,playerRows} from '../site/nba-live-page.mjs';
-import {freshen,gameOf as openGame,gamePanel,lately} from '../site/nba-live-game.mjs';
+import {slot,bestGap,betterPrices,followed,standing,loadNbaLive,nbaLivePage,playerRows} from '../site/nba-live-page.mjs';
+import {espnReader,freshen,gameOf as openGame,gamePanel,lately} from '../site/nba-live-game.mjs';
 import {current as S} from '../site/ui.mjs';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' is not '+b);
@@ -183,4 +183,28 @@ test('King of the Court race: finished and live games together, by where they ar
   const slate=[{id:'1',a:'NO',h:'TOR',status:'FINAL'},{id:'2',a:'GSW',h:'TOR',status:'LIVE',period:3,clock:'12:00',sa:50,sh:50,detail:'Q3'},{id:'3',a:'A',h:'B',status:'FUT'}];
   const r=praRace({slate,boxes:{1:{players:[p('Done',40)]},2:{players:[p('On',25)]}},games:[],projections:{'on|TOR':{pts:40,reb:0,ast:0,minutes:36}}});
   assert.equal(r.left,1);assert.deepEqual(r.rows.map(x=>[x.name,x.pra]),[['On',25],['Done',40]]);assert.equal(r.rows[1].heading,40);assert.ok(r.rows[0].heading>40);
+});
+
+test('ESPN is read again just after its copy runs out, and a slow or failed read backs off',async()=>{
+  let left='max-age=7', ok=true;const r=espnReader(async()=>({ok,status:ok?200:503,headers:new Headers(left?{'cache-control':left}:{}),json:async()=>({a:1})}));
+  assert.deepEqual(await r.read('x'),{a:1});assert.equal(r.wait(),7300);
+  left='max-age=0';await r.read('x');assert.equal(r.wait(),1300);left='max-age=900';await r.read('x');assert.equal(r.wait(),15000);left='';await r.read('x');assert.equal(r.wait(),4000);
+  ok=false;assert.equal(await r.read('x'),null);const one=r.wait();await r.read('x');assert.ok(one>=1000&&r.wait()>one,'waits longer each time');
+});
+test('each source has its own clock: one read at a time, a failure keeps the last answer',async()=>{
+  let n=0,fail=false;const s=slot(async()=>{n++;if(fail)throw 0;return n;},()=>5000), t=Date.now();
+  const a=s.pull(t);assert.equal(s.pull(t),a);await a;assert.equal(s.value,1);assert.equal(s.pull(t+1000),null);
+  fail=true;await s.pull(t+6000);assert.deepEqual([n,s.value],[2,1]);await s.pull(t,true);assert.equal(n,3,'news does not wait');
+});
+test('at the same clock the higher score wins',()=>{
+  const g={id:'e9',status:'LIVE',period:4,clock:'1:00',sa:100,sh:99,players:[]};
+  assert.equal(freshen([g],{scores:[{...g,sh:101}]})[0].sh,101);assert.equal(freshen([{...g,sh:101}],{scores:[g]})[0].sh,101);
+});
+test('a slow odds provider does not hold up the scores, and the delay of new plays is measured',async()=>{
+  const memory={}, slow=Object.assign(async path=>{if(!memory.stuck)return reader(path);return new Promise(r=>{memory.answer=()=>r([liveEvent]);});},{usage:null}), rules={...RULES,patienceSec:.05};
+  await pass({read:slow,get:getter(),memory,now,rules});memory.stuck=true;
+  const began=Date.now(), {file}=await pass({read:slow,get:getter(),memory,now:now+30000,rules});assert.ok(Date.now()-began<2000);assert.equal(file.games.length,1);assert.equal(memory.board.at,now);
+  memory.answer();await new Promise(r=>setTimeout(r,5));assert.equal(memory.board.at,now+30000,'the late answer is kept for the next pass');
+  const m={}, at=Date.now(), p=(id,s)=>({id,wallclock:new Date(at-s*1000).toISOString()});
+  noteDelay(m,1,{plays:[p(1,500)]},at);noteDelay(m,1,{plays:[p(1,500),p(2,12),p(3,20)]},at);assert.deepEqual(m.delays,[12,20]);assert.match(delayNote(m,2),/20s old/);assert.equal(delayNote(m,2),'');
 });
