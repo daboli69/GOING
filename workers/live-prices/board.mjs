@@ -1,8 +1,8 @@
 import {DurableObject} from 'cloudflare:workers';
 import {find,save} from './slips.mjs';
-// Keeps the latest NBA live file (the object named "nba") and the bet slip numbers (the object named "slips"). A separate module, so the
+// Keeps the latest NBA live file (the object named "nba") and the bet slip numbers (the object named "slips"), and the +EV lists ("ev"). A separate module, so the
 // tests can load index.mjs without Cloudflare.
-const files={nba:1,targets:2};
+const files={nba:1,targets:2,'ev-nba':3,'ev-nfl':4};
 export class Board extends DurableObject{
   constructor(ctx,env){
     super(ctx,env);

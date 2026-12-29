@@ -385,7 +385,7 @@ const failed=msg=>navigator.onLine?msg:'You are offline, and this page has not b
 // Requested with the page's data, not after the first draw, so the strip rarely arrives late and pushes the page down.
 // One line under the title on every NBA, NFL and NHL page: when prices were last read, and when the model last ran.
 // Pages that say when their own prices were read. A second, different time only confuses.
-const ownTime=new Set(['nba-live','nba-book-lag','nfl-book-lag','nba-price-finder','nfl-price-finder','nfl-teasers','nfl-prop-pattern','nba-trends','nfl-trends','payout-builder','nba-injury-news','nfl-injury-news','tonight']);
+const ownTime=new Set(['nba-live','nba-plus-ev','nfl-plus-ev','nba-book-lag','nfl-book-lag','nba-price-finder','nfl-price-finder','nfl-teasers','nfl-prop-pattern','nba-trends','nfl-trends','payout-builder','nba-injury-news','nfl-injury-news','tonight']);
 let freshness,freshAt=0;
 function placeFreshness(main){
   const sport=S.route.sport;

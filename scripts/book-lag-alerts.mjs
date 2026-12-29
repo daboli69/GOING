@@ -24,6 +24,7 @@ import {bookQuotes,booksRead,marketsOf,stats} from './propline-quotes.mjs';
 import {betName,GRADES,more} from '../site/book-lag-names.mjs';
 import {bookLetter,slipLink} from '../site/bet-links.mjs';
 import {slipSender} from './bet-slips.mjs';
+import {evSender,sharpBooks} from './plus-ev.mjs';
 import {teamCode} from '../site/market-watch-data.mjs';
 export {GRADES};
 
@@ -207,7 +208,7 @@ export function sender(env=process.env,post=fetch){
 const json=async(url,ms=10000)=>{const r=await fetch(url,{signal:AbortSignal.timeout(ms)});if(!r.ok)throw new Error(new URL(url).host+' HTTP '+r.status);return r.json();};
 
 // Live prices of one sport. The schedule, injuries and the site's data checks change slowly and are re-read every ten minutes.
-export function sportSource(sport,read,{rules=RULES,get=json,slips=null}={}){
+export function sportSource(sport,read,{rules=RULES,get=json,slips=null,ev=null}={}){
   let slow=null;
   const refresh=async now=>{
     const date=dayET(now), [board,injuries,published]=await Promise.all([
@@ -230,7 +231,10 @@ export function sportSource(sport,read,{rules=RULES,get=json,slips=null}={}){
       // One request covers every bet type. If the large answer fails, the original stats are read alone.
       const table={...stats[sport],...more[sport]};
       let asked={markets:marketsOf(table),period:'all'};
-      const events=await readBoard(read,sport,asked.markets,booksRead,'all',true).catch(()=>{asked={markets:Object.keys(stats[sport])};return readBoard(read,sport,asked.markets,booksRead,undefined,true);});
+      const all=await readBoard(read,sport,asked.markets,[booksRead,...sharpBooks.slice(1)],'all',true).catch(()=>{asked={markets:Object.keys(stats[sport])};return readBoard(read,sport,asked.markets,booksRead,undefined,true);});
+      void ev?.(sport,all,slow.injuries);
+      // Novig and Pinnacle are for the +EV list only. The alerts keep the books they were tested with.
+      const own=new Set(booksRead.split(',')), events=all.map(e=>({...e,bookmakers:(e.bookmakers||[]).filter(b=>own.has(b.key))}));
       slips?.(sport,events,asked);   // not waited for: the bet slip links never hold back an alert
       const matched=sport==='nba'?joinNba(wanted,events,now):new Map(wanted.map(g=>[g.id,g]));
       // Overnight the next day's lines may not be up yet. That is not a failure while every game is half a day away.
@@ -364,11 +368,11 @@ async function main(){
     console.log('Test message sent.');return;
   }
   const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:0}), file=process.env.STATE_FILE||'.alerts/state.json';
-  const slips=dry?null:slipSender();
+  const slips=dry?null:slipSender(), ev=dry?null:evSender();
   const sports=['nba',...(process.env.NFL_ALERTS?.trim().toLowerCase()==='off'?[]:['nfl'])];
   // A run that ends with alerts failing and no warning delivered is marked failed, because Discord cannot report its own outage.
   let health=null;
-  await watch({source:combine(sports.map(s=>sportSource(s,read,{slips}))),send,minutes:dry?Number(process.env.LOOP_MINUTES)||.01:Number(process.env.LOOP_MINUTES)||60,
+  await watch({source:combine(sports.map(s=>sportSource(s,read,{slips,ev}))),send,minutes:dry?Number(process.env.LOOP_MINUTES)||.01:Number(process.env.LOOP_MINUTES)||60,
     track:dry?undefined:tracker(read),
     load:()=>readFile(file,'utf8').then(JSON.parse).catch(()=>({})),
     save:async state=>{health=state._health;if(dry)return;await mkdir(dirname(file),{recursive:true});await writeFile(file+'.tmp',JSON.stringify(state));await rename(file+'.tmp',file);}});

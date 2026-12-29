@@ -39,14 +39,14 @@ export const menus={
   },
   nfl:{
     'This Week':[['Ensemble Forecasts','long/','nfl-models'],['Game Previews','long/game-previews.html','nfl-preview'],['Injury News','long/injury-news.html','nfl-injury-news'],['Market Watch','long/market-watch.html','market-watch']],
-    Bets:[['Book Lag','long/book-lag.html','nfl-book-lag'],['Price Finder','long/price-finder.html','nfl-price-finder'],['Receiving','long/player-props.html#receiving','nfl-props'],['Rushing','long/player-props.html#rushing','nfl-props'],['Passing','long/player-props.html#passing','nfl-props'],['TD Board','long/td-board.html','nfl-tdboard'],['Best Plays','long/best-plays.html','nfl-best'],['Teaser Finder','long/teasers.html','nfl-teasers']],
+    Bets:[['Book Lag','long/book-lag.html','nfl-book-lag'],['+EV Bets','long/plus-ev.html','nfl-plus-ev'],['Price Finder','long/price-finder.html','nfl-price-finder'],['Receiving','long/player-props.html#receiving','nfl-props'],['Rushing','long/player-props.html#rushing','nfl-props'],['Passing','long/player-props.html#passing','nfl-props'],['TD Board','long/td-board.html','nfl-tdboard'],['Best Plays','long/best-plays.html','nfl-best'],['Teaser Finder','long/teasers.html','nfl-teasers']],
     Parlays:[['Suggested Parlays','long/suggested-parlays.html','nfl-parlays'],['Target Odds Parlay','long/target-odds.html','nfl-target-odds'],['Same-Game Parlays','long/same-game-parlays.html','nfl-sgp'],['Fanatics TD Jackpot','long/fanatics-td-jackpot.html','nfl-td-jackpot'],['King of the Endzone','long/promo-tools.html','endzone']],
     Research:[['Trends','long/trends.html','nfl-trends'],['Weather Plays','long/weather.html','nfl-weather'],['Weather Research','long/weather-research.html','nfl-weather-research'],['TD Data','long/td-data.html','td'],['Opening Drive Tool','long/opening-drives.html','drives'],['Prop Pattern','long/prop-pattern.html','nfl-prop-pattern']],
     Record:[['Parlay Leg Record','long/parlay-tracker.html','nfl-parlay-tracker']]
   },
   nba:{
     Tonight:[['Ensemble Forecasts','up/','nba-models'],['NBA Live','up/live.html','nba-live'],['Injury News','up/injury-news.html','nba-injury-news'],['Market Watch','up/market-watch.html','market-watch']],
-    Bets:[['Book Lag','up/book-lag.html','nba-book-lag'],['Price Finder','up/price-finder.html','nba-price-finder'],['All Props','up/all-props.html','nba-props'],['Points','up/points.html','nba-props'],['Threes','up/threes.html','nba-props'],['Assists','up/assists.html','nba-props'],['Rebounds','up/rebounds.html','nba-props'],['Assist Spots','up/assist-spots.html','nba-props'],['1st Basket','up/first-basket.html','basket']],
+    Bets:[['Book Lag','up/book-lag.html','nba-book-lag'],['+EV Bets','up/plus-ev.html','nba-plus-ev'],['Price Finder','up/price-finder.html','nba-price-finder'],['All Props','up/all-props.html','nba-props'],['Points','up/points.html','nba-props'],['Threes','up/threes.html','nba-props'],['Assists','up/assists.html','nba-props'],['Rebounds','up/rebounds.html','nba-props'],['Assist Spots','up/assist-spots.html','nba-props'],['1st Basket','up/first-basket.html','basket']],
     Parlays:[['Suggested Parlays','up/suggested-parlays.html','nba-parlays'],['Same-Game Pricer','up/same-game-pricer.html','nba-sgp'],['Fanatics NBA Jackpot','up/fanatics-nba-jackpot.html','nba-jackpot'],['King of the Court','up/promo-tools.html','court']],
     Research:[['Trends','up/trends.html','nba-trends'],['Matchup Keys','up/matchup-keys.html','keys'],['Slate Standouts','up/standouts.html','standouts'],['Role Changes','up/role-changes.html','nba-roles'],['Zone Matchup Targets','up/zones.html','zones'],['Player Types','up/types.html','types'],['Shot Charts','up/shot-charts.html','shotcharts'],['Schedule Spots','up/schedule-spots.html','nba-spots'],['League Stats Chart','up/league.html','league']],
     Record:[['Parlay Leg Record','up/parlay-tracker.html','nba-parlay-tracker'],['Fair Price Calibration','up/fair-prices.html','nba-fair'],['Research Log','up/research-log.html','nba-lab']]
@@ -70,8 +70,8 @@ export const menus={
 export const tabGroups=[
   {label:'Player Props',paths:['long/player-props.html#receiving','long/player-props.html#rushing','long/player-props.html#passing'],ownTabs:true},
   {label:'Suggested Parlays',paths:['long/suggested-parlays.html','long/target-odds.html','long/same-game-parlays.html']},
-  {label:'Book Lag & Prices',paths:['long/book-lag.html','long/price-finder.html']},
-  {label:'Book Lag & Prices',paths:['up/book-lag.html','up/price-finder.html']},
+  {label:'Book Lag & Prices',paths:['long/book-lag.html','long/plus-ev.html','long/price-finder.html']},
+  {label:'Book Lag & Prices',paths:['up/book-lag.html','up/plus-ev.html','up/price-finder.html']},
   {label:'Parlays',paths:['up/suggested-parlays.html','up/same-game-pricer.html']},
   {label:'Weather',paths:['long/weather.html','long/weather-research.html']},
   {label:'Player Props',paths:['up/all-props.html','up/points.html','up/threes.html','up/rebounds.html','up/assists.html','up/assist-spots.html'],ownTabs:true},
@@ -102,8 +102,8 @@ shared.nfl={'This Week':shared.nba.Tonight,Parlays:shared.nba.Parlays,Record:sha
 export const sportMenu=sport=>Object.entries(menus[sport]??{}).map(([group,items])=>[group,[...(shared[sport]?.[group]?.first??[]).map(([t,p])=>[t,p,[p]]),...menuEntries(items)]]);
 // Pages people use together. They show as one row of links under the title.
 export const relatedPages=[
-  ['up/book-lag.html','up/price-finder.html','up/injury-news.html','payout-builder.html'],
-  ['long/book-lag.html','long/price-finder.html','long/injury-news.html','payout-builder.html'],
+  ['up/book-lag.html','up/plus-ev.html','up/price-finder.html','up/injury-news.html','payout-builder.html'],
+  ['long/book-lag.html','long/plus-ev.html','long/price-finder.html','long/injury-news.html','payout-builder.html'],
   ['long/td-board.html','long/td-data.html','long/fanatics-td-jackpot.html','long/promo-tools.html'],
   ['up/injury-news.html','up/role-changes.html','up/all-props.html'],
   ['long/injury-news.html','long/game-previews.html','long/player-props.html#receiving'],
@@ -150,6 +150,7 @@ export const viewDefaults={
   'nfl-models':{nflAccuracyWindow:'all'},
   'nba-parlays':{nbaMilestoneStat:'Points',nbaFullContext:'All eligible',nbaFullSample:'3'},
   'court':{kingBoard:'PRA'},
+  'nba-plus-ev':{evBook:'Both',evType:'All',evSupport:'All'},'nfl-plus-ev':{evBook:'Both',evType:'All',evSupport:'All'},
   'nba-live':{liveGame:'All games',liveStat:'Points',liveShow:'Everyone'},
   'nba-injury-news':{injuryStatus:'All',injuryTeams:'All teams'},'nfl-injury-news':{injuryStatus:'All',injuryTeams:'All teams'},
   'nba-roles':{nbaRoleView:'Workload',nbaRoleWindow:'5',nbaRoleGame:'all',nbaInjuryFilter:'All',nbaRoleStat:'PRA'},
