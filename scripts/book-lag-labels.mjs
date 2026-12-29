@@ -23,7 +23,7 @@ export function labelPicks(picks,{checks,saved={},hurt=()=>false,now}){
     const key=keyOf(sport,f);
     // A pick flagged just before tip may miss its last build: with no saved label it can still get one while its game is being played.
     if(!f.label&&checks[sport]&&(Date.parse(f.tip)>now||!next[key]&&now-Date.parse(f.tip)<2*36e5)){
-      const q={sport:sport.toUpperCase(),player:f.name,market:f.stat,side:f.side,line:f.line,american:f.american,...(isMore(f.stat)?{more:true}:{}),flags:hurt(sport,f)?['questionable']:[]};
+      const q={sport:sport.toUpperCase(),player:f.name,market:f.stat,side:f.side,line:f.line,american:f.american,tip:f.tip,...(isMore(f.stat)?{more:true}:{}),flags:hurt(sport,f)?['questionable']:[]};
       next[key]=grade(q,said(q,checks[sport]));
     }else if(f.label)next[key]=f.label;
     f.label??=next[key]??'none';
