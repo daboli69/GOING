@@ -285,14 +285,6 @@ jobs:
           PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
         run: node scripts/fbs-outs.mjs || echo "::warning::Bowl players could not refresh; keeping the last reading."
 
-      - name: Save college feeds
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: |
-            .cache/college
-            site/data/college
-          key: college-v1-${{ github.run_id }}-${{ github.run_attempt }}
-
       # Restore the permanent tracker rows before building the UFC card history.
       - name: Restore pick record
         run: bash scripts/tracker-store.sh restore site/data/tracker
@@ -302,6 +294,15 @@ jobs:
       # GOING FBS forecasts page (v2 with v1 beside it), after the pick record so the early-line forward test persists.
       - name: Build FBS ensemble forecasts
         run: node scripts/fbs-ensemble.mjs || echo "::warning::FBS ensemble forecasts could not refresh."
+
+      # After the FBS forecasts, so the next run's playoff bracket reads the latest ones.
+      - name: Save college feeds
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            .cache/college
+            site/data/college
+          key: college-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       # GOING's pregame NBA projections, kept by day (first copy of the day, before games) for the Jackpot's
       # running record of modeled odds against book odds.
