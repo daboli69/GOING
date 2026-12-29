@@ -32,6 +32,6 @@ test('every condition has a tested result and a weight on every board, and the p
   for(const k in boards){const b=tested.boards[k];assert.deepEqual(b.trends.map(t=>t.id),CONDITIONS.map(c=>c.id));assert.ok(CONDITIONS.every(c=>Number.isFinite(b.weights[c.id])));}
   assert.equal(homeSpread({h:'BOS',odds:{details:'NY -3.5'}}),3.5);assert.equal(homeSpread({h:'BOS',odds:{details:'BOS -3.5'}}),-3.5);assert.equal(homeSpread({h:'BOS'}),undefined);
   for(const label of Object.values(boards)){S.f={kingBoard:label};const html=kingTrends({date:'2026-12-14',players,games:games.map(g=>({...g,odds:{details:g.h+' '+g.spread,total:g.total}})),out:()=>false,lines:()=>null});
-    assert.match(html,/(Star|Third) \w+<\/strong>/);assert.match(html,/Held up/);assert.doesNotMatch(html,/undefined|NaN/);}
+    assert.match(html,/(Star|Third) \w+<\/strong>/);assert.match(html,/Held up/);assert.match(html,/What Goes With a Big Night/);assert.doesNotMatch(html,/undefined|NaN/);}
   assert.match(kingTrends({date:'2026-12-14',players,games:[],out:()=>false,lines:()=>null}),/No slate/);
 });
