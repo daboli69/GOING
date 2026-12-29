@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {imp} from '../site/quote-core.mjs';
 import {gameOf,keyMissing,proplineReader,readBoard,teamOf} from './propline.mjs';
 import {maxAge} from '../site/best-estimate.mjs';
+import {kickoff} from '../site/nfl-availability.mjs';
 
 const data=process.env.GOING_DATA||fileURLToPath(new URL('../site/data/',import.meta.url));
 export const RULES={days:8,keepHours:18,maxAgeMin:60,margin:[.98,1.12]};
@@ -41,6 +42,11 @@ export function carry(rows,before,now=Date.now()){
   return [...(before||[]).filter(r=>{const tip=Date.parse(r.iso);
     return !have(r)&&(tip<=now?now-tip<RULES.keepHours*3600000:now-Date.parse(r.checked)<=maxAge);}),...rows].sort((x,y)=>x.iso.localeCompare(y.iso));
 }
+// The provider's NFL start times can be off by minutes (4:05 for a 4:25 game), so the schedule's time is used when it has the game.
+export function onSchedule(rows,schedule){
+  const at=new Map((schedule||[]).filter(g=>g.sa==null).map(g=>[g.a+'@'+g.h,kickoff(g.date,g.time)]));
+  return rows.map(r=>{const iso=at.get(r.a+'@'+r.h);return iso&&Math.abs(Date.parse(iso)-Date.parse(r.iso))<864e5?{...r,iso:new Date(iso).toISOString()}:r;});
+}
 async function build(){
   const key=process.env.PROPLINE_API_KEY, file=join(data,'best-estimate.json'), now=Date.now();
   if(!key){console.log('Best estimate: '+keyMissing+'.');return;}
@@ -50,6 +56,7 @@ async function build(){
   // The sport read longest ago goes first, so a day short on requests does not always leave out the same one.
   for(const sport of ['nba','nfl'].sort((x,y)=>String(out.read[x]??'').localeCompare(String(out.read[y]??''))))try{out[sport]=carry(estimates(sport,await readBoard(read,sport,'h2h,spreads,totals','pinnacle'),now),before?.[sport],now);out.read[sport]=out.updated;good++;}
     catch(e){console.log('::warning::Best estimate, '+sport+': '+e.message);out[sport]=carry([],before?.[sport],now);}
+  if(out.nfl)out.nfl=onSchedule(out.nfl,await readFile(join(data,'nfl-schedule.json'),'utf8').then(JSON.parse).catch(()=>null));
   if(!good)throw new Error('neither sport could be read');
   await mkdir(data,{recursive:true});
   await writeFile(file+'.tmp',JSON.stringify(out));await rename(file+'.tmp',file);

@@ -39,7 +39,7 @@ export function build({bookLag,fbs,teasers,pattern},now=new Date()){
   for(const f of bookLag?.open||[]){
     if(!f.takeable)continue;
     const label=`${f.name} ${f.side} ${f.line} ${f.stat.toLowerCase()}`;
-    B.push({sport:'NBA',kind:'Book Lag',game:f.game,date:f.date,start:f.tip,label,detail:`${f.book} ${f.american>0?'+':''}${f.american} is ${(f.gap*100).toFixed(1)} points below Kalshi's fair ${(f.kalshiMid*100).toFixed(0)}%`,price:f.american,chance:f.kalshiMid,book:f.book,bet:{player:f.name,market:f.stat,side:f.side,line:f.line}});
+    B.push({sport:'NBA',kind:'Book Lag',game:f.game,date:f.date,start:f.tip,label,detail:`${f.book} ${f.american>0?'+':''}${f.american}: about ${(f.gap*100).toFixed(1)} extra wins per 100 bets if Kalshi’s ${(f.kalshiMid*100).toFixed(0)}% is right`,price:f.american,chance:f.kalshiMid,book:f.book,bet:{player:f.name,market:f.stat,side:f.side,line:f.line}});
     legs.push({id:'bl:'+f.id,label:`${label} (${f.book})`,game:'nba:'+f.game,price:f.american,chance:f.kalshiMid,tier:'B',source:'Book Lag'});
   }
   for(const e of fbsEarly(fbs,now.getTime())){
@@ -55,7 +55,8 @@ export function build({bookLag,fbs,teasers,pattern},now=new Date()){
   }
   const classic=(teasers?.legs||[]).filter(l=>l.classic),rate=teasers?.classic?.y2018?.rate;
   if(rate)for(const l of classic)B.push({sport:'NFL',kind:'Teaser leg',game:l.game,date:l.date,label:`${l.text} → ${l.teased}`,detail:`Classic spots covered ${(rate*100).toFixed(0)}% since 2018. Worth it only at the right price: check the Teaser Finder`,price:null,chance:rate});
-  return {updated:now.toISOString(),held:behind?['Prop pattern']:[],today:day(now),tierA:A,tierB:B,legs,counts:{a:A.length,b:B.length,bookLag:B.filter(x=>x.kind==='Book Lag').length,teaser:rate?classic.length:0},
+  const fw=fbs?.forward, graded=(fw?.spread?.n||0)+(fw?.total?.n||0);
+  return {updated:now.toISOString(),fbsForward:graded?(fw.spread.n*(fw.spread.clv||0)+fw.total.n*(fw.total.clv||0))/graded:null,held:behind?['Prop pattern']:[],today:day(now),tierA:A,tierB:B,legs,counts:{a:A.length,b:B.length,bookLag:B.filter(x=>x.kind==='Book Lag').length,teaser:rate?classic.length:0},
     notes:{A:'Evidence level 3 or better: results have beaten the price paid by more than luck explains.',
       B:'Still being tested. Results so far could be luck, so treat these as leans.'}};
 }

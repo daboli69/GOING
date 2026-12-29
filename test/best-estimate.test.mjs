@@ -59,7 +59,7 @@ test('NFL and NBA pages show the estimate beside an unchanged model',()=>{
   S.f={};S.bestEstimates={nfl:[{a:'BAL',h:'BUF',iso,p:.72,margin:6.5,total:47,checked}]};S.nflMarkets=null;S.route={sport:'nfl'};
   setModelFeed('nfl',{generated_at:checked,games:[{game_id:'x',season:2026,week:17,away_team:'BAL',home_team:'BUF',kickoff_utc:iso,status:'scheduled',market:{at_forecast:{p_home_novig:.7,spread_home:6}},forecast:{champion:{p_home:.55,margin_home:1.5}}}]},'x');
   const nfl=modelPage();
-  for(const text of ['Best estimate','72.0%','Pinnacle odds, margin removed','BUF by 6.5','Total 47','BUF 55%','BUF by 6<','grid six','Check the news.','gives BAL 17 points more'])assert.ok(nfl.replace(/<img[^>]*>\s*/g,'').includes(text),text);
+  for(const text of ['Best estimate','72.0%','Pinnacle odds, margin removed','BUF by 6.5','Total 47','BUF 55%','BUF by 6<','grid six','Check the news.','gives BAL a 45% chance; the sportsbook’s odds say 28%'])assert.ok(nfl.replace(/<img[^>]*>\s*/g,'').includes(text),text);
   S.bestEstimates.nfl.push({a:'NYG',h:'DAL',iso,p:.6,margin:3,total:50,checked});
   assert.ok(modelPage().includes('Best estimates for games without a model forecast yet'));
   S.bestEstimates=null;
@@ -69,7 +69,7 @@ test('NFL and NBA pages show the estimate beside an unchanged model',()=>{
   const day=iso.slice(0,10), row={gid:'1',away:'CLE',home:'BOS',tipoff_utc:iso,p_home:.70}, est=p=>({nba:[{a:'CLE',h:'BOS',iso,p,margin:9,total:220,checked}]});
   setModelFeed('nba',{generated_at:checked,meta:{},days:{[day]:[row]},games:{1:{away:'CLE',home:'BOS',has_forecast:true,headline:{p_home:.70,p_favored:.70,favored:'BOS'}}}},'1');
   S.bestEstimates=est(.78);assert.ok(modelPage().includes('78.0%')&&!modelPage().includes('Check the news.'));
-  S.bestEstimates=est(.85);assert.ok(modelPage().replace(/<img[^>]*>\s*/g,'').includes('gives CLE 15 points more'));
+  S.bestEstimates=est(.85);assert.ok(modelPage().replace(/<img[^>]*>\s*/g,'').includes('gives CLE a '));
   S.nbaReport={checked,injuries:{'Cleveland Cavaliers':[{name:'Donovan Mitchell',status:'Out',date:checked},{name:'Evan Mobley',status:'Day-To-Day',date:checked}]}};
   assert.ok(modelPage().includes('Listed for CLE in the last week, out: Donovan Mitchell; questionable: Evan Mobley.'));
   S.nbaReport=null;S.route=route;

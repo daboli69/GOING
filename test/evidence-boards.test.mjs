@@ -65,9 +65,9 @@ test('teaser legs drop games that have kicked off, by Eastern time',()=>{
   assert.equal(teaserLegs([],slate,{today:'2026-12-24',now:Date.parse('2026-12-25T01:00:00Z')}).length,2);
   assert.equal(teaserLegs([],slate,{today:'2026-12-24',now:Date.parse('2026-12-25T01:15:00Z')}).length,0);
 });
-test('the home strip names each angle’s evidence level and never calls one proven',()=>{
+test('the home strip counts open plays and never calls one proven',()=>{
   const html=testingStrip({counts:{a:0,b:2},tierB:[{kind:'Book Lag'},{kind:'Total'}]});
-  assert.match(html,/Book Lag: 1 open/);assert.match(html,/evidence 2 of 4\)/);assert.doesNotMatch(html,/[Pp]roven/);
+  assert.match(html,/Book Lag: 1 open/);assert.doesNotMatch(html,/[Pp]roven/);
 });
 
 test('prop pattern: no-vig, calibration direction and the picks list',()=>{

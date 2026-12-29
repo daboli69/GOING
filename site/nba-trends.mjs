@@ -21,7 +21,7 @@ function trendLine(t,team,withResult,g){
   const m=MARKETS[t.market], rec=`${t.w}-${t.l}${t.p?'-'+t.p:''}`;
   const subject=t.market==='ou'?`${team.team} games`:team.team;
   const sayRecord=t.market==='ou'?`went over ${rec}`:`${t.market==='su'?'won':'covered'} ${rec}`;
-  const back=t.market==='ou'?`Points to the ${t.pick.toLowerCase()}`:`Points to ${t.pick} ${m.short}`;
+  const back=t.market==='ou'?`Trend points to the ${t.pick}`:`Trend points to ${t.pick} ${t.market==='su'?'to win':'to cover'}`;
   const exp=t.market==='su'&&t.expected!=null?` · market expected ${Math.round(100*t.expected)}%`:'';
   const odds=!withResult&&Date.parse(g.tip)>Date.now()?linePick('nba',g.a,g.h,{market:t.market,pick:t.pick,tip:g.tip}):'';   // a price during the game is a different bet
   return `<li><strong>${esc(back)}</strong> ${withResult?resultBadge(t.result):''} ${odds}<br>`+
@@ -37,7 +37,7 @@ function gameCard(g,withResult){
   const head=`<h3>${logo(a,'nba')} ${esc(a)} @ ${logo(h,'nba')} ${esc(h)}</h3><p class="subtle">${esc([h+' '+lineText(line),total!=null?'total '+total:null,g.tip?time(g.tip):null,
     final?`final margin ${h} ${final.margin>0?'+':''}${final.margin}`:null].filter(Boolean).join(' · '))}</p>`;
   const body=teams.map(t=>t.trends.length?`<p><strong>${esc(t.team)}</strong></p><ul class="trend-list">${t.trends.map(x=>trendLine(x,t,withResult,g)).join('')}</ul>`:
-    `<p class="subtle">${esc(t.team)}: no situation met the bar (40+ games, 60%+ one way).</p>`).join('');
+    `<p class="subtle">${esc(t.team)}: no strong trend (needs 40+ games and 60% one way).</p>`).join('');
   return `<div class="card">${head}${body}</div>`;
 }
 
@@ -54,7 +54,7 @@ function yesterdayPage(d){
 }
 function recordPage(d){
   const r=d.record||{}, cell=x=>x?`${x.w}-${x.l}${x.p?'-'+x.p:''} (${pctText(x.w,x.l)})`:'—';
-  return box('Track Record',`<p class="subtle">Every trend published on this page since ${esc(r.since||d.today)}, graded on the final score and closing line. A real edge would need to stay well above 50% here over hundreds of trends; mined trends often do not.</p>`+
+  return box('Track Record',`<p class="subtle">Every trend published on this page since ${esc(dateLabel(r.since||d.today))}, graded on the final score and closing line. At −110 a bet needs to win 52.4%, over hundreds of trends.</p>`+
     grid(4,[metric('All trends',cell(r.all)),metric('Straight up',cell(r.su)),metric('Against the spread',cell(r.ats)),metric('Totals',cell(r.ou))])+
     (r.byDate?.length?table(['Date','Record'],[...r.byDate].reverse().slice(0,30).map(x=>[esc(dateLabel(x.date)),cell(x)]),{cls:'compact'}):''));
 }

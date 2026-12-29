@@ -83,7 +83,7 @@ export function assess(row,side,cfg,context){
   if(player.newTeam)leg.flags.push('New team: no game for '+player.team+' yet, so his numbers are from his old team');
   if(row.daysOff>=8)leg.flags.push('First game in '+row.daysOff+' days: players back this long averaged '+(row.daysOff>=28?7:row.daysOff>=14?4:2)+' fewer minutes than before');
   if(prob<.5&&(stat==='Rebounds'&&over||stat==='Assists'&&!over)&&quote.provider==='DraftKings')
-    leg.flags.push('Plus-money '+stat+' '+side+': these lost 7 to 8 points to their price this season');
+    leg.flags.push('Plus-money '+stat+' '+side+': these won 7 to 8 fewer times per 100 bets than needed this season');
   if(!row.injuryReport)leg.flags.push('Player injury report unavailable');
   const captured=Date.parse(leg.capturedAt);
   if(!Number.isFinite(captured)||captured>context.now)leg.flags.push('Quote time unknown');

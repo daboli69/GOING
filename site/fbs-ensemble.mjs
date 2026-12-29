@@ -73,6 +73,13 @@ function rows(games,trends,side){
   });
 }
 
+// What the forward test says so far, in one sentence.
+export function forwardSo(fw){
+  const n=(fw?.spread?.n||0)+(fw?.total?.n||0);
+  if(!n)return `The forward test below has no graded bets yet; it needs ${FBS_FORWARD_N} of each kind.`;
+  const clv=(fw.spread.n*(fw.spread.clv||0)+fw.total.n*(fw.total.clv||0))/n;
+  return `The forward test below has graded ${n} bets so far, mostly bowl games, and lines have moved ${clv>=0?'toward':'away from'} our number. It needs ${FBS_FORWARD_N} of each kind.`;
+}
 function forwardBox(fw){
   if(!fw)return '';
   const line=(x,label)=>metric(label,x.n?`${rec(x)} (${rate(x.w,x.l)})`:'No graded bets yet',x.n?`Line moved toward GOING ${two(x.clv)} pts${x.t!=null?' · t '+x.t.toFixed(1):''}`:'');
@@ -90,7 +97,7 @@ function researchBox(r,feed){
   const seasons=table(['Season','GOING v2','v1 (scores only)','Closing line'],Object.entries(s).map(([y,v])=>[cell(y,'left'),one(v.v2),one(v.v1),one(v.close)]),{cls:'compact'});
   return box('How accurate it is',
     `<p><strong>GOING v2 is more accurate than v1 and gets closer to the market.</strong> In 2024 to 2026, which the model never saw while it was built, v2 missed final margins by ${one(r.H1.v2_mae)} points per game against ${one(r.H1.v1_mae)} for v1 (a significant gain, t ${r.H1.dm_t.toFixed(1)}). Totals: ${one(r.H4a.v2_mae)} against ${one(r.H4a.v1_mae)}. The closing line is still better, at ${one(r.H1.with_close.close)} on margins and ${one(r.H4a.close_mae)} on totals.</p>`+
-    `<p><strong>Where it has an edge: early lines.</strong> When v2 sat ${FBS_GAP}+ points from the opening line, the line moved toward v2 by ${one(r.H2.mean_move)} points on spreads (${r.H2.bets} games, t ${r.H2.t.toFixed(1)}) and ${one(r.H4b.mean_move)} points on totals (${r.H4b.bets} games, t ${r.H4b.t.toFixed(1)}). Against the closing line it has no edge: its ${FBS_GAP}+ point spread picks won ${pct(r.H3.rate,1)} of ${r.H3.bets}, short of the 52.4% needed at −110. So a gap is only worth betting when the line is still near where it opened, early in the week. This rests on the backtest alone: the forward test below has no graded bets yet (it needs 300 of each kind, so a verdict is a season away).</p>`+seasons,
+    `<p><strong>Where it did better in the backtest: early lines.</strong> When v2 sat ${FBS_GAP}+ points from the opening line, the line moved toward v2 by ${one(r.H2.mean_move)} points on spreads (${r.H2.bets} games, t ${r.H2.t.toFixed(1)}) and ${one(r.H4b.mean_move)} points on totals (${r.H4b.bets} games, t ${r.H4b.t.toFixed(1)}). Against the closing line it has no edge: its ${FBS_GAP}+ point spread picks won ${pct(r.H3.rate,1)} of ${r.H3.bets}, short of the 52.4% needed at −110. So a gap is only worth betting when the line is still near where it opened, early in the week. This rests on the backtest. ${forwardSo(feed.forward)}</p>`+seasons,
     'Mean absolute error in points against final scores. The opening and closing lines are from ESPN’s odds feed. Settings were chosen on 2015-2023; the 2024-2026 results were scored with those settings fixed (research/fbs-v2/RESULTS.md).');
 }
 

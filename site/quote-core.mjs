@@ -130,11 +130,11 @@ export function gate(quotes,{now,kalshi,dkMain,injuries,boardChecked={},limits=L
     else if(k)why.push(k.spread>limits.maxSpread?'Kalshi spread too wide':'Kalshi price is stale');
     if(fair!=null&&d&&d.age<=limits.maxAgeMin){
       const dk=q.side==='Over'?d.over:1-d.over;
-      if(Math.abs(dk-fair)>limits.disputeGap)why.push('Kalshi and DraftKings disagree by '+Math.round(Math.abs(dk-fair)*100)+' points');
+      if(Math.abs(dk-fair)>limits.disputeGap)why.push('Kalshi and DraftKings disagree by '+Math.round(Math.abs(dk-fair)*100)+' per 100');
     }
     if(fair==null&&!k)why.push('no market price to compare against');
     const gap=fair==null?null:fair-p;
-    if(gap!=null&&Math.abs(gap)>limits.suspectGap)why.push('price is '+Math.round(Math.abs(gap)*100)+' points off the market (stale row or news)');
+    if(gap!=null&&Math.abs(gap)>limits.suspectGap)why.push('price is '+Math.round(Math.abs(gap)*100)+' per 100 off the market (stale row or news)');
     const flags=level==='questionable'?['questionable']:[];
     return {...q,tip:tip||null,bookP:p,fair,fairSrc,fairAgeMin,spread,gap,ageMin:Number.isFinite(age)?Math.round(age):null,flags,status:why.length?'dropped':'ok',why};
   });

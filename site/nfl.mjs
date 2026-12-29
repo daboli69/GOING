@@ -66,7 +66,7 @@ function tdValues(t,against,mode){
     n('Rush TD',td.filter(p=>tdKind(p)==='run').length,gp),
     n('Total TD',offense.length,gp),n('DST TD',td.length-offense.length,gp),n('First TD',first.length,gp)
   ];
-  if(mode==='pos')return [...skills,'DST'].map(k=>n(k,td.filter(p=>tdPos(p)===k).length,offense.length));
+  if(mode==='pos')return [...skills,'DST'].map(k=>n(k,td.filter(p=>tdPos(p)===k).length,td.length));
   return [[0,10,'≤10 yd'],[11,20,'11–20 yd'],[21,40,'21–40 yd'],[41,100,'41+ yd']].map(([a,b,k])=>n(k,offense.filter(p=>tdDist(p)>=a&&tdDist(p)<=b).length,offense.length))
     .concat([['RZ %',red.length,div(offense.filter(p=>p[3]!=null&&p[3]<=20).length,red.length)]]);
 }

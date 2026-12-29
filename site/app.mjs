@@ -591,6 +591,8 @@ async function load(){
       const sched=data.schedule?.filter(g=>+g.id.slice(0,4)===S.year)||[];
       const linked=sched.find(g=>g.id===S.f.requestedNflGame);
       if(linked)S.week=linked.week;
+      // The TD Jackpot needs a Sunday or Thursday game still to come, so after Sunday it opens on the next week.
+      if(id==='nfl-td-jackpot')S.week??=sched.find(g=>jackpotAhead(g))?.week;
       S.week??=sched.find(g=>g.date>=today)?.week??sched.at(-1)?.week??1;
       S.games=sched.filter(g=>g.week===S.week).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
     }else if(dayGames)S.games=dayGames;
@@ -1464,6 +1466,8 @@ async function tickOpenView(s,token){
 }
 setInterval(tickScores,60000);
 setInterval(()=>{if(views[S.route?.id]?.every<60000&&document.visibilityState==='visible')void tickScores();if(S.route?.id==='nba-live'&&M.nbaLive)tickLiveAge(M.nbaLive.ageText);followLive();},5000);   // pages that ask for a faster check
+// A Sunday or Thursday game that has not started: the days the TD Jackpot runs on.
+const jackpotAhead=g=>[0,4].includes(new Date(g.date+'T12:00:00Z').getUTCDay())&&g.sa==null&&Date.parse(kickoff(g.date,g.time))>Date.now();
 // NBA Live is told when a new file is there and loads it at once.
 const followLive=()=>M.nbaLive?.keepLive(S.route?.id==='nba-live'&&document.visibilityState==='visible',()=>{S.f.viewNext=0;void tickScores();});
 document.addEventListener('visibilitychange',followLive);

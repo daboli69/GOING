@@ -51,3 +51,8 @@ test('My Plays grades catches and attempts, not only yards',()=>{
   assert.deepEqual(['Receptions','Targets','Rush Attempts','Receiving'].map(m=>got('w',m)),[1,2,1,5]);assert.deepEqual(['Pass Attempts','Completions','Passing'].map(m=>got('q',m)),[2,1,5]);
   S.data=old;
 });
+test('claims are worked out from the record on the page',async()=>{
+  const {forwardSo}=await import('../site/fbs-ensemble.mjs'), {onSchedule}=await import('../scripts/best-estimate.mjs');
+  assert.match(forwardSo({spread:{n:9,clv:-1.83},total:{n:8,clv:-1}}),/graded 17 bets so far.*away from our number/);assert.match(forwardSo(null),/no graded bets/);
+  assert.deepEqual(onSchedule([{a:'PHI',h:'SF',iso:'2027-01-03T21:05:00.000Z'},{a:'X',h:'Y',iso:'z'}],[{a:'PHI',h:'SF',sa:null,date:'2027-01-03',time:'16:25'}]).map(x=>x.iso),['2027-01-03T21:25:00.000Z','z']);
+});

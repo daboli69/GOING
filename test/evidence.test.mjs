@@ -22,6 +22,6 @@ test('every mapped route is a real page; only recommended picks count', ()=>{
   assert.equal(r.priced,40,'leaned-against lines are left out');
   assert.equal(evidenceFor(picks)['nba:nba-props'].level,3,'32 of 40 even-money picks won, one per game: t well above 3');
   assert.match(evidenceBadge({sport:'nba',id:'nba-props'},{routes:evidenceFor(picks)}),/Evidence 3 of 4/);
-  assert.match(evidenceBadge({sport:'nba',id:'nba-jackpot'},{}),/not on the scale yet/);
+  assert.match(evidenceBadge({sport:'nba',id:'nba-jackpot'},{}),/this page’s own record/);
   assert.equal(evidenceBadge({sport:'nba',id:'league'},{}),'','stats pages make no picks');
 });

@@ -583,3 +583,9 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - `injuryStatus` in `site/feeds.mjs` reads ESPN's fantasy status, because "Out" stays from the last game. `syncLines` in `scripts/nfl-kickoffs.mjs` keeps NFL lines current.
 - `book-lag.json` now has `books`, `days` and four days of `recent`. The rule and the forward record are unchanged.
 - Evidence levels 1 and 2 are named "Too few prices to judge" and "Not proven".
+
+## 2026-12-28 (late): audit fixes, second part
+
+- The NBA board shows the raw six-model chance, the one the tracker records. The rescaled one is only in the game detail.
+- Conclusions under records are computed (`fullVerdict`, `forwardSo`), not typed.
+- `onSchedule` in `scripts/best-estimate.mjs` replaces the provider's NFL start times.

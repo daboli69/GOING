@@ -93,7 +93,7 @@ export function matchupCard(s,model,now){
   if(s==='nba'&&model.date)params.set('day',model.date);
   return `<a class="match-print" href="${href(sections[s].home)}?${esc(params.toString())}" style="--pick:${color(p.team,s)};--other:${color(p.opp,s)}">
     <svg viewBox="0 0 300 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true" fill="none" stroke="currentColor">${field}</svg>
-    <span class="print-label">${s.toUpperCase()} · ${s==='nba'?'Top frozen pick':'Top champion pick'} <span aria-hidden="true">↗</span></span>
+    <span class="print-label">${s.toUpperCase()} · Strongest model pick <span aria-hidden="true">↗</span></span>
     <span class="print-teams">${side(p.team)}<span class="print-prob"><strong>${pct(p.p,1)}</strong>${esc(p.team)} win</span>${side(p.opp)}</span>
     ${clock('Forecast',model.generated_at,now)}</a>`;
 }
@@ -105,13 +105,13 @@ export function accuracyBoard(report){
     const cell=v=>`<td style="--rate:${v*100}%">${pct(v,1)}</td>`;
     return `<tr><th scope="row">${s.toUpperCase()} <small>${plural(r.games,'game')}</small></th>${cell(r.modelAccuracy)}${cell(r.marketAccuracy)}</tr>`;
   }).join('');
-  return rows?`<table class="accuracy-board"><caption>Winner accuracy <span>Matched games only</span></caption>
+  return rows?`<table class="accuracy-board"><caption>Winner accuracy <span>Only games with a saved betting price</span></caption>
     <thead><tr><th scope="col">League</th><th scope="col">GOING</th><th scope="col">Betting favorite</th></tr></thead>
     <tbody>${rows}</tbody></table>`:'';
 }
 const record=r=>r?.games?`${pct(r.accuracy,1)} <span class="muted">of ${r.games} graded${r.games<30?' · small sample, not a verdict':''}</span>`:null;
 const quick={nba:['NBA Live','Ensemble Forecasts','Slate Standouts','All Props','Shot Charts','Suggested Parlays','Parlay Leg Tracker'],nfl:['Ensemble Forecasts','Game Previews','TD Data','Best Plays','Suggested Parlays','NFL Leg Tracker'],nhl:['Game Previews','Line Matchups','Best Plays','Shots'],mlb:['HR Board','Top Plays','Game Scan','Model Record'],
-  cbb:['Slate Standouts','Team Stats','Player Leaders'],cwb:['Slate Standouts','Team Stats','Player Leaders'],fbs:['Game Previews','Game Lines','Team Stats'],
+  cbb:['Winner Forecasts','Ensemble Forecasts','Team Stats','Player Leaders'],cwb:['Slate Standouts','Team Stats','Player Leaders'],fbs:['Game Previews','Game Lines','Team Stats'],
   ufc:['Fight Cards','Ensemble Forecasts','Fighter Stats','Fight Lines']};
 const link=(s,t)=>{const r=Object.values(menus[s]).flat().find(x=>x[0]===t);return r?`<a class="pill" href="${href(r[1])}">${esc(t)}</a>`:'';};
 
@@ -143,7 +143,7 @@ export function testingStrip(best){
   const items=[['Book Lag',kind('Book Lag'),2,'up/book-lag.html'],['FBS early lines',kind('Spread')+kind('Total'),1,'fbs/models.html'],
     ...(best.held?.includes('Prop pattern')?[]:[['NFL Prop Pattern',kind('Prop pattern'),1,'long/prop-pattern.html']]),['NFL teaser legs',kind('Teaser leg'),1,'long/teasers.html']];
   return `<section class="testing-strip" aria-labelledby="testing-title"><div class="league-heading"><h2 id="testing-title">Being tested</h2><a class="pill outline" href="${href('best-bets.html')}">See every play and its evidence</a></div>`+
-    `<p class="subtle">None of these has beaten the market by more than luck could explain yet.</p><div class="tools">${items.map(([t,c,level,p])=>`<a class="pill outline" href="${href(p)}">${esc(t)}: ${c} open (evidence ${level} of 4)</a>`).join('')}</div></section>`;
+    `<p class="subtle">None of these has shown a profit that luck could not explain. Book Lag has beaten the final price.</p><div class="tools">${items.map(([t,c,,p])=>`<a class="pill outline" href="${href(p)}">${esc(t)}: ${c} open</a>`).join('')}</div></section>`;
 }
 export function homePage(){
   const now=Date.now();
@@ -159,7 +159,7 @@ export function homePage(){
   const day=dateKey(new Date(now));
   return `<section class="going-intro desk"><div class="board-intro"><div class="day-stamp" data-board-date>${boardDate(now)}</div>
       <div><h1 class="going-title">The <span>Playbook</span></h1>
-      <p class="going-lede">Sports forecasts and prop research, each graded in public against the betting price.</p></div></div>${arena(summary,day)}<div class="desk-tools">
+      <p class="going-lede">Sports forecasts and prop research, graded in public, against the betting price when there is one.</p></div></div>${arena(summary,day)}<div class="desk-tools">
       <div class="board-actions"><button type="button" class="pill primary prop-launch" data-act="explore" data-v="props">Player props <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><a class="pill" href="${href('up/suggested-parlays.html')}">NBA parlays</a><a class="pill" href="${href('long/suggested-parlays.html')}">NFL parlays</a><a class="pill" href="${href('tracker.html')}">Pick tracker</a></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></div></section>`+
     testingStrip(summary.best)+`<div class="league-heading"><h2>Sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool ↗</button></div><div class="doors">${doors}</div>`+
     `<div class="match-prints">${['nba','nfl'].map(s=>matchupCard(s,summary.models?.[s],now)).join('')}</div>`+

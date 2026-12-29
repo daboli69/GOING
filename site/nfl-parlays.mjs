@@ -105,12 +105,12 @@ function workloadChanges(data,report,ticket){
 }
 
 // Who absorbed each key absence's work: shares in games with him vs without, or the depth chart when he has not missed one.
-const clarityLabel={clear:'Clear successor',spread:'Spread out',projected:'No games without him yet'};
+const clarityLabel={clear:'Clear successor',spread:'Spread out',projected:'Too few games without him'};
 function workBox(data){
   const list=(data.work||[]).filter(w=>w.gainers.length||w.clarity==='projected');
   if(!list.length)return '';
   const pctTxt=x=>x==null?'—':Math.round(100*x)+'%';
-  const rows=list.map(w=>[esc(w.team),esc(w.absent.name+' ('+w.absent.pos+')'),pctTxt(w.absent.share)+' '+esc(w.unit),
+  const rows=list.map(w=>[esc(w.team),esc(w.absent.name+' ('+w.absent.pos+')'),w.absent.share==null?'Under 3 games':pctTxt(w.absent.share)+' '+esc(w.unit),
     esc(clarityLabel[w.clarity])+`<br><small class="muted">${w.withN} with · ${w.withoutN} without</small>`,
     w.gainers.length?w.gainers.map(g=>esc(g.name+' '+g.pos)+(g.delta==null?' · next on depth chart':` · ${pctTxt(g.with)} → ${pctTxt(g.without)}`)).join('<br>'):'—',
     esc(w.note)]);
