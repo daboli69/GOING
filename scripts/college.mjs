@@ -91,7 +91,8 @@ async function make(s){
   if(s==='fbs'){
     const playoffGames=new Map(raw.post.map(g=>[g.id,g]));
     for(const g of games)if(!playoffGames.has(g.id)||playoffGames.get(g.id).status!=='final')playoffGames.set(g.id,g);
-    snapshot.playoff=makeFbsPlayoff(year,completed,form?.data??{},[...playoffGames.values()],updated);
+    snapshot.playoff=makeFbsPlayoff(year,completed,form?.data??{},[...playoffGames.values()],updated,
+      await readJson(new URL('fbs-v2.json',out)),await readJson(new URL('fbs-ensemble.json',out)));
   }
   if(!slates.some(Boolean))throw new Error('No scoreboard snapshots');
   await write(new URL(s+'.json',out),JSON.stringify(snapshot));

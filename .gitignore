@@ -11,3 +11,4 @@ __pycache__/
 research/fbs-v2/data/
 research/fbs-v2/*.log
 .alerts/
+research/fbs-bowls/data/

@@ -1,10 +1,11 @@
 import {current as S,esc,get,dataURL,today,dateLabel,et,tools,select,search,table,box,empty,round,pct,badge,espnLogo,btn,card,grid} from './ui.mjs';
 import {sections,href} from './config.mjs';
-import {collegePicks,collegePickLabel,collegeMarketReads,collegeHomeElo,minCbbMarketGap,minCollegeGames,isRetiredCollegePick} from './college-core.mjs';
+import {collegeMarketReads,collegeHomeElo,minCbbMarketGap,minCollegeGames} from './college-core.mjs';
 import {americanNumber} from './track-core.mjs';
 import {fbsPlayoffPage} from './fbs-playoff.mjs';
 import {cbbEnsembleLoad,cbbEnsemblePage} from './cbb-ensemble.mjs';
-import {fbsEnsembleLoad,fbsEnsemblePage} from './fbs-ensemble.mjs';
+import {fbsEnsembleLoad,fbsEnsemblePage,outsText} from './fbs-ensemble.mjs';
+import {withFbs} from './fbs-bowls.mjs';
 
 // Winner Forecasts and Ensemble Forecasts must agree, so the men's slate takes its chance, margin and total from the ensemble.
 // A game the ensemble does not cover (or a day its ratings source is down) keeps GOING's own Elo forecast, labeled as a backup.
@@ -20,7 +21,9 @@ export function withEnsemble(snapshot,model){
   })};
 }
 const mensSlate=async()=>{const [snapshot,model]=await Promise.all([get(dataURL('college/cbb.json'),null),get(dataURL('cbb-model.json'),null)]);return withEnsemble(snapshot,model);};
-export const collegeLoad=(s,id)=>s==='cbb'&&id==='college-slate'?mensSlate():id==='cbb-ensemble'?cbbEnsembleLoad():id==='fbs-ensemble'?fbsEnsembleLoad():get(dataURL('college/'+s+(id==='college-players'?'-players':'')+'.json'),null);
+// The FBS slate, lines and Market Watch show the same forecast as Ensemble Forecasts.
+const fbsSlate=async()=>{const [snapshot,model]=await Promise.all([get(dataURL('college/fbs.json'),null),get(dataURL('college/fbs-ensemble.json'),null)]);return withFbs(snapshot,model);};
+export const collegeLoad=(s,id)=>s==='fbs'&&['college-slate','college-lines'].includes(id)?fbsSlate():s==='cbb'&&id==='college-slate'?mensSlate():id==='cbb-ensemble'?cbbEnsembleLoad():id==='fbs-ensemble'?fbsEnsembleLoad():get(dataURL('college/'+s+(id==='college-players'?'-players':'')+'.json'),null);
 const fmt=(v,d=1)=>v==null?'—':round(v,d);
 const percent=v=>v==null?'—':pct(v,1);
 const signed=v=>v==null?'—':(v>0?'+':'')+v;
@@ -92,18 +95,17 @@ function quote(side,market){
   const q=market?.spread?.[side];
   return q?signed(q.line)+(q.odds!=null?' ('+signed(q.odds)+')':''):'—';
 }
+const homeLine=(g,m)=>m==null?'—':Math.abs(m)<.05?'Pick’em':esc(m>0?g.home.code:g.away.code)+' −'+fmt(Math.abs(m));
 function gameLines(games){
   const rows=games.filter(g=>g.status==='scheduled').map(g=>{
     const m=g.market,f=g.forecast;
-    const leans=collegePicks('fbs',g).filter(p=>p.odds!=null&&!isRetiredCollegePick(p)).map(p=>
-      [collegePickLabel(p),p.market==='Spread'?signed(p.line):p.line,p.market==='Winner'?'ML':'',`(${signed(p.odds)})`].filter(x=>x!=null&&x!=='').join(' '));
     return [matchup(g),signed(m?.moneyline?.away),signed(m?.moneyline?.home),quote('away',m),quote('home',m),
-      m?.total?.line??'—',signed(m?.total?.over),signed(m?.total?.under),f?`${fmt(f.awayPts)}–${fmt(f.homePts)}`:'—',
-      esc(leans.join(' · ')||'—'),m?`${esc(m.provider)} · ${esc(stamp(g.marketAt))}`:'—'];
+      m?.total?.line??'—',signed(m?.total?.over),signed(m?.total?.under),winner(g),f?.ensemble?homeLine(g,f.model.margin):'—',f?.ensemble?fmt(f.model.total):'—',
+      m?`${esc(m.provider)} · ${esc(stamp(g.marketAt))}`:'—'];
   });
-  return box('Game lines',table(['Matchup','Away ML','Home ML','Away spread','Home spread','Total','Over','Under','Projected score','Tracked sides','Source / checked'],
+  return box('Game lines',table(['Matchup','Away ML','Home ML','Away spread','Home spread','Total','Over','Under','Win chance','GOING spread','GOING total','Source / checked'],
     rows,{sort:'college-lines',cls:'standard record-list college-lines',empty:'No scheduled games in this view.'}),
-    'Pregame moneyline, spread and total when the ESPN feed supplies them. A dash indicates a missing quote or forecast. The tracker grades priced sides from pregame snapshots.');
+    'Pregame moneyline, spread and total when the ESPN feed supplies them. A dash indicates a missing quote or forecast. GOING spread and total are the model’s own numbers with missing bowl players counted; the win chance also leans on the line. Both match Ensemble Forecasts.');
 }
 
 const shortSample=5, clearChance=.60, closeChance=.55;
@@ -229,10 +231,11 @@ export function collegePage(){
   const rows=games.map(g=>{
     const a=findTeam(snapshot.teams,g.away.id),h=findTeam(snapshot.teams,g.home.id),f=g.forecast;
     return [matchup(g),esc(status(g)),record(a)+' / '+record(h),winner(g),f?`${fmt(f.awayPts)}–${fmt(f.homePts)}`:'—',
-      fmt(a?.recentMargin)+' / '+fmt(h?.recentMargin),g.neutral?badge('Neutral'):'—'];
+      fmt(a?.recentMargin)+' / '+fmt(h?.recentMargin),g.neutral?badge('Neutral'):'—',...(fbs?[outsText(f?.outs,g.away.code,g.home.code)||'—']:[])];
   });
-  return head+controls+meta+box(fbs?'Game previews':'Slate standouts',table(['Matchup','Status','Away / home record','Winner baseline','Projected score','Last 5 margin · away / home','Site'],rows,
+  return head+controls+meta+box(fbs?'Game previews':'Slate standouts',table(['Matchup','Status','Away / home record',fbs?'Win chance':'Winner baseline','Projected score','Last 5 margin · away / home','Site',...(fbs?['Likely out']:[])],rows,
     {sort:'college-slate',cls:'standard record-list college-games',empty:checked?'No games match this slate and search.':'No schedule snapshot for this day.'}),
+    fbs?'Win chances and scores come from GOING FBS v2, the same as Ensemble Forecasts. With a line posted, they lean mostly on it, because that has been the most accurate. In bowls, likely out lists regulars that few sportsbooks offer in player props. It is a strong sign, not a confirmed report.':
     `The season-only baseline uses Elo for winner estimates and blends scoring averages for projected scores. It needs at least ${minCollegeGames} completed games per team. The winner percentages are rescaled by a slope fitted only on this season's earlier finals. The tracker records forecasts before the game and grades them against final scores.`)+
     keys;
 }

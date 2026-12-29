@@ -122,6 +122,6 @@ test('forecast rows show the matching FBS trend and mark 3+ point gaps',()=>{
   const trends={slate:{games:[{away:'IOWA',home:'TENN',trends:[{pick:'TENN -4',text:'Home teams that won 3+ straight',w:46,l:23}]}]}};
   assert.deepEqual(trendNote({a:{abbr:'IOWA'},h:{abbr:'TENN'}},trends),{pick:'TENN -4',text:'Home teams that won 3+ straight',record:'46-23',count:1});
   assert.equal(trendNote({a:{abbr:'X'},h:{abbr:'Y'}},trends),null);
-  assert.match(gapCell(3.4,'TENN 3.4',true).html,/Early-line play/);
-  assert.doesNotMatch(gapCell(2.9,'TENN 2.9',true).html,/Early-line play/);
+  assert.match(gapCell(3.4,'TENN 3.4',true).html,/Early line/);
+  assert.doesNotMatch(gapCell(2.9,'TENN 2.9',true).html,/Early line/);
 });

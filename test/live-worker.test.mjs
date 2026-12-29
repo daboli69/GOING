@@ -22,7 +22,7 @@ test('the board keeps files and games, and moves games out of the first table',a
   const board=new Board(context(db),{});
   assert.equal(await board.read(),null);await board.write('{"games":[]}');assert.equal(await board.read(),'{"games":[]}');
   assert.deepEqual([...board.store.games('nba')].map(g=>g.id),['old']);
-  assert.deepEqual(await board.saveSlips(JSON.stringify({sport:'nba',at:new Date().toISOString(),read:['Points'],seen:['g1'],games:[game()]})),{ok:1});
+  assert.deepEqual(await board.saveSlips(JSON.stringify({sport:'nba',at:new Date().toISOString(),read:['Points'],seen:['g1'],games:[{...game(),iso:new Date(Date.now()+3*3600000).toISOString()}]})),{ok:1});
   assert.ok((await board.saveSlips('{}')).error);
   assert.equal(db.prepare('SELECT count(*) n FROM slips').get().n>=1,true);assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE name='games'").get().n,0);
   new Board(context(db),{});   // waking up again changes nothing

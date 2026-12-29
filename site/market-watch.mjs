@@ -3,6 +3,7 @@ import {current as S,esc,box,table,empty,tools,select,team,espnLogo,dateKey,date
 import {href,sections} from './config.mjs';
 import {isCollege} from './college-core.mjs';
 import {readSnapshot} from './pro-refresh.mjs';
+import {withFbs} from './fbs-bowls.mjs';
 import {marketSnapshot,marketStale,upcomingMarkets,marketForecast} from './market-watch-data.mjs';
 
 const venueNames={kalshi:'Kalshi · Ask',polymarket:'Polymarket · Listed price',polymarket_us:'Polymarket US · Midpoint'};
@@ -20,6 +21,8 @@ export async function readMarkets(sport){
 export async function readMarketModels(sport){
   if(isCollege(sport)){
     const data=await readSnapshot('college/'+sport+'.json');
+    // The model's own number, before the line, so it can be compared with the line.
+    if(sport==='fbs')return Array.isArray(data?.games)?withFbs(data,await readSnapshot('college/fbs-ensemble.json'),g=>g.adjusted||g.forecast):null;
     return Array.isArray(data?.games)?data:null;
   }
   if(sport==='mlb'){
@@ -52,8 +55,8 @@ function marketSummary(sport,game,models,stale){
 
 export function marketPage(data,models){
   const sport=S.route.sport,college=isCollege(sport);
-  const forecastName=college?'GOING matchup forecasts':sport==='mlb'?'GOING YARD game projections':'GOING ensemble forecast';
-  const path=sport==='mlb'?'yard/game-totals.html':sections[sport].home;
+  const forecastName=sport==='fbs'?'GOING ensemble forecasts':college?'GOING matchup forecasts':sport==='mlb'?'GOING YARD game projections':'GOING ensemble forecast';
+  const path=sport==='mlb'?'yard/game-totals.html':sport==='fbs'?'fbs/models.html':sections[sport].home;
   const subtitle=sport==='nhl'?'Compare NHL moneylines, puck lines, totals, and winner prices.':
     `Compare upcoming game lines and winner prices with the <a href="${href(path)}">${forecastName}</a>.`;
   const head=`<h1>Market Watch</h1><p class="subtle">${subtitle}</p>`;

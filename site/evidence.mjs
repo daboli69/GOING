@@ -17,14 +17,14 @@ export const ROUTE_TOOLS={
   'nfl:nfl-models':['nfl-model'],'nfl:nfl-best':['nfl-best'],'nfl:nfl-props':['nfl-props'],'nfl:td':['nfl-td'],
   'nhl:nhl-props':['nhl-best','nhl-goals','nhl-points','nhl-saves','nhl-shots'],
   'cwb:college-slate':['cwb-baseline'],
-  'fbs:college-slate':['fbs-baseline','fbs-spread','fbs-total'],'ufc:ufc-forecasts':['ufc-ensemble','ufc-baseline'],
+  'ufc:ufc-forecasts':['ufc-ensemble','ufc-baseline'],
   'mlb:yard-top':['yard-top'],'mlb:yard-board':['yard-heat70'],'mlb:yard-hits':['yard-hits','yard-hrr'],'mlb:yard-ks':['yard-ks']
 };
 // Pick tools that keep their own record on the page instead of in the Pick Tracker: not on the scale yet.
 export const OWN_BADGE=new Set(['nba:nba-book-lag','nfl:nfl-book-lag','nba:nba-price-finder','nfl:nfl-price-finder','nfl:nfl-teasers','nfl:nfl-prop-pattern']);
 export const OWN_RECORD=new Set(['nba:nba-parlays','nba:nba-sgp','nba:court','nba:basket','nba:nba-jackpot','nba:nba-trends','nba:nba-fair',
   'nfl:nfl-tdboard','nfl:nfl-parlays','nfl:nfl-target-odds','nfl:nfl-sgp','nfl:endzone','nfl:nfl-td-jackpot',
-  'nfl:nfl-trends','nfl:nfl-weather','nhl:nhl-ensemble','nhl:crease','nhl:ice','nhl:hat','cbb:cbb-ensemble','cbb:college-slate','fbs:fbs-ensemble','fbs:fbs-trends']);
+  'nfl:nfl-trends','nfl:nfl-weather','nhl:nhl-ensemble','nhl:crease','nhl:ice','nhl:hat','cbb:cbb-ensemble','cbb:college-slate','fbs:fbs-ensemble','fbs:college-slate','fbs:fbs-trends']);
 
 // The level from a record's numbers: graded picks, priced picks, games, edge over price, its t, and closing value.
 export function evidenceLevel({graded=0,priced=0,games=0,edge=null,t=null,clv=null,forward=false}={}){

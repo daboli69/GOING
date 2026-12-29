@@ -648,3 +648,11 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 
 - `emoji` in `site/text-case.mjs` removes them as text reaches the page, and a test keeps them out of `site/`. The ↗ arrow counts: iPhones draw it as an emoji. Discord alerts keep their icons (`GRADES` in `book-lag-names.mjs`).
 - Every sport on the homepage uses the same `card`.
+
+## 2026-12-29: FBS bowls, missing players, one model on every FBS page
+- `research/fbs-bowls` (PREREG, RESULTS): missing regulars matter in bowls (12.1 to 11.2 points missed); the line is still best, so `best` is 94% line.
+- `scripts/fbs-v2.py` now also writes `players`, `played` and `pairs`. `scripts/fbs-outs.mjs` reads PropLine NCAAF props (one request an hour, bowls within five
+  days) into `college/fbs-outs.json`. `site/fbs-bowls.mjs` holds the rules. `forecast` in `fbs-ensemble.json` stays plain v2 for the frozen early-line test;
+  `adjusted` counts missing players and `best` adds the line. Calls are logged in `tracker/fbs-bowl-outs.json`.
+- Game Previews, Game Lines, Market Watch and the bracket used season Elo; they now use v2. `fbs-baseline` and `fbs-total` retired from the Pick Tracker.
+- `test/live-worker.test.mjs` had a game time that had passed; it now moves with the clock.

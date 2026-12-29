@@ -22,7 +22,10 @@ export const UPDATES=[
     ['Fix','NBA turnover defense was ranked backward, so the defenses that force the most turnovers looked like the worst. That is fixed on Matchup Keys, Slate Standouts and the League Stats Chart.','up/matchup-keys.html'],
     ['Home','NHL, college and UFC now have the same cards as NBA and NFL. On phones their links were squeezed into a thin column.',''],
     ['Site','No more emojis. Book Lag labels use color instead: gold for a perfect match, green for good, red for a conflict.','up/book-lag.html'],
-    ['Site','Titles, headings, buttons and labels use normal capitals on every page instead of all caps or a mix.',null]]},
+    ['Site','Titles, headings, buttons and labels use normal capitals on every page instead of all caps or a mix.',null],
+    ['GOING FBS','Bowl forecasts now count missing players. Regulars that few sportsbooks offer in player props are marked likely out, and the forecast moves for them.','fbs/models.html'],
+    ['GOING FBS','Ensemble Forecasts shows each game as a card with a best estimate, the model, the current line and who is likely out. It also shows how accurate the model has been, in bowls and overall.','fbs/models.html'],
+    ['Fix','Game Previews, Game Lines, Market Watch and the Playoff Bracket used older, weaker ratings that could disagree with Ensemble Forecasts. They now use the same model.','fbs/']]},
   {version:'2026.12.28',date:'2026-12-28',title:'Live targets, faster scores, and tap to bet',items:[
     ['GOING UP','King of the Court is a color chart again, on phones too: lead chance, projection, 40+ to 60+ games, opponent, total and spread, one row a player.','up/promo-tools.html'],
     ['New','Tonight: your bets, the picks still open, injury news and every NBA and NFL game today, on one page.','tonight.html'],

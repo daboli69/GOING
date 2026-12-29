@@ -1,7 +1,8 @@
 // GOING FBS Ensemble Forecasts page. Built by scripts/fbs-v2.py (play-by-play model, research/fbs-v2) and
 // scripts/fbs-ensemble.mjs (site/data/college/fbs-ensemble.json: v2 forecasts, v1 beside them, weather, the early-line
 // forward test and the research results). Trend notes come from the FBS Trends file.
-import {current as S,esc,get,dataURL,today,dateLabel,tools,select,table,box,empty,pct,cell,grid,metric,espnLogo,badge} from './ui.mjs';
+import {current as S,esc,get,dataURL,today,dateLabel,tools,select,table,box,empty,pct,cell,grid,metric,espnLogo,badge,card} from './ui.mjs';
+import {headline} from './fbs-bowls.mjs';
 import {FBS_GAP,FBS_FORWARD_N} from './fbs-forward.mjs';
 
 export const fbsEnsembleLoad=async()=>{
@@ -20,17 +21,17 @@ export const fbsLine=(g,margin)=>margin==null?'—':Math.abs(margin)<.05?'Pick�
 const rec=x=>`${x.w}-${x.l}${x.p?'-'+x.p:''}`;
 const rate=(w,l)=>w+l?pct(w/(w+l),1):'—';
 
-// Weather cell: the forecast, then the NFL total angle with what the college check found.
-export function weatherCell(g,side){
+// Weather: the forecast, then the NFL total angle with what the college check found.
+export function weatherText(g,side){
   const w=g.weather;
-  if(!w)return cell('<span class="muted">Within 7 days of kickoff</span>','left');
-  if(w.roof==='dome')return cell('Indoors','left');
+  if(!w)return 'Shown within 7 days of kickoff';
+  if(w.roof==='dome')return 'Indoors';
   const play=w.play;
   const key={'Rain likely (50%+)':'rain','Wind 20+ mph':'wind20','20°F or colder':'cold20','Snow':'snow'}[play?.label];
   const c=key&&side?.weather?.[key];
-  return cell(esc(w.text)+(w.conditions?.length?`<br><strong>${esc(w.conditions.join(', '))}</strong>`:'')+
+  return esc(w.text)+(w.conditions?.length?`<br><strong>${esc(w.conditions.join(', '))}</strong>`:'')+
     (play?`<br>${badge('NFL '+play.side.toLowerCase()+' angle')} ${esc(play.side)} ${g.market?.total!=null?half(g.market.total):''}`+
-      (c?` <span class="tiny">College check: ${pct(c.under_rate,0)} Under in ${c.n} games, not significant</span>`:''):''),'left');
+      (c?` <span class="tiny">College check: ${pct(c.under_rate,0)} Under in ${c.n} games, not significant</span>`:''):'');
 }
 
 // The strongest FBS trend for a game, if the trends file has this game this week.
@@ -40,10 +41,11 @@ export function trendNote(g,trends){
   return top?{pick:top.pick,text:top.text,record:`${top.w}-${top.l}`,count:t.trends.length}:null;
 }
 
+// Green only for an early line: a big gap near kickoff, above all in a bowl, usually means the market knows more.
 export function gapCell(gap,label,early){
   if(gap==null)return '—';
   const big=Math.abs(gap)>=FBS_GAP;
-  return big?cell(`<strong>${label}</strong>${early?'<br>'+badge('Early-line play','g'):''}`,'good heat',`${one(Math.abs(gap))} points from the line`):cell(`<span class="muted">${label}</span>`,'');
+  return big?cell(`<strong>${label}</strong>${early?'<br>'+badge('Early line','g'):''}`,early?'good heat':'',`${one(Math.abs(gap))} points from the line`):cell(`<span class="muted">${label}</span>`,'');
 }
 
 // An early line: still where GOING first saw it, first seen 3+ days before kickoff, and kickoff more than a day away.
@@ -52,25 +54,32 @@ export function isEarly(g,k,now=Date.now()){
   return g.model==='v2'&&first!=null&&g.market?.[k]===first&&start-at>=3*86400000&&start-now>86400000;
 }
 
-function rows(games,trends,side){
-  return games.map(g=>{
-    const f=g.forecast,m=g.market;
-    const wp=f?Math.max(f.wpH,1-f.wpH):null, fav=f?(f.wpH>=.5?g.h:g.a):null;
-    const gap=f&&m?.spread!=null?f.margin+m.spread:null, tgap=f?.total!=null&&m?.total!=null?f.total-m.total:null;
-    const early=isEarly(g,'spread'), earlyT=isEarly(g,'total');
-    const tr=trendNote(g,trends);
-    return [cell(`${name(g.a)} <span class="muted">${g.neutral?'vs':'at'}</span> ${name(g.h)}`+(g.note?`<br><span class="tiny">${esc(g.note)}</span>`:''),'left'),
-      kick(g.start),
-      f?`${esc(fav.abbr)} ${pct(wp)}`+(m?.wpH!=null?`<br><span class="tiny">market ${pct(f.wpH>=.5?m.wpH:1-m.wpH)}</span>`:''):'—',
-      f?fbsLine(g,f.margin)+(g.v1?`<br><span class="tiny">v1 ${fbsLine(g,g.v1.margin)}</span>`:''):'—',
-      m?.spread!=null?fbsLine(g,-m.spread)+(g.first?.spread!=null&&g.first.spread!==m.spread?`<br><span class="tiny">first ${fbsLine(g,-g.first.spread)}</span>`:''):'—',
-      gapCell(gap,gap==null?'':`${esc(gap>0?g.h.abbr:g.a.abbr)} ${one(Math.abs(gap))}`,early),
-      f?.total!=null?one(f.total):'—',
-      m?.total!=null?half(m.total)+(g.first?.total!=null&&g.first.total!==m.total?`<br><span class="tiny">first ${half(g.first.total)}</span>`:''):'—',
-      gapCell(tgap,tgap==null?'':`${tgap>0?'Over':'Under'} ${one(Math.abs(tgap))}`,earlyT),
-      tr?cell(`<strong>${esc(tr.pick)}</strong> ${esc(tr.record)}<br><span class="tiny">${esc(tr.text)}</span>`,'left'):cell('<span class="muted">None</span>','left'),
-      weatherCell(g,side)];
-  });
+// "OKST: QB Drew Mestemaker, books list Broderick Vehrs". Empty when nobody is flagged.
+export function outsText(outs,a,h){
+  return [[outs?.a,a],[outs?.h,h]].filter(([t])=>t?.out?.length).map(([t,code])=>{
+    const qb=t.out.some(p=>p.qb);
+    return `<strong>${esc(code)}</strong> ${t.out.map(p=>(p.qb?'QB ':'')+esc(p.name)+(p.share?` (${pct(p.share,0)} of runs and targets)`:'')).join(', ')}`+
+      (qb&&t.starter?`. Books list ${esc(t.starter)} at QB`:'');
+  }).join('<br>');
+}
+const favored=(g,f)=>f?`${esc((f.wpH>=.5?g.h:g.a).abbr)} ${pct(Math.max(f.wpH,1-f.wpH))}`:'—';
+function gameCard(g,trends,side){
+  const f=g.forecast,m=g.market,own=g.adjusted||f,lead=headline(g);
+  const gap=own&&m?.spread!=null?own.margin+m.spread:null,tgap=own?.total!=null&&m?.total!=null?own.total-m.total:null,out=!!g.adjusted;
+  const early=!out&&isEarly(g,'spread'),earlyT=!out&&isEarly(g,'total'),tr=trendNote(g,trends);
+  const first=(k,show)=>g.first?.[k]!=null&&g.first[k]!==m?.[k]?`<br><span class="tiny">First ${show(g.first[k])}</span>`:'';
+  const line=(label,x,strong)=>[cell(strong?`<strong>${label}</strong>`:label,'left'),favored(g,x),x?fbsLine(g,x.margin):'—',x?.total!=null?one(x.total):'—'];
+  const rows=[...(g.best?[line('Best estimate',g.best,true)]:[]),line(out?'GOING, missing players counted':'GOING model',own,!g.best),...(out?[line('GOING, everyone playing',f)]:[]),
+    ...(m?[[cell('Current line','left'),m.wpH!=null?`${esc((m.wpH>=.5?g.h:g.a).abbr)} ${pct(Math.max(m.wpH,1-m.wpH))}`:'—',m.spread!=null?fbsLine(g,-m.spread)+first('spread',x=>fbsLine(g,-x)):'—',m.total!=null?half(m.total)+first('total',half):'—'],
+      [cell('GOING against the line','left'),'',gapCell(gap,gap==null?'':`${esc(gap>0?g.h.abbr:g.a.abbr)} ${one(Math.abs(gap))}`,early),gapCell(tgap,tgap==null?'':`${tgap>0?'Over':'Under'} ${one(Math.abs(tgap))}`,earlyT)]]:[])];
+  const read=t=>t?.read,outs=!g.bowl?'':outsText(g.outs,g.a.abbr,g.h.abbr)||(read(g.outs?.a)&&read(g.outs?.h)?'Every regular is listed by the sportsbooks.':read(g.outs?.a)||read(g.outs?.h)?`No one flagged for ${esc((read(g.outs?.a)?g.a:g.h).abbr)}. Too few player props yet to read ${esc((read(g.outs?.a)?g.h:g.a).abbr)}.`:'Too few player props posted yet to tell.');
+  const info=(label,x)=>x?`<p class="subtle"><strong>${label}:</strong> ${x}</p>`:'';
+  return card(`${name(g.a)} <span class="muted">${g.neutral?'vs':'at'}</span> ${name(g.h)}`,
+    `<p class="subtle">${esc([g.note,kick(g.start)+' ET',g.neutral?'Neutral site':''].filter(Boolean).join(' · '))}</p>`+
+    (lead?`<p><strong>${favored(g,lead)}</strong> to win, ${fbsLine(g,lead.margin)}${lead.total!=null?`, total ${one(lead.total)}`:''}</p>`:'')+
+    table(['','Win chance','Spread','Total'],rows,{cls:'compact'})+
+    info('Likely out',outs)+info('Weather',weatherText(g,side))+
+    info('Top trend',tr?`${esc(tr.pick)}, ${esc(tr.record)}. ${esc(tr.text)}`:''));
 }
 
 // What the forward test says so far, in one sentence.
@@ -91,14 +100,20 @@ function forwardBox(fw){
     grid(2,[line(fw.spread,'Spreads'),line(fw.total,'Totals')])+list);
 }
 
-function researchBox(r,feed){
-  if(!r)return '';
-  const s=r.H1.by_season||{};
-  const seasons=table(['Season','GOING v2','v1 (scores only)','Closing line'],Object.entries(s).map(([y,v])=>[cell(y,'left'),one(v.v2),one(v.v1),one(v.close)]),{cls:'compact'});
+// How good the forecast is, regular season and bowls apart, in the seasons the model never saw.
+function accuracyBox(feed){
+  const b=feed.bowls,r=feed.research;
+  if(!b)return '';
+  const {all,bowls}=b.accuracy,s=b.season,o=b.outs,row=(label,x)=>[cell(label,'left'),x.n.toLocaleString('en-US'),pct(x.right),pct(x.fav),one(x.mae),one(x.line)];
+  const years=['2024','2025','2026'].filter(y=>b.accuracy[y]);
   return box('How accurate it is',
-    `<p><strong>GOING v2 is more accurate than v1 and gets closer to the market.</strong> In 2024 to 2026, which the model never saw while it was built, v2 missed final margins by ${one(r.H1.v2_mae)} points per game against ${one(r.H1.v1_mae)} for v1 (a significant gain, t ${r.H1.dm_t.toFixed(1)}). Totals: ${one(r.H4a.v2_mae)} against ${one(r.H4a.v1_mae)}. The closing line is still better, at ${one(r.H1.with_close.close)} on margins and ${one(r.H4a.close_mae)} on totals.</p>`+
-    `<p><strong>Where it did better in the backtest: early lines.</strong> When v2 sat ${FBS_GAP}+ points from the opening line, the line moved toward v2 by ${one(r.H2.mean_move)} points on spreads (${r.H2.bets} games, t ${r.H2.t.toFixed(1)}) and ${one(r.H4b.mean_move)} points on totals (${r.H4b.bets} games, t ${r.H4b.t.toFixed(1)}). Against the closing line it has no edge: its ${FBS_GAP}+ point spread picks won ${pct(r.H3.rate,1)} of ${r.H3.bets}, short of the 52.4% needed at −110. So a gap is only worth betting when the line is still near where it opened, early in the week. This rests on the backtest. ${forwardSo(feed.forward)}</p>`+seasons,
-    'Mean absolute error in points against final scores. The opening and closing lines are from ESPN’s odds feed. Settings were chosen on 2015-2023; the 2024-2026 results were scored with those settings fixed (research/fbs-v2/RESULTS.md).');
+    `<p><strong>The model is good, but the betting line is better.</strong> Over ${all.n.toLocaleString('en-US')} games since 2024 it picked ${pct(all.right)} of winners and missed the final margin by ${one(all.mae)} points on average. The final line’s favorite won ${pct(all.fav)}, and the line missed by ${one(all.line)}. That is why the best estimate is mostly the line.</p>`+
+    table(['2024 to 2026','Games','GOING winners','Favorites won','GOING miss','Line miss'],[row('Every game',all),row('Bowls and playoff',bowls),...years.map(y=>row(y,b.accuracy[y])),
+      ...(s?.n?[[cell('This season’s bowls, live','left'),s.n,pct(s.right/s.n),s.favorites?pct(s.favorite/s.favorites):'—',one(s.miss),one(s.line)]]:[])],{cls:'compact'})+
+    `<p><strong>Bowls are harder.</strong> A regular quarterback missed ${pct(.185)} of team bowl games since 2024. That is worth about 6 points, plus more for a good one, and the plain model does not know it. Counting everyone who did not play cut the bowl miss from ${one(b.B2.bowls.bowl_fit.old)} to ${one(b.B2.bowls.bowl_fit.new)} points over ${b.B2.bowls.bowl_fit.n} games, about the same as the line.</p>`+
+    `<p><strong>How GOING spots them.</strong> Sportsbooks post player props for the players they expect to play. A regular that fewer than one in five of those books list is marked likely out. In 19 bowls this season, 11 of the 12 players marked this way did not play. It is not complete: it found 5 of 7 missing quarterbacks and 6 of 24 missing runners and receivers. The others were still listed at kickoff.${o?.flagged?` Live record since Dec 29: ${o.sat} of ${o.flagged} players marked did not play.`:''}${o?.games?` Counting them, the model missed by ${one(o.adjustedMiss)} points in ${o.games} games against ${one(o.modelMiss)} without.`:''}</p>`+
+    (r?`<p><strong>Where the model has led the market: early lines.</strong> When it sat ${FBS_GAP}+ points from the opening line, the line moved toward it by ${one(r.H2.mean_move)} points on spreads (${r.H2.bets.toLocaleString('en-US')} games) and ${one(r.H4b.mean_move)} on totals (${r.H4b.bets.toLocaleString('en-US')}). Against the final line it has no edge: ${pct(r.H3.rate,1)} of ${r.H3.bets.toLocaleString('en-US')} spread picks won, and −110 needs 52.4%. ${forwardSo(feed.forward)}</p>`:''),
+    'Miss is the average distance from the final score margin, in points. The model’s settings were chosen on 2015-2023, so 2024 to 2026 is a fair test. The missing-player test used who really played, which is better information than anyone has before kickoff. The live row uses the first forecast GOING published for each bowl, before missing players were counted.');
 }
 
 function trendsBox(side){
@@ -121,10 +136,10 @@ export function fbsEnsemblePage(feed){
   const games=feed.games.filter(g=>g.date===day);
   const meta=`<p class="subtle">Updated ${esc(stamp(feed.updated))}.${feed.v2?.through?` Plays through ${esc(dateLabel(feed.v2.through,true))}.`:''} Lines from ESPN’s sportsbook feed (DraftKings).</p>`;
   const controls=dates.length?tools(select('Day','fbsEnsembleDay',dates.map(d=>[d,dateLabel(d,true)]))):'';
-  const how=`GOING v2 rates every team’s offense and defense from each play (expected points added per play, success rate and explosive plays, with garbage time removed), adjusted for opponents, plus points and pace. Each season starts from last season’s ratings, adjusted for how much of the passing, rushing and receiving production returns. A margin Elo from scores is one more input. Gap is how far GOING sits from the current line, toward the side shown; ${FBS_GAP}+ points is bold. "Early-line play" means the line is still where GOING first saw it at least 3 days before kickoff, with kickoff more than a day away: that is where the research found the edge. Close to kickoff the line has usually moved and the edge is gone. The trend is the strongest one from FBS Trends; trends are not plays.`;
-  const board=games.length?table(['Game','Kickoff (ET)','Win chance','GOING line','Market line','Spread gap','GOING total','Market total','Total gap','Top trend','Weather'],rows(games,feed.trends,feed.side),{cls:'compact'}):empty('No games on this day.');
+  const how=`GOING v2 rates every team’s offense and defense from each play (expected points added per play, success rate and explosive plays, with garbage time removed), adjusted for opponents, plus points and pace. Each season starts from last season’s ratings, adjusted for how much of the passing, rushing and receiving production returns. A margin Elo from scores is one more input. Best estimate is mostly the current line with a little of the model, the most accurate mix tested. In bowls, the model also counts regulars who are likely out: few sportsbooks offer them in player props. That is a strong sign, not a confirmed report. "GOING against the line" shows how far the model sits from the line, toward the side shown. A big gap in a bowl usually means the market knows something the model does not. "Early line" means the line is still where GOING first saw it at least 3 days before kickoff, with kickoff more than a day away: that is where the research found an edge. The trend is the strongest one from FBS Trends; trends are not plays.`;
+  const board=games.length?grid(2,games.map(g=>gameCard(g,feed.trends,feed.side))):empty('No games on this day.');
   const w=feed.side?.weather;
-  const weatherNote=`<p>The weather column applies GOING LONG’s NFL weather angles to the kickoff forecast at the stadium. GOING checked them on ${w?w.games.toLocaleString('en-US'):'10,000+'} college games since 2014 with the weather that actually happened: every condition leaned Under as in the NFL, but none was clear enough to rely on${w?` (rain ${pct(w.rain.under_rate,1)} Under in ${w.rain.n} games; wind 20+ mph ${pct(w.wind20.under_rate,1)} in ${w.wind20.n}; snow ${pct(w.snow.under_rate,1)} in ${w.snow.n}; 20°F or colder ${pct(w.cold20.under_rate,1)} in ${w.cold20.n})`:''}. Treat them as leans, not plays.</p>`;
+  const weatherNote=`<p>The weather line on each game applies GOING LONG’s NFL weather angles to the kickoff forecast at the stadium. GOING checked them on ${w?w.games.toLocaleString('en-US'):'10,000+'} college games since 2014 with the weather that actually happened: every condition leaned Under as in the NFL, but none was clear enough to rely on${w?` (rain ${pct(w.rain.under_rate,1)} Under in ${w.rain.n} games; wind 20+ mph ${pct(w.wind20.under_rate,1)} in ${w.wind20.n}; snow ${pct(w.snow.under_rate,1)} in ${w.snow.n}; 20°F or colder ${pct(w.cold20.under_rate,1)} in ${w.cold20.n})`:''}. Treat them as leans, not plays.</p>`;
   const r=feed.ratings||[];
   const v2r=feed.ratingsModel==='v2';
   const ratings=table(['Rank',{t:'Team',cls:'left'},'Net','Offense','Defense',...(v2r?['EPA/play off.','EPA/play def.','Pace (plays)']:[])],r.map((x,i)=>[i+1,cell(esc(x.name||x.abbr),'left'),
@@ -132,7 +147,7 @@ export function fbsEnsemblePage(feed){
     ...(v2r?[two(x.epaOff),two(x.epaDef),one(x.pace)]:[])]),{cls:'compact'});
   return head+meta+controls+
     box(`Forecasts, ${esc(dateLabel(day,true))}`,board,how)+
-    researchBox(feed.research,feed)+
+    accuracyBox(feed)+
     forwardBox(feed.forward)+
     trendsBox(feed.side)+
     box('Weather',weatherNote)+

@@ -114,7 +114,8 @@ export function collegeMarketReads(sport,g){
 // (cbb-spread −4.0% on 598, cbb-total −9.2% on 609, fbs-spread −11.5% on 201). They are no longer captured;
 // earlier picks stay in the tracker history. Men's spreads and totals are forward-tested by the CBB ensemble.
 // The men's Elo winner baseline retired December 22, 2026: Winner Forecasts now shows the CBB ensemble's chance.
-export const retiredCollegeTools=new Set(['cbb-baseline','cbb-spread','cbb-total','fbs-spread']);
+// The FBS winner and total baselines retired December 29, 2026: the FBS pages now show GOING FBS v2, which keeps its own record.
+export const retiredCollegeTools=new Set(['cbb-baseline','cbb-spread','cbb-total','fbs-spread','fbs-baseline','fbs-total']);
 export const isRetiredCollegePick=p=>Object.keys(p.tools||{}).some(t=>retiredCollegeTools.has(t));
 export function collegePicks(sport,g){
   const f=g.forecast;
