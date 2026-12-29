@@ -2,7 +2,8 @@
 // draws the board, the picks with their reasons, the ticket, regression, the model check and calibration.
 import {bet,ticket as slipTicket} from './bet-slip.mjs';
 import {nflWeekName,restWarning} from './season.mjs';
-import {kickoff} from './nfl-availability.mjs';
+import {kickoff,nflName} from './nfl-availability.mjs';
+import {teamCode} from './market-watch-data.mjs';
 import {current as S,esc,box,grid,card,table,cell,tools,btn,select,empty,badge,person,dialog,et,round,pct} from './ui.mjs';
 import {heat,mean,signed} from './math.mjs';
 import {fairAnytime,fairField,impliedChance,americanFrom} from './nfl-td.mjs';
@@ -29,7 +30,11 @@ export function tdErrorBands(log=S.tdLog){
   errorMemo={log,bands};
   return bands;
 }
+// Fanatics posts Anytime TD prices days before Kalshi does. They fill the gap, with the hold removed like any one-sided book price.
+// The saved record is built without them (scripts/track.mjs does not load them).
+const fanaticsPrices=()=>new Map((S.fanaticsTd||[]).filter(q=>q.market==='Anytime TD'&&q.over).map(q=>[q.date+'|'+teamCode('nfl',q.team)+'|'+nflName(q.player),q]));
 export function tdAnalysis(data){
+  const posted=fanaticsPrices();
   const f=S.f, hold=num(f.tdHold,20)/100, prices=tdPricesNow(), list=[], bands=tdErrorBands();
   for(const x of data.games){
     // First TD is one market per game: the whole field of prices is normalized (Kalshi lists most players), and a
@@ -38,12 +43,12 @@ export function tdAnalysis(data){
     for(const r of x.rows){const v=prices[priceKey('First TD',r.id)]??r.quotes.first?.over;if(v!=null&&v!=='')firstPrices[r.id]=v;}
     const firstFair=fairField(firstPrices,hold);
     for(const r of x.rows)for(const market of ['Anytime TD','First TD']){
-      const any=market==='Anytime TD', model=any?r.anytime:r.first, q=any?r.quotes.any:r.quotes.first;
+      const any=market==='Anytime TD', model=any?r.anytime:r.first, own=any?r.quotes.any:r.quotes.first, late=any&&!own?posted.get(x.g.date+'|'+teamCode('nfl',r.team)+'|'+nflName(r.p.name)):null, q=own??late;
       const manual=prices[priceKey(market,r.id)], price=manual??q?.over??'';
       // A sportsbook price you type has its hold removed. A Kalshi ask is an exchange price with no bookmaker margin:
       // two-sided quotes are normalized, a one-sided ask is used as it stands.
-      const fair=price===''?null:any?(manual!=null?fairAnytime(manual,null,hold):q.under!=null?fairAnytime(q.over,q.under,0):impliedChance(q.over)):firstFair[r.id]??null;
-      const edge=fair==null?null:model-fair, source=manual!=null?'book':q?'kalshi':null;
+      const fair=price===''?null:any?(manual!=null||late?fairAnytime(price,null,hold):q.under!=null?fairAnytime(q.over,q.under,0):impliedChance(q.over)):firstFair[r.id]??null;
+      const edge=fair==null?null:model-fair, source=manual!=null?'book':late?'fanatics':q?'kalshi':null;
       // The edge counts only past the fee, half the spread and GOING's measured error at this chance.
       const test=fair==null?null:edgeTestFromFair(model,fair,price,{kalshi:source==='kalshi',error:errorAt(bands[market],model)});
       const tagList=tags(r,x,market);
@@ -96,7 +101,7 @@ function reasons(r,x,market,model,fair,price,source){
     const recv=r.team===x.g.a?x.receiveA:1-x.receiveA;
     add(r.teamFirst>=.5?1:0,`${r.team} scores the first TD ${pct(r.teamFirst/(1-x.dst),0)} of the time: receives the opening kickoff ${pct(recv,0)} (${x.receiveSource}), and its drives end in a TD ${pct(r.team===x.g.a?x.pA:x.pH,0)} against this defense (opening drive ${pct(r.team===x.g.a?x.a1:x.h1,0)}). He would be the scorer ${pct(r.given,0)} of the time, including ${pct(r.openShare,0)} of the team's opening-drive touches.`);
   }
-  if(fair!=null)add(model-fair>=0?1:-1,`${source==='kalshi'?'Kalshi ask':'Your price'} ${price}: ${pct(fair,1)} ${source==='kalshi'?'(exchange price, no bookmaker margin)':'with the hold removed'} against the model's ${pct(model,1)}, edge ${(model-fair>=0?'+':'')+pct(model-fair,1)}.`);
+  if(fair!=null)add(model-fair>=0?1:-1,`${source==='kalshi'?'Kalshi ask':source==='fanatics'?'Fanatics price':'Your price'} ${price}: ${pct(fair,1)} ${source==='kalshi'?'(exchange price, no bookmaker margin)':'with the hold removed'} against the model's ${pct(model,1)}, edge ${(model-fair>=0?'+':'')+pct(model-fair,1)}.`);
   if(fair!=null&&Math.abs(model-fair)>.12)add(-1,`Big gap between model and market. That usually means a role change the model has not seen yet (depth chart, a returning starter, a new injury). Confirm his role before betting.`);
   return out;
 }
@@ -120,7 +125,9 @@ function passes(a){
   if(p!=null&&hi!=null&&p<impliedChance(hi))return false;
   return true;
 }
-const isPick=a=>a.edge!=null&&a.edge>=num(S.f.tdMinEdge,2)/100&&!!a.test?.clears;
+// A one-sided early Fanatics price is shown, but it neither ranks a player nor makes a pick: most big gaps there are a role the model has wrong.
+const rank=a=>a.source==='fanatics'?-1:a.edge??-1;
+const isPick=a=>a.source!=='fanatics'&&a.edge!=null&&a.edge>=num(S.f.tdMinEdge,2)/100&&!!a.test?.clears;
 function ticket(picks){
   const legs=[],games=new Set(),teams=new Map();
   const qb=a=>a.r.role==='QB', catcher=a=>['WR','TE'].includes(a.r.role);
@@ -139,7 +146,7 @@ function ticket(picks){
 export function tdBoardPage(data){
   // Once a week is under way, only games still ahead are listed. A finished week shows every player.
   const f=S.f, every=tdAnalysis(data), ahead=every.filter(a=>a.x.g.sa==null&&!(Date.parse(kickoff(a.x.g.date,a.x.g.time))<=Date.now())), all=ahead.length?ahead:every;
-  const rows=all.filter(passes).sort((a,b)=>(b.edge??-1)-(a.edge??-1)||b.model-a.model);
+  const rows=all.filter(passes).sort((a,b)=>rank(b)-rank(a)||b.model-a.model);
   const shown=f.tdShow==='All'?rows:rows.slice(0,40);
   const head=`<h1>TD Board</h1><p class="subtle">Touchdown chances from each player’s work near the goal line, beside the price. ${esc(nflWeekName(S.week))}.</p><details><summary>How this works</summary><p class="subtle">Expected touchdowns from opportunity, not past TD counts: every carry and target counts at the league's TD rate for where it happened (inside the 5, inside the 10, end-zone targets, …), the player's share of his team's expected TDs is applied to the touchdowns the market implies for his team, and P(at least one) = 1 − e^(−expected TDs). First TD = P(team scores the first TD) × P(he scores it | team does).</p></details>`;
   if(!data.rows.length)return head+box('',empty('No games this week yet.'));
@@ -160,13 +167,13 @@ export function tdBoardPage(data){
     return [i+1,cell(person(r.p).html+(r.status?' '+badge(r.status,'r'):''),'player-cell'),esc(a.market),esc(r.team+' vs '+r.opp+' · '+et(a.x.g)),round(r.lambda,2),
       cell(pct(a.model,1),heat(a.model,a.market==='First TD'?.06:.3,a.market==='First TD'?.03:.12)),
       `<input class="fb-price" type="text" inputmode="numeric" placeholder="+250" aria-label="${esc(a.market)} price for ${esc(r.p.name)}" data-td-price="${esc(a.market+'|'+r.id)}" value="${esc(a.price)}">${bet(tdBet(a))}`,
-      a.fair==null?'—':pct(a.fair,1),a.edge==null?'—':cell((a.edge>=0?'+':'')+pct(a.edge,1),heat(a.edge,0,.03)),
-      esc(a.tags.join(' · ')||'—'),esc(a.manual?'Your price':updated(a.quoteTime)),btn('Why','tdWhy',a.market+'|'+r.id,'outline')+btn('Scratch','tdOut',r.id,'outline')];
+      a.fair==null?'—':pct(a.fair,1),a.edge==null?'—':cell((a.edge>=0?'+':'')+pct(a.edge,1),a.source==='fanatics'?'':heat(a.edge,0,.03)),
+      esc(a.tags.join(' · ')||'—'),esc(a.manual?'Your price':updated(a.quoteTime))+(a.source==='fanatics'?' · Fanatics':''),btn('Why','tdWhy',a.market+'|'+r.id,'outline')+btn('Scratch','tdOut',r.id,'outline')];
   }),{wrap:'box',cls:'compact',cards:'-TssxSPmmxx',empty:'No players pass these filters.'});
   const picks=rows.filter(isPick);
   const legs=ticket(picks);
   const pickCards=picks.length?grid(1,picks.slice(0,12).map(a=>card(`${esc(a.r.p.name)} · ${esc(a.r.team)} · ${esc(a.market)} <span class="subtle">model ${pct(a.model,1)} · no-vig ${pct(a.fair,1)} · edge ${pct(a.edge,1)} · expected TDs ${round(a.r.lambda,2)}</span>`,
-    `<p class="subtle">${esc(a.tags.join(' · '))}</p><p class="tiny">${esc(edgeText(a.test))}</p>`+reasonList(a.reasons)))):empty('No player’s edge clears the fee, half the spread and GOING’s measured error, and the minimum edge. Kalshi prices fill in automatically; type a sportsbook price on any row to test it.');
+    `<p class="subtle">${esc(a.tags.join(' · '))}</p><p class="tiny">${esc(edgeText(a.test))}</p>`+reasonList(a.reasons)))):empty('No player’s edge clears the fee, half the spread and GOING’s measured error, and the minimum edge. Kalshi prices fill in automatically, or Fanatics prices until Kalshi posts (shown for reference, never picks); type a sportsbook price on any row to test it.');
   const legModel=legs.reduce((a,x)=>a*x.model,1), legPrice=legs.reduce((a,x)=>a*impliedChance(x.price),1);
   const stacked=legs.some((a,i)=>legs.some((b,j)=>j>i&&a.x.g.id===b.x.g.id));
   const ticketBox=box('Ticket',tools(`<label class="field">Legs <input type="number" min="1" max="8" data-field="tdLegs" value="${esc(f.tdLegs)}"></label>`+

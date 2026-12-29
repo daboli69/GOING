@@ -28,6 +28,14 @@ const findings=[
     'Legs whose price moved toward the bet before tip-off did no better against the final price than legs that held still.'],
   ['Rejected','A proven edge in the Suggested Parlays price range',
     'Legs priced −190 to −700 looked like the best range at first. Over the first 7,139 graded DraftKings legs (through mid-December) they returned −4.5% (95% range −6.1% to −2.8%), about what the bookmaker’s margin takes. Tickets still fill from that range because those legs hit more often, not because they pay.'],
+  ['Kept','Book Lag: books slow to follow Kalshi',
+    'Fanatics and DraftKings prices at least 2 wins per 100 bets below Kalshi’s chance beat the final price in the test and in the forward test since December 19. That shows better prices. A profit is not proven. The Book Lag page keeps the current numbers.'],
+  ['Rejected','Adding GOING’s models to the market’s game price',
+    'Mixing the six-model forecast into the market’s price did not make it more accurate, so the best estimate on the game pages uses the market alone.'],
+  ['Testing','Match and conflict labels',
+    'Labels compare a Book Lag pick with the player’s season and the opponent. In past games they did not finish in order: Conflict did better than Mixed. No reason to take or skip a pick because of its label.'],
+  ['Testing','Live targets',
+    'NBA Live marks a player when his live price looks too low by GOING’s projection and Kalshi agrees. The rule was written down on December 28 before any result, and NBA Live shows its record.'],
   ['Testing','DraftKings slow to follow Kalshi',
     'At first, DraftKings prices that Kalshi rated 3+ extra wins per 100 returned +12% on 694 bets. Using only Kalshi prices that existed at the moment of the DraftKings price, the gap disappeared (−5.3% ±3.8): the first result had leaked later news. Every tracked price change is now saved, and the test below repeats this honestly.'],
   ['Testing','Player-type longshots',
@@ -50,7 +58,7 @@ export function labPage(lab){
     '</tbody></table></div>':'';
   const pairs=lab?.correlations?.['same player']?Object.entries(lab.correlations['same player']).sort((a,b)=>b[1].r-a[1].r)
     .map(([pair,{n,r}])=>`<tr><td>${esc(pair.replace('+',' and '))}</td><td class="num">${r>0?'+':''}${r.toFixed(2)}</td><td class="num">${count(n)}</td></tr>`).join(''):'';
-  const sample=lab?.sample?`${count(lab.sample.legs)} graded legs, ${dateLabel(lab.sample.from)} to ${dateLabel(lab.sample.through)}. Rebuilt ${new Date(lab.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} ET.`:'';
+  const sample=lab?.sample?`${count(lab.calibration.reduce((n,b)=>n+b.n,0)/2)} lines, each counted as an Over and an Under, ${dateLabel(lab.sample.from)} to ${dateLabel(lab.sample.through)}. Rebuilt ${new Date(lab.updated).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} ET.`:'';
   return `<h1>Research Log</h1><p class="subtle">NBA ideas GOING tested against the betting market, including the ones that failed. An idea is kept only if it beats the market’s own price on games it was not fitted on.</p><div class="ledger">`+
     `<section class="ledger-section"><h2>The record</h2><div class="ledger-scroll"><table class="ledger-table"><tbody>${rows}</tbody></table></div></section>`+
     `<section class="ledger-section"><h2>Forward tests</h2>${forward}</section>`+

@@ -33,3 +33,15 @@ test('saved slip bets are graded by name, teams and date',()=>{
   assert.equal(nflResult(playOf({q:{s:'nfl',m:'Moneyline',d:'2026-12-31',g:'BAL@CIN',k:[]},player:'BAL @ CIN',a:'BAL',h:'CIN',side:'CIN',line:0})),7);
   S.data=null;
 });
+test('the other book shows only when it pays clearly more at the same line',()=>{
+  const own=spec(bet({sport:'nba',player:'A B',market:'Points',line:20.5,tip,book:'Fanatics',price:-115}));
+  assert.match(drawBet(own,{...offer,d:[-105,'x']},now),/pays more/);assert.doesNotMatch(drawBet(own,{...offer,d:[-113,'x']},now),/pays more/);
+  assert.match(drawBet(own,{at:offer.at,tip,d:[-105,'x']},now),/not up now.*has it/);
+  assert.doesNotMatch(drawBet({...own,book:'DraftKings'},{...offer,d:[110,'x']},now),/pays more/,'a Jackpot leg stays at Fanatics');
+});
+test('Tonight lists the day’s games and only picks still open',async()=>{
+  const {tonightGames,openPlays}=await import('../site/tonight.mjs');
+  const f={name:'A B',stat:'Points',side:'Over',line:20.5,book:'Fanatics',american:100,tip}, late={...f,name:'C D',tip:'2026-12-28T19:00:00Z'};
+  const d={games:{nba:{games:[{a:'DEN',h:'LAL',iso:tip},{a:'BOS',h:'NYK',iso:'2026-12-30T00:30:00Z'}]}},lag:{nba:{open:[f,late],today:[f,late]}}};
+  assert.deepEqual(tonightGames(d,now).map(g=>g.a),['DEN']);assert.deepEqual(openPlays(d,now).map(x=>x.name),['A B']);
+});

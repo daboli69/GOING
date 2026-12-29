@@ -20,6 +20,7 @@ const prop=f=>f.stat==='Anytime TD'?f.name+(f.side==='Over'?' anytime TD':' no T
 const signed=n=>(Number(n)>0?'+':'')+Number(n);
 // Every play on today's games that will be graded: the plays the page logs and the alerts sent to Discord, each listed once.
 const sameBet=f=>[f.name.toLowerCase().replace(/[^a-z]/g,''),f.stat,f.side,Number(f.line),f.book].join('|');
+const once=list=>{const seen=new Set();return list.filter(f=>{const k=sameBet(f);return !seen.has(k)&&seen.add(k);});};   // “20+” and “Over 19.5” can be logged apart
 export function todayPlays(d){
   const all=new Map();
   for(const f of d.today||[])all.set(sameBet(f),{...f,result:f.void?'void':f.result==null?null:f.result?'won':'lost'});
@@ -35,7 +36,7 @@ export function labelBox(l){
   const per=(won,needed,n)=>n?per100((won-needed)/n):'—', p=l.rows.find(r=>r.label==='perfect'), done=p.won+p.lost, enough=800;
   return box('Record by label',table(['Label','Sent','Record','Wins needed','Extra wins','Units','Past games','Extra wins in past games'],l.rows.map(r=>{const n=r.won+r.lost, t=r.test;
     return [esc(labelText(r.label)),r.sent,n?r.won+'-'+r.lost:'—',n?r.needed.toFixed(1):'—',per(r.won,r.needed,n),n?(r.units>=0?'+':'')+r.units.toFixed(1):'—',t?t.won+'-'+(t.n-t.won):'—',t?per(t.won,t.needed,t.n):'—'];}),{cls:'compact'})+
-    `<p class="subtle">A label says whether the matchup and the player’s season agree with the bet. It does not mean a better chance to win: in past games the labels did not finish in order, and some Conflict and No season data picks did as well as matches. <strong>No label is proven yet.</strong> ${done.toLocaleString('en-US')} Perfect Match${done===1?'':'es'} graded so far. It takes about ${enough} to tell a real advantage from luck.</p>`+
+    `<p class="subtle">A label says whether the matchup and the player’s season agree with the bet. It does not mean a better chance to win: in past games the labels did not finish in order, and some Conflict and No season data picks did as well as matches. So a label is no reason to take or skip a pick. <strong>No label is proven yet.</strong> ${done.toLocaleString('en-US')} Perfect Match${done===1?'':'es'} graded so far. It takes about ${enough} to tell a real advantage from luck.</p>`+
     `<p class="tiny">Every alert sent to Discord counts once, at the price in the alert${l.since?', since '+esc(when(l.since))+' ET, when labels were first saved':''}. Wins needed is how many the prices needed to break even. Past games is a test on every play found ${esc(monthDay(l.test.from))} to ${esc(monthDay(l.test.through))}, with the label worked out afterward from what was known before each game. Those plays are not part of the record.</p>`);
 }
 // Both sides of one line can qualify at different times as the market moves. Holding both only pays the book's margin.
@@ -101,9 +102,9 @@ export function bookLagPage(d,now=Date.now()){
   const books=d.books?table(['Book','Counted picks','Against the final price','Wins against what the price needed'],Object.entries(d.books).map(([b,x])=>[bookPrice(b)+' '+esc(b),x.takeable,x.clv.mean==null?'—':per100(x.clv.mean)+' · '+luckNote(x.clv.t),x.outcome.mean==null?'—':per100(x.outcome.mean)+' · '+luckNote(x.outcome.t)]),{cls:'compact'}):'';
   const past=f=>f.void?'No action':f.result==null?now-Date.parse(f.tip)<4*36e5?'Playing':'Not graded':f.result?badge('Hit','g'):badge('Miss','r');
   const rows=f=>[esc(betName({...f,player:f.name,market:f.stat})),bookPrice(f.book,f.american),f.clv==null?'—':badge(per100(f.clv),f.clv>0?'g':'r'),past(f)];
-  const days=d.days?.length?box('Past picks by day',d.days.map((x,i)=>{const list=(d.recent||[]).filter(f=>f.date===x.date), line=`${esc(monthDay(x.date))}: ${x.won}-${x.lost}, ${x.units>=0?'+':'−'}${Math.abs(x.units).toFixed(1)} units`;
+  const days=d.days?.length?box('Past picks by day',d.days.map((x,i)=>{const list=once((d.recent||[]).filter(f=>f.date===x.date)), line=`${esc(monthDay(x.date))}: ${x.won}-${x.lost}, ${x.units>=0?'+':'−'}${Math.abs(x.units).toFixed(1)} units`;
     return list.length?`<details${i?'':' open'}><summary>${line} <small class="muted">prices needed ${x.needed} wins</small></summary>${table(['Bet','Price','Against the final price','Result'],list.map(rows),{cls:'compact',limit:40})}</details>`:`<p class="tiny">${line} (prices needed ${x.needed} wins)</p>`;}).join('')+
-    '<p class="tiny">Every pick found, one unit each, at the price when it was found. This includes prices gone within 15 minutes, so it is not the forward test. “No action” means he did not play.</p>'):'';
+    '<p class="tiny">Every pick found, one unit each, at the price when it was found. This includes prices gone within 15 minutes, so it is not the forward test. A bet found both as 20+ and as Over 19.5 is listed once here and counted twice in the totals. “No action” means he did not play.</p>'):'';
   return head+evidence+todayBox(d)+box('Open flags',openTable+howToRead+'<p class="tiny">Take the book’s price only while it is still posted; confirm it in the book before betting. Books may limit accounts that keep beating their lines.</p>')+labelBox(d.labels)+moreBox(d.more)+
     days+box('Forward test',rec+books+'<p class="tiny">Every pick since Dec 19 comes from GOING’s price logs, graded against Kalshi’s last midpoint before tip and against the result. Several picks from one game share its luck, so the test for luck is done by game.</p>')+sentBox(d.sent);
 }

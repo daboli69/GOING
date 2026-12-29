@@ -11,7 +11,7 @@ import {trackerDimensions,filterDimensions,trackerLabel,trackerRows,trackerScope
 
 const feed=trackerFeed('picks','index');
 const savedView='tracker-view';
-const periods=['All recorded','Last 7 days','Last 30 days','Custom'];
+const periods=['All recorded','Today','Yesterday','Last 7 days','Last 30 days','Custom'];
 const orders=['Decisions','ROI','Hit rate'];
 const samples=['0','5','10','25','50','100'];
 const results=['Graded','All','Hit','Miss','Push','Void','Pending'];
@@ -35,6 +35,8 @@ function settings(f){
 }
 function dates(f){
   const today=dateKey();
+  if(f.window==='Today')return {from:today,to:today};
+  if(f.window==='Yesterday')return {from:dateAdd(today,-1),to:dateAdd(today,-1)};
   if(f.window==='Last 7 days')return {from:dateAdd(today,-6),to:today};
   if(f.window==='Last 30 days')return {from:dateAdd(today,-29),to:today};
   return f.window==='Custom'?{from:f.trackerFrom,to:f.trackerTo}:{};
@@ -217,6 +219,8 @@ export function trackerPage(){
   ]);
   const controls=filters(f,options);
   if(range.from&&range.to&&range.from>range.to)return head+controls+box('',empty('The From date must be on or before the Through date.'));
+  // The parlay pages could not save full lists on these days.
+  const gap=(!f.sport||f.sport==='nba')&&(!range.from||range.from<='2026-12-27')&&(!range.to||range.to>='2026-12-22')&&range.from?'<p class="callout">NBA props from December 22 to 27 are incomplete: only a few picks per game were saved, so short periods that include those days say little.</p>':'';
   const jumps=[['summary','Summary'],['filters','Filters'],['compare','Compare'],['history','History'],['checks','Models']];
   const nav='<nav class="draft-jumps tracker-nav" aria-label="Tracker sections">'+jumps.map(([key,label])=>btn(label,'trackerJump',key)).join('')+'</nav>';
   const context=[f.sport||'All leagues',f.kind||'All picks',f.market,f.window==='Custom'?[range.from||'Start',range.to||'Today'].join(' – '):f.window,
@@ -245,7 +249,7 @@ export function trackerPage(){
   const summary=`<p class="subtle">${esc(context)}</p>`+metrics+split+trend+
     (f.trackerPrevious?tools(btn('Back to comparison','trackerBack','','outline')):'');
   const bodies=[summary,controls,comparison(scoped,f),history(picks,scoped,f),modelChecks(scoped,picks,all)];
-  return head+nav+jumps.map(([key],i)=>`<div class="tracker-${key}" id="tracker-${key}">${bodies[i]}</div>`).join('');
+  return head+gap+nav+jumps.map(([key],i)=>`<div class="tracker-${key}" id="tracker-${key}">${bodies[i]}</div>`).join('');
 }
 function calChart(bins){
   const W=380,H=220,pad=30,X=v=>pad+v*(W-2*pad),Y=v=>H-pad-v*(H-2*pad);

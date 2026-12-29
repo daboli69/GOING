@@ -62,10 +62,11 @@ function header(){
   const sportMenu=Object.entries(sections).filter(([k,x])=>inSeason(x)||s===k).map(([k,x])=>x.home?['GOING '+x.word+' · '+x.league,x.home]:null).filter(Boolean);
   const day=dateKey(),toolMenu=[['Payout Builder','payout-builder.html'],['GOING Ladders','ladders/'],
     ...(christmasOpen(day)?[['Christmas Ladder',christmasLadder.path]]:[])];
+  const tonight=`<a class="navbutton ${S.route.id==='tonight'?'active':''}" href="${href('tonight.html')}" ${S.route.id==='tonight'?'aria-current="page"':''}>Tonight</a>`;
   const bestBets=`<a class="navbutton ${S.route.id==='best-bets'?'active':''}" href="${href('best-bets.html')}" ${S.route.id==='best-bets'?'aria-current="page"':''}>Best Bets</a>`;
   const nav=(sec&&menus[s]?Object.entries(menus[s]).map(([k,items])=>k==='Live'?`<a class="navbutton ${S.route.id===items[0][2]?'active':''}" href="${href(items[0][1])}" ${S.route.id===items[0][2]?'aria-current="page"':''}>${esc(items[0][0])}</a>`:menuHTML(k,menuEntries(items))).join('')+menuHTML('Sports',sportMenu):
     Object.entries(sections).filter(([k,x])=>x.home&&!isCollege(k)&&inSeason(x)).map(([,x])=>`<a class="navbutton" href="${href(x.home)}">${x.league}</a>`).join('')+
-    menuHTML('College',Object.entries(sections).filter(([k])=>isCollege(k)).map(([,x])=>[x.name+' · '+x.sport,x.home])))+bestBets+menuHTML('Tools',toolMenu);
+    menuHTML('College',Object.entries(sections).filter(([k])=>isCollege(k)).map(([,x])=>[x.name+' · '+x.sport,x.home])))+tonight+bestBets+menuHTML('Tools',toolMenu);
   $('#site-header').innerHTML=`<a class="brand" href="${href('')}" aria-label="${sec?`${esc(sec.name)} | `:''}GOING home"><svg aria-hidden="true" class="brand-glyph" viewBox="0 0 40 36" fill="currentColor"><path d="M0 31L12 5H20L8 31ZM13 31L25 5H40L34 19L31 14L21 31Z"/></svg>${sec?`<span class="brand-chip">${sec.league}</span>`:''}${sec?sportWordmark(sec,''):`<img class="going-wordmark brand-main" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="">`}</a><nav id="tools-nav" class="nav" aria-label="${sec?esc(sec.name)+' tools':'Sports'}">${nav}<a class="navbutton ${S.route.id==='tracker'?'active':''}" href="${href('tracker.html')}">Tracker</a><a class="navbutton ${S.route.id==='myplays'?'active':''}" href="${href('plays.html')}">My Plays</a></nav><div class="head-actions"><button class="explore" type="button" aria-label="Explore all GOING tools and display settings" ${action('explore','')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Explore<kbd>${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button type="button" class="icon" aria-label="Switch light/dark theme" title="Switch light/dark theme" ${action('theme','')}>${document.documentElement.dataset.theme==='light'?'☾':'☼'}</button>
     <button class="nav-toggle" type="button" aria-label="Navigation" aria-controls="tools-nav" aria-expanded="${navExpanded}" data-act="navToggle">
       <svg viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${navExpanded?'M5 5L19 19M19 5L5 19':'M2 6H22M2 12H22M2 18H22'}"/></svg></button></div>`;
@@ -348,7 +349,7 @@ async function nbaPropPrices(d,games,published,previous){
 const savedGames={};
 function start(){
   navExpanded=false;S.route=route();S.sort=null;S.error=null;
-  S.f={...viewSetup(S.route,location.hash),...linkedFilters()};S.game=null;S.games=[];
+  S.f={...viewSetup(S.route,location.hash),...linkedFilters()};{const find=new URLSearchParams(location.search).get('find');if(find)S.f.search=find.slice(0,60);}S.game=null;S.games=[];
   // Pages priced from today's live lines (the Jackpot, Suggested Parlays, the Same-Game Pricer) open on today, even
   // after an earlier day was picked on another page.
   if(nbaDraftPricing(S.route.id)&&!(S.day>=dateKey()))S.day=dateKey();
@@ -379,7 +380,7 @@ const failed=msg=>navigator.onLine?msg:'You are offline, and this page has not b
 // Requested with the page's data, not after the first draw, so the strip rarely arrives late and pushes the page down.
 // One line under the title on every NBA, NFL and NHL page: when prices were last read, and when the model last ran.
 // Pages that say when their own prices were read. A second, different time only confuses.
-const ownTime=new Set(['nba-live','nba-book-lag','nfl-book-lag','nba-price-finder','nfl-price-finder','nfl-teasers','nfl-prop-pattern','nba-trends','nfl-trends','payout-builder']);
+const ownTime=new Set(['nba-live','nba-book-lag','nfl-book-lag','nba-price-finder','nfl-price-finder','nfl-teasers','nfl-prop-pattern','nba-trends','nfl-trends','payout-builder','nba-injury-news','nfl-injury-news','tonight']);
 let freshness,freshAt=0;
 function placeFreshness(main){
   const sport=S.route.sport;
@@ -547,7 +548,7 @@ async function load(){
       id==='court'&&d===dateKey()?nbaInjuryReport().then(x=>x??injuriesFor(s)):injuriesFor(s),oddsFor(s,d,id),
       s==='nhl'?get(dataURL('live/nhl-lineups-'+d+'.json'),{}):{},
       nflLiveViews.has(id)?nflParlayInputs(year,id):id==='basket'?basketInputs():id==='nba-roles'?nbaRoleInputs(d):null,
-      id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():id==='nfl-td-jackpot'?readFanaticsTd():null,
+      id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():['nfl-td-jackpot','nfl-tdboard'].includes(id)?readFanaticsTd():null,
       // Graded Fanatics Jackpot record, built from the leg trackers at deploy time.
       ['nba-jackpot','nfl-td-jackpot','nba-parlays'].includes(id)?readSnapshot('tracker/jackpot-record.json',20000):
         ['nhl-props','ice','hat','crease','nhl-ensemble'].includes(id)?readSnapshot('tracker/goal-record.json',20000):null,
@@ -568,7 +569,7 @@ async function load(){
     if(token!==req)return;
     const odds=priceBoard?.quotes??propBoard?.quotes??publishedOdds;
     if(priceBoard)S.f.nbaPriceBoard=priceBoard;
-    if(id==='nfl-td-jackpot')S.fanaticsTd=fanatics||S.fanaticsTd||[];
+    if(['nfl-td-jackpot','nfl-tdboard'].includes(id))S.fanaticsTd=fanatics||S.fanaticsTd||[];
     if(id==='nba-jackpot'){
       S.f.nbaJackpotBoard=fanatics;
       S.f.nbaJackpotQuotes=pageCode['nba-jackpot'].nbaJackpotQuotes(fanatics,dayGames||[],d);
@@ -1290,7 +1291,7 @@ async function refreshNflInputs(force,quiet){
       nflModelViews.has(id)?readLive('weather-nfl.json'):null,
       nflModelViews.has(id)?newerModel('nfl',S.models):null,
       builder?readLive('nfl-alternate-lines.json'):null,
-      jackpot?readFanaticsTd():null
+      jackpot||id==='nfl-tdboard'?readFanaticsTd():null
     ]);
     if(token!==req)return;
     if(!state.nflParlayApply&&(document.visibilityState!=='visible'||!target&&isEditing())){

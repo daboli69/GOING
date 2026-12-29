@@ -227,7 +227,7 @@ function tickets(rows,source,profile,prefs){
       '<br><small>'+esc([pct(chance,1)+' TD chance '+basisText(basis),'TD model '+pct(row.anytime,1),priceEdge(chance,price),...reasons(row,profile)].join(' · '))+'</small>'+
       tools(nextAction('Swap '+esc(row.p.name),'tdJackpotSwap',[source,cardKey(ticket),jackpotKey(row)])+
         btn('Block '+esc(row.p.name),'tdJackpotBlock',String(row.id),'outline'),'tight')+'</li>').join('')+'</ul>'+
-    slipTicket(ticket.legs.map(({row})=>({...slip(row),label:row.p.name+' anytime TD'})),{books:['Fanatics'],name:'parlay',note:'Before you place it, check that the Jackpot promo shows on the slip and that the odds still meet its minimum.'})+
+    slipTicket(ticket.legs.map(({row})=>({...slip(row),label:row.p.name+' anytime TD'})),{books:['Fanatics'],name:'parlay',min:1000,note:'Before you place it, check that the Jackpot promo shows on the slip and that the odds still meet its minimum.'})+
     copyTicket('GOING TD Jackpot ticket',ticket.legs.map(({row,price})=>row.p.name+' anytime TD, '+row.team+' vs '+row.opp+', '+odds(price)))+'</div>')));
 }
 

@@ -99,6 +99,8 @@ const describe=r=>{
   if(r.id==='nba-trends')return 'GOING UP: NBA situational trends from every game since 2022-23 with closing lines, graded every night, plus a Trend Builder.';
   if(r.id==='nba-live')return 'GOING UP Live: NBA scores, player stats against their pregame lines and live book prices next to Kalshi, updated every minute during games.';
   if(r.id==='nba-injury-news')return 'GOING UP Injury News: every NBA injury update, newest first, and the recent absences in the next games.';
+  if(r.id==='nfl-injury-news')return 'GOING LONG Injury News: every NFL injury update, newest first.';
+  if(r.id==='tonight')return 'GOING Tonight: your bets, picks still open, injury news and every NBA and NFL game today.';
   if(r.id==='nba-book-lag')return 'GOING UP Book Lag: NBA props where DraftKings or Fanatics trail Kalshi\'s fair price, with a forward-tested record.';
   if(r.id==='nfl-book-lag')return 'GOING LONG Book Lag: NFL props where DraftKings or Fanatics trail Kalshi\'s price, with a record replayed after every game.';
   if(r.id==='nba-price-finder'||r.id==='nfl-price-finder')return (r.sport==='nba'?'GOING UP':'GOING LONG')+' Price Finder: '+r.sport.toUpperCase()+' props DraftKings or Fanatics pay more for than the other books\' fair chance.';

@@ -65,9 +65,9 @@ export function bet(b){
   return q?`<span class="bet-chips" data-bet="${pack({q,own,book:b.book??null,price:b.price??null,bare:b.bare,live:b.live||null,leg:b.live?null:legOf(b,q)})}">${start}</span>`:start;
 }
 export const ticket=(legs,opts)=>ticketOf(legs.map(l=>({q:ask(l),label:l.label||l.player})),opts);
-export function ticketOf(list,{books=['Fanatics','DraftKings'],note='',name='bet'}={}){
+export function ticketOf(list,{books=['Fanatics','DraftKings'],note='',name='bet',min=null}={}){
   if(!list.some(l=>l.q))return '';
-  return `<div class="bet-ticket" data-ticket="${pack({legs:list,books:books.map(bookLetter).filter(Boolean),name})}"></div>${note?`<p class="tiny bet-note">${esc(note)}</p>`:''}`;
+  return `<div class="bet-ticket" data-ticket="${pack({legs:list,books:books.map(bookLetter).filter(Boolean),name,min:min||undefined})}"></div>${note?`<p class="tiny bet-note">${esc(note)}</p>`:''}`;
 }
 export function gameBets(sport,a,h,{day=null,tip=null}={}){
   if(!['nba','nfl'].includes(sport)||!a||!h)return '';
@@ -100,12 +100,17 @@ export function drawBet({own,book,price,bare,live,leg,q},r,now=Date.now()){
     return link(c,x,(bare?'':bookMark(BOOKS[c]))+esc(american(x[0]))+was,'Open this bet at '+BOOKS[c]+', '+american(x[0]));
   };
   const add=Array.isArray(r.f)||Array.isArray(r.d)?plus(leg,q,r):'';
-  if(own)return chip(own)+add;
+  if(own){
+    // The other book, when it pays at least 1 more win per 100 bets on the same line. A Jackpot leg (`other`) only counts at its own book.
+    const c=own==='f'?'d':'f', mine=r[own], rival=r[c], cost=a=>a>0?100/(a+100):-a/(100-a);
+    const better=!other&&!live&&Array.isArray(rival)&&(!Array.isArray(mine)||cost(mine[0])-cost(rival[0])>=.01);
+    return chip(own)+(better?link(c,rival,bookMark(BOOKS[c])+esc(american(rival[0]))+` <small>${Array.isArray(mine)?'pays more':'has it'}</small>`,BOOKS[c]+(Array.isArray(mine)?' pays more: ':' has it: ')+american(rival[0]),'better'):'')+add;
+  }
   const chips=chip('f')+chip('d')+(chip('f')||chip('d')?add:''), at=['f','d'].filter(c=>r[c]?.line!=null).map(c=>BOOKS[c]+' '+esc(r[c].line)).join(' · ');
   return (book?bookPrice(book,price):'')+(chips||`<span class="bet-chip plain off">${at||'not at Fanatics or DraftKings now'}</span>`);
 }
 const decimal=a=>a>0?1+a/100:1+100/-a, toAmerican=d=>d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));
-export function drawTicket({legs,books,name},replies,now=Date.now()){
+export function drawTicket({legs,books,name,min},replies,now=Date.now()){
   const parts=books.map(c=>{
     const found=[], missing=[];
     legs.forEach((l,i)=>{const over=begun(replies[i],now), x=over?null:replies[i]?.[c];if(Array.isArray(x))found.push({x,game:replies[i].g});else missing.push(l.label+(over?' (game started)':x?.line!=null?' (line is now '+x.line+')':''));});
@@ -113,8 +118,9 @@ export function drawTicket({legs,books,name},replies,now=Date.now()){
     if(!found.length)return `<p class="tiny">${bookMark(book)} ${esc(book)} has ${one?'not posted this bet':'none of these legs up'} right now.</p>`;
     // Legs from one game are priced together by the book, so only separate games are multiplied.
     const apart=all&&!one&&new Set(found.map(f=>f.game)).size===found.length, total=apart?' '+american(toAmerican(found.reduce((v,f)=>v*decimal(f.x[0]),1))):one&&all?' '+american(found[0].x[0]):'';
-    const href=slipLink(c,found.map(({x})=>[x[1],x[2],x[3]]));
-    return `<div><a class="bet-button${all?'':' part'}" href="${esc(href)}" target="_blank" rel="noopener">${bookMark(book)}<span>${all?'Open this '+esc(name)+' at '+esc(book)+`<b>${esc(total)}</b>`:`Open ${found.length} of ${legs.length} legs at `+esc(book)}</span></a>`+
+    const href=slipLink(c,found.map(({x})=>[x[1],x[2],x[3]])), low=min&&apart&&toAmerican(found.reduce((v,f)=>v*decimal(f.x[0]),1))<min;
+    return `<div><a class="bet-button${all?low?' low':'':' part'}" href="${esc(href)}" target="_blank" rel="noopener">${bookMark(book)}<span>${all?'Open this '+esc(name)+' at '+esc(book)+`<b>${esc(total)}</b>`:`Open ${found.length} of ${legs.length} legs at `+esc(book)}</span></a>`+
+      (low?`<p class="tiny warn"><strong>Under ${esc(american(min))} at these prices, so it would not count for the Jackpot.</strong> Use another ticket.</p>`:'')+
       (all?'':`<p class="tiny">Not up at ${esc(book)} now: ${missing.map(esc).join(', ')}.</p>`)+'</div>';
   });
   return parts.join('')+'<p class="tiny">Opens a filled-in slip at your book. Check every leg and the price there before you place it'+(legs.length>1?'; a book can refuse some legs from the same game':'')+'.</p>';
