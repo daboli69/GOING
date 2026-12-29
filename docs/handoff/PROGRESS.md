@@ -656,3 +656,4 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
   `adjusted` counts missing players and `best` adds the line. Calls are logged in `tracker/fbs-bowl-outs.json`.
 - Game Previews, Game Lines, Market Watch and the bracket used season Elo; they now use v2. `fbs-baseline` and `fbs-total` retired from the Pick Tracker.
 - `test/live-worker.test.mjs` had a game time that had passed; it now moves with the clock.
+- Tried rating the backup quarterback (research/fbs-bowls, Addendum 1): no gain on holdout bowls, not used.
