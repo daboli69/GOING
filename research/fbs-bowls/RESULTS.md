@@ -26,3 +26,7 @@ quarterbacks and 6 of 24 missing runners and receivers. One request an hour, cou
 
 **Limits.** The size was fitted on who really played. Transfers, coaching changes, linemen and defenders are not seen. The backup's own quality is
 not counted, so a good backup makes the change too big.
+
+## Addendum 1: the backup quarterback
+**B6 fails.** Rating the backup on his own past plays did not help: 11.46 points missed against 11.33 in 39 holdout bowls with a quarterback out
+(t 0.4). Most backups have too few plays to rate. The forecast stays as it was.

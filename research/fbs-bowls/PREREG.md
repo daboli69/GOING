@@ -23,3 +23,9 @@ on what the live version can do.
 **Ship rules.** B2 (either part) passes: missing players change the forecast. B2 fails: they are shown as information and
 the size is not applied. B3 passes: the page shows a "best estimate" that includes the line. v2 stays visible, and the early-line forward test keeps using plain v2.
 No result here makes a bet: a forecast that includes the line cannot be compared with that line.
+
+## Addendum 1: the backup quarterback (written 2026-12-29, before the test)
+When the regular quarterback is out, `bval` rates the quarterback who plays: his career EPA per pass play before the game minus the season's average,
+pulled to a typical backup by 60 plays (average of development backups), times 30. History uses the quarterback with the most pass plays in the
+game; live uses the one most books list. Fit on development bowls: qb, skill, qbval, bval.
+- **B6.** Pass: lower mean absolute error than the B2 bowl version on holdout bowls with a quarterback out, t <= -2. If it fails, the forecast stays as it is.
