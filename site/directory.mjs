@@ -11,6 +11,7 @@ const words=[
   [/^yard-(board|top|picks|daily|converge)$/,'home run home runs homer hr'],
   [/^(payout-builder|nba-parlays|nfl-parlays|nfl-target-odds|yard-parlays|yard-sgp)$/,'parlay builder parlays ticket'],
   [/^plus-ev$/,'ev +ev plus ev positive expected value edge sharp pinnacle novig kalshi fanatics draftkings nba nfl'],
+  [/^calculators$/,'calculator promo profit boost bonus bet free bet fancash hedge arbitrage vig no-vig converter odds half point key numbers kalshi'],
   [/^tonight$/,'today tonight games schedule slate'],
   [/^(basket)$/,'first basket scorer fb'],
   [/^(tracker|nba-parlay-tracker|nfl-parlay-tracker|yard-record|sources)$/,'record results win rate history roi'],

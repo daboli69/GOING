@@ -1,18 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {legChance,legWeights} from '../site/nba-jackpot-players.mjs';
+import {legChance,legWeights,sitChance,sitRates} from '../site/nba-jackpot-players.mjs';
+import {ticketPreference,voidRisk} from '../site/nba-jackpot-engine.mjs';
 import {actuals,readEntries,freeze,tracked,grade,summary} from '../scripts/nba-jackpot-freeze.mjs';
 
-test('v2 leg chance: price alone stands; tested signals move it in their measured direction', ()=>{
+test('leg chance: the price stands alone, and GOING\'s projection pulls it a little', ()=>{
   assert.equal(legChance(.4,null),.4);
-  const base=legChance(.4,.4,{});
-  assert.ok(legChance(.4,.4,{absSpread:12})>base,'Overs in likely blowouts beat their prices');
-  assert.ok(legChance(.4,.4,{absSpread:12,side:'Under'})<legChance(.4,.4,{side:'Under'}));
-  assert.ok(legChance(.4,.4,{b2b:true})>base,'books mark back-to-backs down a little too far');
-  assert.ok(legChance(.4,.4,{totalLevel:1})<base,'high totals: Overs fell short of their prices');
-  assert.ok(legChance(.4,.55,{})>base&&legChance(.4,.3,{})<base,'GOING projection pulls toward itself');
-  assert.ok(Math.abs(legChance(.4,.55,{})-.4)<.04,'the price dominates');
-  assert.ok(legWeights.price>.9&&legWeights.projection<.3);
+  assert.ok(Math.abs(legChance(.4,.4)-.4)<1e-9);
+  assert.ok(legChance(.4,.55)>.4&&legChance(.4,.3)<.4,'GOING projection pulls toward itself');
+  assert.ok(Math.abs(legChance(.4,.55)-.4)<.04,'the price dominates');
+  assert.deepEqual(Object.keys(legWeights),['projection'],'spread, total and back-to-back did not beat the price');
+});
+
+test('sit chance falls toward tip, is about three times as high on a back-to-back, and sets a ticket\'s void risk', ()=>{
+  for(const b2b of [false,true])for(let h=0;h<12;h+=.25)assert.ok(sitChance(h,b2b)<=sitChance(h+.25,b2b)+1e-12);
+  for(const [h,back,other] of sitRates){assert.equal(sitChance(h,true),back);assert.equal(sitChance(h,false),other);}
+  assert.equal(sitChance(null,true),.128,'an unknown tip counts as far off');
+  assert.ok(Math.abs(voidRisk([{sit:.1},{sit:.1},{}])-.19)<1e-12);
+  assert.ok(ticketPreference({legs:[{side:'Under',line:5,avg:9}]})>ticketPreference({legs:[{side:'Over',line:5,avg:9}]}),'near-ties go to Unders');
 });
 
 const leg=(over={})=>({key:'k',game:'1',player:'p1',name:'A',team:'X',opp:'Y',stat:'Rebounds',side:'Over',line:4.5,price:'+150',
@@ -42,9 +47,9 @@ test('grading matches tracked legs, scores closing value and keeps a running ver
   assert.equal(g.page.entries[0].won,true);
   assert.equal(g.baseline.entries[0].won,false);
   assert.ok(g.page.entries[0].legs.every(l=>l.clv>0),'price moved toward the leg (+150 at freeze, +120 at close)');
-  assert.equal(summary([{...file,date:'2026-12-24',graded:{...g,complete:false}}]).nights,0,'a night with legs still open is not counted');
+  assert.equal(summary([{...file,date:'2026-12-29',graded:{...g,complete:false}}]).nights,0,'a night with legs still open is not counted');
   assert.equal(summary([{...file,graded:{...g,complete:true}}]).nights,0,'nights saved after tip-off, before the restart, are not counted');
-  const s=summary([{...file,date:'2026-12-24',graded:{...g,complete:true}}]);
+  const s=summary([{...file,date:'2026-12-29',graded:{...g,complete:true}}]);
   assert.equal(s.nights,1);assert.equal(s.entriesWon,1);assert.equal(s.baselineEntriesWon,0);
   assert.match(s.verdict,/30 needed/);
 });

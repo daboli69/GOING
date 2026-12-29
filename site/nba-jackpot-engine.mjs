@@ -4,7 +4,7 @@ import {clamp,favorable,legKey,record} from './parlay-core.mjs';
 import {implied} from './math.mjs';
 import {bookChance,marketChance,marketMargin} from './market-chance.mjs';
 import {teamSchedules} from './nba-schedule-spots.mjs';
-import {legChance as rankChance,criteria,estimatedFanaticsDecimal,modeledLeg,playedYesterday,situation,studIds,teamGameDates} from './nba-jackpot-players.mjs';
+import {legChance as rankChance,sitChance,criteria,estimatedFanaticsDecimal,modeledLeg,playedYesterday,situation,studIds,teamGameDates} from './nba-jackpot-players.mjs';
 
 export const jackpotMinimum=21;
 export const jackpotMinLegs=3;
@@ -103,10 +103,7 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
   const isStud=row=>studs.has(String(row.player?.id))&&Number(row.quote?.over)<=500;
   const homeTeam=new Map([...rows,...alternates,...referenceRows].map(r=>[String(r.game?.id??r.quote?.game),r.game?.h??r.quote?.h]).filter(([,h])=>h));
   const teamDates=opportunity?teamGameDates(logs):null, schedules=opportunity?teamSchedules(logs,games):null;
-  // Tonight's closing-line inputs for the leg chance: each game's spread and total, and the season's median total.
-  const lines=new Map([...rows,...alternates,...referenceRows].map(r=>[String(r.game?.id??''),r.game?.odds]).filter(([id,o])=>id&&o));
-  const seasonTotals=games.map(g=>Array.isArray(g)?g[8]:g?.tot).filter(Number.isFinite).sort((a,b)=>a-b);
-  const medianTotal=seasonTotals.length?seasonTotals[Math.floor(seasonTotals.length/2)]:null;
+  const tips=new Map([...rows,...alternates,...referenceRows].map(r=>[String(r.game?.id??''),Date.parse(r.game?.iso)]).filter(([id,t])=>id&&t));
   const references=referencePrices(referenceRows,alternates);
   const priced=rows.filter(row=>row.quote.provider===fanatics&&available(row)&&fanaticsQuoteRecent(row.quote.capturedAt,now));
   const fanaticsOvers=new Set(priced.filter(row=>price(row.quote.over)!=null).map(selection));
@@ -147,18 +144,17 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
     // GOING's model (C1-D with teammates out, home and rest) beside the price. The leg chance that ranks tickets adds the
     // tested signals to the price (research/jackpot-v2); the price alone is what the page states as the chance.
     const modeled=opportunity?modeledLeg(leg,opportunity,{teamDates,homeTeam:homeTeam.get(String(leg.game)),schedules}):null;
-    const odds=lines.get(String(leg.game)), spread=Number(odds?.spread), total=Number(odds?.total);
-    const b2bLeg=!!modeled?.spot&&modeled.spot.rest===1||modeled?.sched?.b2b===true;
-    const signals={absSpread:Number.isFinite(spread)?Math.abs(spread):null,totalLevel:Number.isFinite(total)&&medianTotal?(total-medianTotal)/10:null,
-      b2b:b2bLeg,side:leg.side};
-    const chance=rankChance(priceChance,modeled?.chance,signals);
     // A leg priced away from Fanatics counts at its estimated Fanatics price, so the ticket still reaches +2000 there.
     const fanaticsDecimal=leg.provider===fanatics?1/impliedChance:estimatedFanaticsDecimal(priceChance);
     // The team's schedule (ESPN, refreshed every deploy) fills in last night if the player's logs are a day behind.
     const teamDays=(schedules?.get(leg.team)||[]).map(g=>[null,g.date]);
     const spot=situations?situation(leg,situations,[...(logs[leg.player]||[]),...teamDays]):null;
     if(spot?.text)leg={...leg,reasons:[spot.text,...leg.reasons]};
-    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,outside:basis!==fanatics,situation:spot,b2b:spot?.kind==='b2b'||playedYesterday(leg,situations,logs[leg.player]||[])||!!modeled?.spot&&modeled.spot.rest===1,
+    const b2b=spot?.kind==='b2b'||playedYesterday(leg,situations,logs[leg.player]||[])||modeled?.spot?.rest===1||modeled?.sched?.b2b===true;
+    // An entry needs every leg to hit and every player to play, so tickets rank on both.
+    const tip=tips.get(String(leg.game)), sit=sitChance(tip?Math.round((tip-now)/9e5)/4:null,b2b), signals={b2b,sit,side:leg.side};
+    const chance=rankChance(priceChance,modeled?.chance)*(1-sit);
+    return {...leg,kind:'prop',key,marketKey:[leg.game,leg.player,leg.stat].join('|'),chance:clamp(chance,.001,.999),basis,outside:basis!==fanatics,situation:spot,b2b,sit,tip:tip?new Date(tip).toISOString():null,
       priceChance:clamp(priceChance,.001,.999),signals,modeled,stud:studs.has(String(leg.player)),
       modelChance:clamp(nbaLegChance(leg,prior)+change,.001,.999),
       bookDecimal:1/impliedChance,decimal:Math.min(1/impliedChance,fanaticsDecimal),reasons:[...leg.reasons,minutesNote,
@@ -435,10 +431,14 @@ export function matchupReads(leg){
   return reads;
 }
 export const ticketMatchup=ticket=>ticket.legs.reduce((a,leg)=>a+matchupReads(leg).length,0)/ticket.legs.length;
-// Near-tie preference per leg: a stud counts 1, meeting the prop's data criteria 1, each favorable matchup read 1/4.
+// Near-tie preference per leg: a stud counts 1, meeting the prop's data criteria 1, each favorable matchup read 1/4, an Under 1.
+// Unders: the pool is split among winning entries and Over nights and Under nights run opposite, so a winning Under ticket should
+// share it with fewer people, if most entries are Overs (research/jackpot-trends; Fanatics does not publish entries).
 // Studs and qualifying legs hit as often as their prices said (research/jackpot-players), so preferring them within
 // 2% of the best chance costs at most that.
-export const legPreference=leg=>(leg.stud?1:0)+(leg.modeled?.criteria?.met?1:0)+matchupReads(leg).length/4;
+export const legPreference=leg=>(leg.stud?1:0)+(leg.side==='Under'?1:0)+(leg.modeled?.criteria?.met?1:0)+matchupReads(leg).length/4;
+// The chance at least one player on a ticket sits, which voids his leg and disqualifies the entry.
+export const voidRisk=legs=>1-legs.reduce((a,l)=>a*(1-(l.sit||0)),1);
 export const ticketPreference=ticket=>ticket.legs.reduce((a,leg)=>a+legPreference(leg),0)/ticket.legs.length;
 export function preferMatchups(tickets,tolerance=matchupTolerance){
   if(tickets.length<2)return tickets;

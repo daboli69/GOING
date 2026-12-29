@@ -1227,3 +1227,9 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 /* King of the Court trends */
 .king-list .king-why{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.king-list .tile{display:grid;place-items:center;min-width:64px;min-height:34px;border-radius:7px;color:#1a211c;font-weight:700}
 .board.tiles.king-trends td:first-child{white-space:normal;min-width:150px;max-width:230px;text-align:left;font-weight:600;color:var(--fg)}
+/* Bet Calculators: labeled boxes in even columns, two across on a phone */
+.calc-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 16px;align-items:end}
+.calc-fields .field{display:flex;flex-direction:column;align-items:stretch;gap:5px}
+.calc-fields :is(input,select){width:100%;min-height:42px;font-size:16px;font-weight:500;padding:9px 11px}
+.calc-fields~h3{margin-top:22px}
+@media(max-width:700px){.calc-fields{grid-template-columns:1fr 1fr}}

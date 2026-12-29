@@ -130,20 +130,24 @@ export function modeledLeg(leg,state,{teamDates,homeTeam,schedules}={}){
 }
 export const blend=(priceChance,modelChance)=>sigmoid(blendWeights.intercept+blendWeights.price*logit(clip(priceChance))+blendWeights.model*logit(clip(modelChance)));
 
-// Jackpot v2 leg chance (research/jackpot-v2): the price plus the signals that added to it on games the model was not
-// fit to, with the same sign in November and December: blowout risk (closing spread), second night of a back-to-back,
-// the game total against the season median, and GOING's projection against the price. Fit on 77,264 graded Kalshi
-// legs, Nov 13 - Dec 15, 2026. Signed for the side: a positive weight favors the Over. Recent hit rates, stud status,
-// projected minutes, minutes spread and rest were tested and are not used.
-export const legWeights={intercept:-.03361,price:1.02311,blowout:.06503,b2b:.03212,totalLevel:-.02894,projection:.18428};
-export function legChance(priceChance,modelChance,{absSpread=null,totalLevel=null,b2b=false,side='Over'}={}){
-  const w=legWeights, sgn=side==='Under'?-1:1, lp=logit(clip(priceChance));
-  // With nothing beyond the price (no projection, no game line, no back-to-back), the price stands as it is.
-  if(!Number.isFinite(modelChance)&&!Number.isFinite(absSpread)&&!Number.isFinite(totalLevel)&&!b2b)return priceChance;
-  return sigmoid(w.intercept+w.price*lp+
-    (Number.isFinite(absSpread)?w.blowout*absSpread/10*sgn:0)+(b2b?w.b2b*sgn:0)+
-    (Number.isFinite(totalLevel)?w.totalLevel*totalLevel*sgn:0)+
-    (Number.isFinite(modelChance)?w.projection*(logit(clip(modelChance))-lp):0));
+// Jackpot leg chance: the price, pulled a little toward GOING's own projection (weight from research/jackpot-v2). Until
+// December 29, 2026 it also moved for the spread, the total and back-to-backs. On all games to December 27 none of the three
+// beat the price (research/jackpot-trends), so they are gone, with the intercept and slope that were fit beside them.
+export const legWeights={projection:.18428};
+export function legChance(priceChance,modelChance){
+  if(!Number.isFinite(modelChance))return priceChance;
+  const lp=logit(clip(priceChance));
+  return sigmoid(lp+legWeights.projection*(logit(clip(modelChance))-lp));
+}
+// The chance a player sits after his props are posted, by hours to tip (research/jackpot-trends: 4,395 player-games, Nov 13 to
+// Dec 27, 2026). A leg on a player who sits is voided, and a voided leg disqualifies the Jackpot entry.
+export const sitRates=[[.4,.013,.003],[.75,.018,.007],[1.5,.045,.015],[3,.062,.023],[5,.073,.025],[8,.128,.031]];
+export function sitChance(hours,b2b=false){
+  const col=b2b?1:2, h=Number.isFinite(hours)?hours:8, next=sitRates.findIndex(r=>h<=r[0]);
+  if(next===0)return sitRates[0][col];
+  if(next<0)return sitRates.at(-1)[col];
+  const a=sitRates[next-1], b=sitRates[next];
+  return a[col]+(b[col]-a[col])*(h-a[0])/(b[0]-a[0]);
 }
 
 // Fanatics price estimate for a leg priced at Kalshi or DraftKings: Fanatics' implied chance is the fair chance
