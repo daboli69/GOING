@@ -1,10 +1,11 @@
 // Prices that open a filled-in bet slip. bet() is one bet, ticket() a whole parlay, gameBets() a game's main lines. Each draws a small
 // placeholder; once it is on screen, the page asks GOING's Worker which of those bets Fanatics and DraftKings are offering now, and for
-// what price, and turns the answer into links. Without an answer the page's own price stays as it was, without a link.
+// what price, and turns the answer into links. Without an answer the page's own price stays as it was, without a link. Once a game has
+// started the links go away, because the book would open an in-game bet at another price. Only NBA Live (`live`) keeps them.
 import {BASE} from './config.mjs';
 import {BOOKS,betKeys,bookLetter,isLine,slipLink,teamKey} from './bet-links.mjs';
 
-const url='https://live.goingplaybook.com/bets', freshMs=60000, most=60;
+const url='https://live.goingplaybook.com/bets', freshMs=60000, keepMs=5*60000, most=60;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pack=x=>esc(JSON.stringify(x,(k,v)=>v??undefined));
 const signed=n=>Number(n)>0?'+'+Number(n):String(Number(n));
@@ -49,7 +50,7 @@ export const teamBet=({sport,team,a,h,line=0,market='Spread',...rest})=>{
 // comes from another one (the Jackpots are Fanatics promos). `bare` leaves the logo out where a column heading has it.
 export function bet(b){
   const q=ask(b), own=bookLetter(b.at??b.book), start=b.book?bookPrice(b.book,b.price,b.bare):'';
-  return q?`<span class="bet-chips" data-bet="${pack({q,own,book:b.book??null,price:b.price??null,bare:b.bare})}">${start}</span>`:start;
+  return q?`<span class="bet-chips" data-bet="${pack({q,own,book:b.book??null,price:b.price??null,bare:b.bare,live:b.live||null})}">${start}</span>`:start;
 }
 export function ticket(legs,{books=['Fanatics','DraftKings'],note='',name='bet'}={}){
   const list=legs.map(l=>({q:ask(l),label:l.label||l.player}));
@@ -67,13 +68,15 @@ export function linePick(sport,a,h,{market,pick,day=null,tip=null}){
   return `<span class="bet-chips" data-lines="${pack({q:{s:sport,main:true,d:tip?dayOf(tip):day,g:gameKey(sport,a+'@'+h)},a,h,pick:{market,side}})}"></span>`;
 }
 
+const begun=(r,now)=>Date.parse(r?.tip)<=now, started='<span class="bet-chip plain off">Started</span>';
 const link=(c,row,text,label,cls='')=>{
   const href=slipLink(c,[[row[1],row[2],row[3]]]);
   return `<a class="bet-chip ${cls}" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(label)}" title="${esc(label)}">${text}</a>`;
 };
 const gone=(c,x)=>`<span class="bet-chip plain off">${bookMark(BOOKS[c])}${x?.line!=null?'line is now '+esc(x.line):'not up now'}</span>`;
-export function drawBet({own,book,price,bare},r){
+export function drawBet({own,book,price,bare,live},r,now=Date.now()){
   if(!r)return null;   // the game is not on the Worker: say nothing about it
+  if(!live&&begun(r,now))return (book?bookPrice(book,price,bare):'')+started;
   const other=own&&book&&bookLetter(book)!==own;
   const chip=c=>{
     const x=r[c];
@@ -84,10 +87,10 @@ export function drawBet({own,book,price,bare},r){
   return own?chip(own):(book?bookPrice(book,price):'')+chip('f')+chip('d');
 }
 const decimal=a=>a>0?1+a/100:1+100/-a, toAmerican=d=>d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));
-export function drawTicket({legs,books,name},replies){
+export function drawTicket({legs,books,name},replies,now=Date.now()){
   const parts=books.map(c=>{
     const found=[], missing=[];
-    legs.forEach((l,i)=>{const x=replies[i]?.[c];if(Array.isArray(x))found.push({x,game:replies[i].g});else missing.push(l.label+(x?.line!=null?' (line is now '+x.line+')':''));});
+    legs.forEach((l,i)=>{const over=begun(replies[i],now), x=over?null:replies[i]?.[c];if(Array.isArray(x))found.push({x,game:replies[i].g});else missing.push(l.label+(over?' (game started)':x?.line!=null?' (line is now '+x.line+')':''));});
     const all=!missing.length, book=BOOKS[c], one=legs.length===1;
     if(!found.length)return `<p class="tiny">${bookMark(book)} ${esc(book)} has ${one?'not posted this bet':'none of these legs up'} right now.</p>`;
     // Legs from one game are priced together by the book, so only separate games are multiplied.
@@ -98,16 +101,16 @@ export function drawTicket({legs,books,name},replies){
   });
   return parts.join('')+'<p class="tiny">Opens a filled-in slip at your book. Check every leg and the price there before you place it'+(legs.length>1?'; a book can refuse some legs from the same game':'')+'.</p>';
 }
-export function drawLines({a,h},r){
-  if(!r)return null;
+export function drawLines({a,h},r,now=Date.now()){
+  if(!r||begun(r,now))return null;
   const rows=['f','d'].filter(c=>r[c]).map(c=>{
     const x=r[c], one=(row,text)=>row?link(c,row,`<span>${esc(text)}</span> ${esc(american(row[0]))}`,'Open '+text+' at '+BOOKS[c]+', '+american(row[0])):'';
     return `<div class="game-bet-row">${bookMark(BOOKS[c])}${one(x.away,a+' to win')}${one(x.home,h+' to win')}${x.s==null?'':one(x.sa,a+' '+signed(x.s))+one(x.sh,h+' '+signed(-x.s||0))}${x.t==null?'':one(x.o,'Over '+x.t)+one(x.u,'Under '+x.t)}</div>`;
   });
   return rows.length?'<p class="tiny">Lines now. Tap one to open it on your slip.</p>'+rows.join(''):null;
 }
-export function drawPick({a,h,pick:{market,side}},r){
-  if(!r)return null;
+export function drawPick({a,h,pick:{market,side}},r,now=Date.now()){
+  if(!r||begun(r,now))return null;
   const x=r.f??{}, home=side==='home', t=home?h:a;
   const [row,text]=market==='su'?[x[side],t+' to win']:market==='ats'?[home?x.sh:x.sa,x.s==null?'':t+' '+signed(home?-x.s||0:x.s)]:[side==='over'?x.o:x.u,(side==='over'?'Over ':'Under ')+x.t];
   return row?link('f',row,`${bookMark(BOOKS.f)}<span>${esc(text)}</span> ${esc(american(row[0]))}`,'Open '+text+' at '+BOOKS.f+', '+american(row[0])):gone('f');
@@ -120,8 +123,11 @@ const questions=el=>{const x=spec(el);return x.legs?x.legs.map(l=>l.q).filter(Bo
 function draw(el){
   const x=spec(el), get=q=>q?cache.get(keyOf(q))?.r??null:null;
   if(!questions(el).every(q=>cache.has(keyOf(q))))return;
-  const html=x.legs?drawTicket(x,x.legs.map(l=>get(l.q))):x.pick?drawPick(x,get(x.q)):el.dataset.lines?drawLines(x,get(x.q)):drawBet(x,get(x.q));
-  if(html!=null&&el.shown!==html){el.innerHTML=html;el.shown=html;}
+  // Answers that could not be renewed for five minutes are dropped, and the page's own price comes back.
+  const old=questions(el).some(q=>Date.now()-cache.get(keyOf(q)).at>keepMs);
+  const html=old?null:x.legs?drawTicket(x,x.legs.map(l=>get(l.q))):x.pick?drawPick(x,get(x.q)):el.dataset.lines?drawLines(x,get(x.q)):drawBet(x,get(x.q));
+  if(html==null){if(el.shown!=null){el.innerHTML=el.own;el.shown=null;}}
+  else if(el.shown!==html){el.own??=el.innerHTML;el.innerHTML=html;el.shown=html;}
 }
 let timer=null, failed=0;
 async function flush(){
@@ -152,5 +158,7 @@ export function startBetSlips(){
   const look=()=>{for(const el of document.querySelectorAll('[data-bet],[data-ticket],[data-lines]'))if(!seen.has(el)){seen.add(el);draw(el);const row=rowOf(el);inside.set(row,[...inside.get(row)??[],el]);eyes.unobserve(row);eyes.observe(row);}};
   new MutationObserver(look).observe(document.body,{childList:true,subtree:true});
   look();
-  setInterval(()=>{if(document.hidden)return;for(const el of onScreen)if(el.isConnected)want(el);else onScreen.delete(el);},freshMs);
+  const again=()=>{if(document.hidden)return;for(const el of onScreen)if(el.isConnected){draw(el);want(el);}else onScreen.delete(el);};
+  setInterval(again,freshMs);
+  document.addEventListener('visibilitychange',again);
 }

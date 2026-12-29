@@ -39,7 +39,7 @@ test('a bet on a page finds the same bet at each book',()=>{
   assert.equal(one({...joker,line:null,milestone:30}).f[1],'o11','"30+" is its own price');
   assert.equal(one({...joker,line:29.5}).f[1],'o11','Over 29.5 is the same bet as 30+');
   assert.equal(one({sport:'nba',player:'Nikola Jokic',market:'First basket',tip}).f[1],'o12','"1st Points Scorer" is not a first-quarter bet');
-  assert.deepEqual(one({...joker,line:26.5}),{f:{line:27.5},d:{line:27.5},at,g:'nba|2026-12-28|NYK@TOR'},'the book moved');
+  assert.deepEqual(one({...joker,line:26.5}),{f:{line:27.5},d:{line:27.5},at,tip,g:'nba|2026-12-28|NYK@TOR'},'the book moved');
   assert.equal(one({...joker,tip:'2026-12-30T00:30:00Z'}),null,'another day is another game');
   assert.equal(ask({...joker,market:'Turnovers'}),null);assert.equal(ask({...joker,sport:'nhl'}),null);assert.equal(ask({...joker,line:null}),null);
 });
@@ -48,13 +48,13 @@ test('team bets take the right side, with either spelling of a team',()=>{
   assert.equal(one(teamBet({...g,team:'TOR',line:-4.5})),'o3');assert.equal(one(teamBet({...g,team:'NY',line:4.5})),'o4');
   assert.equal(one(teamBet({...g,team:'NYK',market:'Moneyline'})),'o2');assert.equal(one(teamBet({...g,team:'TOR',market:'Moneyline'})),'o1');
   assert.equal(one({sport:'nba',player:'NY@TOR',market:'Total',side:'Under',line:220.5,tip}),'o8');
-  const main=find(store,[{s:'nba',main:true,g:'NYK@TOR',d:day}],now)[0], html=drawLines({a:'NY',h:'TOR'},main);
+  const main=find(store,[{s:'nba',main:true,g:'NYK@TOR',d:day}],now)[0], html=drawLines({a:'NY',h:'TOR'},main,now);
   assert.equal(main.f.s,4.5,'the line nearest an even bet');assert.match(html,/TOR -4\.5<\/span> −110/);assert.match(html,/NY \+4\.5/);assert.match(html,/Over 220\.5/);
 });
 test('a trend shows Fanatics’ own line for the side it backs',()=>{
   const main=find(filled(),[{s:'nba',main:true,g:'NYK@TOR',d:day}],now)[0], show=(market,pick)=>{
     const spec=JSON.parse(linePick('nba','NY','TOR',{market,pick,tip}).match(/data-lines="([^"]*)"/)[1].replaceAll('&quot;','"'));
-    assert.equal(spec.q.g,'NYK@TOR');return drawPick(spec,main);};
+    assert.equal(spec.q.g,'NYK@TOR');return drawPick(spec,main,now);};
   assert.match(show('ats','NY'),/o4.*alt="Fanatics".*NY \+4\.5<\/span> −110/);assert.match(show('ats','TOR'),/TOR -4\.5<\/span> −110/);
   assert.match(show('su','NY'),/NY to win<\/span> \+130/);assert.match(show('su','TOR'),/TOR to win<\/span> −150/);
   assert.match(show('ou','Under'),/Under 220\.5<\/span> −112/);assert.match(show('ou','Over'),/Over 220\.5<\/span> −110/);
@@ -74,11 +74,11 @@ test('a bet that is gone, an old board and a finished game give no link',()=>{
 });
 test('what the page draws',()=>{
   const store=filled(), r=find(store,[ask(joker)],now)[0];
-  const both=drawBet({book:'Kalshi',price:-108},r);
+  const both=drawBet({book:'Kalshi',price:-108},r,now);
   assert.match(both,/alt="Kalshi"[^>]*>−108/);assert.match(both,/fanatics\.onelink\.me[^>]*>.*alt="Fanatics"[^>]*>−115/);assert.match(both,/sportsbook\.draftkings\.com/);
-  const own=drawBet({own:'f',book:'Fanatics',price:105},r);
+  const own=drawBet({own:'f',book:'Fanatics',price:105},r,now);
   assert.match(own,/−115 <small>was \+105/);assert.doesNotMatch(own,/DraftKings/);
-  const promo=drawBet({own:'f',book:'DraftKings',price:-120},r);assert.match(promo,/alt="Fanatics"[^>]*>−115/);assert.doesNotMatch(promo,/was|DraftKings/,'a Jackpot leg opens at Fanatics whoever set the page’s price');
+  const promo=drawBet({own:'f',book:'DraftKings',price:-120},r,now);assert.match(promo,/alt="Fanatics"[^>]*>−115/);assert.doesNotMatch(promo,/was|DraftKings/,'a Jackpot leg opens at Fanatics whoever set the page’s price');
   assert.match(drawBet({own:'f',book:'DraftKings',price:-120},{at}),/alt="DraftKings".*not up now/);
   assert.match(drawBet({own:'f',book:'Fanatics',price:105},{f:{line:28.5}}),/line is now 28\.5/);assert.match(drawBet({own:'f'},{at}),/not up now/);
   assert.equal(drawBet({own:'f'},null),null,'an unknown game leaves the page as it was');
@@ -88,11 +88,11 @@ test('what the page draws',()=>{
 });
 test('a parlay opens in one tap and says which legs are missing',()=>{
   const store=filled(), legs=[{...joker,label:'Jokic over 27.5'},{...joker,line:20.5,label:'Jokic over 20.5'}].map(l=>({q:ask(l),label:l.label}));
-  const r=find(store,legs.map(l=>l.q),now), part=drawTicket({legs,books:['f'],name:'parlay'},r);
+  const r=find(store,legs.map(l=>l.q),now), part=drawTicket({legs,books:['f'],name:'parlay'},r,now);
   assert.match(part,/Open 1 of 2 legs at Fanatics/);assert.match(part,/Not up at Fanatics now: Jokic over 20\.5 \(line is now 27\.5\)/);
-  const same=drawTicket({legs:[legs[0],legs[0]],books:['f','d'],name:'parlay'},[r[0],r[0]]);
+  const same=drawTicket({legs:[legs[0],legs[0]],books:['f','d'],name:'parlay'},[r[0],r[0]],now);
   assert.match(same,/Open this parlay at Fanatics/);assert.doesNotMatch(same,/<b> [+−]/,'legs from one game are not multiplied');
-  assert.match(drawTicket({legs:[legs[0],legs[0]],books:['f'],name:'parlay'},[r[0],{...r[0],g:'other'}]),/<b> \+250/);
+  assert.match(drawTicket({legs:[legs[0],legs[0]],books:['f'],name:'parlay'},[r[0],{...r[0],g:'other'}],now),/<b> \+250/);
   assert.match(drawTicket({legs:[legs[1]],books:['f'],name:'parlay'},[null]),/not posted this bet/);
 });
 test('the Worker: anyone may ask, only GOING may write, and the sender sends only what changed',async()=>{
@@ -119,4 +119,22 @@ test('Discord alerts carry the link and stay under the size limit',()=>{
   }
   assert.match(cards[0].embeds[0].fields[0].value,/\[Open this bet at (Fanatics|DraftKings)\]\(https:/);
   assert.doesNotMatch(messages([play(1,false)])[0].embeds[0].fields[0].value,/Open this bet/);
+});
+test('once a game has started, only NBA Live still links its bets',()=>{
+  const store=filled(), r=find(store,[ask(joker)],now)[0], main=find(store,[{s:'nba',main:true,g:'NYK@TOR'}],now)[0], later=Date.parse(tip)+60000;
+  const html=drawBet({own:'f',book:'Fanatics',price:105},r,later);
+  assert.match(html,/\+105/);assert.match(html,/Started/);assert.doesNotMatch(html,/href|−115/);
+  assert.match(drawBet({own:'f',book:'Fanatics',price:105,live:true},r,later),/href/);
+  assert.equal(drawLines({a:'NY',h:'TOR'},main,later),null);assert.equal(drawPick({a:'NY',h:'TOR',pick:{market:'ou',side:'over'}},main,later),null);
+  assert.match(drawTicket({legs:[{q:ask(joker),label:'A'},{q:ask(joker),label:'B'}],books:['f'],name:'parlay'},[r,{...r,tip:'2026-12-30T00:30:00Z'}],later),/Open 1 of 2 legs.*A \(game started\)/);
+});
+test('a bet type that later reads skip gets old by itself, and a game with every bet pulled loses its links',()=>{
+  const store=filled(), basket=ask({sport:'nba',player:'Nikola Jokic',market:'First basket',tip}), loop={markets:['h2h','player_points']};
+  const save2=(events,more,t)=>filled(events,more,t,store), min=60000;
+  const part=[{...board[0],bookmakers:board[0].bookmakers.map(b=>({...b,markets:b.markets.filter(m=>m.key!=='player_first_basket')}))}];
+  for(let k=1;k<=70;k++)save2(part,loop,now+k*min);
+  assert.ok(find(store,[ask(joker)],now+70*min)[0].f,'read every minute');assert.equal(find(store,[basket],now+70*min)[0].f,undefined,'last read 70 minutes ago');
+  assert.ok(find(store,[basket],now+50*min)[0].f);
+  save2([{...board[0],bookmakers:[]}],loop,now+71*min);
+  assert.equal(find(store,[ask(joker)],now+71*min)[0].f,undefined);
 });

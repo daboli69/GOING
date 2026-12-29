@@ -6,6 +6,8 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
+    ['Fix','Once a game starts, its pregame picks now show the price they were found at and “Started”. Before, a tap could open an in-game bet at a very different price. NBA Live keeps its live links.','up/book-lag.html'],
+    ['Fix','The red LIVE banner is shorter and its scores are easier to read.','up/live.html'],
     ['GOING UP','The Live page notes now give the finished test. In 196 past games, taking the Over on a player who is behind his line at halftime lost money, and no live bet we tested beat its price.','up/live.html'],
     ['GOING UP','NBA Trends now shows Fanatics’ current line and price beside each trend. Tap it to open the bet at Fanatics.','up/trends.html'],
     ['GOING LONG','NFL Trends now shows Fanatics’ current line and price beside each trend, too.','long/trends.html'],

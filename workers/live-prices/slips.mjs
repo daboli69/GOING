@@ -1,14 +1,19 @@
 // Bet slips: the sportsbooks' own numbers for each bet, so a price on a page can open that bet in the book's app.
 // scripts/bet-slips.mjs sends them as it reads prices. A page asks for the bets it is showing, never for a whole board.
 // `store` is {games(sport), putGame(id,sport,start,body), dropGame(id), seen(sport), putSeen(sport,body)}.
-export const LIMITS={bets:80,keys:4,staleMs:3*36e5,overMs:8*36e5,game:900_000};
+// A price may be 3 hours old when the game is far off, 1 hour within 6 hours of the start, and 10 minutes once it has started.
+export const LIMITS={bets:80,keys:4,staleMs:3*36e5,nearMs:36e5,near:6*36e5,playMs:10*60000,overMs:8*36e5,game:900_000};
+const oldest=(g,now)=>{const left=Date.parse(g.iso)-now;return left<=0?LIMITS.playMs:left<LIMITS.near?LIMITS.nearMs:LIMITS.staleMs;};
 const text=(x,n=120)=>typeof x==='string'&&x.length<=n;
 const empty=x=>!Object.keys(x??{}).length;
 
-// {sport, at, seen:[game id], games:[{id,day,a,h,iso,e:{f,d},m:{market:{key:{f,d}}},main}]}. A market that was read replaces what was kept.
+// {sport, at, read:[market], seen:[game id], games:[{id,day,a,h,iso,e:{f,d},m:{market:{key:{f,d}}},main}]}. A market that was read replaces what was kept.
+// Some reads skip bet types (First basket, halves), so the time each bet type was last read is kept as well, under "read".
 export function save(store,x){
   if(!text(x?.sport,8)||!Number.isFinite(Date.parse(x.at))||!Array.isArray(x.games)||!Array.isArray(x.seen))throw new Error('unexpected format');
-  const now=Date.parse(x.at), kept=new Map(store.games(x.sport).map(g=>[g.id,g])), seen=store.seen(x.sport)??{};
+  const now=Date.parse(x.at), kept=new Map(store.games(x.sport).map(g=>[g.id,g])), seen=store.seen(x.sport)??{}, read=seen.read??{};
+  delete seen.read;
+  for(const m of Array.isArray(x.read)?x.read:x.games.flatMap(g=>Object.keys(g?.m??{})))if(text(m,40))read[m]=x.at;
   for(const g of x.games){
     if(!text(g?.id)||!text(g.day,10)||!g.m||!Number.isFinite(Date.parse(g.iso)))throw new Error('unexpected format');
     const old=kept.get(g.id), m={...old?.m,...g.m};
@@ -19,7 +24,7 @@ export function save(store,x){
   for(const id of x.seen)if(kept.has(id))seen[id]=x.at;
   for(const [id,g] of kept)if(now-Date.parse(g.iso)>LIMITS.overMs){store.dropGame(id);delete seen[id];}
   for(const id of Object.keys(seen))if(!kept.has(id))delete seen[id];
-  store.putSeen(x.sport,seen);
+  store.putSeen(x.sport,{...seen,read});
   return x.games.length;
 }
 
@@ -34,13 +39,14 @@ function moved(market,key,book){
   return best;
 }
 // One bet: {s:sport, d:day or null, g:"AWAY@HOME" or null, m:market, k:[key, second choice]}, or {s,d,g,main:true} for a game's main lines.
-// Answer: {f:[price,outcome,market,event], d:[…]}, or {f:{line}} when the book moved, and nothing for a book without the bet.
+// Answer: {tip, f:[price,outcome,market,event], d:[…]}, or {f:{line}} when the book moved, and nothing for a book without the bet.
 export function find(store,bets,now=Date.now()){
   if(!Array.isArray(bets)||bets.length>LIMITS.bets)throw new Error('unexpected format');
   const boards=new Map();
   const board=s=>{
     if(!boards.has(s)){const seen=store.seen(s)??{};
-      boards.set(s,store.games(s).filter(g=>now-Date.parse(seen[g.id])<=LIMITS.staleMs&&now-Date.parse(g.iso)<LIMITS.overMs).map(g=>({...g,at:seen[g.id]})).sort((a,b)=>a.iso<b.iso?-1:1));}
+      boards.set(s,store.games(s).filter(g=>now-Date.parse(seen[g.id])<=oldest(g,now)&&now-Date.parse(g.iso)<LIMITS.overMs)
+        .map(g=>({...g,at:seen[g.id],m:Object.fromEntries(Object.entries(g.m).filter(([m])=>!(now-Date.parse(seen.read?.[m])>oldest(g,now))))})).sort((a,b)=>a.iso<b.iso?-1:1));}
     return boards.get(s);
   };
   return bets.map(b=>{
@@ -56,13 +62,13 @@ export function find(store,bets,now=Date.now()){
           ...(t==null?{}:{t,o:take(g,'Total',`${all}|${t}|O`,c),u:take(g,'Total',`${all}|${t}|U`,c)})};
         if(row.away||row.home||row.sa||row.o)out[c]=row;
       }
-      return {...out,at:g.at,g:g.id,a:g.a,h:g.h};
+      return {...out,at:g.at,tip:g.iso,g:g.id,a:g.a,h:g.h};
     }
     for(const g of games){
       for(const c of books)for(const k of b.k){const v=take(g,b.m,k,c);if(v){out[c]=v;break;}}
       if(!out.f||!out.d)for(const c of books)if(!out[c])for(const k of b.k){const line=moved(g.m[b.m],k,c);if(line!=null){out[c]={line};break;}}
-      if(out.f||out.d)return {...out,at:g.at,g:g.id};
+      if(out.f||out.d)return {...out,at:g.at,tip:g.iso,g:g.id};
     }
-    return games.length?{at:games[0].at}:null;
+    return games.length?{at:games[0].at,tip:games[0].iso}:null;
   });
 }
