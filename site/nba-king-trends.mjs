@@ -33,6 +33,24 @@ function trendTable(list){
   return table(['Trend','Leaders with it','Expected','2018 to 2024','2024 to now','Result'],list.map(t=>[cell(esc(named.get(t.id).label),'left player-cell'),pct(t.share),pct(t.usual),tile(times(t.lift),t.lift,color(t.lift)),tile(times(t.lift2),t.lift2,color(t.lift2)),
     t.ok?badge('Held up','g'):t.once?badge('Did not repeat'):badge('No effect')]),{cls:'compact tiles board-teams king-trends'});
 }
+// How the games ended: [when he led the slate, for all top-ten projected players]. `split`: how often the game went over when a top-ten player finished 20%+
+// above his projection, near it, or 20%+ below (research/king-context/after.py).
+const ended={pra:{over:[0.663,0.502],cover:[0.573,0.499],won:[0.701,0.582],close:[0.332,0.259],big:[0.19,0.316],split:[0.643,0.488,0.401]},
+  pts:{over:[0.68,0.505],cover:[0.576,0.496],won:[0.67,0.574],close:[0.326,0.256],big:[0.202,0.318],split:[0.634,0.497,0.401]},
+  reb:{over:[0.459,0.507],cover:[0.566,0.498],won:[0.611,0.543],close:[0.307,0.257],big:[0.245,0.318],split:[0.451,0.505,0.551]},
+  ast:{over:[0.637,0.504],cover:[0.633,0.501],won:[0.668,0.549],close:[0.283,0.258],big:[0.275,0.317],split:[0.598,0.505,0.424]}};
+const endings=[['over','Game went over the total'],['cover','His team covered'],['won','His team won'],['close','Decided by 5 or less'],['big','Decided by 15 or more']];
+const pairNote={pra:'A big PRA night and the Over go together. So do a quiet night and the Under.',pts:'A big scoring night and the Over go together. So do a quiet night and the Under.',
+  reb:'Rebounds work the other way: more missed shots mean more rebounds and fewer points. A big rebound night leans to the Under.',ast:'A big assist night goes with the Over and with his team covering: assists need made shots.'};
+function pairs(k,label){
+  const e=ended[k], say=label==='PRA'?'PRA':label.toLowerCase(), color=x=>.5+(x-.5)*2.5;
+  return box('What Goes With a Big Night',`<p>${pairNote[k]} This is for pairing bets. It does not say who will lead, because nobody knows before tip how the game will go.</p>
+    ${table(['His night, against our projection','Game went over'],[['20% or more above',0],['Close to it',1],['20% or more below',2]].map(([l,i])=>[cell(l,'left player-cell'),tile(pct(e.split[i]),e.split[i],color(e.split[i]))]),{cls:'compact tiles board-teams king-trends'})}
+    <h3>Games of the Slate Leader</h3>${table(['How the game ended','When he led in '+say,'Usual for top players'],endings.map(([m,l])=>[cell(l,'left'),pct(e[m][0]),pct(e[m][1])]),{cls:'compact'})}
+    <p class="tiny">Same-game parlay prices usually count this already, so a pair is only worth it when the price is better than the two chances together. It also means these bets lose together.</p>
+    <details class="live-more"><summary>Tested for picking the leader, but no help</summary><p class="tiny">We tried team over/under and spread trends from the Trends page, 54 mixes of spread, total and defense against his position, and each player’s own record in games like tonight’s. None made the leader easier to pick on later nights, on any of the four boards, so they do not change the chances above.</p></details>`,
+    'Top players are the ten highest projected on each night, since 2018-19. Overtime counts, which helps both the player and the Over.','in-picture');
+}
 const weekday=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 export function kingTrends(input){
   S.f.kingBoard??='PRA';
@@ -53,5 +71,5 @@ export function kingTrends(input){
     <details class="live-more"><summary>Tested, but no reliable effect: ${rest.length}</summary>${trendTable(rest)}</details>
     <h3>Day of the week</h3>${table(['Day','Nights',label==='PRA'?'Average winning PRA':'Average winning number','Top pick won','Leader outside top five'],b.days.map((d,i)=>[cell(weekday[i],'left'),d.n,d.best.toFixed(1),pct(d.win),pct(d.out)]),{cls:'compact'})}
     <p class="tiny">Most of this is the number of games. Wednesdays and Fridays average more than nine, so more players can win. Tuesdays average six.</p>`,
-    `Found on ${tested.older} nights from 2018-19 to 2023-24, then checked on ${tested.newer} nights since. “Held up” means the same direction both times and stronger than luck both times, after allowing for how many trends we tried. Injuries use who actually sat out.`,'in-picture');
+    `Found on ${tested.older} nights from 2018-19 to 2023-24, then checked on ${tested.newer} nights since. “Held up” means the same direction both times and stronger than luck both times, after allowing for how many trends we tried. Injuries use who actually sat out.`,'in-picture')+pairs(k,label);
 }

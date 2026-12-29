@@ -712,3 +712,7 @@ Calculators: `site/calculators.mjs` (pure functions first, page below), route `c
 ## 2026-12-29: staying inside 5,000 odds requests a day
 
 The owner does not want a bigger plan. The day was heading past 5,000: about 130 requests an hour came from site refreshes that read the same prices up to ten times each. Now one refresh reads each sport once (all markets, ten books) and its jobs share the answer for three minutes. A filtered part was identical to the direct request (12,884 NBA and 6,384 NFL outcomes). Page jobs leave what the alerts and NBA Live need until the reset (`needUntil`), and the alerts slow down instead of stopping (`stretch`). Streaming stays off the list.
+
+## 2026-12-29: King of the Court, team trends and similar games
+
+Tested team over/under and spread trends, mixes of spread, total and defense, and each player's similar games (`research/king-context`). None improved the leader's chance on later nights, so the model is unchanged. The page has a new box, "What Goes With a Big Night", with how those games ended (over 64% when a top player beats his PRA projection by 20%).
