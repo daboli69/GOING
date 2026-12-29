@@ -848,6 +848,13 @@ export function nflPage(){return ({'nfl-tdboard':()=>pageCode['nfl-tdboard'].tdB
   'nfl-parlays':()=>pageCode['nfl-parlays'].nflParlayPage(nflSuggestedData()),
   'nfl-target-odds':()=>pageCode['nfl-target-odds'].nflTargetPage(targetParlayData()),'nfl-sgp':()=>pageCode['nfl-sgp'].nflSgpPage(nflSameGameData()),td:tdPage,drives:drivesPage,'nfl-preview':nflPreview,'nfl-props':nflProps,'nfl-best':bestNfl,endzone})[S.route.id]();}
 export function nflResult(p){
+  if(p.slip){
+    const {player,a,h}=p.slip, plain=nflName(player), id=a?null:Object.keys(S.data.players||{}).find(k=>nflName(S.data.players[k][0])===plain);
+    const game=allGames().find(x=>x.date===p.date&&(a?x.a===a&&x.h===h:(S.data.events?.[x.id]||[]).some(r=>r.slice(9,13).includes(id))));
+    const market=p.market==='2+ TDs'?'Anytime TD':p.market;
+    if(!['Total','Moneyline','Spread','Anytime TD','First TD','Receiving','Rushing','Passing','Receptions','Rush Attempts','Pass Attempts','Completions','Passing TDs'].includes(market))return undefined;
+    return game?nflResult({...p,slip:null,market,id,game:game.id}):null;
+  }
   const g=allGames().find(x=>x.id===p.game);
   if(!g||!final(g))return null;
   if(p.market==='Total')return g.sa+g.sh;

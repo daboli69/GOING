@@ -1,4 +1,5 @@
-import {startBetSlips} from './bet-slip.mjs';
+import {bet as slipBet,startBetSlips} from './bet-slip.mjs';
+import {drawBar,playOf,slipAction,toggleLeg,watchPlaced} from './my-slip.mjs';
 import {directory,dressPage,mobileNav} from './platform.mjs';
 import {menus,menuEntries,routes,sections,christmasLadder,christmasOpen,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,inSeason} from './config.mjs';
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,store,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
@@ -753,12 +754,21 @@ function savePlay(p,on){
   document.querySelectorAll('[data-play]').forEach(x=>{if(playKey(JSON.parse(x.dataset.play))===playKey(p))x.checked=on;});
   if(S.route.id==='myplays'||document.querySelector('.notes'))render();
 }
+// Bets from your slip. Returns how many were new.
+function saveBets(legs,price=null,book=null){
+  const list=local('plays',[]), have=new Set(list.map(playKey));let n=0;
+  for(const x of legs){const p=playOf(x,price,book,x.start?dateKey(new Date(x.start)):dateKey());if(!have.has(playKey(p))){list.push({...p,saved:Date.now()});have.add(playKey(p));n++;}}
+  if(n&&!store('plays',list))return 0;
+  if(S.route.id==='myplays')load();
+  return n;
+}
 function graded(p){
   const y=seasonFor(p.sport,p.date),data=playArchive[p.sport+':'+y];
   if(!data)return {value:null,label:'Pending'};
   const old=S.data;S.data=data;
   let value;
   try{value=M[p.sport]?M[p.sport].result(p):null;}finally{S.data=old;}
+  if(value===undefined)return {value:null,label:'Tracked'};   // a bet type My Plays keeps but cannot grade
   if(value==null||p.line==null)return {value,label:value==null?'Pending':'Tracked'};
   const threshold=Number(p.line)*(p.market==='Spread'?-1:1);
   return {value,label:value===threshold?'Push':(p.side==='Under'?value<threshold:value>threshold)?'Won':'Lost'};
@@ -768,6 +778,12 @@ function playList(rows=local('plays',[]).map(p=>({p,r:graded(p)}))){
   return rows.filter(({p,r})=>(S.f.when==='Everything'||S.f.when===p.date)&&(S.f.playType==='Every Type'||S.f.playType===p.market)
     &&(S.f.grade==='All'||S.f.grade===r.label)&&terms.every(word=>[p.title,p.team,p.sport,p.market,p.provider].join(' ').toLowerCase().includes(word)))
     .sort((a,b)=>b.p.saved-a.p.saved);
+}
+// A saved bet whose game is still ahead opens at the book again.
+function playLink(p){
+  if(!['nba','nfl'].includes(p.sport)||p.date<dateKey()||p.line==null)return '';
+  const own=p.slip?{sport:p.sport,player:p.slip.player,market:p.slip.q.m,side:p.side,line:p.line}:{sport:p.sport,player:String(p.title).split(' · ')[0],market:p.market,side:p.side||'Over',line:p.line};
+  return p.slip?.a?'':slipBet({...own,day:p.date,book:p.provider||undefined,price:p.odds??undefined})+' ';
 }
 function myPlays(){
   const all=local('plays',[]),rows=all.map(p=>({p,r:graded(p)}));
@@ -782,7 +798,7 @@ function myPlays(){
   const backupTools=btn('Back up','backup','')+`<button type="button" class="pill" data-act="restorePlays">Restore</button><input type="file" accept=".json,application/json" data-restore hidden>`;
   const exports=btn('Parlay Wheel','wheel','')+btn('Photo Export','photo','');
   if(!all.length)return head+box('Your first play',
-    `<p>Open a player prop and select <strong>Save to My Plays</strong>. Come back here to see the saved line, price and result.</p>
+    `<p>Tap <strong>+</strong> beside a price to put it on your slip, then save it here. The line, price and result stay on this page.</p>
     <nav class="start-plays" aria-label="Find player props"><a class="pill primary" href="${href('up/all-props.html')}">NBA props →</a><a class="pill" href="${href('long/player-props.html#receiving')}">NFL props →</a></nav>
     <p class="subtle">Plays stay in this browser. Restore a backup to bring them over from another device.</p>`+tools(backupTools+exports,'play-actions'));
   const grades=['All','Pending','Won','Lost','Push','Tracked'].filter(k=>counts[k]);
@@ -792,7 +808,7 @@ function myPlays(){
     tools(exports+backupTools,'play-actions')+
     box('',show.length?table(['Play','League','Date','Line','Price','Result','Status',''],show.map(({p,r})=>[
       esc(p.title),esc(p.sport.toUpperCase()),esc(p.date),esc(p.line==null?p.side||'—':(p.side||'Over')+' '+p.line),
-      cell(esc(p.odds??'—')+' '+esc(p.provider||'')+' '+btn('Edit','editPlayPrice',playKey(p),'outline')),
+      cell((r.label==='Pending'?playLink(p):'')||(esc(p.odds??'—')+' '+esc(p.provider||''))+' '+btn('Edit','editPlayPrice',playKey(p),'outline')),
       esc(r.value??'—'),cell(r.label,r.label==='Won'?'good heat':r.label==='Lost'?'bad heat':''),btn('Remove','remove',playKey(p))]),
       {sort:'myplays',wrap:'box',cls:'standard record-list saved-plays'}):
       empty('No saved plays match these filters.'));
@@ -949,6 +965,8 @@ document.addEventListener('click',e=>{
     return;
   }
   if(act==='flip'){trackFilters(()=>{S.f[v]=!S.f[v];render();});return;}
+  if(act==='slipAdd'){const on=toggleLeg(JSON.parse(t.dataset.add));if(on)toast('Added to your slip');return;}
+  if(act.startsWith('slip')&&slipAction(act,v,saveBets))return;
   if(act==='rowMore'){const row=t.closest('tr'),open=row.classList.toggle('open');t.textContent=open?'Less':'Details';return;}
   if(act==='moreRows'){const i=v.lastIndexOf(':');S.f['rows:'+v.slice(0,i)]=Number(v.slice(i+1));render();return;}
   if(act==='player'){M[S.route.sport]?.player(v);return;}
@@ -1345,6 +1363,8 @@ async function tickLiveNow(){
 }
 setInterval(tickLiveNow,60000);
 startBetSlips();
+drawBar();
+watchPlaced(saveBets);
 document.addEventListener('visibilitychange',tickLiveNow);
 async function tickScores(){
   if(document.visibilityState!=='visible'||!S.route||ticking===req)return;

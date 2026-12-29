@@ -1206,6 +1206,15 @@ export function nbaPage(){
     league,keys,standouts,zones:zoneTargets,types:typePage,shotcharts:shotCharts,basket,court:kotc})[S.route.id]();
 }
 export function nbaResult(p){
+  if(p.slip){
+    // A bet from your slip knows the player's name, the teams and the date, not the box score's ids.
+    if(p.slip.a){const row=(source().tg?.[p.slip.h]||[]).find(r=>r[1]===p.date&&r[2]===p.slip.a);if(!row)return null;
+      return p.market==='Total'?row[4]+row[5]:['Spread','Moneyline'].includes(p.market)?(p.side===p.slip.h?row[4]-row[5]:row[5]-row[4]):undefined;}
+    const keys=String(p.market).split('+').map(k=>nbaKeys[({Pts:'Points',Reb:'Rebounds',Ast:'Assists'})[k]??k]);
+    if(keys.some(k=>k==null))return undefined;
+    const id=Object.keys(source().players||{}).find(k=>nbaName(source().players[k][0])===nbaName(p.slip.player)), row=(source().pg?.[id]||[]).find(r=>r[1]===p.date);
+    return row?keys.reduce((n,k)=>n+(row[k]||0),0):null;
+  }
   const idx=nbaKeys[p.market];if(idx==null)return null;
   return (source().pg?.[p.id]||[]).find(r=>r[0]===p.game)?.[idx]??null;
 }

@@ -6,6 +6,8 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'Live targets, faster scores, and tap to bet',items:[
+    ['New','Your slip: tap + beside a price to collect bets from any NBA or NFL page, then open them together at Fanatics or DraftKings.','payout-builder.html'],
+    ['New','Save the bets you placed to My Plays in one tap. Player bets, spreads, totals and winners are graded once the game’s stats are in.','plays.html'],
     ['New','NBA Live now marks targets in gold: players whose live price looks too low by GOING’s projection, with Kalshi agreeing. The card gives the reason and the price. It is a test with its own record, not a proven pick.','up/live.html'],
     ['New','NBA Live follows tonight’s Book Lag picks and your saved plays: what he has, where he is heading, and whether the bet is on pace.','up/live.html'],
     ['GOING UP','NBA Live is faster. Scores and stats now arrive about every 10 seconds instead of every minute, and new prices show up as soon as they are read.','up/live.html'],
