@@ -5,7 +5,8 @@ import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
 import {nbaPropTabs,href} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone,american} from './math.mjs';
 import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,et,dateKey,dateAdd,store} from './ui.mjs';
-import {courtDefense,courtField,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
+import {courtOut,courtDefense,courtField,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
+import {absenceFactor,teamOuts,statKey as jackpotKey} from './nba-jackpot-players.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
 import {propQuotes} from './ui.mjs';
 import {nbaName} from './nba-names.mjs';
@@ -329,7 +330,9 @@ function assistPanel(player,opponent,line){
 // Fair price chain (site/fair-price.mjs): model distribution at tonight's line, recalibrated out of sample, priced.
 const fairFor=(p,m,price)=>{
   const st=S.opportunity,row=st?.players?.[String(p.id)];
-  return row&&price?.line!=null?nbaFairChain(row,m,price.line,{over:price.over,under:price.under,provider:price.provider},st.params):null;
+  if(!row||price?.line==null)return null;
+  const outs=S.day===dateKey()?teamOuts(st,p.team,nbaInjuryReport(p.team).filter(x=>courtOut(x.status))):null;
+  return nbaFairChain(row,m,price.line,{over:price.over,under:price.under,provider:price.provider},st.params,undefined,outs?.players.length?absenceFactor(jackpotKey[m],outs):1);
 };
 const fairCells=f=>{
   if(!f)return ['—','—','—','—'];
@@ -406,7 +409,7 @@ function propTable(){
       hitCell(l.slice(-5),k,line),hitCell(l.slice(-10),k,line),hitCell(l,k,line),hitCell(l.filter(x=>x[4]==='home'),k,line),hitCell(l.filter(x=>x[4]==='away'),k,line),
       round(mean(vs)),type(p.id),opp?team(opp):'—',line==null?'—':reads.filter(x=>x!=null&&x>line).length,line==null?'—':reads.filter(x=>x!=null&&x<line).length,opp?round(teamStat(opp).game.pace):'—',esc(g?.odds?.details||'—'),g?.odds?.total??'—',line==null?'—':legEvidenceButton({player:p.id,stat:m,side:'Over',line}),cell(esc((S.injuries[teamName(p.team)]||[]).slice(0,2).map(x=>x.name).join(' · ')||'—'))];
   });
-  const columns=ast?['Player','Line','Over','Under','AVG','AST/36','L5','Season','Targets','Types','Lineup','Read','Chances','Volume']:['Player',...(all?['Stat']:[]),'Line','Over','Under','AVG','Model','Fair O / U','No-vig Over','Edge at price',...(!all?[a==='Threes'?'3PA':'MIN','Volume']:[]),'Last Game','L5','L10','Season','Home','Away','Opp Allows','Type','Matchup','O','U','Pace','Spread','Total','Evidence','Teammates on the report'];
+  const columns=ast?['Player','Line','Over','Under','AVG','AST/36','L5','Season','Targets','Types','Lineup','Read','Chances','Volume']:['Player',...(all?['Stat']:[]),'Line','Over','Under','AVG','Model','Fair O / U','No-vig Over','Expected return',...(!all?[a==='Threes'?'3PA':'MIN','Volume']:[]),'Last Game','L5','L10','Season','Home','Away','Opp Allows','Type','Matchup','O','U','Pace','Spread','Total','Evidence','Teammates on the report'];
   // The table comes first: filters sit in one panel (a sheet on phones) and the reading notes follow the table.
   const changed=[S.f.position&&!/^all/i.test(S.f.position),S.f.search,S.f.gameFilter&&S.f.gameFilter!=='All games',S.f.markets&&S.f.markets.length<Object.keys(nbaKeys).length&&all,...Object.values(filters).map(r=>r?.min||r?.max)].filter(Boolean).length;
   const how=info('Click a player to open the game log. K marks a public Kalshi quote. DraftKings main lines fill markets without recent exchange quotes. Guard and forward sub-positions are inferred from box scores when the feed only lists G or F.');
@@ -969,12 +972,12 @@ function kotc(){
   const coverage=current?reports?'Today’s injury report is applied. Questionable and day-to-day players remain provisional.':
     'Today’s injury report is unavailable. Lead shares will appear after it loads.':'Availability is unverified for the selected date.';
   const thresholds=courtThresholds.map(n=>n+'+');
-  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Projected PRA is the player’s PRA per minute this season times his average minutes over the last '+courtRecentGames+' games, adjusted for the opponent. Lead % is the estimated share of 10,000 simulations won across the full field, with ties split. Fair odds convert Lead % to American odds with no margin; a promo or market paying more than that is a better-than-fair price.')}</h1>`+
+  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Projected PRA is the player’s PRA per minute this season times his average minutes over the last '+courtRecentGames+' games, adjusted for the opponent. “Leads the night” is how often he has the most PRA of every player playing that day in 10,000 simulations, with ties split; “Leads his game” counts only the two teams in his game, which is what the sportsbook bet is on. Fair odds convert “Leads the night” to American odds with no margin; a promo or market paying more than that is a better-than-fair price.')}</h1>`+
     tools(btn('Historical Data','history','NBA')+(current?btn('Check injuries','nbaCourtCheck',''):'')+btn('Save image','export','King of the Court','primary right'))+slate({navOnly:true})+
     `<p class="subtle">${rows.length} players in the PRA field. ${coverage} Matchup boosts add up to 1.0 PRA before simulation.</p>`+
     (excluded.length?`<details><summary>${excluded.length} players removed for availability</summary><p class="subtle">${esc(excluded.join(', '))}</p></details>`:'')+
-    table(['#','Player','Lead %','Fair Odds','Most PRA bet','Proj PRA','Min L'+courtRecentGames,'Matchup Boost','Avg PRA',...thresholds,'Opp','Opp Top PRA','Vs Pos','Total','Spread'],
-      rows.slice(0,cutoff).map((p,i)=>[i+1,person(p),cell(pct(p.lead,1),heat(p.lead,.065,.035)),american(p.lead),slipBet({sport:'nba',player:p.name,market:'Most PRA',day:S.day})||'—',cell(round(p.projected),heat(p.projected,26,10)),
+    table(['#','Player','Leads the night','Fair odds for the night','Leads his game','Most PRA in his game','Proj PRA','Min L'+courtRecentGames,'Matchup Boost','Avg PRA',...thresholds,'Opp','Opp Top PRA','Vs Pos','Total','Spread'],
+      rows.slice(0,cutoff).map((p,i)=>[i+1,person(p),cell(pct(p.lead,1),heat(p.lead,.065,.035)),american(p.lead),pct(p.gameLead,1),slipBet({sport:'nba',player:p.name,market:'Most PRA',day:S.day})||'—',cell(round(p.projected),heat(p.projected,26,10)),
         cell(round(p.recentMinutes)+minuteTrend(p),Math.abs(p.recentMinutes-p.seasonMinutes)>=2?heat(p.recentMinutes-p.seasonMinutes,0,2):''),
         cell((p.type?'Type '+esc(p.type):'Type unavailable')+(p.matchup.boost?
           `<details class="court-boost"><summary>+${round(p.matchup.boost)} PRA</summary><small class="muted">Base ${round(p.base)} PRA · ${esc(p.matchup.reasons.join(' · '))}</small></details>`:'<br>—')),

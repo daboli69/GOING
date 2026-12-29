@@ -125,7 +125,8 @@ function comparison(rows,f){
   const controls=tools(select('Group by','trackerGroup',dimensionOptions)+
     select('Then by','trackerSplit',[['','None'],...dimensionOptions])+
     select('Rank by','trackerOrder',orders)+select('Minimum decisions','trackerMin',samples.map(n=>[n,n==='0'?'Any sample':n])), 'tracker-controls');
-  const groups=trackerGroups(rows,dims,Number(f.trackerMin),f.trackerOrder);
+  // The models behind an ensemble are not separate picks, so they are left out unless asked for, as in the headline numbers.
+  const groups=trackerGroups(headlineRows(rows,f.tool),dims,Number(f.trackerMin),f.trackerOrder);
   const maxRoi=Math.max(.01,...groups.map(({stats})=>Math.abs(roi(stats)??0)));
   const z=familyZ(groups.length);
   const tz=Math.max(2,z);

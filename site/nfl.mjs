@@ -326,7 +326,10 @@ function endzone(){
   const list=S.f.multi||S.games.map(g=>g.id), open=S.games.filter(g=>list.includes(g.id)&&!started(g));
   // Once a week is under way, only players whose game is still ahead are ranked. A finished week shows everyone.
   const players=[...new Set((open.length?open:S.games.filter(g=>list.includes(g.id))).flatMap(g=>[g.a,g.h]))].flatMap(footballPlayers);
-  const pfilter=S.f.position||'All', rows=players.filter(p=>['RB','WR','TE','QB'].includes(p.pos)&&(pfilter==='All'||p.pos===pfilter)).map(p=>{
+  // A player ruled out, or with fewer than four games to go by, is not ranked. A team's best single play is a floor of one game.
+  const absent=new Set(S.year===Number(S.games[0]?.id.slice(0,4))?Object.entries(S.injuries||{}).flatMap(([t,l])=>(Array.isArray(l)?l:[]).filter(x=>/^(out|inactive|injured reserve|suspen)/i.test(x.status||'')).map(x=>x.name.toLowerCase())):[]);
+  const usable=p=>open.length===0||p.gp>=4&&!absent.has(p.name.toLowerCase());
+  const pfilter=S.f.position||'All', rows=players.filter(p=>['RB','WR','TE','QB'].includes(p.pos)&&usable(p)&&(pfilter==='All'||p.pos===pfilter)).map(p=>{
     const long=Math.max(...p.logs.map(x=>x.long)), explosive=mean(p.logs,x=>x.l20),big=mean(p.logs,x=>x.l40),air=div(total(p.logs,x=>x.air),total(p.logs,x=>x.targets));
     const g=S.games.find(g=>g.a===p.team||g.h===p.team),opp=g.a===p.team?g.h:g.a,def=stats(opp,true),allow=div(def.pl.filter(p=>p[2]>=20).length,def.gp);
     return {p,long,explosive,big,air,allow,opp,value:long/90+explosive*.7+big*1.25+Math.max(0,air||0)/40+(allow||0)*.055};
@@ -857,5 +860,8 @@ export function nflResult(p){
   if(m==='Receiving')return total(rows,r=>r[11]===id&&isTarget(r)&&r[15]?r[2]:0);
   if(m==='Rushing')return total(rows,r=>r[12]===id&&isCarry(r)?r[2]:0);
   if(m==='Passing')return total(rows,r=>r[10]===id&&isPass(r)&&r[15]?r[2]:0);
+  const count={Receptions:r=>r[11]===id&&isTarget(r)&&r[15],Targets:r=>r[11]===id&&isTarget(r),'Rush Attempts':r=>r[12]===id&&isCarry(r),
+    'Pass Attempts':r=>r[10]===id&&isPass(r),Completions:r=>r[10]===id&&isPass(r)&&r[15],'Passing TDs':r=>r[10]===id&&isPass(r)&&r[15]&&r[8]}[m];
+  if(count)return rows.filter(count).length;
   return null;
 }

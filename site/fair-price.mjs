@@ -50,12 +50,12 @@ export function calibrated(stat,p,evidence=nbaFairEvidence){
   return sigmoid(m.a+m.b*x);
 }
 
-// Full chain for one NBA prop. player: opportunity state row; prices: American strings for Over and Under.
-export function nbaFairChain(player,stat,line,prices={},params,evidence=nbaFairEvidence){
+// Full chain for one NBA prop. factor: the change from teammates who are out. player: opportunity state row; prices: American strings for Over and Under.
+export function nbaFairChain(player,stat,line,prices={},params,evidence=nbaFairEvidence,factor=1){
   const key=statKey[stat];
   const means=opportunityMeans(player);
   if(!key||!means||!Number.isFinite(Number(line)))return null;
-  const mean=means[key], lp=lineProbabilities(key,mean,Number(line),params);
+  const mean=means[key]*factor, lp=lineProbabilities(key,mean,Number(line),params);
   if(!lp)return null;
   const live=1-lp.push, rawOver=lp.over/live;                 // chance of Over among non-push outcomes
   const fairOver=calibrated(stat,rawOver,evidence)*live, fairUnder=live-fairOver;

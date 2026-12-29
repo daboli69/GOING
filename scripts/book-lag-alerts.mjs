@@ -130,6 +130,8 @@ function cards(all,perCard,room=5000){
   }
   return out;
 }
+// Discord refuses a whole message when one field is over 1,024 characters, so the extra lines go first.
+const fit=(r,text)=>{const all=text(r.also);return all.length<=1024?all:text('').slice(0,1024);};
 export function messages(plays,checks=new Map(),perCard=10){
   const out=[], names=Object.keys(GRADES), graded=plays.map(q=>{const c=said(q,checks);return {q,c,grade:grade(q,c)};})
     .sort((a,b)=>names.indexOf(a.grade)-names.indexOf(b.grade));
@@ -145,7 +147,7 @@ export function messages(plays,checks=new Map(),perCard=10){
       out.push({plays:held.map(h=>({...h.q,grade:h.grade})),tag:card.tag,
         content:held.length===1?`${card.icon} ${rows[0].mark} · ${plain(rows[0].bet)} · ${rows[0].price}`:`${card.icon} ${held.length} new ${sport} plays: ${tally}`,
         embeds:[{title:`${card.icon} ${title}`,url:site+'/'+card.page,color:card.color,footer:{text:footer},
-          fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`,value:`**${r.price}** · ➕ about **${r.extra} per 100 bets**\nKalshi’s chance ${r.fair} · price needs ${r.need}\n**${plain(r.matchup)}**\n${r.season?plain(r.season)+'\n':''}${r.also?plain(r.also)+'\n':''}${plain(r.more)}${r.slip?`\n🎟️ [Open this bet at ${r.book}](${r.slip})`:''}`}))}],
+          fields:rows.map(r=>({name:`${r.mark} · ${plain(r.bet)}`.slice(0,256),value:fit(r,also=>`**${r.price}** · ➕ about **${r.extra} per 100 bets**\nKalshi’s chance ${r.fair} · price needs ${r.need}\n**${plain(r.matchup)}**\n${r.season?plain(r.season)+'\n':''}${also?plain(also)+'\n':''}${plain(r.more)}${r.slip?`\n🎟️ [Open this bet at ${r.book}](${r.slip})`:''}`)}))}],
         text:`${title}\n${rows.map(r=>`${r.mark}: ${r.bet}, ${r.price}. About ${r.extra} per 100 bets: Kalshi’s chance is ${r.fair}, the price needs ${r.need}. ${r.matchup}. ${r.season?r.season+'. ':''}${r.also?r.also+'. ':''}${r.more}`).join('\n')}\n${footer}`});
     }
   }

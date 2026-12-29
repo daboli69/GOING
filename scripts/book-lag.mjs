@@ -87,7 +87,7 @@ export function bookLagFlags(legs,fanatics,{from,now=Infinity}={}){
     const live=!!(posted&&ks&&bn!=null&&ks.spread<=SPREAD&&bn<=ks.mid-GAP);
     flags.push({id:[key,side,book].join('|'),date:base.date,game:base.game,tip:base.tip,name:base.name,stat:base.stat,side,line:base.line,book,
       flaggedAt:new Date(f.t*60000).toISOString(),price:f.price,american:f.american,kalshiMid:f.mid,gap:f.gap,takeable:f.takeable,
-      close:close?.mid??null,clv:close?close.mid-f.price:null,result:result==='won'?1:result==='lost'?0:null,
+      close:close?.mid??null,clv:close?close.mid-f.price:null,result:result==='won'?1:result==='lost'?0:null,...(result==='void'?{void:true}:{}),
       live,now:live?{american:at(path,nowT,index),price:bn,kalshiMid:ks.mid,gap:ks.mid-bn}:null});
   };
   for(const {key,leg} of dk)add(key,leg.side,'DraftKings',leg.path,1,{date:leg.date,game:leg.game,tip:leg.tip,name:leg.name,stat:leg.stat,line:Number(leg.line)},minute(leg.observedAt));
@@ -121,6 +121,17 @@ export const slateDay=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New
 // Every flag on that day's games, before and after tip, exactly as it will be graded.
 export const todayFlags=(flags,ms)=>flags.filter(f=>f.date===slateDay(ms)).sort((a,b)=>a.tip.localeCompare(b.tip)||a.name.localeCompare(b.name));
 
+// Each past day's record: every pick at the price when it was found.
+export function byDay(flags){
+  const days=new Map();
+  for(const f of flags){
+    const d=days.get(f.date)??days.set(f.date,{date:f.date,picks:0,won:0,lost:0,needed:0,units:0}).get(f.date);d.picks++;
+    if(f.result==null)continue;
+    d[f.result?'won':'lost']++;d.needed+=f.price;d.units+=f.result?1/f.price-1:-1;
+  }
+  return [...days.values()].sort((a,b)=>b.date.localeCompare(a.date)).map(d=>({...d,needed:+d.needed.toFixed(1),units:+d.units.toFixed(2)}));
+}
+
 async function main(){
   const now=arg('--now')?Date.parse(arg('--now'))/60000:Date.now()/60000;
   const names=await readdir(tracker).catch(()=>[]);
@@ -150,11 +161,14 @@ async function main(){
       return gap>=GAP?{...f,takeable:true,firstAmerican:f.american,firstGap:f.gap,american:board_,price:p,kalshiMid:f.now.kalshiMid,gap,onBoard:true}:null;
     }).filter(Boolean).sort((a,b)=>b.gap-a.gap);
   const today=todayFlags(flags,now*60000), listed=new Set(today.map(f=>f.id));
+  const short=({id,name,stat,side,line,book,american,price,gap,tip,flaggedAt,takeable,result,void:off})=>({id,name,stat,side,line,book,american,price,gap,tip,flaggedAt,takeable,result,...(off?{void:true}:{})});
+  const started=flags.filter(f=>Date.parse(f.tip)/60000<=now), past=started.filter(f=>!listed.has(f.id)).sort((a,b)=>b.tip.localeCompare(a.tip));
   const out={updated:new Date(now*60000).toISOString(),since:FIRST,rule:{gap:GAP,spread:SPREAD,leadMinutes:LEAD},
     backtest:{draftkings:{flags:138,games:47,clv:.0396,t:7.38},fanatics:{flags:49,games:14,clv:.0299,t:2.78},
       holdout:{flags:125,games:23,clv:.0316,t:8.08,outcome:.0578,outcomeT:1.52}},
-    open,today:today.map(({id,name,stat,side,line,book,american,price,gap,tip,flaggedAt,takeable,result})=>({id,name,stat,side,line,book,american,price,gap,tip,flaggedAt,takeable,result})),
-    record:record(flags.filter(f=>Date.parse(f.tip)/60000<=now)),recent:flags.filter(f=>Date.parse(f.tip)/60000<=now&&!listed.has(f.id)).sort((a,b)=>b.tip.localeCompare(a.tip)).slice(0,60)};
+    open,today:today.map(short),
+    record:record(started),books:Object.fromEntries(['DraftKings','Fanatics'].map(b=>[b,record(started.filter(f=>f.book===b))])),days:byDay(past),
+    recent:past.filter(f=>f.date>=new Date(now*60000-4*864e5).toISOString().slice(0,10)).map(f=>({...short(f),date:f.date,close:f.close,clv:f.clv}))};
   await writeFile(join(data,'book-lag.json.tmp'),JSON.stringify(out));await rename(join(data,'book-lag.json.tmp'),join(data,'book-lag.json'));
   console.log(`Book lag: ${open.length} open flags, forward ${out.record.takeable} takeable flags graded`);
 }

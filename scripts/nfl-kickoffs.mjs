@@ -17,3 +17,16 @@ export function syncKickoffs(schedule,events){
   }
   return changed;
 }
+// Copies ESPN's current spread, total and moneyline onto open games: the schedule file has them once a day. ESPN's spread is the home
+// team's line (-7), the schedule's is the points the home team is favored by (7).
+export function syncLines(schedule,rows,now=Date.now()){
+  const byId=new Map((rows||[]).map(r=>[String(r.id),r])), num=v=>v==null||v===''?NaN:Number(v);
+  let changed=0;
+  for(const g of schedule){
+    const r=byId.get(String(g.espn)), o=r?.odds;
+    if(!o||g.sa!=null||r.status!=='FUT'||!(Date.parse(r.iso)>now))continue;
+    const next={spread:0-num(o.spread),total:num(o.total),am:num(o.am),hm:num(o.hm)};
+    for(const [k,v] of Object.entries(next))if(Number.isFinite(v)&&g[k]!==v){g[k]=v;changed++;}
+  }
+  return changed;
+}

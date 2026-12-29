@@ -21,7 +21,7 @@ function trendLine(t,team,withResult,g){
   const m=MARKETS[t.market], rec=`${t.w}-${t.l}${t.p?'-'+t.p:''}`;
   const subject=t.market==='ou'?`${team.team} games`:team.team;
   const sayRecord=t.market==='ou'?`went over ${rec}`:`${t.market==='su'?'won':'covered'} ${rec}`;
-  const back=t.market==='ou'?`Back the ${t.pick.toLowerCase()}`:`Back ${t.pick} ${m.short}`;
+  const back=t.market==='ou'?`Points to the ${t.pick.toLowerCase()}`:`Points to ${t.pick} ${m.short}`;
   const exp=t.market==='su'&&t.expected!=null?` · market expected ${Math.round(100*t.expected)}%`:'';
   const odds=!withResult&&Date.parse(g.tip)>Date.now()?linePick('nba',g.a,g.h,{market:t.market,pick:t.pick,tip:g.tip}):'';   // a price during the game is a different bet
   return `<li><strong>${esc(back)}</strong> ${withResult?resultBadge(t.result):''} ${odds}<br>`+

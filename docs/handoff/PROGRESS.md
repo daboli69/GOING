@@ -577,3 +577,9 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - Scores every 10 seconds, prices every 20 (once a minute when requests run short), and the Worker tells open pages over a socket. Measured: the provider itself sees each book about once a minute, which is now the limit.
 - Gold cards follow a fixed rule under test (`research/live-targets/PREREG.md`). Do not change it while the test runs. The log lives in the Worker at `/targets`.
 - Better-than-Kalshi prices need a second check. The red banner falls back to GOING's own live file when ESPN does not answer.
+
+## 2026-12-28 (late): audit fixes, first part
+
+- `injuryStatus` in `site/feeds.mjs` reads ESPN's fantasy status, because "Out" stays from the last game. `syncLines` in `scripts/nfl-kickoffs.mjs` keeps NFL lines current.
+- `book-lag.json` now has `books`, `days` and four days of `recent`. The rule and the forward record are unchanged.
+- Evidence levels 1 and 2 are named "Too few prices to judge" and "Not proven".

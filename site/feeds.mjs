@@ -19,7 +19,20 @@ export function nhlSlate(j,espn,date){
   return (j.games||[]).map(g=>({id:String(g.id),iso:g.startTimeUTC,date,a:g.awayTeam.abbrev,h:g.homeTeam.abbrev,sa:g.awayTeam.score,sh:g.homeTeam.score,status:g.gameState,
     venue:g.venue?.default,tv:g.tvBroadcasts?.find(x=>x.countryCode==='US')?.network,odds:odds.find(x=>x.a===g.awayTeam.abbrev&&x.h===g.homeTeam.abbrev)?.odds||null}));
 }
-export function compactInjuries(j){
+// ESPN keeps "Out" from a player's last game even after he is questionable for the next one, which only its fantasy status shows.
+const daysOfWeek=['sun','mon','tue','wed','thu','fri','sat'], dayAt=ms=>new Date(new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(ms)+'T12:00Z');
+export function injuryStatus(x,now=Date.now()){
+  const fantasy=x.details?.fantasyStatus?.abbreviation, note=String(x.shortComment||'');
+  if(x.status!=='Out'||!['GTD','QUESTIONABLE','DOUBTFUL'].includes(fantasy))return x.status;
+  const next=fantasy==='DOUBTFUL'?'Doubtful':'Questionable', at=Date.parse(x.date);
+  if(/\b(questionable|probable|doubtful)\b/i.test(note))return next;
+  if(!Number.isFinite(at))return x.status;
+  // "Ruled out for Sunday's game" holds through that Sunday.
+  const reported=dayAt(at), named=note.match(/\b(?:out|miss|sit|play)\b.*?\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*day/i);
+  const until=+reported+(named?(daysOfWeek.indexOf(named[1].toLowerCase())-reported.getUTCDay()+7)%7:0)*864e5;
+  return until<+dayAt(now)?next:x.status;
+}
+export function compactInjuries(j,now=Date.now()){
   return Object.fromEntries((j.injuries||[]).map(t=>[t.displayName,(t.injuries||[]).map(x=>({name:x.athlete?.displayName,pos:x.athlete?.position?.abbreviation,
-    status:x.status,date:x.date,detail:x.shortComment})).filter(x=>x.name)]));
+    status:injuryStatus(x,now),date:x.date,detail:x.shortComment})).filter(x=>x.name)]));
 }

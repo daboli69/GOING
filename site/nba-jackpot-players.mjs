@@ -70,13 +70,18 @@ export function schedule(team,date,home,teamDates){
   return {home:!!home,rest,b2b:rest===1,rest3:rest!=null&&rest>=3};
 }
 
+// How much more (or less) of a stat a player gets when these teammates are out.
+export function absenceFactor(stat,outs){
+  const e=effects[stat];
+  return e?e.missMin**(outs.minutes/48)*e.missStat**((stat==='tpm'?outs.pts:outs[stat])/10):1;
+}
 export function adjustedMean(player,stat,sched,outs,spot=null){
   const base=opportunityMeans(player);
   if(!base)return null;
-  const e=effects[stat], missStat=stat==='tpm'?outs.pts:outs[stat];
+  const e=effects[stat];
   // Travel, time zones, altitude and back-to-back order: points and assists only (TRAVEL_RESULTS.md).
   return base[stat]*e.c*(sched.b2b?e.b2b:1)*(sched.rest3?e.rest3:1)*(sched.home?e.home:1)*
-    e.missMin**(outs.minutes/48)*e.missStat**(missStat/10)*spotMultiplier(stat,spot);
+    absenceFactor(stat,outs)*spotMultiplier(stat,spot);
 }
 
 // Data criteria (research/jackpot-players/PREREG.md), from the projection: role and opportunity, not recent results.
