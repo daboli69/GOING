@@ -24,6 +24,20 @@ export function callsTonight(input,rows){
   const slate=input.games.length?kingTonight(input):{rows:[]};
   return kingCalls({rows,board:kingBoard(slate,'pra',tested.boards.pra),leans:input.leans,totals:input.totals,date:input.date});
 }
+// Who has a raised chance of a new season high (research/king-leans/HIGHS-PREREG.md). `rows`: the chart, with the final chance to win the slate.
+export function highsBox(leans,date,rows=[]){
+  const list=leans?.days?.[date]?.highs;if(!list)return '';
+  const by=new Map(rows.map(p=>[String(p.id),p])), r=leans.highs, on=list.filter(p=>p.mark&&by.has(String(p.id))).map(p=>({...p,win:by.get(String(p.id)).chance??0})).filter(p=>p.win>=.002).sort((a,b)=>b.win-a.win), x=n=>n.toFixed(1);
+  const show=l=>`<ul class="live-better king-list">${l.map(p=>`<li><span><span><strong>${esc(p.name)}</strong> <small class="muted">${esc(p.team)} vs ${esc(p.opp)} · season high ${p.high}${p.chance>=.02?` · ${pct(p.chance,1)} to beat it`:''}</small></span><span class="king-why">${(p.why.length?p.why:['Several Small Signs']).map(w=>badge(w,'g')).join('')}</span></span><span>${tile(pct(p.win,1),p.win,Math.min(1,p.win/.1)).html}<small class="muted">Final %</small></span></li>`).join('')}</ul>`;
+  const long=on.filter(p=>p.win<.04), top=on.filter(p=>p.win>=.04);
+  return box('Big Night Watch',`<p>Players with a raised chance of a big night, up to a new season high in PRA. About 3 in 10 slate winners set a new high the night they won.</p>
+    <h3>Long Shots on Watch</h3>${long.length?show(long)+'<p class="tiny">If you want a long shot, start here. On test nights they won the slate 2.4% of the time each, other long shots 1.6%. Still long odds, and thinner for anyone colored Avoid.</p>':empty('No long shot is on watch right now.')}
+    ${top.length?`<h3>Favorites on Watch</h3>${show(top)}<p class="tiny">More likely to set a new high, but they did not win the slate more often than their Final % says.</p>`:''}
+    <p class="tiny"><b>What raises the chance:</b> regular teammates out. With three or more out, new highs came 1.6 times as often as usual. A full lineup, a slow opponent or a long layoff lowers it. Hot streaks, a “lucky” old high and being home made no clear difference.</p>
+    <p class="tiny"><b>Tested:</b> 354 nights since October 2024 that had no part in finding this. Marked players set 110 new highs when 55 were expected, about 1 in 19 tries. The mark does not change Final %.</p>
+    <p class="tiny"><b>Live since December 29:</b> ${r?.marked?.players?`${r.marked.beat} new ${r.marked.beat===1?'high':'highs'} from ${r.marked.players} marked players, ${x(r.marked.expected)} expected. Everyone else: ${r.rest.beat} from ${r.rest.players}, ${x(r.rest.expected)} expected.`:'no finished nights yet.'}</p>`,
+    '“Expected” already counts how close he is to his high, his projection and how many games he has played. Players need a projection of 20 or more and 10 games this season. It uses tonight’s injury report and updates until tip.','in-picture');
+}
 // How much PRA it takes, for picking the line of a promo bet.
 export function numberBox(count){
   const now=winningPra[Math.min(13,count)], shade=v=>tile(v+'%',v,.12+v/100);
@@ -125,7 +139,7 @@ export function kingTrends(input){
   const out=Object.entries(slate.out??{}).map(([t,l])=>`${esc(t)}: ${l.map(p=>esc(p.name)+(p.fresh?' (new)':'')).join(', ')}`);
   const good=b.trends.filter(t=>t.ok&&!odds.has(t.id)).sort((x,y)=>Math.abs(Math.log(y.lift2*y.lift))-Math.abs(Math.log(x.lift2*x.lift))), game=b.trends.filter(t=>odds.has(t.id)), rest=b.trends.filter(t=>!t.ok&&!odds.has(t.id)&&t.share>0), l=b.later, each=x=>(100*x/l.sneaky).toFixed(1);
   const better=l.led>l.expected*1.25;
-  return numberBox(input.games.length)+targetsBox(input.leans,input.totals,input.date,k==='pra'?board:kingBoard(slate,'pra',tested.boards.pra))+callsBox(input.calls)+
+  return numberBox(input.games.length)+highsBox(input.leans,input.date,input.rows)+targetsBox(input.leans,input.totals,input.date,k==='pra'?board:kingBoard(slate,'pra',tested.boards.pra))+callsBox(input.calls)+
   box('Who Leads the Slate: Trends',`<div class="tools">${toggles(Object.values(boards),'kingBoard')}</div>
     <p>We checked ${tested.nights.toLocaleString('en-US')} nights since 2018, every day of the week. Our top pick led ${label==='PRA'?'in PRA':'in '+say} on <b>${pct(b.rank.first)}</b> of them. The leader came from outside our top five on <b>${pct(b.rank.fifteen+b.rank.rest)}</b>.</p>`+
     (board.length?`<h3>Tonight’s best chances</h3>${tonightList(board.slice(0,8),input.totals,k)}<p class="tiny">${lined?'Betting lines are out and count for most of this. They already know who is injured, so the trends count half.':'Betting lines are not out yet, so the trends count in full. This changes when lines and injury news arrive.'}${input.games.length<3?' The trends were tested on nights with three or more games, so read tonight with care.':''}</p>

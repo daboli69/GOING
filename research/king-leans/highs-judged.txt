@@ -1,0 +1,108 @@
+A missing 0.0
+B missing 0.0
+C missing 0.0
+JOINT missing 0.0
+
+A older: log loss 0.14084 -> 0.13719, t +8.62; said 1385, was 1390, base 1390
+   strongest fifth 499 vs 276.6 expected of 7735 (1.80x, z +9.1)
+   weakest fifth   128 vs 236.1 expected of 7736 (0.54x, z -9.3)
+   top targets and worth a look: new highs, strongest fifth 80 vs 37.3 expected of 1193 (2.14x, z +5.0) | won the night 164 vs 162.8 expected of 1193 (1.01x, z +0.1) | the rest won 463 vs 415.5 expected of 3604 (1.11x, z +3.4)
+   long shots: new highs, strongest fifth 193 vs 109.1 expected of 3078 (1.77x, z +6.0) | won the night 40 vs 36.1 expected of 3078 (1.11x, z +0.6) | the rest won 145 vs 135.5 expected of 11617 (1.07x, z +0.9)
+   winning with lead: 2.6553 -> 2.6553 t +0.00
+
+A HELD BACK: log loss 0.13338 -> 0.13038, t +4.66; said 621, was 548, base 612
+   strongest fifth 201 vs 137.6 expected of 3756 (1.46x, z +4.5)
+   weakest fifth   50 vs 104.0 expected of 3231 (0.48x, z -6.9)
+   top targets and worth a look: new highs, strongest fifth 35 vs 18.0 expected of 575 (1.94x, z +2.9) | won the night 70 vs 71.9 expected of 575 (0.97x, z -0.3) | the rest won 171 vs 156.3 expected of 1414 (1.09x, z +1.7)
+   long shots: new highs, strongest fifth 77 vs 54.3 expected of 1480 (1.42x, z +2.8) | won the night 24 vs 16.9 expected of 1480 (1.42x, z +1.5) | the rest won 82 vs 57.8 expected of 4866 (1.42x, z +2.9)
+   winning with lead: 2.6416 -> 2.6416 t +0.00
+   by season {2025: 2.75, 2026: 3.39, 2027: 1.8}
+
+B older: log loss 0.14084 -> 0.13620, t +10.64; said 1295, was 1390, base 1390
+   strongest fifth 414 vs 209.2 expected of 7733 (1.98x, z +9.6)
+   weakest fifth   118 vs 258.3 expected of 7733 (0.46x, z -11.1)
+   top targets and worth a look: new highs, strongest fifth 60 vs 27.1 expected of 1182 (2.21x, z +4.4) | won the night 163 vs 167.9 expected of 1182 (0.97x, z -0.5) | the rest won 464 vs 410.4 expected of 3615 (1.13x, z +3.9)
+   long shots: new highs, strongest fifth 144 vs 74.5 expected of 2944 (1.93x, z +5.8) | won the night 42 vs 34.2 expected of 2944 (1.23x, z +1.3) | the rest won 143 vs 137.3 expected of 11751 (1.04x, z +0.5)
+   winning with lead: 2.6553 -> 2.6553 t +0.00
+
+B HELD BACK: log loss 0.13338 -> 0.12958, t +5.70; said 606, was 548, base 612
+   strongest fifth 186 vs 119.5 expected of 4065 (1.56x, z +4.9)
+   weakest fifth   40 vs 98.1 expected of 2844 (0.41x, z -7.7)
+   top targets and worth a look: new highs, strongest fifth 28 vs 14.3 expected of 537 (1.96x, z +2.6) | won the night 61 vs 62.1 expected of 537 (0.98x, z -0.2) | the rest won 180 vs 166.1 expected of 1452 (1.08x, z +1.6)
+   long shots: new highs, strongest fifth 87 vs 47.9 expected of 1681 (1.82x, z +4.4) | won the night 30 vs 18.6 expected of 1681 (1.61x, z +2.2) | the rest won 76 vs 56.1 expected of 4665 (1.36x, z +2.4)
+   winning with lead: 2.6416 -> 2.6416 t +0.00
+   by season {2025: 3.61, 2026: 3.17, 2027: 3.62}
+
+C older: log loss 0.14084 -> 0.13573, t +10.48; said 1387, was 1390, base 1390
+   strongest fifth 512 vs 250.3 expected of 7733 (2.05x, z +10.7)
+   weakest fifth   124 vs 281.8 expected of 7736 (0.44x, z -12.2)
+   top targets and worth a look: new highs, strongest fifth 75 vs 32.6 expected of 1126 (2.30x, z +5.1) | won the night 164 vs 153.6 expected of 1126 (1.07x, z +1.1) | the rest won 463 vs 424.8 expected of 3671 (1.09x, z +2.7)
+   long shots: new highs, strongest fifth 196 vs 94.1 expected of 2969 (2.08x, z +7.3) | won the night 47 vs 34.8 expected of 2969 (1.35x, z +1.8) | the rest won 138 vs 136.7 expected of 11726 (1.01x, z +0.1)
+   winning with lead: 2.6553 -> 2.6553 t +0.00
+
+C HELD BACK: log loss 0.13338 -> 0.12990, t +5.05; said 640, was 548, base 612
+   strongest fifth 199 vs 132.6 expected of 3839 (1.50x, z +5.0)
+   weakest fifth   58 vs 120.9 expected of 3100 (0.48x, z -7.7)
+   top targets and worth a look: new highs, strongest fifth 31 vs 15.3 expected of 483 (2.02x, z +2.8) | won the night 57 vs 56.3 expected of 483 (1.01x, z +0.1) | the rest won 184 vs 172.0 expected of 1506 (1.07x, z +1.3)
+   long shots: new highs, strongest fifth 85 vs 52.4 expected of 1553 (1.62x, z +3.8) | won the night 29 vs 17.1 expected of 1553 (1.70x, z +2.4) | the rest won 77 vs 57.6 expected of 4793 (1.34x, z +2.4)
+   winning with lead: 2.6416 -> 2.6416 t +0.00
+   by season {2025: 3.21, 2026: 3.3, 2027: 2.22}
+
+JOINT older: log loss 0.14084 -> 0.13544, t +12.39; said 1323, was 1390, base 1390
+   strongest fifth 491 vs 228.2 expected of 7733 (2.15x, z +11.1)
+   weakest fifth   111 vs 274.2 expected of 7733 (0.40x, z -12.7)
+   top targets and worth a look: new highs, strongest fifth 73 vs 30.3 expected of 1187 (2.41x, z +5.2) | won the night 178 vs 171.0 expected of 1187 (1.04x, z +0.7) | the rest won 449 vs 407.3 expected of 3610 (1.10x, z +3.0)
+   long shots: new highs, strongest fifth 176 vs 85.7 expected of 2984 (2.05x, z +6.9) | won the night 44 vs 35.2 expected of 2984 (1.25x, z +1.4) | the rest won 141 vs 136.3 expected of 11711 (1.03x, z +0.4)
+   winning with lead: 2.6553 -> 2.6553 t +0.00
+
+JOINT HELD BACK: log loss 0.13338 -> 0.12919, t +6.58; said 615, was 548, base 612
+   strongest fifth 201 vs 127.1 expected of 4005 (1.58x, z +5.3)
+   weakest fifth   45 vs 110.3 expected of 2965 (0.41x, z -8.1)
+   top targets and worth a look: new highs, strongest fifth 33 vs 15.6 expected of 527 (2.11x, z +3.0) | won the night 60 vs 61.5 expected of 527 (0.98x, z -0.2) | the rest won 181 vs 166.8 expected of 1462 (1.09x, z +1.6)
+   long shots: new highs, strongest fifth 88 vs 50.8 expected of 1634 (1.73x, z +4.2) | won the night 30 vs 18.0 expected of 1634 (1.66x, z +2.3) | the rest won 76 vs 56.7 expected of 4712 (1.34x, z +2.4)
+   winning with lead: 2.6416 -> 2.6416 t +0.00
+   by season {2025: 4.07, 2026: 4.02, 2027: 3.88}
+
+boosts correlate
+           bA    bB    bC  bJOINT
+bA      1.00  0.60  0.72    0.72
+bB      0.60  1.00  0.67    0.92
+bC      0.72  0.67  1.00    0.91
+bJOINT  0.72  0.92  0.91    1.00
+
+Holm
+  JOINT 0.0
+  B 0.0
+  C 0.0
+  A 0.0
+
+labels
+  A Fast-paced opponent                                | older 74 vs 63.0 expected of 1732 (1.17x, z +1.3) | HELD BACK 26 vs 29.0 expected of 718 (0.90x, z -0.6)
+  A Regular teammates out tonight                      | older 608 vs 398.2 expected of 11009 (1.53x, z +8.2) | HELD BACK 246 vs 188.8 expected of 5110 (1.30x, z +3.8)
+  B did more last season than this season so far       | older 50 vs 28.1 expected of 365 (1.78x, z +3.4) | HELD BACK 22 vs 13.5 expected of 181 (1.63x, z +2.0)
+  B high-volume player with swingy games               | older 65 vs 37.1 expected of 2582 (1.75x, z +3.6) | HELD BACK 13 vs 15.9 expected of 948 (0.82x, z -0.8)
+  B home, favored or high-total game                   | older 13 vs 14.5 expected of 295 (0.90x, z -0.4) | HELD BACK 10 vs 12.2 expected of 218 (0.82x, z -0.7)
+  B hot stretch, more of the offense lately            | older 67 vs 39.9 expected of 1427 (1.68x, z +3.6) | HELD BACK 21 vs 16.8 expected of 624 (1.25x, z +0.9)
+  B regular teammate out                               | older 421 vs 235.6 expected of 6903 (1.79x, z +8.5) | HELD BACK 198 vs 128.5 expected of 3801 (1.54x, z +5.2)
+  B starting now, was on the bench                     | older 13 vs 10.6 expected of 249 (1.22x, z +0.7) | HELD BACK 5 vs 3.4 expected of 77 (1.47x, z +0.7)
+  C Below last season so far, room to climb            | older 48 vs 36.0 expected of 857 (1.33x, z +1.8) | HELD BACK 20 vs 21.6 expected of 509 (0.93x, z -0.4)
+  C Bigger role in the last 5 games                    | older 30 vs 21.4 expected of 860 (1.40x, z +1.6) | HELD BACK 8 vs 9.5 expected of 372 (0.84x, z -0.6)
+  C Opponent plays fast games                          | older 61 vs 57.0 expected of 1566 (1.07x, z +0.5) | HELD BACK 26 vs 23.8 expected of 559 (1.09x, z +0.4)
+  C Recent games were lopsided, form may be understate | older 33 vs 28.7 expected of 973 (1.15x, z +0.8) | HELD BACK 18 vs 17.9 expected of 583 (1.01x, z +0.0)
+  C Regulars out, more of the offense to go around     | older 505 vs 279.8 expected of 8534 (1.80x, z +9.3) | HELD BACK 200 vs 144.7 expected of 4092 (1.38x, z +4.1)
+  C Threes have not been falling this season           | older 68 vs 48.2 expected of 1124 (1.41x, z +2.6) | HELD BACK 26 vs 21.0 expected of 433 (1.24x, z +1.0)
+  JOINT MARKED                                             | older 238 vs 93.0 expected of 3555 (2.56x, z +8.8) | HELD BACK 110 vs 54.7 expected of 2061 (2.01x, z +5.3)
+
+no regular out                         older 0.70x | held back 134 vs 222.1 of 5385 (0.60x, z -6.7) | long shots won 35 vs 25.3 of 2072 | Holm p 0.0000 HOLDS UP
+recently out regulars worth 40+ PRA    older 1.87x | held back 138 vs 86.2 of 2533 (1.60x, z +4.4) | long shots won 15 vs 11.7 of 1046 | Holm p 0.0001 HOLDS UP
+2+ regulars out                        older 1.56x | held back 208 vs 153.9 of 4689 (1.35x, z +3.8) | long shots won 30 vs 21.2 of 1888 | Holm p 0.0007 HOLDS UP
+first game after 10+ days              older 0.34x | held back 2 vs 8.1 of 257 (0.25x, z -3.8) | long shots won 0 vs 1.0 of 85 | Holm p 0.0008 HOLDS UP
+3+ regulars out                        older 1.99x | held back 77 vs 47.7 of 1633 (1.61x, z +3.4) | long shots won 13 vs 7.4 of 686 | Holm p 0.0032 HOLDS UP
+slow opponent                          older 0.84x | held back 103 vs 133.1 of 3797 (0.77x, z -3.1) | long shots won 21 vs 16.4 of 1426 | Holm p 0.0090 HOLDS UP
+2+ out and fast opponent               older 1.92x | held back 71 vs 48.6 of 1487 (1.46x, z +2.8) | long shots won 11 vs 7.4 of 622 | Holm p 0.0162 HOLDS UP
+better last season by 4+               older 1.39x | held back 102 vs 87.8 of 2055 (1.16x, z +1.4) | long shots won 14 vs 8.4 of 850 | Holm p 0.4428 
+threes not falling                     older 1.26x | held back 151 vs 135.5 of 3401 (1.11x, z +1.2) | long shots won 26 vs 18.2 of 1433 | Holm p 0.5341 
+bigger role last five                  older 1.45x | held back 97 vs 85.9 of 3052 (1.13x, z +1.2) | long shots won 16 vs 13.8 of 1178 | Holm p 0.5341 
+cold shooting season                   older 1.29x | held back 62 vs 54.1 of 1271 (1.15x, z +1.1) | long shots won 4 vs 3.7 of 376 | Holm p 0.5341 
+fast opponent                          older 1.23x | held back 102 vs 96.3 of 2445 (1.06x, z +0.6) | long shots won 20 vs 11.6 of 951 | Holm p 0.5380 
+hot last three                         older 1.26x | held back 88 vs 84.2 of 2632 (1.04x, z +0.4) | long shots won 12 vs 11.6 of 1033 | Holm p 0.5380 

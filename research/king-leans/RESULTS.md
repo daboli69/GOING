@@ -57,3 +57,12 @@ No, but it helps to sort the field. Season high before tonight against the avera
 89% within 10, 95% within 15; since October 2024 61, 78, 92, 95. 34% of winners set a new season high that night. Early in the season it means less: 41% had reached it 5 to 14 games in, 70% after 30.
 Since October 2024: reached it 6.7 players a night, 61% of kings, 10.1% each; under 5 short 5.5, 17%, 3.4%; 5-10 short 9.3, 14%, 1.6%; 10-15 short 13.3, 4%, .3%; 15+ short 98, 5%, .05%.
 Most of this is already in Final %. Added to it (fitted on older seasons) the gap moves held-back loss 2.6416 to 2.6275 (t 2.2), but the older seasons themselves show t 1.9 and five versions were tried, so Final % stays as it is.
+
+## New season highs: three searches and a joint vote (`HIGHS-PREREG.md`, `highs-judged.txt`)
+
+About 1,730 variants on 2018-19 to 2023-24 by three searches (tonight's situation, the player's own range, machine learning plus a look back at long shots who won). All voted for the mean of the last two, a mark at boost .5 and no change to Final %.
+Graded once on 354 nights since October 2024: log loss .13338 to .12919 (t 6.6; t 4 in each of the three seasons). Strongest fifth 201 new highs against 127 expected, weakest fifth 45 against 110. Marked players 110 against 55 (5.3% each; others 3.1%).
+Single leans that held up after Holm: 2+ regulars out 1.35x, 3+ 1.61x, recently out regulars worth 40+ PRA 1.60x, 2+ out with a fast opponent 1.46x; no regular out .60x, slow opponent .77x, first game after 10+ days .25x. Did not: hot last three, bigger role lately, cold shooting,
+better last season, a fast opponent alone. **Winning the slate:** marked long shots (Final % .2 to 4) won 20 against 9.3 expected (2.4% each, the others 1.6%); older seasons 21 against 15.2. Long shots without the mark also won more than expected on the later nights (86 against 65), and marked
+favorites did not (25 against 28.6). Final % stays as it is, as voted. Looked at afterwards: marked long shots with under a 2% chance of a new high (their high is far away) won 10 against 2.4, older 8 against 4.9, so the mark is about a big night, not the high itself.
+Live: `scripts/king-leans/highs.py`; the page version agrees with the tested one on 99.4% of marks, and on three replayed nights with expected rosters on all of them. Forward record in `tracker/nba-leans.json` (`highs`) from December 29. Do not move the mark before 60 nights are in.

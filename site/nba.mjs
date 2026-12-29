@@ -5,7 +5,7 @@ import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
 import {nbaPropTabs,href} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone,american} from './math.mjs';
 import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,tile,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,et,dateKey,dateAdd,store,matchupTable,matchupNote,ordinal,stacked} from './ui.mjs';
-import {calls} from './nba-king-calls.mjs';
+import {calls,seasonHigh,winningPra} from './nba-king-calls.mjs';
 import {courtOut,courtDefense,courtField,courtLines,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
 import {absenceFactor,teamOuts,statKey as jackpotKey} from './nba-jackpot-players.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
@@ -996,7 +996,7 @@ export function courtTonight(){
 export const kingInput=({current,statuses,lines,reports})=>({date:S.day,totals:S.nbaTotals,leans:S.nbaLeans,calls:S.kingCalls,players:players(),games:current&&!reports?[]:S.games,out:p=>courtOut(statuses.get(p.team)?.get(nbaName(p.name))),lines:p=>lines[nbaName(p.name)]});
 function kotc(){
   const night=courtTonight(), {excluded,defense,current,reports,lined}=night, trends=pageCode.court;
-  const found=trends?trends.callsTonight(kingInput(night),night.rows):new Map(), rows=night.rows.map(p=>({...p,...found.get(p.id)})).sort((a,b)=>(b.chance??0)-(a.chance??0)||b.lead-a.lead);
+  const watch=new Map((S.nbaLeans?.days?.[S.day]?.highs??[]).map(p=>[String(p.id),p])), found=trends?trends.callsTonight(kingInput(night),night.rows):new Map(), need=winningPra[Math.min(13,S.games.length)]?.[1], rows=night.rows.map(p=>({...p,...found.get(p.id),high:seasonHigh(source().pg?.[p.id],S.day,need),watch:watch.get(String(p.id))})).sort((a,b)=>(b.chance??0)-(a.chance??0)||b.lead-a.lead);
   const only=calls.some(c=>c.id===S.f.kingCall)?S.f.kingCall:null, listed=only?rows.filter(p=>p.call===only):rows, cutoff=S.f.more?listed.length:25;
   const most=courtThresholds.map((_,i)=>Math.max(0,...[...defense.teams.values()].map(b=>b.counts[i])));
   const defBoard=teams().filter(t=>!S.f.todayTeams||gamesFor(t)).map(t=>{
@@ -1014,7 +1014,7 @@ function kotc(){
     (excluded.length?`<details><summary>${excluded.length} players removed for availability</summary><p class="subtle">${esc(excluded.join(', '))}</p></details>`:'')+
     courtChart(listed.slice(0,cutoff),rows,thresholds)+
     (listed.length>25?tools(btn(S.f.more?'Show less':'Show all '+listed.length,'flip','more')):'')+
-    (trends?trends.kingTrends(kingInput(night)):'')+
+    (trends?trends.kingTrends({...kingInput(night),rows}):'')+
     courtTrackRecord()+
     box('Defense Board',tools(btn(S.f.todayTeams?'Show All Teams':'Hide Teams Not Playing','flip','todayTeams')+btn('Save image','export','Defense Board','primary'))+
     table(['Team','Tonight',...thresholds,'Top Opp PRA','vs PG','vs SG','vs SF','vs PF','vs C','GP'],defBoard,{sort:'kotc-defense',cls:'compact tiles board-teams'}),
@@ -1027,7 +1027,7 @@ const callName=Object.fromEntries(calls.map(c=>[c.id,c.name]));
 function callKey(rows,only){
   const n=id=>rows.filter(p=>p.call===id).length;
   return `<div class="tools king-key">${btn('All','set','kingCall:All',only?'':'on')}${calls.map(c=>btn(`${c.many} ${n(c.id)}`,'set','kingCall:'+c.id,`call-${c.id} ${only===c.id?'on':''}`)).join('')}</div>
-    <p class="tiny">The color sums up the whole page: projection, betting lines, injuries, trends, the four leans and the over/under lean. Final % is the chance to win the slate after all of it. Tap a color to see only those players.</p>`;
+    <p class="tiny">The color sums up the whole page: projection, betting lines, injuries, trends, the four leans and the over/under lean. Final % is the chance to win the slate after all of it. Tap a color to see only those players. High is his best PRA this season, greener when it is near what usually wins a slate this size. “Big Night Watch” means more than usual points to a big night, mostly teammates being out.</p>`;
 }
 // The King of the Court chart: one colored tile a number, red through tan to green. The colors compare players within a column.
 function courtChart(shown,field,thresholds){
@@ -1039,11 +1039,12 @@ function courtChart(shown,field,thresholds){
     const line=Number(m[2].replace('−','-')), own=teamCode('nba',m[1])===teamCode('nba',p.team)?line:-line;
     return own?signed(own,1):'PK';
   };
-  const called=field.some(p=>p.call), best=top(p=>p.chance||0), cols=['#','Player',...(called?['Final %']:[]),{t:'Lead %',cls:'lead'},'Proj','Lines','Avg',...thresholds,'Opp','Opp top','Vs pos','Total','Spread','Lead game','Most PRA in his game','Fair odds','Min L'+courtRecentGames,'Boost'];
+  const called=field.some(p=>p.call), best=top(p=>p.chance||0), cols=['#','Player',...(called?['Final %']:[]),{t:'Lead %',cls:'lead'},'Proj','Lines','Avg','High',...thresholds,'Opp','Opp top','Vs pos','Total','Spread','Lead game','Most PRA in his game','Fair odds','Min L'+courtRecentGames,'Boost'];
   return table(cols,shown.map((p,i)=>{
     const total=Number(p.g.odds?.total)||NaN, change=p.recentMinutes-p.seasonMinutes, vs=(p.mod-1)*100;
-    const who=person(p);if(p.call)who.html=who.html.replace('</small></span>',`</small><b class="king-call">${callName[p.call]}</b></span>`),who.cls+=' call-'+p.call;
+    const who=person(p);if(p.call)who.html=who.html.replace('</small></span>',`</small><b class="king-call">${callName[p.call]}</b>${p.watch?.mark?'<b class="high-watch">Big Night Watch</b>':''}</span>`),who.cls+=' call-'+p.call;
     return [i+1,who,...(called?[tile(pct(p.chance||0,1),p.chance||0,(p.chance||0)/best)]:[]),tile(p.lead>=.095?pct(p.lead,0):pct(p.lead,1),p.lead,p.lead/leadTop),tile(round(p.projected),p.projected,(p.projected-14)/28),p.lines==null?'—':tile(round(p.lines),p.lines,(p.lines-14)/28),tile(round(p.av),p.av,(p.av-14)/28),
+      p.high?{...tile(p.high.pra,p.high.pra,p.high.shade),title:`Season high, ${esc(p.high.date)}${p.watch?`. Chance of a new one: ${pct(p.watch.chance,1)}`:''}`}:'—',
       ...p.counts.map((c,n)=>tile(c,c,most[n]?c/most[n]:0)),
       {html:`<span class="court-opp"><i>${p.g.a===p.team?'@':'vs'}</i>${team(p.opp)}</span>`,value:p.opp},
       p.oppTop==null?'—':tile(round(p.oppTop),p.oppTop,(p.oppTop-34)/8),tile(signed(vs,0)+'%',vs,.5+vs/24),
