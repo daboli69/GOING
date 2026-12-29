@@ -4,7 +4,7 @@ import {boards,CONDITIONS,kingBoard,kingSlate,sneaky} from './nba-king-core.mjs'
 import tested from './nba-king-trends-data.mjs';
 import versus from './nba-king-versus.mjs';
 import {current as S,badge,box,cell,empty,esc,table,team,tile,toggles} from './ui.mjs';
-import {calls,countCalls,kingCalls,slateSizes,tested as callTest} from './nba-king-calls.mjs';
+import {calls,countCalls,kingCalls,slateSizes,tested as callTest,winningGroups,winningPra} from './nba-king-calls.mjs';
 import {teamCode} from './market-watch-data.mjs';
 
 const pct=(x,n=0)=>(100*x).toFixed(n)+'%', code=t=>teamCode('nba',t), times=x=>x.toFixed(2)+'x';
@@ -23,6 +23,16 @@ export function kingTonight({date,players,games,out,lines}){
 export function callsTonight(input,rows){
   const slate=input.games.length?kingTonight(input):{rows:[]};
   return kingCalls({rows,board:kingBoard(slate,'pra',tested.boards.pra),leans:input.leans,totals:input.totals,date:input.date});
+}
+// How much PRA it takes, for picking the line of a promo bet.
+export function numberBox(count){
+  const now=winningPra[Math.min(13,count)], shade=v=>tile(v+'%',v,.12+v/100);
+  return box('How Much PRA Wins the Slate',`${now?`<p>This slate has <b>${count} games</b>. On slates ${count>12?'this big':'of that size'} the leader averaged <b>${now[1].toFixed(1)} PRA</b>, and half of them landed between ${now[2]} and ${now[3]}. A player with 50 would have led or tied on ${now[5]}% of those nights, and one with 60 on ${now[7]}%.</p>`:'<p>More games mean more players who can go off, so it takes a bigger number.</p>'}
+    ${table(['Slate','Average','45','50','55','60'],winningGroups.map(([name,n,avg,,,...p])=>[cell(`${name}<small class="muted">${n} nights</small>`,'left player-cell'),tile(avg.toFixed(1),avg,.35+(avg-53)/14),...p.map(shade)]),{cls:'compact tiles board-teams king-trends king-from'})}
+    <p class="tiny">The columns 45 to 60 show how often that PRA would have led or tied.</p>
+    <p class="tiny"><b>Picking a line:</b> if any PRA bet on him counts for the promo, the lowest line that meets its minimum odds is the easier bet. He can still win the slate with far more. Check the promo’s rules for minimum odds and alternate lines.</p>
+    <p class="tiny"><b>Tested:</b> 1,307 nights since October 2018, checked against final scores. More games meant a higher number in all nine seasons. Since October 2024, slates of 8 to 10 games averaged about 2 lower than before. Single nights vary a lot, from 38 to 95.</p>`,
+    'Overtime counts. Nights with only one game are left out, and so are 7 nights whose box scores did not match the final score.','in-picture');
 }
 // Which colors the kings came from, by the size of the slate.
 export function callsBox(file){
@@ -115,7 +125,7 @@ export function kingTrends(input){
   const out=Object.entries(slate.out??{}).map(([t,l])=>`${esc(t)}: ${l.map(p=>esc(p.name)+(p.fresh?' (new)':'')).join(', ')}`);
   const good=b.trends.filter(t=>t.ok&&!odds.has(t.id)).sort((x,y)=>Math.abs(Math.log(y.lift2*y.lift))-Math.abs(Math.log(x.lift2*x.lift))), game=b.trends.filter(t=>odds.has(t.id)), rest=b.trends.filter(t=>!t.ok&&!odds.has(t.id)&&t.share>0), l=b.later, each=x=>(100*x/l.sneaky).toFixed(1);
   const better=l.led>l.expected*1.25;
-  return targetsBox(input.leans,input.totals,input.date,k==='pra'?board:kingBoard(slate,'pra',tested.boards.pra))+callsBox(input.calls)+
+  return numberBox(input.games.length)+targetsBox(input.leans,input.totals,input.date,k==='pra'?board:kingBoard(slate,'pra',tested.boards.pra))+callsBox(input.calls)+
   box('Who Leads the Slate: Trends',`<div class="tools">${toggles(Object.values(boards),'kingBoard')}</div>
     <p>We checked ${tested.nights.toLocaleString('en-US')} nights since 2018, every day of the week. Our top pick led ${label==='PRA'?'in PRA':'in '+say} on <b>${pct(b.rank.first)}</b> of them. The leader came from outside our top five on <b>${pct(b.rank.fifteen+b.rank.rest)}</b>.</p>`+
     (board.length?`<h3>Tonight’s best chances</h3>${tonightList(board.slice(0,8),input.totals,k)}<p class="tiny">${lined?'Betting lines are out and count for most of this. They already know who is injured, so the trends count half.':'Betting lines are not out yet, so the trends count in full. This changes when lines and injury news arrive.'}${input.games.length<3?' The trends were tested on nights with three or more games, so read tonight with care.':''}</p>
