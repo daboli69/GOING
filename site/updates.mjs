@@ -5,7 +5,13 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
-  {version:'2026.12.28',date:'2026-12-28',title:'NFL and NBA fixes from a full audit',items:[
+  {version:'2026.12.28',date:'2026-12-28',title:'Live targets, faster scores, and tap to bet',items:[
+    ['New','NBA Live now marks targets in gold: players whose live price looks too low by GOING’s projection, with Kalshi agreeing. The card gives the reason and the price. It is a test with its own record, not a proven pick.','up/live.html'],
+    ['New','NBA Live follows tonight’s Book Lag picks and your saved plays: what he has, where he is heading, and whether the bet is on pace.','up/live.html'],
+    ['GOING UP','NBA Live is faster. Scores and stats now arrive about every 10 seconds instead of every minute, and new prices show up as soon as they are read.','up/live.html'],
+    ['GOING UP','NBA Live added points+rebounds+assists, steals and blocks, a filter for players on the court, and sorting by who is closest to his line.','up/live.html'],
+    ['Fix','“Better than Kalshi right now” only lists a price once it is still there at the next check. Many were prices the book had not updated yet.','up/live.html'],
+    ['Home','The homepage opens on a live NBA game when there is one, and shows the live score on its tile.',null],
     ['Fix','Once a game starts, its pregame picks now show the price they were found at and “Started”. Before, a tap could open an in-game bet at a very different price. NBA Live keeps its live links.','up/book-lag.html'],
     ['Fix','The red LIVE banner is shorter and its scores are easier to read.','up/live.html'],
     ['GOING UP','The Live page notes now give the finished test. In 196 past games, taking the Over on a player who is behind his line at halftime lost money, and no live bet we tested beat its price.','up/live.html'],

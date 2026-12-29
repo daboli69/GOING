@@ -1,4 +1,6 @@
-// GOING live prices (Cloudflare Worker). scripts/nba-live.mjs sends one small file a minute during NBA games; the NBA Live page reads it.
+// GOING live prices (Cloudflare Worker). scripts/nba-live.mjs sends one small file every ten seconds during NBA games; the NBA Live page
+// reads it. A page keeps a socket open at /nba/live and is told the moment a new file is here, so it never has to ask in between.
+// /targets keeps the record of the live targets (site/nba-live-core.mjs).
 // It also keeps the sportsbooks' numbers for each bet (slips.mjs), so a page can open a bet in the book's app.
 // It holds no odds key and asks nobody for prices. GET /nba and POST /bets are public, PUT /nba and PUT /slips need the WRITE_KEY secret.
 // Free plan: 100,000 requests a day. A page open for a whole evening makes about 400.
@@ -29,15 +31,22 @@ export async function handle(request,env){
   const headers=headersFor(request), say=(status,x)=>new Response(JSON.stringify(x),{status,headers});
   const path=new URL(request.url).pathname;
   if(path==='/bets'||path==='/slips')return slips(path,request,env,headers,say);
-  if(path!=='/nba')return say(404,{error:'not found'});
+  if(path==='/nba/live'){
+    if(request.headers.get('upgrade')?.toLowerCase()!=='websocket')return say(426,{error:'a socket is expected'});
+    if(!headers['access-control-allow-origin'])return say(403,{error:'not allowed'});
+    return env.BOARD.get(env.BOARD.idFromName('nba')).fetch(request);
+  }
+  const list=path==='/targets';
+  if(!list&&path!=='/nba')return say(404,{error:'not found'});
   const board=env.BOARD.get(env.BOARD.idFromName('nba'));
-  if(request.method==='GET')return new Response(await board.read()??'{"updated":null,"games":[]}',{headers});
+  if(request.method==='GET')return new Response(list?await board.read('targets')??'{"picks":[]}':await board.read()??'{"updated":null,"games":[]}',{headers});
   if(request.method!=='PUT')return say(405,{error:'method not allowed'});
   if(!await mayWrite(request,env))return say(401,{error:'not allowed'});
   const body=await request.text();
   if(body.length>limit)return say(413,{error:'too large'});
-  try{if(!Array.isArray(JSON.parse(body).games))throw 0;}catch{return say(400,{error:'unexpected format'});}
-  await board.write(body);
+  let file;
+  try{file=JSON.parse(body);if(!Array.isArray(list?file.picks:file.games))throw 0;}catch{return say(400,{error:'unexpected format'});}
+  await (list?board.write(body,'targets'):board.write(body,'nba',String(file.updated??'')));
   return say(200,{ok:true});
 }
 export default {fetch:handle};

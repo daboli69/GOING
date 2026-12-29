@@ -1119,3 +1119,8 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .game-bets{margin:10px 0}.game-bets p{margin:0 0 4px}.game-bet-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:3px 0}.game-bet-row .bet-chip{padding-left:7px}.game-bet-row .bet-chip span{font-weight:400}
 .market .bet-chips{margin-left:5px}
 @media(pointer:coarse){a.bet-chip{min-height:36px;padding-top:5px;padding-bottom:5px}}
+.live-player.gold{background:linear-gradient(160deg,#ffd24d2e,#ffd24d10 55%),var(--cell);box-shadow:0 0 0 2px #e3ae2c,0 6px 22px #e3ae2c38}
+.live-target{margin:7px 0 2px;padding:8px 10px;border-radius:8px;background:#ffcf4a;color:#241a00;font-size:14px;line-height:1.4}.live-target span{display:block;font-size:12.5px}.live-target .book-mark{vertical-align:-4px}
+.live-better.gold li{border-top-color:#e3ae2c66}.live-player .live-pick{margin:2px 0 6px;font-size:13.5px}
+.arena-rail .on-air{color:#ff7b8c;font-weight:700}
+.live-better li>span:last-child{align-content:center;justify-items:end}

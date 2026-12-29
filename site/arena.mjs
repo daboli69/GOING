@@ -56,6 +56,7 @@ export function tickArena(now){
     counter.textContent='Live · '+(live.detail||'now');
     go.href=href('up/live.html');go.innerHTML='Open NBA Live <span aria-hidden="true">↗</span>';
   }
+  for(const x of document.querySelectorAll('.arena-rail [data-arena-teams]')){const g=liveScore(...x.dataset.arenaTeams.split('|'));if(g){x.textContent=`Live ${g.sa}–${g.sh}`;x.classList.add('on-air');}}
   if(now>=start)document.querySelector('.arena-field')?.remove();
 }
 function face(g){
@@ -88,14 +89,16 @@ function content(rows){
     <div>${step('prev','Previous game')}${step('next','Next game')}</div></div>
     <div aria-live="polite" aria-atomic="true">${face(game)}</div>
     <div class="arena-rail">${games.map(g=>`<button type="button" data-act="arena" data-v="${esc(g.key)}" aria-pressed="${g===game}">
-      <span>${time.format(g.start)} ET</span><b>${logo(g.a,g.sport)}${esc(g.a)} <i>@</i> ${logo(g.h,g.sport)}${esc(g.h)}</b></button>`).join('')}</div>`;
+      <span ${g.sport==='nba'?`data-arena-teams="${esc(g.a+'|'+g.h)}"`:''}>${time.format(g.start)} ET</span><b>${logo(g.a,g.sport)}${esc(g.a)} <i>@</i> ${logo(g.h,g.sport)}${esc(g.h)}</b></button>`).join('')}</div>`;
 }
 let menu=[];
+// A game being played comes first, then the next one to start.
+const opening=rows=>(rows.find(g=>g.sport==='nba'&&liveScore(g.a,g.h))||rows.find(g=>g.start>Date.now()))?.key||'';
 export function arena(feeds,day){
   menu=slateRows(feeds,day);
   if(!menu.length)return '';
-  if(!menu.some(g=>g.sport===league))league=(menu.find(g=>g.start>Date.now())||menu[0]).sport;
-  if(!menu.some(g=>g.key===selected&&g.sport===league))selected=menu.find(g=>g.sport===league&&g.start>Date.now())?.key||'';
+  if(!menu.some(g=>g.sport===league))league=(menu.find(g=>g.key===opening(menu))||menu[0]).sport;
+  if(!menu.some(g=>g.key===selected&&g.sport===league))selected=opening(menu.filter(g=>g.sport===league));
   return `<section class="arena" aria-label="Today's matchups">${content(menu)}</section>`;
 }
 export function switchGame(value){
@@ -106,7 +109,7 @@ export function switchGame(value){
   if(menu.some(g=>g.sport===value)){
     if(league===value)return;
     league=value;
-    selected=menu.find(g=>g.sport===league&&g.start>Date.now())?.key||'';
+    selected=opening(menu.filter(g=>g.sport===league));
   }else if(value==='prev'||value==='next')selected=games[(i+(value==='prev'?-1:1)+games.length)%games.length].key;
   else selected=value;
   const offset=root.querySelector('.arena-rail').scrollLeft;

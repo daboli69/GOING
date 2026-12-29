@@ -1463,7 +1463,10 @@ async function tickOpenView(s,token){
   }
 }
 setInterval(tickScores,60000);
-setInterval(()=>{if(views[S.route?.id]?.every<60000&&document.visibilityState==='visible')void tickScores();if(S.route?.id==='nba-live'&&M.nbaLive)tickLiveAge(M.nbaLive.ageText);},5000);   // pages that ask for a faster check
+setInterval(()=>{if(views[S.route?.id]?.every<60000&&document.visibilityState==='visible')void tickScores();if(S.route?.id==='nba-live'&&M.nbaLive)tickLiveAge(M.nbaLive.ageText);followLive();},5000);   // pages that ask for a faster check
+// NBA Live is told when a new file is there and loads it at once.
+const followLive=()=>M.nbaLive?.keepLive(S.route?.id==='nba-live'&&document.visibilityState==='visible',()=>{S.f.viewNext=0;void tickScores();});
+document.addEventListener('visibilitychange',followLive);
 document.addEventListener('visibilitychange',tickScores);
 addEventListener('storage',e=>{
   if(!S.loaded||!nbaTicketView(S.route.id)||e.key!=='suite:'+M.nbaResults?.nbaTicketsKey)return;

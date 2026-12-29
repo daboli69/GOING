@@ -13,6 +13,8 @@ test('the LIVE banner shows only while a game is on, and links to the Live page'
   assert.equal(liveScore('NOP','TOR').sh,55);assert.equal(liveScore('CLE','BOS'),null);
   const down=async()=>{throw 0;};
   assert.match(await ask(down,now+5*60000),/LIVE/,'one failed check keeps it');assert.equal(await ask(down,now+11*60000),'','not for long');
-  assert.equal(await ask(answer(game('post','NO','TOR')),now+12*60000),'');
+  const own=async u=>{if(u.includes('espn'))throw 0;return {ok:true,json:async()=>({updated:new Date(now+11.5*60000).toISOString(),games:[{id:'1',a:'NO',h:'TOR',status:'LIVE',sa:60,sh:61,detail:'5:00 - 3rd'}]})};};
+  assert.match(await ask(own,now+11.6*60000),/NO 60–61 TOR · 5:00 - 3rd/,'GOING’s own file stands in for ESPN');
+  assert.equal(await ask(answer(game('post','NO','TOR')),now+13*60000),'');
   assert.match(liveBanner(['A','B','C','D'].map(a=>({status:'LIVE',a,h:'X',sa:1,sh:2}))),/4 NBA games.*\+1 more/s);
 });
