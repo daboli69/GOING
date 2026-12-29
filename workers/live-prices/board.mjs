@@ -2,6 +2,7 @@ import {DurableObject} from 'cloudflare:workers';
 import {find,save} from './slips.mjs';
 // Keeps the latest NBA live file (the object named "nba") and the bet slip numbers (the object named "slips"). A separate module, so the
 // tests can load index.mjs without Cloudflare.
+const files={nba:1,targets:2};
 export class Board extends DurableObject{
   constructor(ctx,env){
     super(ctx,env);
@@ -9,8 +10,20 @@ export class Board extends DurableObject{
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS '+q);
   }
   all(q,...x){return this.ctx.storage.sql.exec(q,...x).toArray();}
-  async read(){return this.all('SELECT body FROM file WHERE id=1')[0]?.body??null;}
-  async write(body){this.all('INSERT OR REPLACE INTO file(id,body) VALUES(1,?)',body);}
+  async read(what='nba'){return this.all('SELECT body FROM file WHERE id=?',files[what])[0]?.body??null;}
+  async write(body,what='nba',news=''){
+    this.all('INSERT OR REPLACE INTO file(id,body) VALUES(?,?)',files[what],body);
+    if(news)for(const s of this.ctx.getWebSockets())try{s.send(news);}catch{}
+  }
+  // An open NBA Live page. The object can sleep while the sockets stay open, and a message out costs nothing on the free plan.
+  async fetch(){
+    if(this.ctx.getWebSockets().length>=2000)return new Response(null,{status:503});
+    const [page,here]=Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(here);
+    return new Response(null,{status:101,webSocket:page});
+  }
+  webSocketMessage(){}   // a page has nothing to say
+  webSocketClose(s){try{s.close();}catch{}}
   // Unpacked games stay in memory while the object is awake.
   get store(){
     const memory=this.memory??=new Map();

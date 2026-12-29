@@ -571,3 +571,9 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - NBA and NFL Trends show Fanatics' current line and price beside each trend (`linePick`). Display only: how trends are found and graded did not change.
 - Live halftime study finished (branch `claude/live-halftime-study`, `research/live-halftime/RESULTS.md`): none of the three final rules passed on the 81 locked games, so NBA Live stays tracking only and flags no bets.
 - Bet links stop when a game starts, except on NBA Live. Numbers now go stale per bet type, a game with every bet pulled is sent empty, and links go away five minutes after the Worker stops answering.
+
+## 2026-12-28 (late): NBA Live faster, and gold targets
+
+- Scores every 10 seconds, prices every 20 (once a minute when requests run short), and the Worker tells open pages over a socket. Measured: the provider itself sees each book about once a minute, which is now the limit.
+- Gold cards follow a fixed rule under test (`research/live-targets/PREREG.md`). Do not change it while the test runs. The log lives in the Worker at `/targets`.
+- Better-than-Kalshi prices need a second check. The red banner falls back to GOING's own live file when ESPN does not answer.

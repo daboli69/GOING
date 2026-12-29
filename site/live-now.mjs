@@ -1,5 +1,6 @@
 // The red LIVE banner: on the homepage and, as one line, on every NBA page but NBA Live itself, while NBA games are being played. Scores come
-// straight from ESPN when a page opens and every minute after, so it shows within a minute of tip and goes away after the last game.
+// straight from ESPN when a page opens and every minute after, or from GOING's own live file when ESPN does not answer. It shows within a minute
+// of tip and goes away after the last game.
 // A failed check keeps the last answer for ten minutes.
 import {ESPN,scoreboard,sportPath} from './feeds.mjs';
 import {href} from './config.mjs';
@@ -13,7 +14,7 @@ const code=t=>teamCode('nba',t);
 export function liveBanner(games,slim=false){
   const on=(games||[]).filter(g=>g.status==='LIVE');
   if(!on.length)return '';
-  const scores=on.slice(0,3).map(g=>`<span class="score">${esc(g.a)} ${g.sa??0}–${g.sh??0} ${esc(g.h)}</span>`).join(' · ')+(on.length>3?` · +${on.length-3} more`:'');
+  const scores=on.slice(0,3).map(g=>`<span class="score">${esc(g.a)} ${g.sa??0}–${g.sh??0} ${esc(g.h)}${on.length<3&&g.detail?' · '+esc(g.detail):''}</span>`).join(' · ')+(on.length>3?` · +${on.length-3} more`:'');
   return `<a class="live-now ${slim?'slim':''}" href="${href('up/live.html')}"><i class="rec" aria-hidden="true"></i><span><strong>LIVE: ${on.length} NBA game${on.length===1?'':'s'}</strong><span>${scores}</span></span><b>Open <span aria-hidden="true">→</span></b></a>`;
 }
 export const liveScore=(a,h)=>known.games.find(g=>g.status==='LIVE'&&code(g.a)===code(a)&&code(g.h)===code(h))??null;
@@ -36,6 +37,10 @@ export async function refreshLiveNow(route,read=fetch,now=Date.now()){
     const j=await r.json(), detail=new Map((j.events||[]).map(e=>[e.id,e.status?.type?.shortDetail]));
     known={games:scoreboard(j,'nba').map(g=>({...g,detail:detail.get(g.id)??null})),at:now};
     globalThis.sessionStorage?.setItem('going:live',JSON.stringify(known));
-  }catch{if(now-known.at>10*60000)known={games:[],at:0};}
+  }catch{
+    const own=await read('https://live.goingplaybook.com/nba',{signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
+    if(now-Date.parse(own?.updated)<3*60000)known={games:own.games.map(({id,a,h,iso,status,sa,sh,detail})=>({id,a,h,iso,status,sa,sh,detail})),at:now};
+    else if(now-known.at>10*60000)known={games:[],at:0};
+  }
   return JSON.stringify(known.games)!==before;
 }
