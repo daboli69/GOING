@@ -6,6 +6,7 @@ import {readFile,writeFile,rename} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {patternBehind} from '../site/prop-pattern-core.mjs';
+import {todayPlays} from '../site/book-lag-page.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url)),data=join(root,'site','data');
 const read=n=>readFile(join(data,n),'utf8').then(JSON.parse).catch(()=>null);
@@ -14,6 +15,15 @@ export const impliedChance=a=>{const n=a==null||a===''?NaN:Number(a);return !Num
 export const isBowl=date=>/-(12-(1[4-9]|2\d|3\d)|01-\d\d)$/.test(date||'');
 const day=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d);
 
+// Book Lag counts for the homepage and the Tracker: picks for today (NFL: this week), their results so far, and when the open ones start.
+export function lagCounts({bookLag,nflBookLag,sent,added}){
+  const one=(d,sport)=>{
+    if(!d?.updated)return null;
+    const all=todayPlays({...d,alerts:sent?.today?.[sport]??[],more:added?.[sport]}), n=r=>all.filter(f=>f.result===r).length;
+    return {n:all.length,won:n('won'),lost:n('lost'),open:all.filter(f=>f.open&&!f.result).map(f=>f.tip)};
+  };
+  return {nba:one(bookLag,'nba'),nfl:one(nflBookLag,'nfl')};
+}
 export function fbsEarly(feed,now=Date.now()){
   const out=[];
   for(const g of feed?.games||[]){
@@ -61,8 +71,8 @@ export function build({bookLag,fbs,teasers,pattern},now=new Date()){
       B:'Still being tested. Results so far could be luck, so treat these as leans.'}};
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
-  const [bookLag,fbs,teasers,pattern]=await Promise.all([read('book-lag.json'),read('college/fbs-ensemble.json'),read('nfl-teasers.json'),read('nfl-prop-pattern.json')]);
-  const out=build({bookLag,fbs,teasers,pattern});
+  const [bookLag,fbs,teasers,pattern,nflBookLag,sent,added]=await Promise.all(['book-lag.json','college/fbs-ensemble.json','nfl-teasers.json','nfl-prop-pattern.json','nfl-book-lag.json','alert-record.json','book-lag-more.json'].map(read));
+  const out={...build({bookLag,fbs,teasers,pattern}),lag:lagCounts({bookLag,nflBookLag,sent,added})};
   const f=join(data,'best-bets.json');await writeFile(f+'.tmp',JSON.stringify(out));await rename(f+'.tmp',f);
   console.log(`Best bets: ${out.counts.a} tier A, ${out.counts.b} tier B, ${out.legs.length} legs for the payout builder.`);
 }

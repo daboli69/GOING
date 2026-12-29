@@ -1204,3 +1204,25 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
  .board.tiles:not(.board-teams) td:nth-child(2) img{max-width:26px;max-height:30px}
  .board.tiles:not(.board-teams) td:nth-child(2) small img{max-width:15px;max-height:15px}
 }
+
+/* Related pages: one quiet row under the title and tabs. */
+.related{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:-6px 0 16px;font-size:14px}
+.related span{color:var(--sub)}
+.related a{color:var(--accent-text);text-underline-offset:3px;padding:6px 0;min-height:24px}
+/* Home: Book Lag counts and one short row for each of the other sports. */
+.lag-strip{margin:0 0 18px}.lag-strip h2{margin:0 0 8px;font-size:18px}
+.lag-strip>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.lag-count{display:grid;gap:3px;padding:12px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--panel);color:var(--fg);text-decoration:none}
+.lag-count b{font-size:12px;color:var(--sub)}.lag-count strong{font-size:22px}.lag-count span:last-child{font-size:13px;color:var(--sub)}
+.lag-count:hover{border-color:var(--accent)}
+.door-rows{display:grid;gap:10px;margin-bottom:22px}
+.door-row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:8px 16px;padding:12px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--panel)}
+.door-row h3{margin:0;font-size:18px}.door-row h3 a{color:inherit}
+.door-row .door-facts{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0}
+@media(max-width:700px){.door-row{grid-template-columns:54px minmax(0,1fr)}.door-row .door-links{grid-column:1/-1}}
+.today-card{list-style:none;margin:0;padding:0}.today-card li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) auto;gap:10px;padding:8px 0;border-top:1px solid var(--edge)}.today-card li:first-child{border:0}
+
+/* Sections that start closed on a phone (fold in ui.mjs). */
+.fold{border:1px solid var(--edge);border-radius:12px;margin:12px 0}
+.fold>summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-weight:700;cursor:pointer}
+.fold>summary::-webkit-details-marker{display:none}.fold>summary:after{content:'+';font-size:20px;color:var(--sub)}.fold[open]>summary:after{content:'\2212'}

@@ -83,8 +83,19 @@ test('what the page draws',()=>{
   assert.match(drawBet({own:'f',book:'Fanatics',price:105},{f:{line:28.5}}),/line is now 28\.5/);assert.match(drawBet({own:'f'},{at}),/not up now/);
   assert.equal(drawBet({own:'f'},null),null,'an unknown game leaves the page as it was');
   assert.match(bet({...joker,player:'<b>"A'}),/data-bet="[^"<>]*"/);assert.equal(bet({sport:'nhl',player:'A',market:'Goals'}),'');
-  assert.match(bet({sport:'fbs',player:'A',market:'Spread',book:'FanDuel',price:-110}),/alt="FanDuel"/);assert.match(bookMark('Pinnacle'),/>P</);
+  assert.match(bet({sport:'fbs',player:'A',market:'Spread',book:'FanDuel',price:-110}),/alt="FanDuel"/);assert.match(bookMark('Pinnacle'),/>PN</);
   assert.equal(gameBets('nhl','A','B'),'');assert.equal(ticket([{sport:'nhl',player:'A'}]),'');
+});
+test('a moved price says what the bet returns now, and Kalshi is marked as reference',()=>{
+  const r=find(filled(),[ask(joker)],now)[0];
+  assert.match(drawBet({own:'f',book:'Fanatics',price:105,fair:.5},r,now),/was \+105, −6\.5% now/);
+  assert.match(drawBet({book:'Kalshi',price:-108},r,now),/for reference/);assert.doesNotMatch(drawBet({book:'FanDuel',price:-108},r,now),/for reference/);
+});
+test('a moved line is the one with both sides; a lone alternate is only the closest',()=>{
+  const at2=lines=>find(filled([event([market('player_points',lines)])],{markets:['player_points']}),[ask({...joker,line:20.5})],now)[0].f;
+  assert.deepEqual(at2([player('Over',-115,27.5,'9'),player('Under',-105,27.5,'10'),player('Over',-900,19.5,'11')]),{line:27.5});
+  assert.deepEqual(at2([player('Over',-900,19.5,'11')]),{line:19.5,near:true});
+  assert.match(drawBet({own:'f'},{f:{line:19.5,near:true}}),/closest line is 19\.5/);
 });
 test('a parlay opens in one tap and says which legs are missing',()=>{
   const store=filled(), legs=[{...joker,label:'Jokic over 27.5'},{...joker,line:20.5,label:'Jokic over 20.5'}].map(l=>({q:ask(l),label:l.label}));

@@ -105,7 +105,11 @@ export async function buildNhlModel({now=Date.now(),concurrency=4}={}){
   return {days:dates.length,games,players:Object.keys(state.players).length,through,failed};
 }
 
+// A replay reads the last two days from the NHL again (about 45 seconds), so a deploy uses the last state when it is under an hour old and already
+// includes yesterday.
+export const stateIsFresh=(saved,now=Date.now())=>saved?.version===nhlModelVersion&&now-Date.parse(saved.updated)<36e5&&saved.state?.through===addDays(etDate(new Date(now)),-1);
 if(import.meta.url===`file://${process.argv[1]}`){
+  if(stateIsFresh(await readFile(out,'utf8').then(JSON.parse).catch(()=>null))){console.log('GOING GOAL model state is under an hour old.');process.exit(0);}
   const r=await buildNhlModel();
   console.log(`GOING GOAL model state: ${r.games} games replayed over ${r.days} days since the seed; ${r.players} skaters; through ${r.through}.`);
   if(r.failed){console.log(`::warning::GOING GOAL model state stops at ${r.through}: ${r.failed}`);}

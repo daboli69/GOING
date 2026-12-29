@@ -15,7 +15,20 @@ const words=[
   [/^(tracker|nba-parlay-tracker|nfl-parlay-tracker|yard-record|sources)$/,'record results win rate history roi'],
   [/^(best-bets)$/,'best bets picks today'],
   [/^(nfl-weather|yard-weather|nfl-weather-research)$/,'wind rain temperature snow'],
-  [/^(nhl-props)$/,'goalscorer shots on goal saves']
+  [/^(nhl-props)$/,'goalscorer shots on goal saves'],
+  [/^n(ba|fl)-injury-news$/,'hurt injured status out doubtful questionable who is playing news'],
+  [/^(nba-jackpot|nfl-td-jackpot|court|endzone|crease|ice|hat)$/,'promo promos fanatics parlay jackpot free'],
+  [/^(payout-builder)$/,'fanatics parlay bet slip build draftkings bonus bet'],
+  [/^(n(ba|fl)-(book-lag|price-finder))$/,'best price better odds kalshi fanatics draftkings alerts discord value bet slip line shopping'],
+  [/^market-watch$/,'best price kalshi odds compare lines'],
+  [/^nba-props$/,'props 3s threes three pointers pra points rebounds assists double double steals blocks over under'],
+  [/^nba-book-lag$/,'pra double double triple double steals blocks'],
+  [/^nfl-(props|best|tdboard)$/,'props over under yards catches receptions'],
+  [/^tracker$/,'yesterday today results how did picks do graded'],
+  [/^updates$/,'whats new what’s new changes news'],
+  [/^myplays$/,'favorites saved bets my bets slip'],
+  [/^(keys|standouts|zones|types|nba-roles|nfl-preview|td|drives)$/,'matchup matchups defense'],
+  [/^(best-bets)$/,'ev value edge']
 ];
 // Always derive shortcuts from the actual routes, including query and hash views.
 export function directoryLinks(sport='',day=dateKey()){

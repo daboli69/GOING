@@ -10,20 +10,19 @@ mode=$1 dir=$2
 tag=${TRACKER_TAG:-tracker-working} keep=3 repo=${GITHUB_REPOSITORY:?}
 blocked="${RUNNER_TEMP:-/tmp}/tracker-restore-failed"
 assets(){ gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' | grep -E '^tracker-[0-9]+\.tar\.gz$' | sort -r || true; }
-branch_time(){ git log -1 --format=%ct refs/remotes/origin/tracker 2>/dev/null || echo 0; }
+# When the branch was last committed. Asking GitHub takes a second; downloading the branch takes most of a minute, so that waits until it is needed.
+branch_time(){ local at; at=$(gh api "repos/$repo/commits/tracker" --jq .commit.committer.date 2>/dev/null) && date -d "$at" +%s 2>/dev/null || { fetch && git log -1 --format=%ct refs/remotes/origin/tracker 2>/dev/null; } || echo 0; }
+fetch(){ git fetch -q --depth 1 origin +tracker:refs/remotes/origin/tracker 2>/dev/null; }
+from_branch(){ if fetch; then git archive refs/remotes/origin/tracker | tar -x -C "$work/branch"; replace "$work/branch"; fi; }
 replace(){ rm -f "$dir"/*.json; cp "$1"/*.json "$dir"/; }
 
 if [ "$mode" = restore ]; then
   mkdir -p "$dir"; rm -f "$blocked"
   work=$(mktemp -d); mkdir "$work/branch" "$work/copy"
-  if git fetch -q --depth 1 origin +tracker:refs/remotes/origin/tracker 2>/dev/null; then
-    git archive refs/remotes/origin/tracker | tar -x -C "$work/branch"
-    replace "$work/branch"
-  fi
   if ! gh release view "$tag" --repo "$repo" --json assets >"$work/view" 2>"$work/err"; then
     # No release yet: first run. Any other failure means a newer copy may exist that this run cannot see.
     grep -qi "not found" "$work/err" || { echo "::warning::The working pick record could not be listed. This run will not save."; touch "$blocked"; }
-    exit 0
+    from_branch; exit 0
   fi
   since=$(branch_time) newer=0
   for name in $(assets); do
@@ -40,6 +39,7 @@ if [ "$mode" = restore ]; then
     # Going back to an older copy would drop what the newer one recorded, so show the older one but do not save over it.
     echo "::warning::$name could not be read. Trying an older copy; this run will not save."; touch "$blocked"
   done
+  from_branch
   [ "$newer" = 1 ] || echo "Pick record restored from the tracker branch."
   exit 0
 fi
@@ -65,6 +65,7 @@ for hour in 04:00 12:00 18:00; do at=$(TZ=America/New_York date -d "today $hour"
 last=$(branch_time)
 if [ "$stored" = 1 ] && [ "$last" -ge "$slot" ]; then echo "The tracker branch has this period's commit."; exit 0; fi
 
+fetch || true
 tree="$work/tree"
 if git rev-parse --verify -q refs/remotes/origin/tracker >/dev/null; then git worktree add -q --detach "$tree" refs/remotes/origin/tracker
 else git worktree add -q --detach "$tree"; (cd "$tree" && git checkout -q --orphan tracker && git rm -rfq --ignore-unmatch .); fi

@@ -271,6 +271,7 @@ test('TD Board gives the remaining rushers a larger share when official inactive
       nflAvailability:null
     });
     const before=tdBoardData().rows.find(r=>r.id==='backup');
+    assert.equal(before.jackpotModel,before.anytime,'the Jackpot’s test keeps the number it began with');
     S.nflAvailability={games:{[sunday.id]:{BUF:[{name:'Lead Back',status:'Inactive'}]}}};
     const refreshed=tdBoardData().rows;
     const after=refreshed.find(r=>r.id==='backup');

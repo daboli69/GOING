@@ -1,6 +1,7 @@
 // The leg tracker page shared by GOING UP (nba-parlay-tracker.mjs) and GOING LONG (nfl-parlay-tracker.mjs): every
 // screened leg at its last pregame quote, graded after the game, with results by decision, rule and breakdown.
 import {href} from './config.mjs';
+import {bet} from './bet-slip.mjs';
 import {current as S,box,btn,dateAdd,dateKey,dialog,empty,esc,grid,metric,select,table,tools} from './ui.mjs';
 import {pct,round,signed} from './math.mjs';
 import {add,blank,brier,breakeven,impliedProb,rate,roi} from './track-core.mjs';
@@ -131,7 +132,7 @@ function legTable(rows){
   const limit=S.f.legLimit||pageSize;
   const shown=[...rows].sort((a,b)=>b.tip.localeCompare(a.tip)||Number(!!a.alternate)-Number(!!b.alternate)||a.name.localeCompare(b.name)).slice(0,limit);
   return table(['Date','Player','Matchup','Leg','Quote','Decision','Season',opts.recent.label,label,'First cut','Result','Actual',''],shown.map(l=>[
-    esc(l.date),esc(l.name),esc(l.team+' vs '+l.opp),esc(legText(l)),esc(l.odds),
+    esc(l.date),esc(l.name),esc(l.team+' vs '+l.opp),esc(legText(l)),Date.parse(l.tip)>Date.now()?bet({sport:S.route.sport,player:l.name,market:l.stat,side:l.side,line:l.line,milestone:l.milestone,tip:l.tip,book:l.provider,price:l.odds}):esc(l.odds),
     esc(l.alternate?'Alternate · '+l.decision:l.decision),pct(l.form?.season?.rate),pct(l.form?.[opts.recent.key]?.rate),pct(adjusted(l),1),
     esc(l.cut||'—'),esc(result(l)),esc(l.value??'—'),btn('Details','parlayTrackDetail',l.k,'outline')]),
     {wrap:'box',sort:'parlay-legs',empty:'No tracked legs match these filters.'})+

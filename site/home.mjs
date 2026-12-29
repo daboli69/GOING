@@ -110,11 +110,12 @@ export function accuracyBoard(report){
     <tbody>${rows}</tbody></table>`:'';
 }
 const record=r=>r?.games?`${pct(r.accuracy,1)} <span class="muted">of ${r.games} graded${r.games<30?' · small sample, not a verdict':''}</span>`:null;
-const quick={nba:['NBA Live','Ensemble Forecasts','Slate Standouts','All Props','Shot Charts','Suggested Parlays','NBA Leg Tracker'],nfl:['Ensemble Forecasts','Game Previews','TD Data','Best Plays','Suggested Parlays','NFL Leg Tracker'],nhl:['Game Previews','Line Matchups','Best Plays','Shots'],mlb:['HR Board','Top Plays','Game Scan','Model Record'],
+const doors={nba:['Ensemble Forecasts','Book Lag','All Props','Suggested Parlays','Trends','Fanatics NBA Jackpot'],nfl:['Ensemble Forecasts','Book Lag','Receiving','Suggested Parlays','Trends','Fanatics TD Jackpot'],nhl:['Game Previews','Line Matchups','Best Plays','Shots'],mlb:['HR Board','Top Plays','Game Scan','Model Record'],
   cbb:['Winner Forecasts','Ensemble Forecasts','Team Stats','Player Leaders'],cwb:['Slate Standouts','Team Stats','Player Leaders'],fbs:['Game Previews','Game Lines','Team Stats'],
   ufc:['Fight Cards','Ensemble Forecasts','Fighter Stats','Fight Lines']};
-const link=(s,t)=>{const r=Object.values(menus[s]).flat().find(x=>x[0]===t);return r?`<a class="pill" href="${href(r[1])}">${esc(t)}</a>`:'';};
-
+// The page's short name on a card, where the menu's own name is longer or one tab of several.
+const short={'All Props':'Player Props',Receiving:'Player Props','Ensemble Forecasts':'Forecasts','Fanatics NBA Jackpot':'Jackpot','Fanatics TD Jackpot':'TD Jackpot'};
+export const homeLinks=s=>doors[s].map(t=>[t,Object.values(menus[s]).flat().find(x=>x[0]===t)?.[1]]);
 function facts(s){
   const L=summary.live?.[s]||{},M=summary.models?.[s]||{};
   if(s==='nba')return fact(L.date===today?'Tonight':L.date?dateLabel(L.date,true):'Slate',L.games==null?null:plural(L.games,'game'))+fact('Strongest model pick',pickLine(M.top))+fact('All graded games',record(M.record));
@@ -136,6 +137,16 @@ function facts(s){
 }
 const boardDate=now=>new Intl.DateTimeFormat('en-US',{...eastern,weekday:'long',month:'long',day:'numeric'}).format(now);
 
+// Tonight's Book Lag picks, NBA and NFL, with how many are still open.
+export function lagStrip(best,now=Date.now()){
+  const one=(s,day,path)=>{
+    const x=best?.lag?.[s];if(!x)return '';
+    const open=x.open.filter(t=>Date.parse(t)>now).length, done=x.won+x.lost;
+    return `<a class="lag-count" href="${href(path)}"><b>${s.toUpperCase()}</b><span><strong>${x.n}</strong> ${x.n===1?'pick':'picks'} ${day}</span><span>${open} open now${done?` · ${x.won} hit, ${x.lost} missed`:''}</span></a>`;
+  };
+  const html=one('nba','today','up/book-lag.html')+one('nfl','this week','long/book-lag.html');
+  return html?`<section class="lag-strip" aria-labelledby="lag-title"><h2 id="lag-title">Book Lag picks</h2><div>${html}</div></section>`:'';
+}
 // Angles still being tested, from the Best Bets board (scripts/best-bets.mjs), each with its evidence level.
 export function testingStrip(best){
   if(!best?.counts)return '';
@@ -146,25 +157,25 @@ export function testingStrip(best){
     `<p class="subtle">None of these has shown a profit that luck could not explain. Book Lag has beaten the final price.</p><div class="tools">${items.map(([t,c,,p])=>`<a class="pill outline" href="${href(p)}">${esc(t)}: ${c} open</a>`).join('')}</div></section>`;
 }
 export function homePage(){
-  const now=Date.now();
-  const status=snapshotNotice(summary.live,now);
-  const doors=Object.entries(sections).filter(([,x])=>inSeason(x)).map(([s,x])=>{
-    const name=esc(x.league);
-    if(!x.home)return `<article class="door soon" data-door="${s}"><h2 class="door-name">${name}</h2><p class="door-sport">${esc(x.name)} · ${esc(x.sport)}</p><p class="door-soon">Coming soon. Baseball dashboards and models are not built yet.</p></article>`;
-    return `<article class="door" data-door="${s}"><h2 class="door-name"><a href="${href(x.home)}">${name}</a></h2><p class="door-sport">${esc(x.name)} · ${esc(x.sport)}</p>`+
-      `<dl class="door-facts">${facts(s)||'<div><dt>Today</dt><dd class="muted">No snapshot yet</dd></div>'}</dl><nav class="door-links" aria-label="${esc(x.name)} shortcuts">${quick[s].map(t=>link(s,t)).join('')}</nav>`+
-      `<div class="door-updates">${updates(s).map(([label,iso])=>clock(label,iso,now)).join('')}</div></article>`;
-  }).join('');
-  const introClock=clock('Live snapshot',summary.live?.updated,now);
-  const day=dateKey(new Date(now));
+  const now=Date.now(), status=snapshotNotice(summary.live,now), day=dateKey(new Date(now));
+  const links=s=>homeLinks(s).map(([title,path])=>`<a class="pill" href="${href(path)}">${esc(['nba','nfl'].includes(s)?short[title]??title:title)}</a>`).join('');
+  const card=(s,x)=>`<article class="door" data-door="${s}"><h2 class="door-name"><a href="${href(x.home)}">${esc(x.league)}</a></h2><p class="door-sport">${esc(x.name)} · ${esc(x.sport)}</p>`+
+    `<dl class="door-facts">${facts(s)||'<div><dt>Today</dt><dd class="muted">No snapshot yet</dd></div>'}</dl><nav class="door-links" aria-label="${esc(x.name)} shortcuts">${links(s)}</nav>`+
+    `<div class="door-updates">${updates(s).map(([label,iso])=>clock(label,iso,now)).join('')}</div></article>`;
+  // The other sports take one short row each.
+  const row=(s,x)=>`<article class="door-row" data-door="${s}"><h3><a href="${href(x.home)}">${esc(x.league)}</a></h3><dl class="door-facts">${facts(s)}</dl><nav class="door-links" aria-label="${esc(x.name)} shortcuts">${links(s)}</nav></article>`;
+  const open=Object.entries(sections).filter(([,x])=>x.home&&inSeason(x)), main=open.filter(([s])=>s==='nba'||s==='nfl'), rest=open.filter(([s])=>s!=='nba'&&s!=='nfl');
+  const go=(path,text,cls='')=>`<a class="pill ${cls}" href="${href(path)}">${text}</a>`;
   return `<section class="going-intro desk"><div class="board-intro"><div class="day-stamp" data-board-date>${boardDate(now)}</div>
       <div><h1 class="going-title">The <span>Playbook</span></h1>
       <p class="going-lede">Sports forecasts and prop research, graded in public, against the betting price when there is one.</p></div></div>${arena(summary,day)}<div class="desk-tools">
-      <div class="board-actions"><button type="button" class="pill primary prop-launch" data-act="explore" data-v="props">Player props <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><a class="pill" href="${href('tonight.html')}">Tonight</a><a class="pill" href="${href('payout-builder.html')}">Build a parlay</a><a class="pill" href="${href('up/suggested-parlays.html')}">NBA parlays</a><a class="pill" href="${href('long/suggested-parlays.html')}">NFL parlays</a><a class="pill" href="${href('tracker.html')}">Pick tracker</a></div><div class="going-update">${introClock}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></div></section>`+
-    testingStrip(summary.best)+`<div class="league-heading"><h2>Sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool ↗</button></div><div class="doors">${doors}</div>`+
+      <div class="board-actions">${go('tonight.html','Tonight','primary')}${go('payout-builder.html','Build a parlay')}${go('up/injury-news.html','Injury news')}${go('tracker.html?f.window=Today','Today’s results')}</div><div class="going-update">${clock('Live snapshot',summary.live?.updated,now)}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></div></section>`+
+    lagStrip(summary.best,now)+
     `<div class="match-prints">${['nba','nfl'].map(s=>matchupCard(s,summary.models?.[s],now)).join('')}</div>`+
+    `<div class="doors">${main.map(x=>card(...x)).join('')}</div>`+whatsNew(1)+
+    `<div class="league-heading"><h2>More sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool ↗</button></div><div class="door-rows">${rest.map(x=>row(...x)).join('')}</div>`+
+    accuracyBoard(summary.market)+testingStrip(summary.best)+
     `<div class="home-actions"><a class="going-ladders-home" href="${href('ladders/')}"><span><strong>GOING Ladders</strong><span>Custom cash goals, deadlines, and wager tracking</span></span><b>Open ladders <span aria-hidden="true">↗</span></b></a>`+
     (christmasOpen(day)?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">↗</span></b></a>`:'')+
-    '</div>'+
-    accuracyBoard(summary.market)+whatsNew();
+    '</div>';
 }

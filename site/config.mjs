@@ -18,7 +18,8 @@ export const sections={
 // A sport marked offSeasonUntil is left out of the menus and the home page until that date; its pages still work by address.
 export const inSeason=(x,day=new Date().toISOString().slice(0,10))=>!x.offSeasonUntil||day>=x.offSeasonUntil;
 // [title, path relative to BASE, view id]. Titles double as view keys inside the sport modules, so keep them stable.
-// Every sport uses the same order: Forecasts, Matchups, Props, Parlays, Promos, Record.
+// NBA and NFL share one order: tonight (this week for the NFL), bets, parlays, research, record. The other sports have fewer pages and keep
+// theirs: Forecasts, Matchups, Props, Parlays, Promos, Record.
 export const menus={
   ufc:{
     Forecasts:[['Ensemble Forecasts','fights/forecasts.html','ufc-forecasts']],
@@ -37,21 +38,18 @@ export const menus={
     Matchups:[['Game Previews','fbs/','college-slate'],['Game Lines','fbs/game-lines.html','college-lines'],['Playoff Bracket','fbs/playoff.html','fbs-playoff'],['Team Stats','fbs/team-stats.html','college-teams'],['Trends','fbs/trends.html','fbs-trends']]
   },
   nfl:{
-    Forecasts:[['Ensemble Forecasts','long/','nfl-models'],['Market Watch','long/market-watch.html','market-watch'],['Weather Plays','long/weather.html','nfl-weather'],['Weather Research','long/weather-research.html','nfl-weather-research'],['Teaser Finder','long/teasers.html','nfl-teasers']],
-    Matchups:[['Game Previews','long/game-previews.html','nfl-preview'],['Injury News','long/injury-news.html','nfl-injury-news'],['TD Data','long/td-data.html','td'],['Opening Drive Tool','long/opening-drives.html','drives'],['Trends','long/trends.html','nfl-trends']],
-    Props:[['Best Plays','long/best-plays.html','nfl-best'],['Book Lag','long/book-lag.html','nfl-book-lag'],['Price Finder','long/price-finder.html','nfl-price-finder'],['Receiving','long/player-props.html#receiving','nfl-props'],['Rushing','long/player-props.html#rushing','nfl-props'],['Passing','long/player-props.html#passing','nfl-props'],['TD Board','long/td-board.html','nfl-tdboard'],['Prop Pattern','long/prop-pattern.html','nfl-prop-pattern']],
-    Parlays:[['Suggested Parlays','long/suggested-parlays.html','nfl-parlays'],['Target Odds Parlay','long/target-odds.html','nfl-target-odds'],['Same-Game Parlays','long/same-game-parlays.html','nfl-sgp']],
-    Promos:[['King of the Endzone','long/promo-tools.html','endzone'],['Fanatics TD Jackpot','long/fanatics-td-jackpot.html','nfl-td-jackpot']],
-    Record:[['NFL Leg Tracker','long/parlay-tracker.html','nfl-parlay-tracker']]
+    'This Week':[['Ensemble Forecasts','long/','nfl-models'],['Game Previews','long/game-previews.html','nfl-preview'],['Injury News','long/injury-news.html','nfl-injury-news'],['Market Watch','long/market-watch.html','market-watch']],
+    Bets:[['Book Lag','long/book-lag.html','nfl-book-lag'],['Price Finder','long/price-finder.html','nfl-price-finder'],['Receiving','long/player-props.html#receiving','nfl-props'],['Rushing','long/player-props.html#rushing','nfl-props'],['Passing','long/player-props.html#passing','nfl-props'],['TD Board','long/td-board.html','nfl-tdboard'],['Best Plays','long/best-plays.html','nfl-best'],['Teaser Finder','long/teasers.html','nfl-teasers']],
+    Parlays:[['Suggested Parlays','long/suggested-parlays.html','nfl-parlays'],['Target Odds Parlay','long/target-odds.html','nfl-target-odds'],['Same-Game Parlays','long/same-game-parlays.html','nfl-sgp'],['Fanatics TD Jackpot','long/fanatics-td-jackpot.html','nfl-td-jackpot'],['King of the Endzone','long/promo-tools.html','endzone']],
+    Research:[['Trends','long/trends.html','nfl-trends'],['Weather Plays','long/weather.html','nfl-weather'],['Weather Research','long/weather-research.html','nfl-weather-research'],['TD Data','long/td-data.html','td'],['Opening Drive Tool','long/opening-drives.html','drives'],['Prop Pattern','long/prop-pattern.html','nfl-prop-pattern']],
+    Record:[['Parlay Leg Record','long/parlay-tracker.html','nfl-parlay-tracker']]
   },
   nba:{
-    Live:[['NBA Live','up/live.html','nba-live']],
-    Forecasts:[['Ensemble Forecasts','up/','nba-models'],['Market Watch','up/market-watch.html','market-watch'],['Schedule Spots','up/schedule-spots.html','nba-spots']],
-    Matchups:[['Injury News','up/injury-news.html','nba-injury-news'],['Slate Standouts','up/standouts.html','standouts'],['Matchup Keys','up/matchup-keys.html','keys'],['Role Changes','up/role-changes.html','nba-roles'],['Zone Matchup Targets','up/zones.html','zones'],['Player Types','up/types.html','types'],['Shot Charts','up/shot-charts.html','shotcharts'],['Trends','up/trends.html','nba-trends'],['League Stats Chart','up/league.html','league']],
-    Props:[['Book Lag','up/book-lag.html','nba-book-lag'],['Price Finder','up/price-finder.html','nba-price-finder'],['All Props','up/all-props.html','nba-props'],['Points','up/points.html','nba-props'],['Threes','up/threes.html','nba-props'],['Assists','up/assists.html','nba-props'],['Rebounds','up/rebounds.html','nba-props'],['Assist Spots','up/assist-spots.html','nba-props'],['1st Basket','up/first-basket.html','basket']],
-    Parlays:[['Suggested Parlays','up/suggested-parlays.html','nba-parlays'],['Same-Game Pricer','up/same-game-pricer.html','nba-sgp']],
-    Promos:[['King of the Court','up/promo-tools.html','court'],['Fanatics NBA Jackpot','up/fanatics-nba-jackpot.html','nba-jackpot']],
-    Record:[['NBA Leg Tracker','up/parlay-tracker.html','nba-parlay-tracker'],['Fair Price Calibration','up/fair-prices.html','nba-fair'],['Research Log','up/research-log.html','nba-lab']]
+    Tonight:[['Ensemble Forecasts','up/','nba-models'],['NBA Live','up/live.html','nba-live'],['Injury News','up/injury-news.html','nba-injury-news'],['Market Watch','up/market-watch.html','market-watch']],
+    Bets:[['Book Lag','up/book-lag.html','nba-book-lag'],['Price Finder','up/price-finder.html','nba-price-finder'],['All Props','up/all-props.html','nba-props'],['Points','up/points.html','nba-props'],['Threes','up/threes.html','nba-props'],['Assists','up/assists.html','nba-props'],['Rebounds','up/rebounds.html','nba-props'],['Assist Spots','up/assist-spots.html','nba-props'],['1st Basket','up/first-basket.html','basket']],
+    Parlays:[['Suggested Parlays','up/suggested-parlays.html','nba-parlays'],['Same-Game Pricer','up/same-game-pricer.html','nba-sgp'],['Fanatics NBA Jackpot','up/fanatics-nba-jackpot.html','nba-jackpot'],['King of the Court','up/promo-tools.html','court']],
+    Research:[['Trends','up/trends.html','nba-trends'],['Matchup Keys','up/matchup-keys.html','keys'],['Slate Standouts','up/standouts.html','standouts'],['Role Changes','up/role-changes.html','nba-roles'],['Zone Matchup Targets','up/zones.html','zones'],['Player Types','up/types.html','types'],['Shot Charts','up/shot-charts.html','shotcharts'],['Schedule Spots','up/schedule-spots.html','nba-spots'],['League Stats Chart','up/league.html','league']],
+    Record:[['Parlay Leg Record','up/parlay-tracker.html','nba-parlay-tracker'],['Fair Price Calibration','up/fair-prices.html','nba-fair'],['Research Log','up/research-log.html','nba-lab']]
   },
   nhl:{
     Forecasts:[['Ensemble Forecasts','goal/models.html','nhl-ensemble'],['Market Watch','goal/market-watch.html','market-watch']],
@@ -96,6 +94,32 @@ export function menuEntries(items){
     if(!used.has(g)){used.add(g);out.push([g.label,g.paths[0],g.paths]);}
   }
   return out;
+}
+// Site-wide pages that also belong in a sport's menu, before or after its own pages.
+const shared={nba:{Tonight:{first:[['Every Game Tonight','tonight.html']]},Parlays:{first:[['Payout Builder','payout-builder.html']]},Record:{first:[['Pick Tracker','tracker.html']]}}};
+shared.nfl={'This Week':shared.nba.Tonight,Parlays:shared.nba.Parlays,Record:shared.nba.Record};
+// A sport's menu as shown: [group, entries], each entry as in menuEntries.
+export const sportMenu=sport=>Object.entries(menus[sport]??{}).map(([group,items])=>[group,[...(shared[sport]?.[group]?.first??[]).map(([t,p])=>[t,p,[p]]),...menuEntries(items)]]);
+// Pages people use together. They show as one row of links under the title.
+export const relatedPages=[
+  ['up/book-lag.html','up/price-finder.html','up/injury-news.html','payout-builder.html'],
+  ['long/book-lag.html','long/price-finder.html','long/injury-news.html','payout-builder.html'],
+  ['long/td-board.html','long/td-data.html','long/fanatics-td-jackpot.html','long/promo-tools.html'],
+  ['up/injury-news.html','up/role-changes.html','up/all-props.html'],
+  ['long/injury-news.html','long/game-previews.html','long/player-props.html#receiving'],
+  ['up/fanatics-nba-jackpot.html','up/promo-tools.html','up/first-basket.html'],
+  ['up/matchup-keys.html','up/standouts.html','up/zones.html','up/league.html'],
+  ['long/game-previews.html','long/opening-drives.html','long/weather.html'],
+  ['up/suggested-parlays.html','payout-builder.html','up/fanatics-nba-jackpot.html'],
+  ['long/suggested-parlays.html','payout-builder.html','long/fanatics-td-jackpot.html'],
+  ['tracker.html','up/research-log.html','up/fair-prices.html','up/parlay-tracker.html','long/parlay-tracker.html']
+];
+const names={'payout-builder.html':'Payout Builder','tracker.html':'Pick Tracker','up/parlay-tracker.html':'NBA Leg Record','long/parlay-tracker.html':'NFL Leg Record','long/player-props.html#receiving':'Player Props'};
+// Every list this page starts, or else the first one it is in: [title, address], without pages already in its tabs.
+export function relatedTo(path){
+  const own=relatedPages.filter(x=>x[0]===path), lists=own.length?own:relatedPages.filter(x=>x.includes(path)).slice(0,1);
+  const tabs=tabsFor(path)?.paths??[];
+  return [...new Set(lists.flat())].filter(p=>p!==path&&!tabs.includes(p)).map(p=>[names[p]??routes.find(r=>r.path===p)?.title,p]);
 }
 // MLB: [name, MLB team id (logos), colour]. Codes match the hr-board feed.
 export const mlbTeams={AZ:['Arizona Diamondbacks',109,'a71930'],ATL:['Atlanta Braves',144,'ce1141'],BAL:['Baltimore Orioles',110,'df4601'],BOS:['Boston Red Sox',111,'bd3039'],CHC:['Chicago Cubs',112,'0e3386'],CWS:['Chicago White Sox',145,'27251f'],CIN:['Cincinnati Reds',113,'c6011f'],CLE:['Cleveland Guardians',114,'0c2340'],COL:['Colorado Rockies',115,'33006f'],DET:['Detroit Tigers',116,'0c2340'],HOU:['Houston Astros',117,'eb6e1f'],KC:['Kansas City Royals',118,'004687'],LAA:['Los Angeles Angels',108,'ba0021'],LAD:['Los Angeles Dodgers',119,'005a9c'],MIA:['Miami Marlins',146,'00a3e0'],MIL:['Milwaukee Brewers',158,'12284b'],MIN:['Minnesota Twins',142,'002b5c'],NYM:['New York Mets',121,'ff5910'],NYY:['New York Yankees',147,'0c2340'],ATH:['Athletics',133,'003831'],OAK:['Athletics',133,'003831'],PHI:['Philadelphia Phillies',143,'e81828'],PIT:['Pittsburgh Pirates',134,'fdb827'],SD:['San Diego Padres',135,'2f241d'],SF:['San Francisco Giants',137,'fd5a1e'],SEA:['Seattle Mariners',136,'005c5c'],STL:['St. Louis Cardinals',138,'c41e3a'],TB:['Tampa Bay Rays',139,'092c5c'],TEX:['Texas Rangers',140,'003278'],TOR:['Toronto Blue Jays',141,'134a8e'],WSH:['Washington Nationals',120,'ab0003'],ARI:['Arizona Diamondbacks',109,'a71930']};

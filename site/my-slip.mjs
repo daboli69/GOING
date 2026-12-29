@@ -1,5 +1,5 @@
 // "Your slip": bets picked with the + beside a price, kept in this browser, opened together at Fanatics or DraftKings, and saved to My Plays.
-import {$,btn,dialog,esc,local,store,toast,tools} from './ui.mjs';
+import {$,btn,dialog,esc,gameName,local,store,toast,tools} from './ui.mjs';
 import {setPicked,ticketOf} from './bet-slip.mjs';
 
 const KEY='slip', most=12;
@@ -32,7 +32,7 @@ export function drawBar(){
 export function openSlip(){
   const list=slipLegs();
   if(!list.length){$('#dialog').close();return;}
-  dialog('Your slip',`<ol class="slip-legs">${list.map(x=>`<li><span>${esc(x.label)}${x.q.g?` <small class="muted">${esc(x.q.g.replace('@',' @ '))}</small>`:''}</span>${btn('Remove','slipRemove',key(x),'outline')}</li>`).join('')}</ol>`+
+  dialog('Your slip',`<ol class="slip-legs">${list.map(x=>`<li><span>${esc(x.label)}${x.q.g?` <small class="muted">${esc(gameName(x.q.g,x.q.s))}</small>`:''}</span>${btn('Remove','slipRemove',key(x),'outline')}</li>`).join('')}</ol>`+
     ticketOf(list.map(x=>({q:x.q,label:x.label})),{name:list.length===1?'bet':'parlay'})+
     (new Set(list.map(x=>x.q.g||x.q.d)).size<list.length?'<p class="tiny">Two or more of these may be in one game. The book sets its own price for those.</p>':'')+
     '<p class="tiny">Each added leg multiplies the sportsbook’s margin, so a parlay costs more on average than the same bets one at a time.</p>'+

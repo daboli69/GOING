@@ -1,4 +1,4 @@
-// GOING LONG NFL Leg Tracker: the shared tracker page (parlay-tracker-ui.mjs) with NFL breakdowns, so each rule in the
+// GOING LONG Parlay Leg Record: the shared tracker page (parlay-tracker-ui.mjs) with NFL breakdowns, so each rule in the
 // Suggested Parlays engine shows whether the legs it keeps beat the legs it removes.
 import {markets,yardMarkets,tdMarkets,PRIOR,badWeather,favoredUnder,FAVORED_UNDERS} from './nfl-parlay-engine.mjs';
 import {savedNflTickets} from './nfl-parlays.mjs';
@@ -32,7 +32,7 @@ export const breakdowns={
   'Quote age':l=>l.flags.includes('Stale quote')?'Stale':l.flags.includes('Quote time unknown')?'Unknown':'Within 90 minutes'
 };
 const legText=l=>tdMarkets.has(l.stat)?l.stat+': '+(l.side==='Over'?'Yes':'No'):l.side+' '+l.line+' '+l.stat+(yardMarkets.has(l.stat)?' yds':'');
-const nfl=createTracker({prefix:'nfl-parlay-legs',title:'NFL Leg Tracker',suggested:'long/suggested-parlays.html',markets,prior:PRIOR,chance:l=>l.chance,breakdowns,
+const nfl=createTracker({prefix:'nfl-parlay-legs',title:'Parlay Leg Record',suggested:'long/suggested-parlays.html',markets,prior:PRIOR,chance:l=>l.chance,breakdowns,
   recent:{key:'last8',label:'L8'},legText,savedTickets:savedNflTickets,alternates:true,startLabel:'Kickoff',
   forms:[['L5','last5'],['L8','last8'],['Sample','season'],['Home','home'],['Away','away'],['Venue','venue']],
   empty:'Results will appear once the tracker captures priced NFL props before kickoff.',

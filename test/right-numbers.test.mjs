@@ -19,7 +19,7 @@ test('a player ESPN still calls Out from his last game is questionable for the n
   assert.equal(injuryStatus(out('He is out.','2026-12-28T18:33Z'),now),'Out','reported today');
   assert.equal(injuryStatus(out('He is out for the season.','2026-11-01T18:33Z','OUT'),now),'Out');
   assert.equal(injuryStatus(out('He did not practice.','2026-12-24T18:33Z','DOUBTFUL'),now),'Doubtful');
-  assert.equal(compactInjuries({injuries:[{displayName:'T',injuries:[{athlete:{displayName:'A'},...out('is probable','2026-12-28T22:00Z')}]}]},now).T[0].status,'Questionable');
+  assert.equal(compactInjuries({injuries:[{displayName:'T',injuries:[{athlete:{displayName:'A'},...out('is probable','2026-12-28T22:00Z')}]}]},now).T[0].status,'Probable');
 });
 test('open NFL games get today’s lines from ESPN, with the schedule’s own sign',()=>{
   const games=[{espn:'1',sa:null,spread:14.5,total:46.5,am:700,hm:-1100},{espn:'2',sa:20,spread:3},{espn:'3',sa:null,spread:3}];

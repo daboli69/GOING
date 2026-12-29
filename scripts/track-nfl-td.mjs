@@ -21,8 +21,9 @@ const [schedule,archive,extra,weather,injuries,odds,models,availability]=await P
   read(`nfl-extra-${year}.json`),read('live/weather-nfl.json'),read('live/injuries-nfl.json'),read('live/odds-nfl.json'),read('models/nfl.json'),
   read('live/nfl-availability.json')]);
 const season=(schedule||[]).filter(g=>+g.id.slice(0,4)===year);
+// The last number is the chance the Jackpot's forward test uses.
 const snapshot=x=>({game:x.g.id,date:x.g.date,week:x.g.week,tip:x.g.iso,a:x.g.a,h:x.g.h,
-  players:x.rows.map(r=>[r.id,r.p.name,r.team,r.role,+r.anytime.toFixed(4),+r.first.toFixed(4),+r.lambda.toFixed(3)])});
+  players:x.rows.map(r=>[r.id,r.p.name,r.team,r.role,+r.anytime.toFixed(4),+r.first.toFixed(4),+r.lambda.toFixed(3),+r.jackpotModel.toFixed(4)])});
 // Who scored: every offensive TD scorer in the game, and the first TD's scorer (any kind, as Kalshi settles).
 const grade=(x,ev)=>{
   const touchdowns=ev.filter(p=>p[8]);

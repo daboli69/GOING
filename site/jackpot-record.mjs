@@ -62,7 +62,7 @@ export function nbaJackpotRecord(legs,{slates=10,modelChance}){
 // players from three games at +1000 or longer on the tracked prices.
 export function nflJackpotRecord(legs,boards,{slates=6,fanatics=[]}={}){
   const model=new Map();
-  for(const game of boards)for(const [id,,,,p] of game.players||[])model.set(game.game+'|'+id,p);
+  for(const game of boards)for(const [id,,,,p,,,own] of game.players||[])model.set(game.game+'|'+id,own??p);
   const usable=legs.filter(leg=>graded(leg)&&leg.stat==='Anytime TD'&&leg.side==='Over'&&implied(leg.price)>0&&implied(leg.price)<1&&
     model.has(leg.game+'|'+leg.player));
   const rows=usable.map(leg=>({market:marketChance(leg.price,marketMargin.nflTd),model:model.get(leg.game+'|'+leg.player),hit:Number(leg.result==='won')}));
