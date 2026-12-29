@@ -693,4 +693,4 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 
 ## 2026-12-29: Save image draws the real layout
 
-`site/save-image.mjs` (loaded on click) replaces the old table redraw in `ui.mjs`. It lays out a full-width copy of the box or chart out of view and paints what the browser computed: backgrounds, borders, text, images. Charts over 32 rows are cut to the top 25. It does not draw CSS pseudo-elements or shadows.
+`site/save-image.mjs` (loaded on click) replaces the old table redraw in `ui.mjs`. It lays out a full-width copy of the box or chart out of view and paints what the browser computed: backgrounds, borders, text, images. Charts over 32 rows are cut to the top 25. Boxes with the class `in-picture` go under the chart, side by side (King of the Court trends). It does not draw CSS pseudo-elements or shadows.

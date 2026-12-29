@@ -6,7 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.29',date:'2026-12-29',title:'Easier to get around, and prices that fill themselves in',items:[
-    ['Fix','Save image now saves the chart the way it looks on the site, with its colors, faces, logos and odds, on King of the Court and every other page with that button.','up/promo-tools.html'],
+    ['Fix','Save image now saves the chart the way it looks on the site, with its colors, faces, logos and odds, on every page with that button. King of the Court includes the trends.','up/promo-tools.html'],
     ['Home','The home page is shorter: today’s Book Lag counts, the strongest picks, then GOING UP and GOING LONG with matching links.',''],
     ['Site','GOING UP and GOING LONG now share one menu: games, Bets, Parlays, Research and Record. Pages also link to the ones you usually want next.',null],
     ['Site','The Pick Tracker starts with today so far: hits, misses and what is still to come.','tracker.html'],

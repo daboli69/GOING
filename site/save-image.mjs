@@ -6,12 +6,12 @@ import {sections} from './config.mjs';
 
 const leaveOut='.tools,button.info,.bet-add,.bet-ticket,.game-bets p,[data-act=rowMore],details:not([open]),input,select,script,canvas,dialog,.sr-only';
 const num=x=>parseFloat(x)||0, clear=c=>!c||c==='transparent'||/^rgba\(.*, 0\)$|\/ 0\)$/.test(c);
-// What a button saves: the box it is in, or else the first chart after it.
+// What a button saves: the box it is in, or else the first chart after it with the boxes marked `in-picture`.
 export function pictureOf(button,main){
-  const box=button.closest('.panel');if(box)return box;
+  const box=button.closest('.panel');if(box)return [box];
   for(let row=button.closest('.tools');row&&row!==main;row=row.parentElement)
-    for(let x=row.nextElementSibling;x;x=x.nextElementSibling)if(x.matches('.tablewrap,table')||x.querySelector('table'))return x;
-  return main;
+    for(let x=row.nextElementSibling;x;x=x.nextElementSibling)if(x.matches('.tablewrap,table')||x.querySelector('table'))return [x,...main.querySelectorAll('.panel.in-picture')];
+  return [main];
 }
 // "linear-gradient(<angle>, <color> <stop>, …)" in the form browsers report it. Anything else is left to the plain background color.
 export function gradientParts(css){
@@ -87,16 +87,21 @@ const once=src=>new Promise(done=>{const i=new Image();i.crossOrigin='anonymous'
 const espnNhl={TBL:'tb',SJS:'sj',NJD:'nj',LAK:'la',UTA:'utah'};
 export const drawable=src=>{const t=/nhle\.com\/logos\/nhl\/svg\/([A-Z]{3})_/.exec(src)?.[1];return t?'https://a.espncdn.com/combiner/i?img=/i/teamlogos/nhl/500/'+(espnNhl[t]??t.toLowerCase())+'.png&w=96&h=96':src;};
 const load=async src=>await once(src)??(/^https?:/.test(src)?once(src+(src.includes('?')?'&':'?')+'picture=1'):null);
-export async function drawImage(title,el){
-  await fillBets(el).catch(()=>{});
-  const copy=el.cloneNode(true), holder=document.createElement('div'), pad=22, top=getComputedStyle(document.documentElement), v=k=>top.getPropertyValue('--'+k).trim();
+export async function drawImage(title,[el,...below]){
+  await Promise.all([el,...below].map(x=>fillBets(x).catch(()=>{})));
+  const copy=document.createElement('div'), first=el.cloneNode(true), holder=document.createElement('div'), pad=22, top=getComputedStyle(document.documentElement), v=k=>top.getPropertyValue('--'+k).trim();
+  copy.append(first);first.style.margin='0';
+  if(below.length){
+    const row=document.createElement('div');row.style.cssText=`display:grid;grid-template-columns:repeat(${below.length},minmax(0,1fr));gap:16px;margin-top:20px;align-items:start`;
+    for(const x of below){const c=x.cloneNode(true);c.style.margin='0';row.append(c);}
+    copy.append(row);
+  }
   copy.querySelectorAll(leaveOut).forEach(x=>x.remove());
   for(const x of copy.querySelectorAll('[data-bet],[data-lines]')){delete x.dataset.bet;delete x.dataset.lines;}   // so the page does not refill the copy
   // Wide enough for the widest chart inside.
   const wide=[el,...el.querySelectorAll('.tablewrap')].map(w=>w.scrollWidth+(w===el?0:el.offsetWidth-w.clientWidth));
   holder.style.cssText='position:absolute;left:-30000px;top:0;width:'+Math.ceil(Math.max(el.offsetWidth,...wide))+'px';holder.setAttribute('aria-hidden','true');holder.inert=true;
-  for(const x of [copy,...copy.querySelectorAll('.tablewrap')]){x.style.maxWidth='none';x.style.overflow='visible';x.style.contentVisibility='visible';}
-  copy.style.margin='0';
+  for(const x of [first,...copy.querySelectorAll('.panel.in-picture,.tablewrap')]){x.style.maxWidth='none';x.style.overflow='visible';x.style.contentVisibility='visible';}
   // A very long chart would be too small to read as one picture.
   let cut='';
   for(const body of copy.querySelectorAll('tbody')){const rows=[...body.rows];if(rows.length>32){rows.slice(25).forEach(r=>r.remove());cut=' · Top 25 of '+rows.length;}}
@@ -106,6 +111,7 @@ export async function drawImage(title,el){
   const stacked=[...copy.querySelectorAll('table.cards')];for(const t of stacked)t.classList.remove('cards');
   holder.append(copy);el.parentElement.append(holder);
   if(stacked.length)holder.style.width=Math.ceil(Math.max(holder.offsetWidth,...stacked.map(t=>t.scrollWidth+holder.offsetWidth-t.parentElement.clientWidth)))+'px';
+  if(below.length){const over=Math.max(0,...[...copy.lastChild.querySelectorAll('.tablewrap')].map(w=>w.scrollWidth-w.clientWidth));if(over)holder.style.width=holder.offsetWidth+below.length*over+'px';}
   try{
     // A column pinned while the chart scrolls belongs back in its own place.
     for(const x of copy.querySelectorAll('*'))if(getComputedStyle(x).position==='sticky')x.style.cssText+=';position:relative;left:auto;right:auto;top:auto;bottom:auto';

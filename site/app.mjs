@@ -982,7 +982,7 @@ document.addEventListener('click',e=>{
   if(act==='line'){showLine(JSON.parse(v));return;}
   if(act==='export'){
     toast('Making your picture');
-    import('./save-image.mjs').then(m=>m.saveImage(v,lastDialog==='photo'?$('#photo-preview'):m.pictureOf(t,$('#main')))).then(()=>toast('Picture ready'),()=>toast('The picture could not be made. Please try again.'));
+    import('./save-image.mjs').then(m=>m.saveImage(v,lastDialog==='photo'?[$('#photo-preview')]:m.pictureOf(t,$('#main')))).then(()=>toast('Picture ready'),()=>toast('The picture could not be made. Please try again.'));
     return;
   }
   if(act==='performance'){performance(v);return;}
