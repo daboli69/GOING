@@ -1,6 +1,7 @@
 // Code that only one page uses. app.mjs loads it with that page's data, so the other NBA and NFL pages do not download it.
 // scripts/build.mjs reads this list to preload the right files.
 const code={
+  'court':()=>import('./nba-king-trends.mjs'),
   'nba-parlays':()=>import('./nba-parlays.mjs'),
   'nba-jackpot':()=>import('./nba-jackpot-page.mjs'),
   'nba-spots':()=>import('./nba-spots-page.mjs'),

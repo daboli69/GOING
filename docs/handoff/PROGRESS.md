@@ -663,3 +663,8 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - NBA Live reads ESPN from the browser every five seconds (`site/nba-live-game.mjs`); prices, targets and the PRA race come from the Worker file. See docs/nba-live.md for what was measured.
 - King of the Court (`research/king-of-the-court`): the projection is 75% Kalshi's points + rebounds + assists lines when a player has them, and the spread follows the projection instead of the player's own history. `courtRecord` on the page replays our numbers without the lines.
 - `tracker/nba-tracking-stats.json` has been stuck at Nov 23 since NBA.com refuses cloud addresses. Left as it is; the page shows its date.
+
+## 2026-12-29: King of the Court trends
+
+- `research/king-trends` (PREREG, RESULTS): 1,186 slates since 2018-19. `site/nba-king-core.mjs` counts the conditions for the page and the research; `nba-king-trends-data.mjs` and `nba-king-versus.mjs` are made by `publish.mjs`. Weights are fitted on 2018-24 and frozen.
+- The King of the Court chart now uses 0.3 of the opponent adjustment and half recent, half season minutes (`courtOpponentWeight`).

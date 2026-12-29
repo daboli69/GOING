@@ -5,6 +5,9 @@ const positions=['PG','SG','SF','PF','C'];
 export const courtThresholds=[40,45,50,55,60];
 // Per-minute PRA times minutes over the last five games. Backtested on 2026-27 slates.
 export const courtRecentGames=5;
+// Of the opponent's record against his position only this much counts, and minutes are half the last five games, half the season. Fitted on six
+// seasons (research/king-trends): the full opponent adjustment made players in "easy" matchups look too good.
+export const courtOpponentWeight=.3;
 // How far a night can land from the projection: mostly the same for everyone with that projection (1.65 times its square root), 10% the player's
 // own ups and downs. Fitted on November games and checked on December's (research/king-of-the-court). His own history alone was too noisy.
 export const courtSpread={scale:1.65,own:.1};
@@ -81,7 +84,7 @@ export function courtField(players,games,defense,{statusFor=()=>null,scoringType
     const av=mean(values), sd=Math.sqrt(mean(values,value=>(value-av)**2));
     const minutes=logs.reduce((sum,log)=>sum+log[5],0), perMinute=values.reduce((sum,value)=>sum+value,0)/minutes;
     const recentMinutes=mean(logs.slice(-courtRecentGames),log=>log[5]);
-    const base=perMinute*recentMinutes*mod, profile=scoringType(player,opp);
+    const base=perMinute*(recentMinutes+minutes/logs.length)/2*(1+courtOpponentWeight*(mod-1)), profile=scoringType(player,opp);
     const matchup=courtMatchupBoost(base,{...profile,position:player.pos,opponent,league,
       own:{rebounds:mean(logs,log=>log[9]),assists:mean(logs,log=>log[8])}});
     const line=linesFor(player), lines=line?.Points!=null&&line.Rebounds!=null?line.Points+line.Rebounds+(line.Assists??mean(logs,log=>log[8])):null;

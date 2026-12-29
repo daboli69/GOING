@@ -149,6 +149,7 @@ export const viewDefaults={
   'nba-models':{nbaAccuracyWindow:'all',nbaMarketView:'All games'},
   'nfl-models':{nflAccuracyWindow:'all'},
   'nba-parlays':{nbaMilestoneStat:'Points',nbaFullContext:'All eligible',nbaFullSample:'3'},
+  'court':{kingBoard:'PRA'},
   'nba-live':{liveGame:'All games',liveStat:'Points',liveShow:'Everyone'},
   'nba-injury-news':{injuryStatus:'All',injuryTeams:'All teams'},'nfl-injury-news':{injuryStatus:'All',injuryTeams:'All teams'},
   'nba-roles':{nbaRoleView:'Workload',nbaRoleWindow:'5',nbaRoleGame:'all',nbaInjuryFilter:'All',nbaRoleStat:'PRA'},

@@ -50,7 +50,7 @@ test('King of the Court projects per-minute PRA at recent minutes and widens the
   const {rows:[row]}=courtField([role],slate,courtDefense([role]));
   assert.equal(row.recentMinutes,40);
   assert.equal(row.seasonMinutes,30);
-  assert.ok(Math.abs(row.base-row.perMinute*40)<1e-10&&row.base>row.av);
+  assert.ok(Math.abs(row.base-row.perMinute*35)<1e-10&&row.base>row.av);
   assert.equal(courtRecentGames,5);
   const sd=Math.sqrt(logs.map(pra).reduce((s,v)=>s+(v-row.av)**2,0)/logs.length);
   assert.ok(Math.abs(row.sd-Math.sqrt(courtSpread.own*sd**2+(1-courtSpread.own)*courtSpread.scale**2*row.projected))<1e-10);

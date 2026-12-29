@@ -1220,3 +1220,6 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .live-plays li:first-child{border-top:0}.live-plays small,.live-plays strong{font-variant-numeric:tabular-nums}.live-plays .score{color:var(--fg)}
 .live-totals :is(th,td){text-align:center}
 .board.tiles.live-box :is(th,td):first-child{text-align:left;font-weight:600;color:var(--fg);max-width:150px;white-space:normal}
+/* King of the Court trends */
+.king-list .king-why{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.king-list .tile{display:grid;place-items:center;min-width:64px;min-height:34px;border-radius:7px;color:#1a211c;font-weight:700}
+.board.tiles.king-trends td:first-child{white-space:normal;min-width:150px;max-width:230px;text-align:left;font-weight:600;color:var(--fg)}
