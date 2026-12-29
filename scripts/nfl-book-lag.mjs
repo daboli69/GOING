@@ -5,7 +5,7 @@ import {readFile,writeFile,rename,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {ESPN,sportPath,compactInjuries} from '../site/feeds.mjs';
-import {gameOf,keyMissing,proplineReader,readBoard} from './propline.mjs';
+import {gameOf,keyMissing,proplineReader,readBoard,sharedRead} from './propline.mjs';
 import {bookQuotes,booksRead,stats} from './propline-quotes.mjs';
 import {replayGame,RULE} from './propline-replay.mjs';
 import {openPlays} from './book-lag-alerts.mjs';
@@ -23,11 +23,11 @@ export const recordRows=plays=>plays.filter(p=>p.result!=='void').map(p=>({...p,
 async function main(){
   const key=process.env.PROPLINE_API_KEY;
   if(!key){console.log('NFL Book Lag: '+keyMissing+'.');return;}
-  const now=Date.now(), read=proplineReader(key,{reserve:300,timeout:60000}), file=join(data,'tracker','nfl-book-lag.json');
+  const now=Date.now(), read=proplineReader(key,{reserve:50,behind:true,timeout:90000}), file=join(data,'tracker','nfl-book-lag.json');
   const store=await readJson(file)??{games:{},plays:[]};
   // Finished games not in the record yet. History is kept 30 days, so a missed run catches up later.
   try{
-    const scores=await read('sports/football_nfl/scores',{days_from:10});
+    const scores=await sharedRead(read,'sports/football_nfl/scores',{days_from:10});
     const due=scores.filter(e=>e.status==='final'&&!store.games[e.id]&&gameOf('nfl',e)&&gameOf('nfl',e).date>=FIRST).slice(0,gamesPerRun);
     for(const event of due)try{
       const plays=await replayGame(read,'nfl',event);if(!plays)continue;

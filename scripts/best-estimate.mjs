@@ -51,7 +51,7 @@ async function build(){
   const key=process.env.PROPLINE_API_KEY, file=join(data,'best-estimate.json'), now=Date.now();
   if(!key){console.log('Best estimate: '+keyMissing+'.');return;}
   const before=await readFile(file,'utf8').then(JSON.parse).catch(()=>fetch('https://goingplaybook.com/data/best-estimate.json',{signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():null).catch(()=>null));
-  const read=proplineReader(key,{reserve:1000}), out={updated:new Date(now).toISOString()};
+  const read=proplineReader(key,{reserve:100,behind:true,timeout:90000}), out={updated:new Date(now).toISOString()};
   let good=0;out.read={...before?.read};
   // The sport read longest ago goes first, so a day short on requests does not always leave out the same one.
   for(const sport of ['nba','nfl'].sort((x,y)=>String(out.read[x]??'').localeCompare(String(out.read[y]??''))))try{out[sport]=carry(estimates(sport,await readBoard(read,sport,'h2h,spreads,totals','pinnacle'),now),before?.[sport],now);out.read[sport]=out.updated;good++;}

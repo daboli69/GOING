@@ -93,7 +93,7 @@ export function slipSender({token=process.env.CLOUDFLARE_API_TOKEN,url=process.e
 async function main(){
   if(!process.env.PROPLINE_API_KEY){console.log('Bet slips: '+keyMissing+'.');return;}
   if(!liveKey(process.env.CLOUDFLARE_API_TOKEN)){console.log('Bet slips are off: CLOUDFLARE_API_TOKEN is not set.');return;}
-  const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:600,timeout:90000}), send=slipSender();
+  const read=proplineReader(process.env.PROPLINE_API_KEY,{behind:true,timeout:90000}), send=slipSender();
   await Promise.all(['nba','nfl'].map(async sport=>{
     const markets=marketsOf(slipTable(sport));
     try{const n=await send(sport,await readBoard(read,sport,markets,'draftkings,fanatics','all',true),{markets,period:'all'});console.log('Bet slips, '+sport+': '+(n??0)+' games sent.');}

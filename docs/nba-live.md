@@ -4,7 +4,7 @@
 
 1. `.github/workflows/nba-live.yml` runs `scripts/nba-live.mjs` while a game is on. Scores and box scores (ESPN) are read
    every 10 seconds and prices every 20; one odds request covers every game. When the day's requests would run short, prices go back to
-   once a minute (`pricesEvery`). It keeps the last 350 of the day's odds requests for the alerts.
+   once a minute (`pricesEvery`). It counts what the alerts need until the reset, and never uses the last 350.
 2. It sends one file to the Worker in `workers/live-prices` at `https://live.goingplaybook.com/nba`. The Worker keeps only the latest file.
 3. The page keeps a socket open at `/nba/live` and loads the file the moment a new one is there. Without the socket it asks every 30
    seconds. It warns when the file is more than three minutes old.

@@ -39,7 +39,7 @@ export function archiveTdQuotes(rows,quotes){
 async function capture(out,tracker){
   const key=process.env.PROPLINE_API_KEY;
   if(!key){console.log('Fanatics NFL TD prices: '+keyMissing+'.');return;}
-  const now=Date.now(), events=(await readBoard(proplineReader(key),'nfl','player_anytime_td','fanatics')).filter(e=>Date.parse(e.commence_time)-now<8*86400000);
+  const now=Date.now(), events=(await readBoard(proplineReader(key,{behind:true,timeout:90000}),'nfl','player_anytime_td','fanatics')).filter(e=>Date.parse(e.commence_time)-now<8*86400000);
   const quotes=fanaticsTdQuotes(events,now);
   await mkdir(dirname(out),{recursive:true});
   await writeFile(out,JSON.stringify({checked:new Date(now).toISOString(),quotes})+'\n');
