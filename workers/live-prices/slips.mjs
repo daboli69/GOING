@@ -40,9 +40,11 @@ function moved(market,key,book){
     linesOf.set(market,index=new Map());
     for(const [k,v] of Object.entries(market)){const [w,l,s]=k.split('|'),at=w+'|'+s;if(!index.has(at))index.set(at,[]);index.get(at).push([Number(l),v]);}
   }
-  const [who,line,side]=key.split('|');let best=null;
-  for(const [l,v] of index.get(who+'|'+side)??[])if(v[book]&&(best==null||Math.abs(l-line)<Math.abs(best-line)))best=l;
-  return best;
+  // A line with both sides posted is the book's real line; an alternate has one side only, and is named as the closest line.
+  const [who,line,side]=key.split('|'), other=side==='O'?'U':'O', both=new Set((index.get(who+'|'+other)??[]).filter(([,v])=>v[book]).map(([l])=>l));
+  const posted=(index.get(who+'|'+side)??[]).filter(([,v])=>v[book]).map(([l])=>l), near=l=>l.reduce((a,x)=>a==null||Math.abs(x-line)<Math.abs(a-line)?x:a,null);
+  const main=near(posted.filter(l=>both.has(l))), best=main??near(posted);
+  return best==null?null:{line:best,...(main==null?{near:true}:{})};
 }
 // One bet: {s:sport, d:day or null, g:"AWAY@HOME" or null, m:market, k:[key, second choice]}, or {s,d,g,main:true} for a game's main lines.
 // Answer: {tip, f:[price,outcome,market,event], d:[…]}, or {f:{line}} when the book moved, and nothing for a book without the bet.
@@ -72,7 +74,7 @@ export function find(store,bets,now=Date.now()){
     }
     for(const g of games){
       for(const c of books)for(const k of b.k){const v=take(g,b.m,k,c);if(v){out[c]=v;break;}}
-      if(!out.f||!out.d)for(const c of books)if(!out[c])for(const k of b.k){const line=moved(g.m[b.m],k,c);if(line!=null){out[c]={line};break;}}
+      if(!out.f||!out.d)for(const c of books)if(!out[c])for(const k of b.k){const at=moved(g.m[b.m],k,c);if(at){out[c]=at;break;}}
       if(out.f||out.d)return {...out,at:g.at,tip:g.iso,g:g.id};
     }
     return games.length?{at:games[0].at,tip:games[0].iso}:null;

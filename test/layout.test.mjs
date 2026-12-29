@@ -1,13 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {menus,menuEntries,routes,tabGroups,tabsFor} from '../site/config.mjs';
+import {menus,menuEntries,relatedPages,relatedTo,routes,sportMenu,tabGroups,tabsFor} from '../site/config.mjs';
 import {directoryLinks} from '../site/directory.mjs';
-import {grid} from '../site/ui.mjs';
+import {fold,gameName,gameNames,grid,readableDate} from '../site/ui.mjs';
+import {homeLinks,lagStrip} from '../site/home.mjs';
+import {todayCard} from '../site/tracker.mjs';
+import {lagCounts} from '../scripts/best-bets.mjs';
 
 const order=['Live','Forecasts','Matchups','Props','Parlays','Promos','Record'];
 test('every sport uses the same menu order',()=>{
+  assert.deepEqual(Object.keys(menus.nba),['Tonight','Bets','Parlays','Research','Record']);assert.deepEqual(Object.keys(menus.nfl),['This Week','Bets','Parlays','Research','Record']);
   for(const [sport,menu] of Object.entries(menus)){
+    if(sport==='nba'||sport==='nfl')continue;
     const at=Object.keys(menu).map(k=>order.indexOf(k));
     assert.ok(at.every(i=>i>=0),sport+' has an unknown menu');
     assert.deepEqual(at,[...at].sort((a,b)=>a-b),sport);
@@ -20,6 +25,27 @@ test('grouped pages are real, appear once in the menu, and every page stays reac
     assert.deepEqual(shown.flatMap(x=>x[2]).sort(),all.sort());
     for(const p of all){const g=tabsFor(p);if(g)assert.equal(shown.filter(x=>x[2]===g.paths).length,1,p);}
   }
+});
+test('menus and see-also links lead to real pages',()=>{
+  const real=p=>routes.some(r=>r.path===p);
+  for(const s of ['nba','nfl'])for(const [,items] of sportMenu(s))for(const [title,path] of items)assert.ok(real(path),title);
+  for(const s of ['nba','nfl'])for(const [title,path] of homeLinks(s))assert.ok(path&&real(path),s+' '+title);
+  for(const g of relatedPages)for(const p of g)assert.ok(real(p),p);
+  assert.ok(relatedTo('up/book-lag.html').length);
+});
+test('dates and game names read the same everywhere',()=>{
+  const now=Date.parse('2026-12-29T12:00:00Z');
+  assert.equal(readableDate('2026-12-27',now),'Dec 27');assert.equal(readableDate('2025-01-05',now),'Jan 5, 2025');assert.equal(readableDate('2026-12-27 and more',now),'2026-12-27 and more');
+  assert.equal(gameName('GSW@PHX'),'GS @ PHX');assert.equal(gameName('WAS@DAL','nfl'),'WAS @ DAL');
+  assert.equal(gameNames('MEM · SAS@MEM','nba'),'MEM · SA @ MEM');assert.equal(gameNames('WAS@JAX',null),'WAS @ JAX');assert.equal(gameNames('me@example.com','nba'),'me@example.com');
+  assert.equal(fold('More','<p>x</p>'),'<p>x</p>','open where there is no phone');
+});
+test('Book Lag counts: every graded pick, and what is still open',()=>{
+  const f=x=>({id:'a',name:'A',stat:'Points',side:'Over',line:1.5,book:'Fanatics',american:'+100',price:.5,gap:.03,tip:'2026-12-29T03:00:00Z',date:'2026-12-28',...x});
+  const lag=lagCounts({bookLag:{updated:'x',today:[f({result:1,tip:'2026-12-29T00:00:00Z'}),f({name:'B'})],flags:[]}});
+  assert.equal(lag.nfl,null);assert.equal(lag.nba.n,2);assert.equal(lag.nba.won,1);
+  assert.equal(lagStrip(null),'');assert.match(lagStrip({lag:{nba:{n:3,won:1,lost:1,open:['2026-12-29T03:00:00Z']}}},Date.parse('2026-12-29T01:00:00Z')),/<strong>3<\/strong> picks today.*1 open now · 1 hit, 1 missed/);
+  assert.match(todayCard([],{nba:{n:3,won:1,lost:1,open:[]}},'2026-12-28'),/NBA Book Lag.*1 hit, 1 missed.*1 to come/s);
 });
 test('Explore finds everyday words and lists the current sport first',()=>{
   const finds=q=>[...directoryLinks().matchAll(/data-find="([^"]*)"/g)].some(m=>m[1].includes(q));

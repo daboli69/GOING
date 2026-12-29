@@ -5,6 +5,18 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
+  {version:'2026.12.29',date:'2026-12-29',title:'Easier to get around, and prices that fill themselves in',items:[
+    ['Home','The home page is shorter: today’s Book Lag counts, the strongest picks, then GOING UP and GOING LONG with matching links.',''],
+    ['Site','GOING UP and GOING LONG now share one menu: games, Bets, Parlays, Research and Record. Pages also link to the ones you usually want next.',null],
+    ['Site','The Pick Tracker starts with today so far: hits, misses and what is still to come.','tracker.html'],
+    ['GOING UP','First Basket fills in Fanatics or DraftKings prices by itself. You can still type your own.','up/first-basket.html'],
+    ['Fix','TD Board no longer gives a backup who only plays now and then a full game’s share of the touchdowns. Backups are still a little high.','long/td-board.html'],
+    ['Site','When a price has moved, Price Finder now shows what the bet returns at the new price.','up/price-finder.html'],
+    ['Site','Kalshi prices are marked “for reference,” and a parlay shows how often it has to hit to break even at the live Fanatics price.','up/book-lag.html'],
+    ['Fix','A player whose latest news says probable or doubtful is no longer listed as questionable.','up/injury-news.html'],
+    ['GOING UP','Props where the model is far from the market are no longer colored green, because that usually means the model is missing something.','up/all-props.html'],
+    ['Site','On a phone, the lower sections of the NBA Jackpot page start closed.','up/fanatics-nba-jackpot.html'],
+    ['Site','Dates and game names are written the same way on every page.',null]]},
   {version:'2026.12.28',date:'2026-12-28',title:'Live targets, faster scores, and tap to bet',items:[
     ['GOING UP','King of the Court is a color chart again, on phones too: lead chance, projection, 40+ to 60+ games, opponent, total and spread, one row a player.','up/promo-tools.html'],
     ['New','Tonight: your bets, the picks still open, injury news and every NBA and NFL game today, on one page.','tonight.html'],
@@ -244,9 +256,9 @@ export function updatesPage(){
   return '<h1>Site Updates</h1><p class="subtle">What changed or was added on GOING, newest first.</p>'+UPDATES.map(versionHtml).join('');
 }
 // The homepage panel: the newest version and a link to the rest.
-export function whatsNew(){
+export function whatsNew(show=4){
   return '<section class="panel whats-new"><h2 class="heading">What’s new · '+esc(dateText(latest.date))+'</h2><p class="subtle">'+esc(latest.title)+'</p>'+
-    '<ul class="updates-list">'+latest.items.slice(0,4).map(itemHtml).join('')+'</ul><a class="pill" href="'+href('updates.html')+'">All site updates ↗</a></section>';
+    '<ul class="updates-list">'+latest.items.slice(0,show).map(itemHtml).join('')+'</ul><a class="pill" href="'+href('updates.html')+'">All site updates ↗</a></section>';
 }
 // The pop-up: once per new version, on any page except Site Updates itself.
 const seenKey='going-updates-seen';

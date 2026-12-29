@@ -1,7 +1,7 @@
 import {bet as slipBet,startBetSlips} from './bet-slip.mjs';
 import {drawBar,playOf,slipAction,toggleLeg,watchPlaced} from './my-slip.mjs';
 import {directory,dressPage,mobileNav} from './platform.mjs';
-import {menus,menuEntries,routes,sections,christmasLadder,christmasOpen,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,inSeason} from './config.mjs';
+import {menus,sportMenu,routes,sections,christmasLadder,christmasOpen,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,inSeason} from './config.mjs';
 import {$,current as S,today,dateKey,dateAdd,get,dataURL,store,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,action,dialog,search,toast,footer,saveImage,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {switchGame} from './arena.mjs';
@@ -59,15 +59,16 @@ function header(){
     const id='nav-'+k.toLowerCase().replace(/[^a-z0-9]+/g,'-');
     return `<div class="navitem"><button type="button" class="navbutton ${k!=='Sports'&&items.some(([,p,all])=>(all||[p]).includes(S.route.path))?'active':''}" aria-expanded="${menu===k}" aria-controls="${id}" ${action('menu',k)}>${esc(k)} <small aria-hidden="true">▾</small></button><div id="${id}" class="navmenu" ${menu===k?'':'hidden'}>${items.map(([t,p,all])=>p?`<a href="${href(p)}" ${(all||[p]).includes(S.route.path)?'aria-current="page"':''}>${esc(t)}</a>`:`<span class="nav-label">${esc(t)}</span>`).join('')}</div></div>`;
   };
-  const sportMenu=Object.entries(sections).filter(([k,x])=>inSeason(x)||s===k).map(([k,x])=>x.home?['GOING '+x.word+' · '+x.league,x.home]:null).filter(Boolean);
-  const day=dateKey(),toolMenu=[['Payout Builder','payout-builder.html'],['GOING Ladders','ladders/'],
-    ...(christmasOpen(day)?[['Christmas Ladder',christmasLadder.path]]:[])];
+  const own=!!(sec&&menus[s]), day=dateKey();
+  const sportLinks=Object.entries(sections).filter(([k,x])=>inSeason(x)||s===k).map(([k,x])=>x.home?['GOING '+x.word+' · '+x.league,x.home]:null).filter(Boolean);
+  const allSports=[['Best Bets','best-bets.html'],['GOING Ladders','ladders/'],...(christmasOpen(day)?[['Christmas Ladder',christmasLadder.path]]:[])];
   const tonight=`<a class="navbutton ${S.route.id==='tonight'?'active':''}" href="${href('tonight.html')}" ${S.route.id==='tonight'?'aria-current="page"':''}>Tonight</a>`;
-  const bestBets=`<a class="navbutton ${S.route.id==='best-bets'?'active':''}" href="${href('best-bets.html')}" ${S.route.id==='best-bets'?'aria-current="page"':''}>Best Bets</a>`;
-  const nav=(sec&&menus[s]?Object.entries(menus[s]).map(([k,items])=>k==='Live'?`<a class="navbutton ${S.route.id===items[0][2]?'active':''}" href="${href(items[0][1])}" ${S.route.id===items[0][2]?'aria-current="page"':''}>${esc(items[0][0])}</a>`:menuHTML(k,menuEntries(items))).join('')+menuHTML('Sports',sportMenu):
+  // NBA and NFL menus already hold Tonight and the Pick Tracker.
+  const full=s==='nba'||s==='nfl';
+  const nav=own?sportMenu(s).map(([k,items])=>menuHTML(k,items)).join('')+(full?'':tonight)+menuHTML('Sports',[...sportLinks,['All sports',null],...(full?[]:[['Payout Builder','payout-builder.html']]),...allSports]):
     Object.entries(sections).filter(([k,x])=>x.home&&!isCollege(k)&&inSeason(x)).map(([,x])=>`<a class="navbutton" href="${href(x.home)}">${x.league}</a>`).join('')+
-    menuHTML('College',Object.entries(sections).filter(([k])=>isCollege(k)).map(([,x])=>[x.name+' · '+x.sport,x.home])))+tonight+bestBets+menuHTML('Tools',toolMenu);
-  $('#site-header').innerHTML=`<a class="brand" href="${href('')}" aria-label="${sec?`${esc(sec.name)} | `:''}GOING home"><svg aria-hidden="true" class="brand-glyph" viewBox="0 0 40 36" fill="currentColor"><path d="M0 31L12 5H20L8 31ZM13 31L25 5H40L34 19L31 14L21 31Z"/></svg>${sec?`<span class="brand-chip">${sec.league}</span>`:''}${sec?sportWordmark(sec,''):`<img class="going-wordmark brand-main" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="">`}</a><nav id="tools-nav" class="nav" aria-label="${sec?esc(sec.name)+' tools':'Sports'}">${nav}<a class="navbutton ${S.route.id==='tracker'?'active':''}" href="${href('tracker.html')}">Tracker</a><a class="navbutton ${S.route.id==='myplays'?'active':''}" href="${href('plays.html')}">My Plays</a></nav><div class="head-actions"><button class="explore" type="button" aria-label="Explore all GOING tools and display settings" ${action('explore','')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Explore<kbd>${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button type="button" class="icon" aria-label="Switch light/dark theme" title="Switch light/dark theme" ${action('theme','')}>${document.documentElement.dataset.theme==='light'?'☾':'☼'}</button>
+    menuHTML('College',Object.entries(sections).filter(([k])=>isCollege(k)).map(([,x])=>[x.name+' · '+x.sport,x.home]))+tonight+menuHTML('Tools',[['Payout Builder','payout-builder.html'],...allSports]);
+  $('#site-header').innerHTML=`<a class="brand" href="${href('')}" aria-label="${sec?`${esc(sec.name)} | `:''}GOING home"><svg aria-hidden="true" class="brand-glyph" viewBox="0 0 40 36" fill="currentColor"><path d="M0 31L12 5H20L8 31ZM13 31L25 5H40L34 19L31 14L21 31Z"/></svg>${sec?`<span class="brand-chip">${sec.league}</span>`:''}${sec?sportWordmark(sec,''):`<img class="going-wordmark brand-main" src="${href('brand/going-wordmark.svg')}" width="461" height="100" alt="">`}</a><nav id="tools-nav" class="nav" aria-label="${sec?esc(sec.name)+' tools':'Sports'}">${nav}${full&&own?'':`<a class="navbutton ${S.route.id==='tracker'?'active':''}" href="${href('tracker.html')}">Tracker</a>`}<a class="navbutton ${S.route.id==='myplays'?'active':''}" href="${href('plays.html')}">My Plays</a></nav><div class="head-actions"><button class="explore" type="button" aria-label="Explore all GOING tools and display settings" ${action('explore','')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Explore<kbd>${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd></button><button type="button" class="icon" aria-label="Switch light/dark theme" title="Switch light/dark theme" ${action('theme','')}>${document.documentElement.dataset.theme==='light'?'☾':'☼'}</button>
     <button class="nav-toggle" type="button" aria-label="Navigation" aria-controls="tools-nav" aria-expanded="${navExpanded}" data-act="navToggle">
       <svg viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${navExpanded?'M5 5L19 19M19 5L5 19':'M2 6H22M2 12H22M2 18H22'}"/></svg></button></div>`;
   $('#site-header').classList.toggle('expanded',navExpanded);
@@ -1279,13 +1280,15 @@ async function refreshNflInputs(force,quiet){
     if((jackpot||target||id==='nfl-preview')&&(kickoffChanged||deadlineChanged))render({keepPosition:true});
     return;
   }
+  // GOING's own copies are about 20 minutes old at most, so a page that has just drawn them asks ESPN and Sleeper only when they are older or a game is near.
+  const recent=!force&&now-Date.parse(S.nflAvailability?.checkedAt)<20*60000&&!games.some(g=>Date.parse(kickoff(g.date,g.time))-now<3*3600000);
   const nearKickoff=target&&games.some(g=>Date.parse(kickoff(g.date,g.time))-now<=110*60000);
   state.nflParlayNext=now+(nearKickoff?1:games.some(g=>g.date===dateKey(new Date(now)))?3:10)*60000;
   try{
-    const fetchProjections=nflProjectionViews.has(id)&&games.length&&(force||!state.nflProjectionNext||state.nflProjectionNext<=now);
+    const fetchProjections=!recent&&nflProjectionViews.has(id)&&games.length&&(force||!state.nflProjectionNext||state.nflProjectionNext<=now);
     if(fetchProjections)state.nflProjectionNext=now+8*60000;
     const [availability,odds,projections,weather,model,alternates,fanaticsTd]=await Promise.all([
-      refreshNflAvailability(games,{...S.nflAvailability,teams:S.injuries},{now}),
+      recent?null:refreshNflAvailability(games,{...S.nflAvailability,teams:S.injuries},{now}),
       readLive('odds-nfl.json'),
       fetchProjections?fetchSleeperNfl(S.year,S.week):null,
       nflModelViews.has(id)?readLive('weather-nfl.json'):null,

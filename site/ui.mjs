@@ -72,6 +72,19 @@ export const select=(label,k,opts,upper=false)=>`<label class="field ${upper?'up
 export const search=(label='Search players')=>`<input type="search" data-field="search" placeholder="${esc(label)}" aria-label="${esc(label)}" value="${esc(current.f.search||'')}">`;
 export const tools=(inner,cls='')=>`<div class="tools ${cls}">${inner}</div>`;
 export const info=(text)=>` <button type="button" class="info" aria-label="How to read this" ${action('info',text)}>i</button>`;
+// A date that stands alone, as pages keep it ("2026-12-27"), in words: "Dec 27", with the year when it is more than about ten months away.
+export function readableDate(text,now=Date.now()){
+  const m=/^\s*(\d{4})-(\d\d)-(\d\d)\s*$/.exec(text), at=m?Date.parse(m[0].trim()+'T12:00:00Z'):NaN;
+  if(!Number.isFinite(at))return text;
+  return new Date(at).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',...(Math.abs(now-at)>300*86400000?{year:'numeric'}:{})});
+}
+// "GSW@PHX" as readers see it everywhere else: "GS @ PHX".
+const shortCodes={GSW:'GS',NYK:'NY',SAS:'SA',NOP:'NO',UTA:'UTAH',WAS:'WSH',PHO:'PHX'};
+export const gameName=(g,sport='nba')=>String(g??'').split('@').map(t=>sport==='nba'?shortCodes[t.trim()]??t.trim():t.trim()).join(' @ ');
+// The same inside a sentence. "WAS" is Washington's NFL code, so it changes only on NBA pages.
+export const gameNames=(text,sport)=>text.replace(/\b([A-Z]{2,4})@([A-Z]{2,4})\b/g,(all,a,h)=>[a,h].map(t=>t==='WAS'&&sport!=='nba'||sport==='nfl'?t:shortCodes[t]??t).join(' @ '));
+// A section that starts closed on a phone and open on a computer.
+export const fold=(name,html)=>typeof matchMedia==='function'&&matchMedia('(max-width:700px)').matches?`<details class="fold"><summary>${name}</summary>${html}</details>`:html;
 export const box=(name,body,help='',cls='')=>`<section class="panel ${cls}">${name?`<h2 class="heading">${name}${help?info(help):''}</h2>`:''}${body}</section>`;
 export const plain=(name,body,help='')=>`<section class="flat"><h2>${name}${help?info(help):''}</h2>${body}</section>`;
 export const empty=(str)=>`<p class="empty">${esc(str)}</p>`;

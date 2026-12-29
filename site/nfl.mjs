@@ -745,7 +745,7 @@ export function tdBoardData(){
     (roleMult[d]??={})[role]={m:Math.max(.75,Math.min(1.3,((allowed+2)/(expected+2))**.6)),allowed,expected,games:Object.keys(byGame).length};
   }
   const forecasts=new Map((S.models?.games||[]).map(x=>[x.game_id,nflForecast(x)]));
-  const scratched=tdScratched(), games=[];
+  const scratched=tdScratched(), games=[], onField=new Map();
   for(const g of S.games){
     const iso=kickoff(g.date,g.time), weather=S.weather?.[g.id]||null, bad=badWeather(weather), side={};
     for(const t of [g.a,g.h]){
@@ -769,8 +769,13 @@ export function tdBoardData(){
       const rotation=Object.values(P).filter(pl=>pl.team===t&&Object.keys(pl.games).some(id=>recent.has(id)));
       const out=pl=>outNow(statusOf(getPlayer(pl.id).name));
       const cands=rotation.filter(pl=>!scratched.includes(pl.id)&&!out(pl));
-      const perGame=(pl,ids,k)=>{const l=ids.filter(id=>pl.games[id]);return l.length?l.reduce((a,id)=>a+pl.games[id][k],0)/l.length:0;};
-      const blend=(pl,k)=>{const all=Object.keys(pl.games);return .4*perGame(pl,all,k)+.6*(last4.some(id=>pl.games[id])?perGame(pl,last4,k):perGame(pl,all,k));};
+      // A game he played without a carry or target counts as zero, and a game he missed since joining counts half (research/nfl-td-share). The
+      // Jackpot's forward test began with the average over games with a chance only, so it keeps that one (`before`).
+      const snapNames=id=>onField.get(id+t)??onField.set(id+t,new Set((S.extra?.snaps?.[id]?.[t]??[]).filter(r=>r[2]>0).map(r=>nflName(r[0])))).get(id+t);
+      const idle=(pl,ids)=>{const from=info.games.findIndex(id=>pl.games[id]), name=nflName(getPlayer(pl.id).name);
+        return ids.reduce((a,id)=>pl.games[id]||info.games.indexOf(id)<from?a:a+(snapNames(id).has(name)?1:.5),0);};
+      const perGame=(pl,ids,k,all)=>{const l=ids.filter(id=>pl.games[id]);return l.length?l.reduce((a,id)=>a+pl.games[id][k],0)/(l.length+(all?idle(pl,ids):0)):0;};
+      const blend=(pl,k,all=true)=>{const season=perGame(pl,info.games.filter(id=>pl.games[id]||all),k,all);return .4*season+.6*(last4.some(id=>pl.games[id])?perGame(pl,last4,k,all):season);};
       const xr=new Map(cands.map(pl=>[pl.id,blend(pl,'xr')])), xc=new Map(cands.map(pl=>[pl.id,blend(pl,'xc')])), vol=new Map(cands.map(pl=>[pl.id,blend(pl,'v')]));
       const missing=rotation.filter(out).flatMap(pl=>{
         const rush=blend(pl,'xr'),receiving=blend(pl,'xc');
@@ -787,17 +792,21 @@ export function tdBoardData(){
       // backtest showed raw shares were too spread out.
       // Tested weather effects on each position's TDs move share between players; the team total carries the game-level effect.
       const tdWeather=new Map(cands.map(pl=>[pl.id,weatherEffect(weather,pos(pl.id),'Anytime TD')]));
-      const rawShare=new Map(cands.map(pl=>[pl.id,(W*(rs*xr.get(pl.id)/sR+(1-rs)*xc.get(pl.id)/sC)+(1-W)*vol.get(pl.id)/sV)**tdSettings.flatten*(tdWeather.get(pl.id)?.mult??1)]));
-      const sShare=[...rawShare.values()].reduce((a,b)=>a+b,0)||1;
+      const shares=(xr,xc,vol)=>{
+        const sum=m=>[...m.values()].reduce((a,b)=>a+b,0)||1, r=sum(xr), c=sum(xc), v=sum(vol);
+        const raw=new Map(cands.map(pl=>[pl.id,(W*(rs*xr.get(pl.id)/r+(1-rs)*xc.get(pl.id)/c)+(1-W)*vol.get(pl.id)/v)**tdSettings.flatten*(tdWeather.get(pl.id)?.mult??1)])), all=sum(raw);
+        return id=>raw.get(id)/all;
+      };
+      const share=shares(xr,xc,vol), before=shares(...['xr','xc','v'].map(k=>new Map(cands.map(pl=>[pl.id,blend(pl,k,false)]))));
       const rows=cands.map(pl=>{
         const pp=getPlayer(pl.id,t), role=pp.pos, m=roleMult[opp]?.[role]?.m??1;
-        const lambda=teamTd*rawShare.get(pl.id)/sShare*m;
+        const lambda=teamTd*share(pl.id)*m;
         const count=k=>Object.values(pl.games).reduce((a,gm)=>a+(gm.b[k]||0),0);
         const played=Object.keys(pl.games), xSeason=played.reduce((a,id)=>a+pl.games[id].xr+pl.games[id].xc,0);
         const rzMine=played.reduce((a,id)=>a+Object.entries(pl.games[id].b).filter(([k])=>!k.endsWith('21+')).reduce((s,[,n])=>s+n,0),0);
         const rzTeam=played.reduce((a,id)=>a+(info.x[id]?.rz||0),0);
         const snapList=(S.extra?.snaps?info.games.slice(-3).map(id=>S.extra.snaps[id]?.[t]?.find(r=>nflName(r[0])===nflName(pp.name))?.[2]).filter(x=>x!=null):[]);
-        return {p:pp,id:pl.id,team:t,opp,role,game:{...g,iso},lambda,anytime:anytime(lambda),m,
+        return {p:pp,id:pl.id,team:t,opp,role,game:{...g,iso},lambda,anytime:anytime(lambda),jackpotModel:anytime(teamTd*before(pl.id)*m),m,
           rushShare:xr.get(pl.id)/sR,recShare:xc.get(pl.id)/sC,volShare:vol.get(pl.id)/sV,rzShare:rzTeam?rzMine/rzTeam:null,snaps:snapList.length?mean(snapList):null,
           counts:{in5:count('rush 1-2')+count('rush 3-5'),in10:count('rush 1-2')+count('rush 3-5')+count('rush 6-10'),t10:count('target 1-10')+count('target end zone'),
             t20:count('target 1-10')+count('target 11-20')+count('target end zone'),ez:count('target end zone')},

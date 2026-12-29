@@ -1,5 +1,5 @@
 import {bet,ticket as slipTicket} from './bet-slip.mjs';
-import {current as S,copyTicket,box,empty,esc,grid,metric,slate,tools,btn,local,keep,toast,table} from './ui.mjs';
+import {current as S,copyTicket,box,dateLabel,fold,empty,esc,grid,metric,slate,tools,btn,local,keep,toast,table} from './ui.mjs';
 import {american,pct} from './math.mjs';
 import {timeLabel} from './parlay-ui.mjs';
 import {legEvidenceButton} from './nba-evidence-view.mjs';
@@ -37,7 +37,7 @@ export function rulesNote(){
   return '<p class="subtle"><strong>Promo rules used here</strong> '+esc(R.minLegs+'+ player props at '+R.minOdds+' or longer, $'+R.minStake+
     '+ cash, opted in on the betslip, up to '+R.entries+' entries a night. Each Jackpot Night splits $'+R.pool.toLocaleString('en-US')+' '+R.currency+
     ' among winning entries, on top of the parlay’s own payout. A voided leg, including a Fair Play void, disqualifies the entry. '+
-    'Terms last checked '+R.checked+'. The promo was published for '+R.window+' and was still running in December, so confirm it is running tonight and its current terms in the Fanatics app before you bet.')+'</p>';
+    'Terms last checked '+dateLabel(R.checked).replace(/^\w+, /,'')+'. The promo was published for '+R.window+' and was still running in December, so confirm it is running tonight and its current terms in the Fanatics app before you bet.')+'</p>';
 }
 // Which stats tonight's entries lean on. Rebounds swing together across the league from night to night (about ±5
 // points per leg, twice points or threes), so a rebound-heavy set rises and falls as one: on Dec 16, rebound Overs
@@ -426,6 +426,8 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
     const bookPool=props.map(l=>({...l,chance:l.priceChance??l.chance}));
     baseline=nightPlan(bookPool,{logs,requiredBook:'Fanatics'});
   }
-  return header+blockControls(legs,players)+box('Best estimated +2000 parlay',summary+main+explanation)+entryPlanBox(plan)+entryPlanData(plan,baseline,now)+studsBox(candidates,rows,shownTickets,S.opportunity)+matchupBoard(props,new Set(shownTickets.flatMap(t=>t.legs.map(l=>l.key))))+reference+
-    forwardBox(S.jackpotRecord?.nbaForward)+jackpotRecordBox(S.jackpotRecord,{sport:'nba'});
+  const wrap=(name,html)=>html?fold(name,html):'';
+  return header+blockControls(legs,players)+box('Best estimated +2000 parlay',summary+main+explanation)+entryPlanBox(plan)+entryPlanData(plan,baseline,now)+wrap('Studs on the slate',studsBox(candidates,rows,shownTickets,S.opportunity))+
+    wrap('Matchup board',matchupBoard(props,new Set(shownTickets.flatMap(t=>t.legs.map(l=>l.key)))))+reference+
+    wrap('Running test',forwardBox(S.jackpotRecord?.nbaForward))+wrap('Past slates',jackpotRecordBox(S.jackpotRecord,{sport:'nba'}));
 }

@@ -25,7 +25,9 @@ export function injuryStatus(x,now=Date.now()){
   const fantasy=x.details?.fantasyStatus?.abbreviation, note=String(x.shortComment||'');
   if(x.status!=='Out'||!['GTD','QUESTIONABLE','DOUBTFUL'].includes(fantasy))return x.status;
   const next=fantasy==='DOUBTFUL'?'Doubtful':'Questionable', at=Date.parse(x.date);
-  if(/\b(questionable|probable|doubtful)\b/i.test(note))return next;
+  // The note is newer than the fantasy status, so its own word wins.
+  const said=note.match(/\b(questionable|probable|doubtful)\b/i);
+  if(said)return said[1][0].toUpperCase()+said[1].slice(1).toLowerCase();
   if(!Number.isFinite(at))return x.status;
   // "Ruled out for Sunday's game" holds through that Sunday.
   const reported=dayAt(at), named=note.match(/\b(?:out|miss|sit|play)\b.*?\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*day/i);

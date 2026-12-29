@@ -14,7 +14,7 @@ const ml=x=>x==null?'—':(x>0?'+':'')+x;
 
 // The same page serves GOING LONG (NFL, nflverse since 1999) and GOING FBS (ESPN with DraftKings closing lines since 2022).
 export const LEAGUES={
-  nfl:{title:'NFL Trends',file:'nfl-trends',games:'NFL games',source:'nflverse’s free game file (closing spreads, totals and moneylines)',unit:'week'},
+  nfl:{title:'Trends',file:'nfl-trends',games:'NFL games',source:'nflverse’s free game file (closing spreads, totals and moneylines)',unit:'week'},
   fbs:{title:'FBS Trends',file:'college/fbs-trends',games:'FBS games',source:'ESPN’s scores with DraftKings closing spreads, totals and moneylines',unit:'week'}
 };
 export async function loadTrends(league='nfl'){

@@ -1,8 +1,8 @@
 import {connectCharts} from './visuals.mjs';
 import {bindPins,personalize} from './pins.mjs';
-import {routes,sections,href,tabsFor} from './config.mjs';
+import {routes,sections,href,tabsFor,relatedTo} from './config.mjs';
 import {directoryLinks} from './directory.mjs';
-import {dialog,esc,local,store} from './ui.mjs';
+import {dialog,esc,gameNames,local,readableDate,store} from './ui.mjs';
 
 const pixel=matchMedia('(prefers-reduced-motion: reduce)');
 const root=document.documentElement;
@@ -277,16 +277,15 @@ function recordSort(table,labels){
 
 // Tabs for pages that share one menu entry (tabGroups in config.mjs).
 function pageTabs(main,route){
-  const group=tabsFor(route.path);
-  if(!group||group.ownTabs)return;
-  const nav=document.createElement('nav');
-  nav.className='subnav page-tabs';nav.setAttribute('aria-label',group.label);
-  nav.innerHTML=group.paths.map(p=>{
+  const group=tabsFor(route.path), title=main.querySelector(':scope>.masthead'), rows=[];
+  const row=(cls,label,html)=>{const nav=document.createElement('nav');nav.className=cls;nav.setAttribute('aria-label',label);nav.innerHTML=html;rows.push(nav);};
+  if(group&&!group.ownTabs)row('subnav page-tabs',group.label,group.paths.map(p=>{
     const r=routes.find(x=>x.path===p),on=p===route.path;
     return `<a href="${href(p)}" class="${on?'on':''}"${on?' aria-current="page"':''}>${r.title}</a>`;
-  }).join('');
-  const title=main.querySelector(':scope>.masthead');
-  if(title)title.after(nav);else main.prepend(nav);
+  }).join(''));
+  const near=relatedTo(route.path);
+  if(near.length)row('related','Related pages','<span>See also</span>'+near.map(([t,p])=>`<a href="${href(p)}">${t}</a>`).join(''));
+  if(title)title.after(...rows);else main.prepend(...rows);
 }
 // On phones a filter panel marked data-sheet opens as the same bottom sheet the parlay pages use.
 function filterSheet(main){
@@ -300,13 +299,16 @@ function filterSheet(main){
   return {panel,button};
 }
 
-// One minus sign everywhere. Many pages build their own odds text, so it is set here, once the page is drawn.
-function minusSigns(main){
+// One minus sign, and one way to write a date and a game, everywhere. Many pages build their own text, so it is set here, once the page is drawn.
+function minusSigns(main,sport){
   const walk=document.createTreeWalker(main,NodeFilter.SHOW_TEXT);
-  for(let n;(n=walk.nextNode());)if(n.data.includes('-'))n.data=n.data.replace(/(^|[\s(:/$])-(?=[\d.$])/g,'$1−');
+  for(let n;(n=walk.nextNode());){
+    if(n.data.includes('@'))n.data=gameNames(n.data,sport);
+    if(n.data.includes('-'))n.data=readableDate(n.data).replace(/(^|[\s(:/$])-(?=[\d.$])/g,'$1−');
+  }
 }
 export function dressPage(main,route){
-  minusSigns(main);
+  minusSigns(main,route.sport);
   stopSectionNav?.();
   const changed=root.dataset.view!==route.id;
   const reopen=drawer&&!changed&&compact.matches&&lastEvent!=='parlayGenerate';

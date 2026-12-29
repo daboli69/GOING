@@ -12,13 +12,14 @@ const signed=n=>Number(n)>0?'+'+Number(n):String(Number(n));
 const american=n=>signed(n).replace('-','−');
 const files={fanatics:'fanatics',draftkings:'draftkings',kalshi:'kalshi',fanduel:'fanduel',betmgm:'betmgm',thescore:'thescore'};
 const plain=name=>String(name??'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/(sportsbook|exchange)$/,'');
-// The book's logo. A book without a logo file gets its first letter.
+// The book's logo. A book without a logo file gets two letters, because several share a first one.
 export function bookMark(name){
   if(!name)return '';
   const file=files[plain(name)];
   return file?`<img class="book-mark" src="${BASE}books/${file}.png" width="18" height="18" alt="${esc(name)}" title="${esc(name)}">`:
-    `<span class="book-mark letter" role="img" aria-label="${esc(name)}" title="${esc(name)}">${esc(String(name)[0])}</span>`;
+    `<span class="book-mark letter" role="img" aria-label="${esc(name)}" title="${esc(name)}">${esc(initials[plain(name)]??String(name).slice(0,2).toUpperCase())}</span>`;
 }
+const initials={bovada:'BV',betrivers:'BR',novig:'NV',hardrock:'HR',hardrockbet:'HR',unibet:'UB',pinnacle:'PN',caesars:'CZ',bet365:'365',betonlineag:'BO',betonline:'BO',lowvig:'LV',espnbet:'ES',polymarket:'PM',prophetx:'PX',ballybet:'BB',fliff:'FL',rebet:'RB'};
 export const bookPrice=(name,price,bare)=>`<span class="bet-chip plain">${bare?'':bookMark(name)}${price==null||price===''?'':esc(american(price))}</span>`;
 
 const names=['Points','Rebounds','Assists','Threes','Pts+Reb+Ast','Steals','Blocks','Double-double','Triple-double','First basket','First field goal','Most PRA','Pts+Reb','Pts+Ast',
@@ -62,7 +63,7 @@ function legOf(b,q){
 }
 export function bet(b){
   const q=ask(b), own=bookLetter(b.at??b.book), start=b.book?bookPrice(b.book,b.price,b.bare):'';
-  return q?`<span class="bet-chips" data-bet="${pack({q,own,book:b.book??null,price:b.price??null,bare:b.bare,live:b.live||null,leg:b.live?null:legOf(b,q)})}">${start}</span>`:start;
+  return q?`<span class="bet-chips" data-bet="${pack({q,own,book:b.book??null,price:b.price??null,bare:b.bare,live:b.live||null,fair:b.fair??null,leg:b.live?null:legOf(b,q)})}">${start}</span>`:start;
 }
 export const ticket=(legs,opts)=>ticketOf(legs.map(l=>({q:ask(l),label:l.label||l.player})),opts);
 export function ticketOf(list,{books=['Fanatics','DraftKings'],note='',name='bet',min=null}={}){
@@ -88,15 +89,16 @@ const link=(c,row,text,label,cls='')=>{
   const href=slipLink(c,[[row[1],row[2],row[3]]]);
   return `<a class="bet-chip ${cls}" href="${esc(href)}" target="_blank" rel="noopener" data-book="${BOOKS[c]}" data-price="${row[0]}" aria-label="${esc(label)}" title="${esc(label)}">${text}</a>`;
 };
-const gone=(c,x)=>`<span class="bet-chip plain off">${bookMark(BOOKS[c])}${x?.line!=null?'line is now '+esc(x.line):'not up now'}</span>`;
-export function drawBet({own,book,price,bare,live,leg,q},r,now=Date.now()){
+const gone=(c,x)=>`<span class="bet-chip plain off">${bookMark(BOOKS[c])}${x?.line!=null?(x.near?'closest line is ':'line is now ')+esc(x.line):'not up now'}</span>`;
+// `fair` is the page's fair chance: when the price has moved, the chip says what the bet returns now.
+export function drawBet({own,book,price,bare,live,leg,q,fair},r,now=Date.now()){
   if(!r)return null;   // the game is not on the Worker: say nothing about it
   if(!live&&begun(r,now))return (book?bookPrice(book,price,bare):'')+started;
   const other=own&&book&&bookLetter(book)!==own;
   const chip=c=>{
     const x=r[c];
     if(!Array.isArray(x))return own===c?(other?bookPrice(book,price):'')+gone(c,x):'';
-    const was=own===c&&!other&&price!=null&&Number(price)!==x[0]?` <small>was ${esc(american(price))}</small>`:'';
+    const was=own===c&&!other&&price!=null&&Number(price)!==x[0]?` <small>was ${esc(american(price))}${fair?', '+returns(fair,x[0])+' now':''}</small>`:'';
     return link(c,x,(bare?'':bookMark(BOOKS[c]))+esc(american(x[0]))+was,'Open this bet at '+BOOKS[c]+', '+american(x[0]));
   };
   const add=Array.isArray(r.f)||Array.isArray(r.d)?plus(leg,q,r):'';
@@ -107,13 +109,14 @@ export function drawBet({own,book,price,bare,live,leg,q},r,now=Date.now()){
     return chip(own)+(better?link(c,rival,bookMark(BOOKS[c])+esc(american(rival[0]))+` <small>${Array.isArray(mine)?'pays more':'has it'}</small>`,BOOKS[c]+(Array.isArray(mine)?' pays more: ':' has it: ')+american(rival[0]),'better'):'')+add;
   }
   const chips=chip('f')+chip('d')+(chip('f')||chip('d')?add:''), at=['f','d'].filter(c=>r[c]?.line!=null).map(c=>BOOKS[c]+' '+esc(r[c].line)).join(' · ');
-  return (book?bookPrice(book,price):'')+(chips||`<span class="bet-chip plain off">${at||'not at Fanatics or DraftKings now'}</span>`);
+  return (book?bookPrice(book,price).replace('</span>',/kalshi/i.test(book)&&chips?' <small>for reference</small></span>':'</span>'):'')+(chips||`<span class="bet-chip plain off">${at||'not at Fanatics or DraftKings now'}</span>`);
 }
+const returns=(fair,a)=>{const r=100*(fair*decimal(a)-1);return (r<0?'−':'+')+Math.abs(r).toFixed(1)+'%';};
 const decimal=a=>a>0?1+a/100:1+100/-a, toAmerican=d=>d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));
 export function drawTicket({legs,books,name,min},replies,now=Date.now()){
   const parts=books.map(c=>{
     const found=[], missing=[];
-    legs.forEach((l,i)=>{const over=begun(replies[i],now), x=over?null:replies[i]?.[c];if(Array.isArray(x))found.push({x,game:replies[i].g});else missing.push(l.label+(over?' (game started)':x?.line!=null?' (line is now '+x.line+')':''));});
+    legs.forEach((l,i)=>{const over=begun(replies[i],now), x=over?null:replies[i]?.[c];if(Array.isArray(x))found.push({x,game:replies[i].g});else missing.push(l.label+(over?' (game started)':x?.line!=null?(x.near?' (closest line is ':' (line is now ')+x.line+')':''));});
     const all=!missing.length, book=BOOKS[c], one=legs.length===1;
     if(!found.length)return `<p class="tiny">${bookMark(book)} ${esc(book)} has ${one?'not posted this bet':'none of these legs up'} right now.</p>`;
     // Legs from one game are priced together by the book, so only separate games are multiplied.
@@ -121,6 +124,7 @@ export function drawTicket({legs,books,name,min},replies,now=Date.now()){
     const href=slipLink(c,found.map(({x})=>[x[1],x[2],x[3]])), low=min&&apart&&toAmerican(found.reduce((v,f)=>v*decimal(f.x[0]),1))<min;
     return `<div><a class="bet-button${all?low?' low':'':' part'}" href="${esc(href)}" target="_blank" rel="noopener">${bookMark(book)}<span>${all?'Open this '+esc(name)+' at '+esc(book)+`<b>${esc(total)}</b>`:`Open ${found.length} of ${legs.length} legs at `+esc(book)}</span></a>`+
       (low?`<p class="tiny warn"><strong>Under ${esc(american(min))} at these prices, so it would not count for the Jackpot.</strong> Use another ticket.</p>`:'')+
+      (apart?`<p class="tiny">Pays${esc(total)} there, so it breaks even if it hits ${(100/found.reduce((v,f)=>v*decimal(f.x[0]),1)).toFixed(1)}% of the time.</p>`:'')+
       (all?'':`<p class="tiny">Not up at ${esc(book)} now: ${missing.map(esc).join(', ')}.</p>`)+'</div>';
   });
   return parts.join('')+'<p class="tiny">Opens a filled-in slip at your book. Check every leg and the price there before you place it'+(legs.length>1?'; a book can refuse some legs from the same game':'')+'.</p>';
@@ -158,6 +162,16 @@ function draw(el){
   const html=old?null:x.legs?drawTicket(x,x.legs.map(l=>get(l.q))):x.pick?drawPick(x,get(x.q)):el.dataset.lines?drawLines(x,get(x.q)):drawBet(x,get(x.q));
   if(html==null){if(el.shown!=null){el.innerHTML=el.own;el.shown=null;}}
   else if(el.shown!==html){el.own??=el.innerHTML;el.innerHTML=html;el.shown=html;}
+}
+// The current price of many bets at once, for a page that fills in "Your price": [{price,book} or null].
+export async function pricesFor(bets){
+  const list=bets.map(ask), out=list.map(()=>null), real=list.flatMap((q,i)=>q?[[q,i]]:[]);
+  await Promise.all(Array.from({length:Math.ceil(real.length/most)},async(_,n)=>{
+    const part=real.slice(n*most,(n+1)*most);
+    const r=await fetch(url,{method:'POST',body:JSON.stringify(part.map(x=>x[0])),signal:AbortSignal.timeout(8000)}).then(x=>x.ok?x.json():[]).catch(()=>[]);
+    part.forEach(([,i],k)=>{const x=r[k];if(x&&!begun(x,Date.now()))out[i]={f:Array.isArray(x.f)?x.f[0]:null,d:Array.isArray(x.d)?x.d[0]:null};});
+  }));
+  return out;
 }
 let timer=null, failed=0;
 async function flush(){

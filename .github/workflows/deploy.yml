@@ -126,8 +126,8 @@ jobs:
           # Backfill the prior-season QB splits on the first deploy after their introduction.
           nfl_year=$(TZ=America/New_York date +%Y)
           if [ "$(TZ=America/New_York date +%m)" -lt 9 ]; then nfl_year=$((nfl_year-1)); fi
-          if [ "${{ github.event_name }}" = push ] && [ ! -s "site/data/nfl-qb-history-v3-$((nfl_year-1)).json" ]; then groups=main,nhl; fi
-          if [ "${{ github.event_name }}" = push ] && [ ! -s "site/data/nfl-teammate-history-$((nfl_year-1)).json" ]; then groups=main,nhl; fi
+          if [ ! -s "site/data/nfl-qb-history-v3-$((nfl_year-1)).json" ]; then groups=main,nhl; fi
+          if [ ! -s "site/data/nfl-teammate-history-$((nfl_year-1)).json" ]; then groups=main,nhl; fi
           if [ -n "$groups" ]; then mode=full; fi
           echo "groups=$groups" >> "$GITHUB_OUTPUT"
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
@@ -145,9 +145,31 @@ jobs:
 
       # Run the regression suite with the same archived data the site will publish.
       # GOING GOAL v2: replay NHL daily player reports into the model state (day reports cached in .cache/nhl-model).
+      - name: Restore GOING GOAL model state
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            .cache/nhl-model
+            site/data/nhl-model.json
+          key: nhl-model-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nhl-model-v1-
+
       - name: Update GOING GOAL model state
+        id: goal
         timeout-minutes: 15
-        run: node scripts/nhl-model-data.mjs || echo "::warning::GOING GOAL model state could not refresh; the page keeps the last state or the earlier formula."
+        run: |
+          before=$(stat -c %Y site/data/nhl-model.json 2>/dev/null || echo 0)
+          node scripts/nhl-model-data.mjs || echo "::warning::GOING GOAL model state could not refresh; the page keeps the last state or the earlier formula."
+          [ "$(stat -c %Y site/data/nhl-model.json 2>/dev/null || echo 0)" = "$before" ] || echo "changed=1" >> "$GITHUB_OUTPUT"
+
+      - name: Save GOING GOAL model state
+        if: steps.goal.outputs.changed == '1'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            .cache/nhl-model
+            site/data/nhl-model.json
+          key: nhl-model-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       # Pull requests run the same suite (verify-pr.yml). Data refreshes change no code, so they skip it.
       - name: Install test tools

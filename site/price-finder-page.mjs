@@ -2,7 +2,7 @@
 // Data: data/price-finder.json (scripts/price-finder.mjs).
 import {bet,bookPrice,ticket} from './bet-slip.mjs';
 import {luckNote} from './plain-chance.mjs';
-import {get,dataURL,box,table,badge,esc} from './ui.mjs';
+import {get,dataURL,box,table,badge,esc,gameName} from './ui.mjs';
 
 export async function loadPriceFinder(){
   const d=await get(dataURL('price-finder.json'));
@@ -27,14 +27,14 @@ export function priceFinderPage(d,sport){
   const now=Date.now(), rows=x.rows.filter(r=>Date.parse(r.tip)>now&&r.ev>=.005);
   const main=rows.length?table(['Prop','Expected return','Price when checked','Fair','Best price','Opened','Last 10 games',start],rows.map(r=>[
     esc(legName(r))+` <span class="tiny subtle">${esc([r.team,r.game].filter(Boolean).join(' · '))}</span>`+(r.questionable?' '+badge('Questionable'):''),
-    badge('+'+pct(r.ev),r.ev>=.02?'g':''),bet({sport,player:r.player,market:r.stat,side:r.side,line:r.line,milestone:r.milestone,tip:r.tip,game:r.game,book:r.book,price:r.american}),esc(fairOdds(r.fair))+` <span class="tiny subtle">${pct(r.fair,0)}, ${r.books} books</span>`,
+    badge('+'+pct(r.ev),r.ev>=.02?'g':''),bet({sport,player:r.player,market:r.stat,side:r.side,line:r.line,milestone:r.milestone,tip:r.tip,game:r.game,book:r.book,price:r.american,fair:r.fair}),esc(fairOdds(r.fair))+` <span class="tiny subtle">${pct(r.fair,0)}, ${r.books} books</span>`,
     r.best.american===r.american?'This one':bookPrice(r.best.book,r.best.american),
     r.open?esc((r.open.line!==r.line&&r.stat!=='Anytime TD'?r.open.line+' at ':'')+odds(r.open.american)):'—',
     r.trend?esc(`${r.side} in ${r.side==='Under'?r.trend.games-r.trend.over:r.trend.over} of ${r.trend.games}`):'—',esc(when(r.tip))]),{cls:'compact',sort:'price-finder-'+sport,cards:'TSPmmmms'}):
     '<p class="subtle">No DraftKings or Fanatics price beat the other books by half a percent or more at the last check.</p>';
-  const pairs=(x.pairs||[]).filter(p=>Date.parse(p.tip)>now).map(p=>`<h3>${esc(p.game)}: ${p.legs.map(l=>esc(legName(l))).join(' + ')}</h3>`+
+  const pairs=(x.pairs||[]).filter(p=>Date.parse(p.tip)>now).map(p=>`<h3>${esc(gameName(p.game,sport))}: ${p.legs.map(l=>esc(legName(l))).join(' + ')}</h3>`+
     table(['Book','Same-game price','Chance needed'],p.quotes.map(q=>[bookPrice(q.book)+' '+esc(q.book),esc(odds(q.american)),pct(q.american>0?100/(100+q.american):-q.american/(100-q.american))]),{cls:'compact'})+
     `<p class="tiny">Multiplying the two fair chances gives ${pct(p.fair)}. That ignores how the two legs move together, so it is a guide only.</p>`+ticket(p.legs.map(l=>({...l,sport,market:l.stat,tip:p.tip,game:p.game,label:legName(l)})),{name:'pair'})).join('');
-  return head+box('Best prices now',main+`<p class="tiny">Checked ${esc(when(x.updated))} ET. Prices move, so confirm yours in the book. An expected return above 5% often means news the other books have already priced in: check injuries and lineups first. Last 10 games counts each game against the line posted that day, not today’s.</p>`)+
+  return head+box('Best prices now',main+`<p class="tiny">Checked ${esc(when(x.updated))} ET. When a price has moved, the chip shows the old price and what the bet returns now. An expected return above 5% often means news the other books have already priced in: check injuries and lineups first. Last 10 games counts each game against the line posted that day, not today’s.</p>`)+
     (pairs?box('Same-game pairs',pairs+'<p class="tiny">Real same-game prices for the two best props in a game. The provider has no Fanatics same-game prices, so build the pair there and compare it with the chance needed.</p>'):'');
 }

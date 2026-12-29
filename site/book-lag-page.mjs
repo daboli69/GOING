@@ -4,7 +4,7 @@ import {bet,bookPrice} from './bet-slip.mjs';
 import {restWarning} from './season.mjs';
 import {betName,GRADES} from './book-lag-names.mjs';
 import {per100,moreTimes,luck,luckNote,howToRead} from './plain-chance.mjs';
-import {get,dataURL,box,grid,metric,table,badge,esc} from './ui.mjs';
+import {get,dataURL,box,grid,metric,table,badge,esc,gameName} from './ui.mjs';
 
 const load=async(file,sport)=>{
   const [d,sent,added]=await Promise.all([get(dataURL(file)),get(dataURL('alert-record.json'),null),get(dataURL('book-lag-more.json'),null)]);
@@ -58,7 +58,7 @@ export function moreBox(m,start='Tip'){
   const kinds=start==='Tip'?'Points+rebounds+assists, steals, blocks, double-doubles, triple-doubles, moneylines, spreads, totals, team totals, and first-half and first-quarter lines'
     :'2+ touchdowns, first touchdown, moneylines, spreads, totals, team totals, and first-half and first-quarter lines';
   const open=m.open?.length?table(['Bet','Extra wins','Price','Price needs','Kalshi’s chance','Game',start],m.open.map(f=>[esc(said(f))+(f.flags?.includes('questionable')?' '+badge('Questionable'):''),
-    badge(per100(f.gap),f.gap>=.03-1e-9?'g':''),slip(f,start),pctx(f.price),pctx(f.kalshiMid),esc(f.matchup),esc(when(f.tip))]),{cls:'compact',cards:'TSPmm-s'}):'<p class="subtle">None open at the last check.</p>';
+    badge(per100(f.gap),f.gap>=.03-1e-9?'g':''),slip(f,start),pctx(f.price),pctx(f.kalshiMid),esc(gameName(f.matchup)),esc(when(f.tip))]),{cls:'compact',cards:'TSPmm-s'}):'<p class="subtle">None open at the last check.</p>';
   const test=table(['Bet type','Plays','Against the final price','Wins against what the price needed','Final price since '+monthDay(m.since)],b.types.map(t=>{const now=r.types.find(x=>x.stat===t.stat);
     return [esc(t.stat),t.n,t.clv==null?'—':per100(t.clv),t.outcome==null?'—':per100(t.outcome),now?.clv.n?per100(now.clv.mean)+' on '+now.clv.n+' plays':'—'];}),{cls:'compact'});
   return box('More bet types: still being tested',`<p class="callout"><strong>No profit shown yet.</strong> In a replay of ${b.games} past games, Kalshi’s final price said these bets should win ${moreTimes(b.all.clv)} than their prices needed (${luckNote(b.all.clvT)}). They actually won ${moreTimes(b.all.outcome)} than needed, which ${luck(b.all.outcomeT)}. Treat them as tips to check, not as proven bets.</p>`+
@@ -101,7 +101,7 @@ export function bookLagPage(d,now=Date.now()){
     metric('Verdict',r.clv.games>=20&&r.clv.t>=3&&r.clv.mean>0?'Beats the final price':r.clv.games>=20&&r.clv.mean<=0?'Not confirmed':'Collecting','needs 20+ games and a result very unlikely to be luck. Profit is a separate question')]);
   const books=d.books?table(['Book','Counted picks','Against the final price','Wins against what the price needed'],Object.entries(d.books).map(([b,x])=>[bookPrice(b)+' '+esc(b),x.takeable,x.clv.mean==null?'—':per100(x.clv.mean)+' · '+luckNote(x.clv.t),x.outcome.mean==null?'—':per100(x.outcome.mean)+' · '+luckNote(x.outcome.t)]),{cls:'compact'}):'';
   const past=f=>f.void?'No action':f.result==null?now-Date.parse(f.tip)<4*36e5?'Playing':'Not graded':f.result?badge('Hit','g'):badge('Miss','r');
-  const rows=f=>[esc(betName({...f,player:f.name,market:f.stat})),bookPrice(f.book,f.american),f.clv==null?'—':badge(per100(f.clv),f.clv>0?'g':'r'),past(f)];
+  const rows=f=>[esc(betName({...f,player:f.name,market:f.stat})),Date.parse(f.tip)>now&&!f.void?slip(f,'Tip'):bookPrice(f.book,f.american),f.clv==null?'—':badge(per100(f.clv),f.clv>0?'g':'r'),past(f)];
   const days=d.days?.length?box('Past picks by day',d.days.map((x,i)=>{const list=once((d.recent||[]).filter(f=>f.date===x.date)), line=`${esc(monthDay(x.date))}: ${x.won}-${x.lost}, ${x.units>=0?'+':'−'}${Math.abs(x.units).toFixed(1)} units`;
     return list.length?`<details${i?'':' open'}><summary>${line} <small class="muted">prices needed ${x.needed} wins</small></summary>${table(['Bet','Price','Against the final price','Result'],list.map(rows),{cls:'compact',limit:40})}</details>`:`<p class="tiny">${line} (prices needed ${x.needed} wins)</p>`;}).join('')+
     '<p class="tiny">Every pick found, one unit each, at the price when it was found. This includes prices gone within 15 minutes, so it is not the forward test. A bet found both as 20+ and as Over 19.5 is listed once here and counted twice in the totals. “No action” means he did not play.</p>'):'';
@@ -117,7 +117,7 @@ export function nflBookLagPage(d){
   const evidence=`<p class="evidence-badge" data-level="1"><span class="badge">Evidence: promising, not confirmed</span></p>`+explain(how+`<p class="tiny subtle">Test on ${b.games} games, ${esc(monthDay(b.from))} to ${esc(monthDay(b.through))}: for plays still open after a minute, Kalshi’s final price said they should win ${moreTimes(b.clv)} than the prices needed (${luckNote(b.t)}). They actually won ${moreTimes(b.outcome)} than needed, which ${luck(b.outcomeT)}. That is one month of one season, and part of it is simply the cheap price that puts a play on this page.</p>`);
   const open=d.open||[];
   const openTable=open.length?table(['Prop','Extra wins','Price','Price needs','Kalshi’s chance','Game','Kickoff'],open.map(f=>[esc(prop(f))+(f.flags?.includes('questionable')?' '+badge('Questionable'):''),badge(per100(f.gap),'g'),
-    slip(f,'Kickoff'),pctx(f.price),pctx(f.kalshiMid),esc(f.game),esc(when(f.tip))]),{cls:'compact',cards:'TSPmmss'}):
+    slip(f,'Kickoff'),pctx(f.price),pctx(f.kalshiMid),esc(gameName(f.game,'nfl')),esc(when(f.tip))]),{cls:'compact',cards:'TSPmmss'}):
     '<p class="subtle">Nothing was open at the last check. That is normal: in the test about a third of the plays were gone within a minute.</p>';
   const rec=grid(4,[metric('Playable plays',r.takeable,'open a minute or more · games from '+monthDay(d.since)),
     metric('Against the final price',per100(r.clv.mean),r.clv.t==null?'graded after each game':luckNote(r.clv.t)+' · '+n+' games'),

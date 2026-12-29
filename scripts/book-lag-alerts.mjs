@@ -341,7 +341,7 @@ async function main(){
   const sports=['nba',...(process.env.NFL_ALERTS?.trim().toLowerCase()==='off'?[]:['nfl'])];
   // A run that ends with alerts failing and no warning delivered is marked failed, because Discord cannot report its own outage.
   let health=null;
-  await watch({source:combine(sports.map(s=>sportSource(s,read,{slips}))),send,minutes:dry?Number(process.env.LOOP_MINUTES)||.01:Number(process.env.LOOP_MINUTES)||170,
+  await watch({source:combine(sports.map(s=>sportSource(s,read,{slips}))),send,minutes:dry?Number(process.env.LOOP_MINUTES)||.01:Number(process.env.LOOP_MINUTES)||60,
     track:dry?undefined:tracker(read),
     load:()=>readFile(file,'utf8').then(JSON.parse).catch(()=>({})),
     save:async state=>{health=state._health;if(dry)return;await mkdir(dirname(file),{recursive:true});await writeFile(file+'.tmp',JSON.stringify(state));await rename(file+'.tmp',file);}});

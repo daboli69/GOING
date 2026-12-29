@@ -1,7 +1,7 @@
 // Research views over the public pick record.
 import {per100,luckNote} from './plain-chance.mjs';
 import {series} from './visuals.mjs';
-import {current as S,esc,box,grid,metric,table,cell,info,empty,tools,btn,action,select,dateAdd,dateKey,round,pct,local,keep,toast} from './ui.mjs';
+import {current as S,esc,box,grid,metric,table,cell,info,empty,tools,btn,action,select,dateAdd,dateKey,round,pct,local,keep,toast,get,dataURL} from './ui.mjs';
 import {href,viewDefaults,sections} from './config.mjs';
 import {heat,signed} from './math.mjs';
 import {toolLabel,isModelTool,rate,roi,grossRoi,roiRange,familyZ,breakeven,brier,units,edgeOverPrice,edgeT,picksNeeded} from './track-core.mjs';
@@ -16,11 +16,11 @@ const orders=['Decisions','ROI','Hit rate'];
 const samples=['0','5','10','25','50','100'];
 const results=['Graded','All','Hit','Miss','Push','Void','Pending'];
 const resultName={won:'Hit',lost:'Miss',push:'Push',void:'Void'};
-let memberships=[],index={},notice='';
+let memberships=[],index={},notice='',lag=null;
 
 export async function trackerLoad(){
-  const data=await feed();
-  ({index,notice}=data);
+  const [data,best]=await Promise.all([feed(),get(dataURL('best-bets.json'),null)]);
+  ({index,notice}=data);lag=best?.today===dateKey()?best.lag??null:null;
   memberships=trackerRows(data.rows);
 }
 function settings(f){
@@ -194,6 +194,14 @@ function modelChecks(rows,picks,all){
     ${models.length?box('Models head to head',modelTable,'Lower Brier scores and log loss indicate better probability estimates.'):''}${calibration}</details>`;
 }
 
+// One line each for NBA, NFL and Book Lag, so "how did today do" needs no filters.
+export function todayCard(rows,lag,today=dateKey()){
+  const line=(name,won,lost,left,path='')=>won+lost+left?`<li><strong>${path?`<a href="${href(path)}">${name}</a>`:name}</strong><span>${won+lost?`${won} hit, ${lost} missed`:'None graded yet'}</span><span class="subtle">${left} to come</span></li>`:'';
+  const picks=sport=>{const s=trackerStats(uniqueTrackerPicks(headlineRows(trackerScope(rows,{sport:sport.toUpperCase(),lean:true},{from:today,to:today}))));return line(sport.toUpperCase()+' picks',s.won,s.lost,s.pending);};
+  const lagged=(s,path)=>lag?.[s]?line(s.toUpperCase()+' Book Lag'+(s==='nfl'?' (this week)':''),lag[s].won,lag[s].lost,Math.max(0,lag[s].n-lag[s].won-lag[s].lost),path):'';
+  const html=picks('nba')+picks('nfl')+lagged('nba','up/book-lag.html')+lagged('nfl','long/book-lag.html');
+  return html?box('Today so far',`<ul class="today-card">${html}</ul>`):'';
+}
 export function trackerPage(){
   const f=S.f, range=dates(f);
   const head=`<h1>Pick Tracker ${info('The tracker records pregame picks and grades them from reported results. ROI uses the price at capture and a flat one-unit stake per priced win or loss. Kalshi prices include the taker fee, which the audit found turns a −1.9% record into −6.9%.')}</h1>`+
@@ -220,7 +228,7 @@ export function trackerPage(){
   const controls=filters(f,options);
   if(range.from&&range.to&&range.from>range.to)return head+controls+box('',empty('The From date must be on or before the Through date.'));
   // The parlay pages could not save full lists on these days.
-  const gap=(!f.sport||f.sport==='nba')&&(!range.from||range.from<='2026-12-27')&&(!range.to||range.to>='2026-12-22')&&range.from?'<p class="callout">NBA props from December 22 to 27 are incomplete: only a few picks per game were saved, so short periods that include those days say little.</p>':'';
+  const gap=(!f.sport||f.sport==='NBA')&&(!range.from||range.from<='2026-12-27')&&(!range.to||range.to>='2026-12-22')&&range.from?'<p class="callout">NBA props from December 22 to 27 are incomplete: only a few picks per game were saved, so short periods that include those days say little.</p>':'';
   const jumps=[['summary','Summary'],['filters','Filters'],['compare','Compare'],['history','History'],['checks','Models']];
   const nav='<nav class="draft-jumps tracker-nav" aria-label="Tracker sections">'+jumps.map(([key,label])=>btn(label,'trackerJump',key)).join('')+'</nav>';
   const context=[f.sport||'All leagues',f.kind||'All picks',f.market,f.window==='Custom'?[range.from||'Start',range.to||'Today'].join(' – '):f.window,
@@ -249,7 +257,7 @@ export function trackerPage(){
   const summary=`<p class="subtle">${esc(context)}</p>`+metrics+split+trend+
     (f.trackerPrevious?tools(btn('Back to comparison','trackerBack','','outline')):'');
   const bodies=[summary,controls,comparison(scoped,f),history(picks,scoped,f),modelChecks(scoped,picks,all)];
-  return head+gap+nav+jumps.map(([key],i)=>`<div class="tracker-${key}" id="tracker-${key}">${bodies[i]}</div>`).join('');
+  return head+todayCard(memberships,lag)+gap+nav+jumps.map(([key],i)=>`<div class="tracker-${key}" id="tracker-${key}">${bodies[i]}</div>`).join('');
 }
 function calChart(bins){
   const W=380,H=220,pad=30,X=v=>pad+v*(W-2*pad),Y=v=>H-pad-v*(H-2*pad);

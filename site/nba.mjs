@@ -1,4 +1,4 @@
-import {bet as slipBet,gameBets} from './bet-slip.mjs';
+import {bet as slipBet,gameBets,pricesFor} from './bet-slip.mjs';
 import {per100} from './plain-chance.mjs';
 import {series,rankMeter} from './visuals.mjs';
 import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
@@ -222,7 +222,8 @@ function getSummary(g,w){
 function keys(){
   const g=S.game,w=S.f.window||'Season',v=S.f.view||'Summary',top=slate();
   if(!g)return top+box('Matchup Keys',empty('No matchup selected.'));
-  const heading=tools(`${versus(g)}<span class="right"></span>${badge('Spread  '+(g.odds?.details??'—'))}${badge('Total  '+(g.odds?.total??'—'))}${badge('ML  '+g.a+' '+(g.odds?.am??'—')+' / '+g.h+' '+(g.odds?.hm??'—'))}`)+gameBets('nba',g.a,g.h,{tip:g.iso})+grid(2,[g.a,g.h].map(t=>card(logo(t)+' '+t+' Injuries',injuryList(t))));
+  const under=Date.parse(g.iso)<=Date.now();
+  const heading=tools(`${versus(g)}<span class="right"></span>${under?`<a class="pill" href="${href('up/live.html')}">Live lines</a><span class="tiny">Before tip:</span>`:''}${badge('Spread  '+(g.odds?.details??'—'))}${badge('Total  '+(g.odds?.total??'—'))}${badge('ML  '+g.a+' '+(g.odds?.am??'—')+' / '+g.h+' '+(g.odds?.hm??'—'))}`)+gameBets('nba',g.a,g.h,{tip:g.iso})+grid(2,[g.a,g.h].map(t=>card(logo(t)+' '+t+' Injuries',injuryList(t))));
   let body='';
   if(v==='Summary')body=`<div style="max-width:780px;margin:auto">${getSummary(g,w)}</div>`;
   if(v==='Categories')body=grid(2,[g.a,g.h].map(t=>{
@@ -342,7 +343,9 @@ const fairCells=f=>{
   const fair=cell(pct1(f.fair.over)+' / '+pct1(f.fair.under)+'<br><small>'+esc(f.fairOdds.over||'—')+' / '+esc(f.fairOdds.under||'—')+(f.push>.005?' · push '+pct1(f.push):'')+'</small>','',
     'Calibrated chance of Over / Under and the fair odds for each side');
   const mk=f.market?cell(pct1(f.market.over)+'<br><small>hold '+pct1(f.market.hold)+'</small>','','Over after removing the book margin from both sides'):'—';
-  const e=f.best==null?'—':cell((f.best>=0?'+':'')+pct(f.best,1)+'<br><small>'+(f.side==='over'?'Over':'Under')+(f.netOfFees?' · after fee':'')+'</small>',f.best>0?heat(f.best,0,.05):'',verdictText[f.verdict]);
+  // A model this far from the price is usually missing something, so it gets no color.
+  const apart=f.market&&Math.abs(f.fair.over-f.market.over)>.08;
+  const e=f.best==null?'—':cell((f.best>=0?'+':'')+pct(f.best,1)+'<br><small>'+(f.side==='over'?'Over':'Under')+(f.netOfFees?' · after fee':'')+(apart?' · far from the market':'')+'</small>',f.best>0&&!apart?heat(f.best,0,.05):'',apart?'The model and the market differ by more than 8 per 100. That usually means the model is missing something.':verdictText[f.verdict]);
   return [model,fair,mk,e];
 };
 const fairNote=()=>{
@@ -756,6 +759,15 @@ function shotCharts(){
 const fbOutNow=x=>/^(out|injured reserve|suspension|suspended)$/i.test(x||'');
 const fbPrices=()=>local('fb-prices:'+S.day,{});
 const fbScratched=()=>local('fb-out:'+S.day,[]);
+// Prices the books have up now, read once when the board opens and again every two minutes.
+let fbNow={day:null,at:0,by:new Map()};
+export async function fbLivePrices(){
+  if(Date.now()-fbNow.at<120000&&fbNow.day===S.day||S.day<dateKey())return false;
+  const rows=firstBasketBoard().rows, at=Date.now(), day=S.day;fbNow={...fbNow,day,at};
+  const found=await pricesFor(rows.map(r=>({sport:'nba',player:r.p.name,market:'First basket',tip:r.game.iso,game:r.game.a+'@'+r.game.h})));
+  fbNow={day,at,by:new Map(rows.map((r,i)=>[r.p.id,found[i]]).filter(([,v])=>v))};
+  return fbNow.by.size>0;
+}
 export function fbPrice(id,value){const all=fbPrices();if(String(value).trim())all[id]=String(value).trim();else delete all[id];store('fb-prices:'+S.day,all);}
 // Projected starters: who started the team's last game, minus anyone listed out or scratched here, filled by recent starts.
 function projectedStarters(t,report,scratched){
@@ -819,15 +831,18 @@ function fbErrorBands(){
 // Every starter's price check, conviction and written reasons, shared by the board, the suggestions and the Why dialog.
 function fbAnalysis(){
   const board=firstBasketBoard(), f=S.f, prices=fbPrices(), hold=(+f.fbHold||30)/100, minEdge=(+f.fbMinEdge||0)/100, ratio=+f.fbRatio||1;
-  const kalshi=r=>propQuotes(r.p,'First Basket',S.odds)[0]?.over;
-  const priceOf=r=>prices[r.p.id]??kalshi(r)??'';
+  const kalshi=r=>propQuotes(r.p,'First Basket',S.odds)[0]?.over, now=fbNow.day===S.day?fbNow:null;
+  // One book per game, so its margin can be taken out: Fanatics or DraftKings, whichever prices more of the starters.
+  const bookOf=new Map(board.games.map(x=>{const n=c=>x.rows.filter(r=>now?.by.get(r.p.id)?.[c]!=null).length;return [x.g.id,n('f')||n('d')?n('f')>=n('d')?'f':'d':null];}));
+  const filled=r=>{const c=bookOf.get(r.game.id), v=c&&now.by.get(r.p.id)?.[c];return v==null||!v?null:(v>0?'+':'')+v;};
+  const priceOf=r=>prices[r.p.id]??filled(r)??kalshi(r)??'', sourceOf=r=>prices[r.p.id]!=null?'Your price':filled(r)!=null?{f:'Fanatics',d:'DraftKings'}[bookOf.get(r.game.id)]:kalshi(r)!=null?'Kalshi':null;
   const fair={};
   for(const x of board.games)Object.assign(fair,fairChances(Object.fromEntries(x.rows.map(r=>[r.p.id,priceOf(r)]).filter(([,v])=>v!=='')),hold).fair);
   const ranked=[...board.rows].sort((a,b)=>b.prob-a.prob);
   const rows=ranked.map((r,i)=>{
     const fc=fair[r.p.id], price=priceOf(r);
     // The edge counts only past the fee, half the spread and GOING's measured error at this chance.
-    const test=fc==null?null:edgeTestFromFair(r.prob,fc,price,{kalshi:prices[r.p.id]==null&&kalshi(r)!=null,error:errorAt(fbErrorBands(),r.prob)});
+    const test=fc==null?null:edgeTestFromFair(r.prob,fc,price,{kalshi:sourceOf(r)==='Kalshi',error:errorAt(fbErrorBands(),r.prob)});
     const v=fc==null?null:{fair:fc,edge:r.prob-fc,ratio:r.prob/fc,test,play:r.prob-fc>=minEdge&&r.prob>=ratio*fc&&!!test?.clears,price};
     const reasons=[], add=(w,text)=>reasons.push({w,text});
     const t=r.team, o=r.opp, tf=r.tf, [tw,tn]=tf.tipRecord[t], pos=tf.pos[t];
@@ -853,7 +868,7 @@ function fbAnalysis(){
     const tier=convictionTier(score,!!v,v?.play)||(r.prob>=.1&&!v&&score>=4?'Lean':null);
     return {r,v,reasons,score,tier:r.prob<.08?null:tier,rank:i+1};
   });
-  return {board,rows,priceOf};
+  return {board,rows,priceOf,sourceOf};
 }
 const fbReasonList=reasons=>`<ul class="fb-reasons">${reasons.map(x=>`<li class="${x.w>0?'good':x.w<0?'bad':''}">${x.w>0?'▲':x.w<0?'▼':'•'} ${esc(x.text)}</li>`).join('')}</ul>`;
 function fbWhy(id){
@@ -861,7 +876,8 @@ function fbWhy(id){
   dialog(a.r.p.name+' · first basket',`<p class="subtle">${esc(a.r.team+' vs '+a.r.opp+' · '+et(a.r.game)+' ET')} · Model ${pct(a.r.prob,1)} · Signals ${a.score>0?'+':''}${a.score}</p>`+fbReasonList(a.reasons));
 }
 function firstBasketView(){
-  const {board,rows,priceOf}=fbAnalysis(), f=S.f;
+  const {board,rows,priceOf,sourceOf}=fbAnalysis(), f=S.f;
+  if(typeof document!=='undefined')fbLivePrices().then(got=>{if(got&&S.route?.id==='basket'&&!document.activeElement?.dataset?.fbPrice)document.dispatchEvent(new Event('going:render'));});
   if(!board.rows.length)return box('First Basket Board · Whole Slate',empty('No games on this slate.'));
   const shown=f.fbShow==='All starters'?rows:rows.slice(0,30);
   const regBadge=g=>g?.kind==='positive'?' '+badge('↑ Positive regression','g'):g?.kind==='negative'?' '+badge('↓ Negative regression','r'):'';
@@ -873,7 +889,7 @@ function firstBasketView(){
       `<div class="fb-who">${person(r.p).html}<small>${esc(r.game.a+' @ '+r.game.h)} · ${esc(et(r.game))}</small>${marks(r)}${slipBet({sport:'nba',player:r.p.name,market:'First basket',tip:r.game.iso})}</div>`+
       `<div class="fb-chance"><strong>${pct(r.prob,1)}</strong><small>fair ${esc(americanFrom(r.prob))}</small></div>`+
       `<small class="fb-path">${esc(r.team)} scores first ${pct(r.teamFirst,0)} × his share ${pct(r.given,0)}</small>`+
-      `<label class="fb-ask"><span>Your price</span><input class="fb-price" type="text" inputmode="text" placeholder="+600" aria-label="Price for ${esc(r.p.name)}" data-fb-price="${esc(r.p.id)}" value="${esc(priceOf(r))}"></label>`+
+      `<label class="fb-ask"><span>${sourceOf(r)??'Your price'}</span><input class="fb-price" type="text" inputmode="text" placeholder="+600" aria-label="Price for ${esc(r.p.name)}" data-fb-price="${esc(r.p.id)}" value="${esc(priceOf(r))}"></label>`+
       `<div class="fb-edge${v?v.edge>=.03?' good':v.edge<0?' bad':'':''}"><span>Edge</span>${v?`<strong>${per100(v.edge)}</strong><small>book ${pct(v.fair,1)}</small>`:'<strong aria-label="No price yet">—</strong>'}</div>`+
       `<div class="fb-signals${score>=4?' good':score<0?' bad':''}"><span>Signals</span><strong>${score>0?'+':''}${score}</strong></div>`+
       `<div class="fb-actions">${btn('Why','fbWhy',r.p.id,'outline')}${btn('Scratch','fbOut',r.p.id,'outline')}</div></li>`).join('')+'</ol></div>';

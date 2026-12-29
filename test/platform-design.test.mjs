@@ -19,9 +19,9 @@ test('Explore keeps every registered view, including deep links and seasonal vis
   }
 });
 
-test('both parlay lists and leg trackers are directly reachable from home',()=>{
+test('both parlay lists and Book Lag pages are directly reachable from home',()=>{
   const page=homePage();
-  for(const sport of ['up','long'])for(const view of ['suggested-parlays','parlay-tracker']){
+  for(const sport of ['up','long'])for(const view of ['suggested-parlays','book-lag']){
     assert.ok(page.includes('href="'+href(sport+'/'+view+'.html')+'"'));
   }
 });

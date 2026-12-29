@@ -625,3 +625,15 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 
 - `tile(html,value,t)` in `site/ui.mjs` draws a number on a red-to-green tile (t from 0 to 1); tables use it with `cls:'compact tiles'`. `courtChart` in `site/nba.mjs` scales each column. On a phone the player column stays put and the rest scrolls sideways.
 - The spread is from the player's own team's side.
+
+## 2026-12-29: rest of the site audit
+
+- NBA and NFL share the menu groups Tonight/This Week, Bets, Parlays, Research, Record (`menus` and `sportMenu` in `site/config.mjs`). `relatedPages` draws the "See also" row. Addresses did not change.
+- `best-bets.json` has `lag`: today's Book Lag counts for the homepage and the tracker's "Today so far" card.
+- TD Board (`research/nfl-td-share`): idle games count as zero, missed games since joining as half. The Fanatics TD Jackpot keeps the old number (`jackpotModel`, also saved on the board log) until its forward test ends.
+- `pricesFor` in `site/bet-slip.mjs` asks the Worker for many bets at once. First Basket uses it in the browser only, so the saved First Basket log is unchanged.
+- The Worker answers `{line,near:true}` when a book has only a one-sided alternate near the line asked for.
+- `readableDate` (platform.mjs) turns a lone 2026-12-27 into "Dec 27" after drawing. `gameName` and `fold` are in `site/ui.mjs`.
+- Deploys: `tracker-store.sh` downloads the `tracker` branch only when the working copy is missing or older. The GOING GOAL state has its own cache and is rebuilt hourly.
+- The alert loop runs 60 minutes instead of 170, so new code and the alert log arrive within the hour. The next queued run takes over.
+- NFL pages use our own injury and projection copies when they are under 20 minutes old, unless a game starts within 3 hours.
