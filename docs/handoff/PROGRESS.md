@@ -682,3 +682,7 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 ## 2026-12-29: +EV Bets
 
 `plus-ev.html`, a section of its own in the site-wide bar with both sports (`site/plus-ev-page.mjs`), lists Fanatics and DraftKings prices at least 1% above the average fair chance at Kalshi, Novig and Pinnacle. `scripts/plus-ev.mjs` makes the list inside the Book Lag loop, whose one request a sport now also asks for Novig and Pinnacle, so it costs no extra requests. The alerts and bet slips still get only the books they were tested with. The list goes to the live Worker (`PUT /ev/nba`, `/ev/nfl`), and the page reads it once a minute. "Strong" is the "all agree" rule from `research/sharp-books/RESULTS.md` (two or more sharp markets, each 2 to 10 wins per 100 above the price). The list is not graded yet.
+
+## 2026-12-29: one Book Lag bet, counted once
+
+`bookLagFlags` could return one bet (same `id`) twice when the Fanatics archive held it under two spellings or as both a milestone and an over/under. `onePerBet` now keeps the first one found (the better price in the same minute). This changes the counts in the NBA forward record; the play rule itself is unchanged.

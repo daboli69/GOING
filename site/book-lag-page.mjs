@@ -1,6 +1,7 @@
 // GOING UP Book Lag: sportsbook NBA props priced below Kalshi's fair chance for the same line (research/edge-v3).
 // The one edge in GOING's research that passed its pre-registered test. Data: data/book-lag.json (scripts/book-lag.mjs).
 import {bet,bookPrice} from './bet-slip.mjs';
+import {normName} from './quote-core.mjs';
 import {restWarning} from './season.mjs';
 import {betName,GRADES} from './book-lag-names.mjs';
 import {per100,moreTimes,luck,luckNote,howToRead} from './plain-chance.mjs';
@@ -19,7 +20,7 @@ const monthDay=d=>new Date(d+'T12:00:00Z').toLocaleString('en-US',{timeZone:'UTC
 const prop=f=>f.stat==='Anytime TD'?f.name+(f.side==='Over'?' anytime TD':' no TD'):f.name+' '+f.side+' '+f.line+' '+f.stat;
 const signed=n=>(Number(n)>0?'+':'')+Number(n);
 // Every play on today's games that will be graded: the plays the page logs and the alerts sent to Discord, each listed once.
-const sameBet=f=>[f.name.toLowerCase().replace(/[^a-z]/g,''),f.stat,f.side,Number(f.line),f.book].join('|');
+const sameBet=f=>[normName(f.name),f.stat,f.side,Number(f.line),f.book].join('|');
 const once=list=>{const seen=new Set();return list.filter(f=>{const k=sameBet(f);return !seen.has(k)&&seen.add(k);});};   // “20+” and “Over 19.5” can be logged apart
 export function todayPlays(d){
   const all=new Map();
