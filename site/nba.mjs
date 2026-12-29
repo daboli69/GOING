@@ -998,18 +998,24 @@ function kotc(){
   const coverage=current?reports?'Today’s injury report is applied. Questionable and day-to-day players remain provisional.':
     'Today’s injury report is unavailable. Lead shares will appear after it loads.':'Availability is unverified for the selected date.';
   const thresholds=courtThresholds.map(n=>n+'+');
-  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Projected PRA is the player’s PRA per minute this season times his average minutes over the last '+courtRecentGames+' games, adjusted for the opponent. When he has betting lines, their points, rebounds and assists count for three quarters of it, because they were closer to what players did. “Lead %” is how often he has the most PRA of every player playing that day in 10,000 simulations, with ties split; “Lead game” counts only the two teams in his game, which is what the sportsbook bet is on. Fair odds convert “Lead %” to American odds with no margin; a promo or market paying more than that is a better-than-fair price. Lines is the PRA the betting lines expect, Avg is his season PRA, 40+ to 60+ count his games at that many, Opp top is the average best PRA the opponent allows, and Vs pos is what the opponent gives up to his position against the league. Swipe the chart for the bet, fair odds, minutes and boost.')}</h1>`+
+  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Projected PRA is the player’s PRA per minute this season times his minutes (half his last '+courtRecentGames+' games, half the season), adjusted a little for the opponent. When he has betting lines, their points, rebounds and assists count for three quarters of it, because they were closer to what players did. “Lead %” is how often he has the most PRA of every player playing that day in 10,000 simulations, with ties split; “Lead game” counts only the two teams in his game, which is what the sportsbook bet is on. Fair odds convert “Lead %” to American odds with no margin; a promo or market paying more than that is a better-than-fair price. Lines is the PRA the betting lines expect, Avg is his season PRA, 40+ to 60+ count his games at that many, Opp top is the average best PRA the opponent allows, and Vs pos is what the opponent gives up to his position against the league. Swipe the chart for the bet, fair odds, minutes and boost.')}</h1>`+
     tools(btn('Historical Data','history','NBA')+(current?btn('Check injuries','nbaCourtCheck',''):'')+btn('Save image','export','King of the Court','primary right'))+slate({navOnly:true})+
     `<p class="subtle">${rows.length} players in the PRA field. ${coverage} Matchup boosts add up to 1.0 PRA before simulation. ${lined?rows.filter(p=>p.lines!=null).length+' players have betting lines, which count for three quarters of their projection.':'Betting lines are not out yet, so this uses our numbers alone.'}</p>`+
     (excluded.length?`<details><summary>${excluded.length} players removed for availability</summary><p class="subtle">${esc(excluded.join(', '))}</p></details>`:'')+
     courtChart(rows.slice(0,cutoff),rows,thresholds)+
     (rows.length>25?tools(btn(S.f.more?'Show less':'Show all '+rows.length,'flip','more')):'')+
+    kingSection({current,statuses,lines,ready:!current||reports>0})+
     courtTrackRecord()+
     box('Defense Board',tools(btn(S.f.todayTeams?'Show All Teams':'Hide Teams Not Playing','flip','todayTeams')+btn('Save image','export','Defense Board','primary'))+
     table(['Team','Tonight',...thresholds,'Top Opp PRA','vs PG','vs SG','vs SF','vs PF','vs C','GP'],defBoard,{sort:'kotc-defense',cls:'compact tiles board-teams'}),
     'Position columns show PRA allowed per 48 player minutes.')+
     box('Nightly Leaders',nightly(16)+tools(btn('Show more','history','NBA')))+box('Leader Trends',tools(toggles(['Pregame Rank','Spread & Total'],'trend')+btn('Save image','export','Leader Trends','primary'))+
       (S.f.trend==='Spread & Total'?table(['Game','Spread','Total'],S.games.map(g=>[versus(g),esc(g.odds?.details||'—'),g.odds?.total??'—'])):nightly(8)));
+}
+function kingSection({current,statuses,lines,ready}){
+  const trends=pageCode.court;if(!trends)return '';
+  const games=current&&!ready?[]:S.games;
+  return trends.kingTrends({date:S.day,players:players(),games,out:p=>courtOut(statuses.get(p.team)?.get(nbaName(p.name))),lines:p=>lines[nbaName(p.name)]});
 }
 // The King of the Court chart: one colored tile a number, red through tan to green. The colors compare players within a column.
 function courtChart(shown,field,thresholds){

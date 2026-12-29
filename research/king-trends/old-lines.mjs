@@ -1,0 +1,5 @@
+import fs from 'node:fs';const {g}=JSON.parse(fs.readFileSync('box.json'));const f='old-lines.json',out=fs.existsSync(f)?JSON.parse(fs.readFileSync(f)):{};
+const PREF=['consensus','ESPN BET','DraftKings','Caesars Sportsbook','MGM','teamrankings'],ids=Object.keys(g).filter(i=>g[i][0]<2023&&!out[i]);let k=0;
+async function one(id){for(let t=0;t<3;t++)try{const r=await fetch(`https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/${id}/competitions/${id}/odds?limit=50`,{signal:AbortSignal.timeout(20000)});if(!r.ok)throw 0;const d=await r.json();
+ const it=(d.items||[]).filter(i=>!/live/i.test(i.provider?.name||'')).sort((a,b)=>(PREF.indexOf(a.provider.name)+99)%99-(PREF.indexOf(b.provider.name)+99)%99).find(i=>i.spread!=null&&i.overUnder);out[id]=it?[it.spread,it.overUnder,it.provider.name]:[null,null];return;}catch{await new Promise(r=>setTimeout(r,800));}}
+await Promise.all([...Array(12)].map(async()=>{while(k<ids.length)await one(ids[k++]);}));fs.writeFileSync(f,JSON.stringify(out));const v=Object.values(out);console.log(v.length,v.filter(x=>x[0]!=null).length);const c={};for(const x of v)c[x[2]]=(c[x[2]]||0)+1;console.log(c);
