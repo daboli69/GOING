@@ -7,6 +7,7 @@ import {dayET,gameOf,keyMissing,legIn,marketId,proplineReader,sportKey} from './
 import {stats} from './propline-quotes.mjs';
 import {alertBooks,alertPrefix,gradeLetters,GRADES} from './book-lag-alerts.mjs';
 import {slateDay} from './book-lag.mjs';
+import {evRecord,mergeEv,readTracked} from './ev-record.mjs';
 import {isMore,more} from '../site/book-lag-names.mjs';
 
 // The bet types added on December 28 are counted apart, so the older record keeps meaning the same thing.
@@ -92,8 +93,9 @@ async function main(){
   const key=process.env.PROPLINE_API_KEY;
   if(!key){console.log('Alert record: '+keyMissing+'.');return;}
   const read=proplineReader(key,{reserve:300}), file=join(data,'tracker','alert-record.json');
-  const rows=await readFile(file,'utf8').then(JSON.parse).catch(()=>[]), bets=[];
-  const known=new Set(rows.filter(r=>r.status!=='open').map(r=>r.ref));
+  const evFile=join(data,'tracker','ev-record.json'), saved=f=>readFile(f,'utf8').then(JSON.parse).catch(()=>[]);
+  const [rows,evRows,tracked]=await Promise.all([saved(file),saved(evFile),readTracked()]), bets=[];
+  const known=new Set([...rows.filter(r=>r.status!=='open'),...evRows.filter(r=>r.status&&r.status!=='open')].map(r=>r.ref));
   // Newest first; stop at a page of bets that were already final in the last run.
   for(let before=null,page=0;page<8;page++){
     const answer=await read('bets',{limit:100,before_id:before}), list=answer.bets||[];
@@ -104,10 +106,11 @@ async function main(){
   const next=mergeLog(mergeBets(rows,bets),state?._log), handle=process.env.PROPLINE_RECORD_HANDLE?.trim()||null;
   await addGames(next,read);
   const now=Date.now(), today={nba:todayAlerts(next,'nba',now),nfl:todayAlerts(next,'nfl',now)};
+  const ev=mergeEv(evRows,tracked,bets);
   await mkdir(join(data,'tracker'),{recursive:true});
-  for(const [path,value] of [[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),judged:judged(next),labels:{nba:labelRecord(next,'nba'),nfl:labelRecord(next,'nfl')},today,handle}]]){
+  for(const [path,value] of [[evFile,ev],[join(data,'ev-record.json'),evRecord(ev,now)],[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),judged:judged(next),labels:{nba:labelRecord(next,'nba'),nfl:labelRecord(next,'nfl')},today,handle}]]){
     await writeFile(path+'.tmp',JSON.stringify(value));await rename(path+'.tmp',path);
   }
-  console.log('Alert record: '+next.length+' alerts, '+next.filter(r=>r.status==='open').length+' waiting for a result.');
+  console.log('Alert record: '+next.length+' alerts, '+next.filter(r=>r.status==='open').length+' waiting for a result. Strong +EV: '+ev.length+' tracked, '+ev.filter(r=>!r.result).length+' waiting.');
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message);process.exit(1);});

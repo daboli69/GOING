@@ -1,7 +1,7 @@
 // Fanatics and DraftKings player props checked against Kalshi's price in the same answer from the odds provider, for the NBA and
 // the NFL. Every quote goes through the gates in site/quote-core.mjs. Used by the alerts and the NFL Book Lag page.
 import {gate,LIMITS} from '../site/quote-core.mjs';
-import {propOffers,signed,teamOf} from './propline.mjs';
+import {propOffers,signed,sportKey,teamOf} from './propline.mjs';
 import {nbaStats} from './nba-book-lines.mjs';
 import {nflStats} from './propline-replay.mjs';
 import {more} from '../site/book-lag-names.mjs';
@@ -29,3 +29,10 @@ export function bookQuotes(sport,events,{now=Date.now(),injuries,games=null,tabl
   const have=new Set(kalshi.map(k=>k.market)), wanted=new Set(raw.filter(q=>!q.more).map(q=>q.market));
   return {quotes:gate(raw,{now:new Date(now).toISOString(),kalshi,dkMain:lines('draftkings'),injuries,boardChecked,limits,teamCode:name=>teamOf(sport,name)}),unread:[...wanted].filter(m=>!have.has(m))};
 }
+
+// One bet as the odds provider's bet tracker takes it, which settles it from the official stats.
+const moreBet=q=>q.source.selection?{selection:q.source.selection,...(/^(Over|Under)$/.test(q.source.selection)?{side:q.source.selection}:{}),
+  ...(q.source.point==null?{}:{point:q.source.point}),...(q.source.period?{period:q.source.period}:{}),...(q.source.team?{team:q.source.team}:{})}:
+  /double|_td$/.test(q.source.market)?{selection:q.player,side:q.side==='Over'?'Yes':'No'}:{selection:q.player,side:q.side,point:q.line};
+export const providerBet=(q,ref)=>({ref,stake:1,sport_key:sportKey[q.sport.toLowerCase()],event_id:Number(q.source.event),market:q.source.market,
+  ...(q.more?moreBet(q):{selection:q.player,side:q.side,point:q.line}),price:Number(q.american)});

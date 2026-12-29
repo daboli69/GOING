@@ -686,3 +686,7 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 ## 2026-12-29: one Book Lag bet, counted once
 
 `bookLagFlags` could return one bet (same `id`) twice when the Fanatics archive held it under two spellings or as both a milestone and an over/under. `onePerBet` now keeps the first one found (the better price in the same minute). This changes the counts in the NBA forward record; the play rule itself is unchanged.
+
+## 2026-12-29: Strong +EV record
+
+`scripts/plus-ev.mjs` registers each Strong bet with the odds provider's bet tracker (refs `goingev-…`) after two checks in a row, and keeps the tracked bets in the Worker's `/ev` file (`tracked`, ten days). `scripts/alert-record.mjs` settles them in the same read as the alerts and writes `tracker/ev-record.json` (all) and `ev-record.json` (page), with the logic in `scripts/ev-record.mjs`. The rule is fixed in `research/sharp-books/FORWARD.md`.

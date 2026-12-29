@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {evSender,fairOver,plusEv} from '../scripts/plus-ev.mjs';
-import {evRows,plusEvPage,support} from '../site/plus-ev-page.mjs';
+import {evRecord,mergeEv} from '../scripts/ev-record.mjs';
+import {evRows,plusEvPage,recordBox,support,trackedBets} from '../site/plus-ev-page.mjs';
 import {menus,moved,routes} from '../site/config.mjs';
 import {handle} from '../workers/live-prices/index.mjs';
 
@@ -39,9 +40,14 @@ test('the list goes to the Worker, which only takes it with the key',async()=>{
   assert.equal((await put('no','{"rows":[]}')).status,401);assert.equal((await put('k','{"games":[]}')).status,400);
   assert.equal((await put('k','{"updated":"x","rows":[]}')).status,200);
   assert.equal((await (await ask('/ev/nba')).json()).updated,'x');assert.equal((await (await ask('/ev/nfl')).json()).updated,null);assert.equal((await ask('/ev/mlb')).status,404);
-  const sent=[], send=evSender({token:'x',now:()=>now,log(){},post:async(u,i)=>{sent.push([u,JSON.parse(i.body).rows.length]);return new Response('{}');}});
-  assert.equal(await send('nba',event({fanatics:market(110,-140),kalshi:market(-105,102)})),1);assert.match(sent[0][0],/\/ev\/nba$/);
-  assert.equal(await evSender({token:'x',log(){},post:async()=>new Response('',{status:500})})('nba',[]),null,'a failure never reaches the alerts');
+  const sent=[], bets=[], old={ref:'goingev-old',tip:at}, books=event({fanatics:market(110,-140),kalshi:market(-105,102),novig:market(-104,102)});
+  const post=async(u,i)=>{if(i.method!=='PUT')return new Response(JSON.stringify({tracked:[old]}));sent.push([u,JSON.parse(i.body)]);return new Response('{}');};
+  const send=evSender({token:'x',now:()=>now,log(){},post,read:async(p,_,b)=>{bets.push(...b);return {bets:b.map(x=>({ref:x.ref,status:'open'}))};}});
+  assert.equal(await send('nba',books),1);assert.equal(bets.length,0,'the first look is not enough');
+  await send('nba',books);await send('nba',books);
+  assert.equal(bets.length,1,'tracked once');assert.deepEqual([bets[0].event_id,bets[0].market,bets[0].selection,bets[0].side,bets[0].point,bets[0].price],[1,'player_points','A Player','Over',20.5,110]);
+  assert.match(sent[0][0],/\/ev\/nba$/);assert.deepEqual(sent[2][1].tracked.map(x=>x.ref),['goingev-old',bets[0].ref],'a new run keeps the bets of the last one');assert.equal(JSON.stringify(sent).includes('source'),false);
+  const lost=[];assert.equal(await evSender({token:'x',log(){},post:async(u,i)=>{if(i.method==='PUT')lost.push(1);return new Response('',{status:500});}})('nba',books),null,'a failure never reaches the alerts');assert.equal(lost.length,0);
 });
 test('the page puts the best backed bets first, filters, and says when prices are old',()=>{
   const row=o=>({player:'A Player',stat:'Points',side:'Over',line:20.5,game:'NY@TOR',tip:iso,book:'Fanatics',american:110,fair:.51,ev:.07,by:{kalshi:.51},agree:false,...o});
@@ -57,4 +63,16 @@ test('the page puts the best backed bets first, filters, and says when prices ar
 test('+EV is a section of its own: one page, in no sport’s menu, and the first addresses still lead there',()=>{
   assert.equal(routes.find(r=>r.id==='plus-ev').path,'plus-ev.html');assert.doesNotMatch(JSON.stringify(menus),/plus-ev/);
   assert.deepEqual([moved['up/plus-ev.html'],moved['long/plus-ev.html']],['plus-ev.html','plus-ev.html']);
+});
+
+test('the record counts results against what the prices needed, and shows waiting bets at once',()=>{
+  const b=(ref,o={})=>({ref,at,sport:'nba',player:'A Player',stat:'Points',side:'Over',line:20.5,game:'NY@TOR',tip:iso,book:'Fanatics',american:100,...o});
+  const rows=mergeEv([b('goingev-1',{status:'open'})],[b('goingev-2',{game:'BOS@CHI',american:-150,book:'DraftKings'}),b('goingev-3'),b('goingev-4',{refused:true})],
+    [{ref:'goingev-1',status:'settled',result:'won',profit:1},{ref:'goingev-2',status:'settled',result:'lost',profit:-1},{ref:'goingev-3',status:'open',result:'pending'},{ref:'goingev-9',status:'open'},{ref:'going-1',result:'won'}]);
+  assert.deepEqual(rows.map(r=>r.result),['won','lost',null]);
+  const r=evRecord(rows,now);assert.deepEqual([r.all.tracked,r.all.won,r.all.lost,r.all.needed,r.all.units,r.fanatics.won,r.nfl.tracked],[3,1,1,1.1,0,1,0]);assert.ok(Math.abs(r.all.extra+.05)<1e-9);
+  const d={feeds:[{sport:'nba',updated:at,late:false,rows:[],tracked:[b('goingev-1'),b('goingev-3'),b('goingev-4',{refused:true})]}],record:r};
+  assert.deepEqual(trackedBets(d,now).waiting.map(x=>x.ref),['goingev-3']);
+  const html=recordBox(d,now);assert.match(html,/1-1/);assert.match(html,/too early to tell/);assert.match(html,/Waiting for a Result: 1/);assert.doesNotMatch(html,/undefined|NaN/);
+  assert.match(recordBox({feeds:[],record:null},now),/No Strong bet has been tracked yet/);
 });

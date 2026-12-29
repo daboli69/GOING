@@ -78,7 +78,7 @@ export const watched=[
   ['cbb-model.json',x=>x?.torvik?.fetched,'CBB ratings source',36,inSeason('11-06','04-06')],
   ['nhl-model.json',x=>x?.state?.through&&x.state.through+'T12:00:00Z','NHL model state',120,inSeason('10-12','06-10')],
   ['yard/summary.json','generated_at','GOING YARD board',30,inSeason('03-28','10-25')],
-  ['alert-checks.json','updated','Alert season data',4],['alert-record.json','updated','Alert record',4],
+  ['alert-checks.json','updated','Alert season data',4],['alert-record.json','updated','Alert record',4],['ev-record.json','updated','Strong +EV record',4],
   ['auto-tickets.json','updated','Auto tickets',36,inSeason('10-22','04-12')],['tracker/jackpot-record.json','updated','Jackpot and Research Log records',4],
   ['tracker/nba-closing-lines.json','updated','NBA closing lines',30,inSeason('10-22','06-20')],['tracker/nba-game-markets.json','updated','NBA game market record',30,inSeason('10-22','06-20')],
   ['models/nba.json','generated_at','NBA model feed',36,inSeason('10-22','06-20')],['models/nfl.json','generated_at','NFL model feed',36,inSeason('09-05','02-15')]];
