@@ -12,6 +12,14 @@
 The homepage shows a red LIVE banner while ESPN's scoreboard has an NBA game in progress (`site/live-now.mjs`). It does not need
 the Worker.
 
+The page also reads ESPN itself every five seconds (`site/nba-live-game.mjs`): the scoreboard, and the box score and plays of the opened game.
+`freshen` puts the newer of the two on each game and closes a line the player has already passed. The gold targets and their log still come only from the file.
+`race` in the file is the night's points + rebounds + assists, live and finished games (`praRace`).
+
+Measured on Dec 28: every pass went out (1,427 of them, none with missing data), 10 seconds apart from 9:31 PM ET. Before that a run started with the
+older code was still sending once a minute: a run keeps its code for up to 165 minutes, so merge changes before the first tip. ESPN showed a play
+5 to 25 seconds after it happened.
+
 ## One-time setup
 
 1. Cloudflare: My Profile, API Tokens, Create Token, the "Edit Cloudflare Workers" template. Account: yours. Zone: goingplaybook.com.

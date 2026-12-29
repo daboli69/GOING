@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TARGET,chanceToPass,edge,gameClock,kalshiChance,liveProjection,targetOf,targetRecord} from '../site/nba-live-core.mjs';
-import {boxOf,closingLines,gradeTargets,idlePlayers,logTargets,pricesEvery,liveGame,pass,RULES,watch} from '../scripts/nba-live.mjs';
+import {praRace,boxOf,closingLines,gradeTargets,idlePlayers,logTargets,pricesEvery,liveGame,pass,RULES,watch} from '../scripts/nba-live.mjs';
 import {liveKey} from '../scripts/live-key.mjs';
 import {handle} from '../workers/live-prices/index.mjs';
 import {bestGap,betterPrices,followed,standing,loadNbaLive,nbaLivePage,playerRows} from '../site/nba-live-page.mjs';
+import {freshen,gameOf as openGame,gamePanel,lately} from '../site/nba-live-game.mjs';
 import {current as S} from '../site/ui.mjs';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' is not '+b);
@@ -164,4 +165,22 @@ test('the live socket is for GOING’s own pages, and the targets have their own
   assert.equal((await ask('/targets',{},{method:'PUT',body:'{"picks":[]}'})).status,401);
   assert.equal((await ask('/targets',{},{method:'PUT',body:'{"games":[]}',headers:{authorization:'Bearer k'}})).status,400);
   assert.equal((await ask('/targets',{},{method:'PUT',body:'{"picks":[1]}',headers:{authorization:'Bearer k'}})).status,200);assert.deepEqual((await (await ask('/targets')).json()).picks,[1]);assert.equal(files.nba,undefined);
+});
+
+test('one game from ESPN: plays, quarters, the last minutes, and the newer of two answers wins',()=>{
+  const j=JSON.parse(JSON.stringify(summary)), comp=j.header.competitions[0];
+  comp.competitors.forEach((c,i)=>{c.team={id:String(i+1),abbreviation:i?'TOR':'NO'};c.linescores=[{displayValue:'25'},{displayValue:i?'30':'25'}];});
+  j.plays=[['4:00',48,50,'2',2],['2:00',50,50,'1',2],['0:30',50,55,'2',3]].map(([clock,sa,sh,id,n],i)=>({id:String(i),period:{number:2},clock:{displayValue:clock},text:'Shot '+i,awayScore:sa,homeScore:sh,scoringPlay:true,scoreValue:n,team:{id}}));
+  const g=openGame(j,'e1');assert.deepEqual([g.a,g.h,g.sa,g.sh,g.quarters[1][1]],['NO','TOR',50,55,'30']);assert.deepEqual(lately(g),{a:2,h:3});
+  const html=gamePanel(g);assert.match(html,/A Player/);assert.match(html,/Shot 2/);assert.doesNotMatch(html,/undefined|NaN/);assert.match(gamePanel(null),/Loading/);
+  const mine={id:'e1',a:'NO',h:'TOR',status:'LIVE',period:2,clock:'3:00',sa:48,sh:50,lines:[],players:[{name:'A Player',team:'TOR',stat:'Points',have:4,heading:5,at:{line:5.5},now:[{line:8.5}],target:{line:5.5}}]};
+  const [now]=freshen([mine],{open:g});assert.deepEqual([now.sh,now.players[0].have,now.players[0].heading,now.players[0].at,now.players[0].now.length,now.players[0].target],[55,6,6,null,1,undefined]);
+  assert.equal(freshen([{...mine,period:3,clock:'9:00',sh:60}],{open:g})[0].sh,60,'an older answer changes nothing');
+  assert.equal(freshen([],{scores:[{id:'e2',a:'GSW',h:'PHX',status:'LIVE',period:1,clock:'9:00',sa:2,sh:4}]}).length,1,'a live game the file does not have yet');
+});
+test('King of the Court race: finished and live games together, by where they are heading',()=>{
+  const p=(name,pra)=>({name,team:'TOR',min:20,pf:1,have:{Points:pra,Rebounds:0,Assists:0,'Pts+Reb+Ast':pra}});
+  const slate=[{id:'1',a:'NO',h:'TOR',status:'FINAL'},{id:'2',a:'GSW',h:'TOR',status:'LIVE',period:3,clock:'12:00',sa:50,sh:50,detail:'Q3'},{id:'3',a:'A',h:'B',status:'FUT'}];
+  const r=praRace({slate,boxes:{1:{players:[p('Done',40)]},2:{players:[p('On',25)]}},games:[],projections:{'on|TOR':{pts:40,reb:0,ast:0,minutes:36}}});
+  assert.equal(r.left,1);assert.deepEqual(r.rows.map(x=>[x.name,x.pra]),[['On',25],['Done',40]]);assert.equal(r.rows[1].heading,40);assert.ok(r.rows[0].heading>40);
 });

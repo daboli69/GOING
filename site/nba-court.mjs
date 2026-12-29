@@ -1,11 +1,16 @@
-import {leaderShares,mean} from './math.mjs';
+import {implied,leaderShares,mean} from './math.mjs';
 import {courtMatchupBoost} from './nba-court-boost.mjs';
 
 const positions=['PG','SG','SF','PF','C'];
 export const courtThresholds=[40,45,50,55,60];
-// Backtested on 2026-27 slates: per-minute PRA times minutes over the last five games, with outcome
-// spreads 30% wider than raw game-to-game variation, scored and calibrated better than the season average.
-export const courtRecentGames=5, courtSpread=1.3;
+// Per-minute PRA times minutes over the last five games. Backtested on 2026-27 slates.
+export const courtRecentGames=5;
+// How far a night can land from the projection: mostly the same for everyone with that projection (1.65 times its square root), 10% the player's
+// own ups and downs. Fitted on November games and checked on December's (research/king-of-the-court). His own history alone was too noisy.
+export const courtSpread={scale:1.65,own:.1};
+export const spreadOf=(projected,own)=>Math.max(4,Math.sqrt(courtSpread.own*own**2+(1-courtSpread.own)*courtSpread.scale**2*Math.max(4,projected)));
+// The betting lines' PRA counts for this much of the projection when a player has points and rebounds lines.
+export const courtMarketWeight=.75;
 export const courtOut=status=>/^(out|inactive|injured reserve|suspended|suspension|not with team)$/i.test(String(status||'').trim());
 export const pra=log=>[log[6],log[8],log[9]].every(Number.isFinite)?log[6]+log[8]+log[9]:null;
 
@@ -15,6 +20,27 @@ function positionStats(rows,pos){
   if(!minutes)return null;
   const rate=key=>48*sample.reduce((sum,row)=>sum+row[key],0)/minutes;
   return {pra:rate('value'),rebounds:rate('rebounds'),assists:rate('assists'),games:new Set(sample.map(row=>row.game)).size};
+}
+
+// The line at which Kalshi's Over and Under are even, for points, rebounds and assists -> {player name: {Points,Rebounds,Assists}}.
+// `quotes` are the day's rows: {player,market,line,over,under,provider}. A stat without a price on both sides of even is left out.
+export function courtLines(quotes,key=name=>name){
+  const by=new Map(), logit=p=>Math.log(p/(1-p));
+  for(const q of quotes||[]){
+    if(q.provider!=='Kalshi'||!['Points','Rebounds','Assists'].includes(q.market))continue;
+    const a=implied(Number(q.over)), b=implied(Number(q.under)), chance=(a+1-b)/2;
+    if(!(a>0&&b>0)||Math.abs(a+b-1)>.12||chance<.03||chance>.97)continue;
+    const k=key(q.player), stats=by.get(k)??by.set(k,{}).get(k);
+    (stats[q.market]??=new Map()).set(Number(q.line),chance);
+  }
+  const out={};
+  for(const [k,stats] of by)for(const [stat,ladder] of Object.entries(stats)){
+    const rungs=[...ladder].sort((x,y)=>x[0]-y[0]), under=rungs.findIndex(([,p])=>p<.5);
+    if(under<1)continue;
+    const [lo,hi]=[rungs[under-1],rungs[under]];
+    (out[k]??={})[stat]=lo[0]+(hi[0]-lo[0])*logit(lo[1])/(logit(lo[1])-logit(hi[1]));
+  }
+  return out;
 }
 
 export function courtDefense(players){
@@ -38,7 +64,7 @@ export function courtDefense(players){
   return {teams,league:rates(rows)};
 }
 
-export function courtField(players,games,defense,{statusFor=()=>null,scoringType=()=>null,runs=10000}={}){
+export function courtField(players,games,defense,{statusFor=()=>null,scoringType=()=>null,linesFor=()=>null,runs=10000}={}){
   const matchups=new Map(games.flatMap(g=>[[g.a,g],[g.h,g]]));
   const excluded=[], rows=[];
   for(const player of players){
@@ -58,7 +84,9 @@ export function courtField(players,games,defense,{statusFor=()=>null,scoringType
     const base=perMinute*recentMinutes*mod, profile=scoringType(player,opp);
     const matchup=courtMatchupBoost(base,{...profile,position:player.pos,opponent,league,
       own:{rebounds:mean(logs,log=>log[9]),assists:mean(logs,log=>log[8])}});
-    rows.push({...player,g,opp,av,base,type:profile?.type,matchup,projected:base+matchup.boost,sd:Math.max(4,courtSpread*sd*mod),perMinute,recentMinutes,seasonMinutes:minutes/logs.length,oppTop:board?.top,mod,status,
+    const line=linesFor(player), lines=line?.Points!=null&&line.Rebounds!=null?line.Points+line.Rebounds+(line.Assists??mean(logs,log=>log[8])):null;
+    const ours=base+matchup.boost, projected=lines==null?ours:courtMarketWeight*lines+(1-courtMarketWeight)*ours;
+    rows.push({...player,g,opp,av,base,type:profile?.type,matchup,ours,lines,projected,sd:spreadOf(projected,sd*mod),perMinute,recentMinutes,seasonMinutes:minutes/logs.length,oppTop:board?.top,mod,status,
       counts:courtThresholds.map(n=>values.filter(value=>value>=n).length)});
   }
   const shares=leaderShares(rows,row=>row.projected,row=>row.sd,runs);

@@ -5,7 +5,7 @@ import {bandErrors,errorAt,edgeTestFromFair,edgeText} from './edge-test.mjs';
 import {nbaPropTabs,href} from './config.mjs';
 import {total,mean,round,pct,div,rate,heat,signed,seasonLimit,distanceZone,american} from './math.mjs';
 import {current as S,esc,box,plain,grid,card,metric,logo,team,teamName,teamBanner,table,cell,tile,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,person,market,basePlay,propOdds,gameDay,gamesFor,final,dialog,badge,action,local,et,dateKey,dateAdd,store,matchupTable,matchupNote,ordinal,stacked} from './ui.mjs';
-import {courtOut,courtDefense,courtField,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
+import {courtOut,courtDefense,courtField,courtLines,courtRecord,courtRecentGames,courtThresholds,pra} from './nba-court.mjs';
 import {absenceFactor,teamOuts,statKey as jackpotKey} from './nba-jackpot-players.mjs';
 import {openingTables,teamFirst,shotTables,makeEdge,earlyShares,blendShare,scorerShares,fairChances,impliedChance,americanFrom,roundRobin,regression,convictionTier} from './first-basket.mjs';
 import {propQuotes} from './ui.mjs';
@@ -979,7 +979,9 @@ function kotc(){
   const memo=reset(), defense=memo.courtDefense??=courtDefense(players());
   const current=S.day===dateKey(), reports=current?Object.keys(S.injuries||{}).length:0;
   const statuses=new Map(current&&reports?teams().map(t=>[t,new Map(nbaInjuryReport(t).map(x=>[nbaName(x.name),x.status]))]):[]);
+  const lines=courtLines(S.courtQuotes?.day===S.day?S.courtQuotes.rows:[],nbaName), lined=Object.keys(lines).length>0;
   const {rows,excluded}=courtField(players(),current&&!reports?[]:S.games,defense,{
+    linesFor:p=>lines[nbaName(p.name)],
     statusFor:p=>statuses.get(p.team)?.get(nbaName(p.name)),
     scoringType:(p,opp)=>{
       const letter=type(p.id);
@@ -996,9 +998,9 @@ function kotc(){
   const coverage=current?reports?'Today’s injury report is applied. Questionable and day-to-day players remain provisional.':
     'Today’s injury report is unavailable. Lead shares will appear after it loads.':'Availability is unverified for the selected date.';
   const thresholds=courtThresholds.map(n=>n+'+');
-  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Projected PRA is the player’s PRA per minute this season times his average minutes over the last '+courtRecentGames+' games, adjusted for the opponent. “Lead %” is how often he has the most PRA of every player playing that day in 10,000 simulations, with ties split; “Lead game” counts only the two teams in his game, which is what the sportsbook bet is on. Fair odds convert “Lead %” to American odds with no margin; a promo or market paying more than that is a better-than-fair price. Avg is his season PRA, 40+ to 60+ count his games at that many, Opp top is the average best PRA the opponent allows, and Vs pos is what the opponent gives up to his position against the league. Swipe the chart for the bet, fair odds, minutes and boost.')}</h1>`+
+  return `<h1>King of the Court ${info('PRA is points plus rebounds plus assists. Projected PRA is the player’s PRA per minute this season times his average minutes over the last '+courtRecentGames+' games, adjusted for the opponent. When he has betting lines, their points, rebounds and assists count for three quarters of it, because they were closer to what players did. “Lead %” is how often he has the most PRA of every player playing that day in 10,000 simulations, with ties split; “Lead game” counts only the two teams in his game, which is what the sportsbook bet is on. Fair odds convert “Lead %” to American odds with no margin; a promo or market paying more than that is a better-than-fair price. Lines is the PRA the betting lines expect, Avg is his season PRA, 40+ to 60+ count his games at that many, Opp top is the average best PRA the opponent allows, and Vs pos is what the opponent gives up to his position against the league. Swipe the chart for the bet, fair odds, minutes and boost.')}</h1>`+
     tools(btn('Historical Data','history','NBA')+(current?btn('Check injuries','nbaCourtCheck',''):'')+btn('Save image','export','King of the Court','primary right'))+slate({navOnly:true})+
-    `<p class="subtle">${rows.length} players in the PRA field. ${coverage} Matchup boosts add up to 1.0 PRA before simulation.</p>`+
+    `<p class="subtle">${rows.length} players in the PRA field. ${coverage} Matchup boosts add up to 1.0 PRA before simulation. ${lined?rows.filter(p=>p.lines!=null).length+' players have betting lines, which count for three quarters of their projection.':'Betting lines are not out yet, so this uses our numbers alone.'}</p>`+
     (excluded.length?`<details><summary>${excluded.length} players removed for availability</summary><p class="subtle">${esc(excluded.join(', '))}</p></details>`:'')+
     courtChart(rows.slice(0,cutoff),rows,thresholds)+
     (rows.length>25?tools(btn(S.f.more?'Show less':'Show all '+rows.length,'flip','more')):'')+
@@ -1019,10 +1021,10 @@ function courtChart(shown,field,thresholds){
     const line=Number(m[2].replace('−','-')), own=teamCode('nba',m[1])===teamCode('nba',p.team)?line:-line;
     return own?signed(own,1):'PK';
   };
-  const cols=['#','Player',{t:'Lead %',cls:'lead'},'Proj','Avg',...thresholds,'Opp','Opp top','Vs pos','Total','Spread','Lead game','Most PRA in his game','Fair odds','Min L'+courtRecentGames,'Boost'];
+  const cols=['#','Player',{t:'Lead %',cls:'lead'},'Proj','Lines','Avg',...thresholds,'Opp','Opp top','Vs pos','Total','Spread','Lead game','Most PRA in his game','Fair odds','Min L'+courtRecentGames,'Boost'];
   return table(cols,shown.map((p,i)=>{
     const total=Number(p.g.odds?.total)||NaN, change=p.recentMinutes-p.seasonMinutes, vs=(p.mod-1)*100;
-    return [i+1,person(p),tile(p.lead>=.095?pct(p.lead,0):pct(p.lead,1),p.lead,p.lead/leadTop),tile(round(p.projected),p.projected,(p.projected-14)/28),tile(round(p.av),p.av,(p.av-14)/28),
+    return [i+1,person(p),tile(p.lead>=.095?pct(p.lead,0):pct(p.lead,1),p.lead,p.lead/leadTop),tile(round(p.projected),p.projected,(p.projected-14)/28),p.lines==null?'—':tile(round(p.lines),p.lines,(p.lines-14)/28),tile(round(p.av),p.av,(p.av-14)/28),
       ...p.counts.map((c,n)=>tile(c,c,most[n]?c/most[n]:0)),
       {html:`<span class="court-opp"><i>${p.g.a===p.team?'@':'vs'}</i>${team(p.opp)}</span>`,value:p.opp},
       p.oppTop==null?'—':tile(round(p.oppTop),p.oppTop,(p.oppTop-34)/8),tile(signed(vs,0)+'%',vs,.5+vs/24),
@@ -1044,7 +1046,7 @@ function courtTrackRecord(){
       cell(day.leaders.map(who).join('<br>'),'player-cell'),day.leaders[0].value,
       cell(day.leaders.map(row=>row.rank?'#'+row.rank:'—').join('<br>'),day.won?'good':''),
       day.leaders.map(row=>pct(row.lead,1)).join('<br>')]),{sort:'kotc-record',cls:'compact'}),
-    'Ties for the lead list every tied player. The small scoring-type boost is left out of the replay. Knowing who played makes the replay a little easier than a live pick.');
+    'Ties for the lead list every tied player. The betting lines and the small scoring-type boost are left out of the replay, so it shows our numbers alone. Knowing who played makes the replay a little easier than a live pick.');
 }
 function nightly(n=40){
   const map=new Map();

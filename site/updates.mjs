@@ -25,7 +25,10 @@ export const UPDATES=[
     ['Site','Titles, headings, buttons and labels use normal capitals on every page instead of all caps or a mix.',null],
     ['GOING FBS','Bowl forecasts now count missing players. Regulars that few sportsbooks offer in player props are marked likely out, and the forecast moves for them.','fbs/models.html'],
     ['GOING FBS','Ensemble Forecasts shows each game as a card with a best estimate, the model, the current line and who is likely out. It also shows how accurate the model has been, in bowls and overall.','fbs/models.html'],
-    ['Fix','Game Previews, Game Lines, Market Watch and the Playoff Bracket used older, weaker ratings that could disagree with Ensemble Forecasts. They now use the same model.','fbs/']]},
+    ['Fix','Game Previews, Game Lines, Market Watch and the Playoff Bracket used older, weaker ratings that could disagree with Ensemble Forecasts. They now use the same model.','fbs/'],
+    ['GOING UP','NBA Live: pick a game for its full box score, who is on the court, every play, quarter scores and team totals. Scores and the opened game are now checked every 5 seconds, straight from ESPN. Finished games stay open to look at.','up/live.html'],
+    ['GOING UP','NBA Live has a King of the Court race: who has the most points plus rebounds plus assists tonight, and where each player may finish.','up/live.html'],
+    ['GOING UP','King of the Court now counts betting lines in each projection and has a new Lines column. On 37 past slates, projections with the lines were closer to what players did, and the lead chances were better too.','up/promo-tools.html']]},
   {version:'2026.12.28',date:'2026-12-28',title:'Live targets, faster scores, and tap to bet',items:[
     ['GOING UP','King of the Court is a color chart again, on phones too: lead chance, projection, 40+ to 60+ games, opponent, total and spread, one row a player.','up/promo-tools.html'],
     ['New','Tonight: your bets, the picks still open, injury news and every NBA and NFL game today, on one page.','tonight.html'],

@@ -107,7 +107,7 @@ function render(options={}){
     selection:field==='pool'||['search','christmasSearch','nflTargetInput'].includes(active.dataset.field)?[active.selectionStart,active.selectionEnd]:null,value:active.value}:null;
   // Sideways scroll of each table, opened details (on live refreshes) and the focused button survive a redraw.
   const same=S.loaded&&document.documentElement.dataset.view===S.route.id;
-  const sideways=same?[...main.querySelectorAll('.tablewrap')].map(x=>x.scrollLeft):[];
+  const sideways=same?[...main.querySelectorAll('.tablewrap,.live-chips')].map(x=>x.scrollLeft):[];
   const panels=same&&options.keepPosition?[...main.querySelectorAll('details')].map(x=>[plainText(x.querySelector('summary')),x.open]):[];
   const pressed=same&&!focus&&main.contains(active)&&active.dataset.act?`[data-act="${CSS.escape(active.dataset.act)}"]`+(active.dataset.v!=null?`[data-v="${CSS.escape(active.dataset.v)}"]`:''):null;
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
@@ -121,7 +121,7 @@ function render(options={}){
     if(next.length===panels.length)next.forEach((x,i)=>{if(plainText(x.querySelector('summary'))===panels[i][0])x.open=panels[i][1];});
   }
   if(S.loaded&&!S.error&&main.children.length)dressPage(main,S.route);
-  if(sideways.some(Boolean)){const next=main.querySelectorAll('.tablewrap');if(next.length===sideways.length)next.forEach((x,i)=>{x.scrollLeft=sideways[i];});}
+  if(sideways.some(Boolean)){const next=main.querySelectorAll('.tablewrap,.live-chips');if(next.length===sideways.length)next.forEach((x,i)=>{x.scrollLeft=sideways[i];});}
   if(pressed)main.querySelector(pressed)?.focus({preventScroll:true});
   // Evidence level under the title of every pick tool (data/evidence.json, built from the Pick Tracker at deploy time).
   if(S.loaded&&!S.error){
@@ -322,6 +322,8 @@ async function nbaBookPrices(d,games,published,{previous,force,publishedAlternat
     read:()=>readJson(NBA_MAIN_LINES_FEED+file,4000),
     recover:()=>readJson(NBA_MAIN_LINES_CONTENTS+file+'?ref=nba-live-lines',4000,{Accept:'application/vnd.github.raw+json'})});
 }
+// King of the Court: every Kalshi line of the day, for the lines' own PRA projection.
+const courtQuotes=async d=>{const rows=await readSnapshot('live/nba-alternate-lines-'+d+'.json',6000);return Array.isArray(rows)?{day:d,rows}:null;};
 async function nbaDraftPrices(d,games,published,previous,force=false){
   const today=dateKey();
   if(d<today||d>dateAdd(today,3))return {date:d,quotes:[],source:'no-games'};
@@ -566,6 +568,7 @@ async function load(){
     const propBoard=id==='nba-props'?await nbaPropPrices(d,dayGames||[],publishedOdds,S.f.nbaPropBoard):null;
     // Fair price columns: the GOING UP opportunity projections built at the last archive refresh.
     if(id==='nba-props'||id==='nba-jackpot')S.opportunity=await readSnapshot('models/nba-opportunity.json',20000).catch(()=>null)||S.opportunity||null;
+    if(id==='court')S.courtQuotes=await courtQuotes(d)??(S.courtQuotes?.day===d?S.courtQuotes:null);
     if(id==='nba-jackpot'||id==='nba-spots')S.nbaGames=await readSnapshot('nba-trends-games.json',20000).catch(()=>null)||S.nbaGames||[];
     if(id==='nba-jackpot')S.nbaSituations=await readSnapshot('models/nba-situations.json',20000).catch(()=>null)||S.nbaSituations||null;
     if(id==='nfl-parlays')S.nflOpportunity=await readSnapshot('models/nfl-opportunity.json',20000).catch(()=>null)||S.nflOpportunity||null;
@@ -1201,7 +1204,10 @@ async function tickNbaInputs(force=false){
     const injuriesRequest=roleView?nbaRoleInjuries():S.route.id==='basket'||courtToday?nbaInjuryReport().then(x=>x??readLive('injuries-nba.json')):readLive('injuries-nba.json');
     const [published,report,slate,fanatics]=await Promise.all([roleView?null:readLive(oddsFile('nba',d,S.route.id)),injuriesRequest,
       priceView?slateFor('nba',d):readLive('slate-nba-'+d+'.json'),jackpot&&d===today?readFanaticsBoard():null]);
+    const lines=S.route.id==='court'?await courtQuotes(d):null;
     if(token!==req)return;
+    const linesChanged=lines&&different(lines,S.courtQuotes);
+    if(linesChanged)S.courtQuotes=lines;
     const games=mergeNbaSlate(S.games,slate), slateChanged=games!==S.games;
     const priceBoard=priceView?await nbaDraftPrices(d,games,published,state.nbaPriceBoard,force):null;
     const propBoard=S.route.id==='nba-props'?await nbaPropPrices(d,games,published,state.nbaPropBoard):null;
@@ -1236,7 +1242,7 @@ async function tickNbaInputs(force=false){
       S.game=games.find(g=>g.id===previous?.id)||games[0]||null;
       if(S.game?.id!==previous?.id){S.f.away=S.game?.a;S.f.home=S.game?.h;}
     }
-    const draftChanged=force||slateChanged||pricesChanged||sourceChanged||injuriesChanged||expired||remaining!==state.nbaRemaining;
+    const draftChanged=force||linesChanged||slateChanged||pricesChanged||sourceChanged||injuriesChanged||expired||remaining!==state.nbaRemaining;
     if(draftChanged||builderChanged||builderExpired||comparisonChanged||jackpotChanged||roleView&&report?.checked&&state.nbaRoleView==='Injuries & Lineups'){
       if(draft&&draftChanged)M.nba.action('parlayRefreshDraft','');
       render({keepPosition:true});

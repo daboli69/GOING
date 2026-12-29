@@ -1214,3 +1214,9 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .badge.match-good{color:#1a211c;background:#8fd8a4}
 .badge.match-conflict{color:#1a211c;background:#eaa29d}
 .league-heading+.doors{margin-bottom:28px}.home-actions{margin-top:18px}
+/* NBA Live, one game */
+.live-facts{margin:10px 0 0}.live-box.tiles .on-court{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#2fae5b}
+.live-plays{list-style:none;margin:0;padding:0}.live-plays li{display:grid;grid-template-columns:62px 1fr auto;gap:8px;padding:8px 0;border-top:1px solid var(--edge);font-size:14px;color:var(--sub)}
+.live-plays li:first-child{border-top:0}.live-plays small,.live-plays strong{font-variant-numeric:tabular-nums}.live-plays .score{color:var(--fg)}
+.live-totals :is(th,td){text-align:center}
+.board.tiles.live-box :is(th,td):first-child{text-align:left;font-weight:600;color:var(--fg);max-width:150px;white-space:normal}
