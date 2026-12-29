@@ -1,0 +1,9 @@
+lean,rule,n,extra_2019_21,extra_2022_24,t_by_date,top10_n,top10_extra_2019_21,top10_extra_2022_24,top10_t
+soft_opponent,opponent has let players beat their usual rates by 2.72%+ this season (shrunk),5203,1.01,0.91,6.46,1691,1.34,0.95,4.21
+stingy_opponent (avoid),opponent has held players 2.51%+ under their usual rates this season,5194,-0.49,-0.9,-4.55,1744,-0.35,-0.8,-2.16
+opponent_gives_up_twos,opponent allows 1.78+ more two-point tries per 100 possessions than average (it chases shooters off the three),5181,0.77,0.8,5.47,1812,1.1,1.05,4.28
+opponent_gives_up_threes (avoid),opponent allows 1.62+ fewer two-point tries per 100 than average,5201,-0.69,-0.53,-3.99,1732,-1.06,-0.86,-3.38
+soft_to_his_type,"opponent soft (2.44%+) to his player type: scorer, passer, rebounding big, stretch big, foul drawer",5182,1.03,0.89,6.48,1845,1.62,1.02,5.05
+small_lineup,opponent starts one PF/C or none,5628,0.58,0.71,4.53,1911,0.6,0.79,2.78
+top_rebounder_out,"opponent best defensive rebounder out, for a player with 9+ rebounds per 36",1402,0.88,1.3,4.46,593,1.65,1.89,4.35
+center_out_big,"opponent regular center out, for a forward or center",3164,0.21,0.75,2.95,1071,0.43,1.27,2.82

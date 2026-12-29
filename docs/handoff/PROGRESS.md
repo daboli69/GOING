@@ -722,3 +722,7 @@ Tested team over/under and spread trends, mixes of spread, total and defense, an
 Three agents built separate over/under methods on 2018-19 to 2023-24; all were graded once on the 2,940 games since (`research/nba-totals`). Their average passed: strongest 20% 383-282 (57.6%). `scripts/nba-totals/tonight.py` (Python, deploy step "NBA over/under leans", at most every 20 minutes) writes `tracker/nba-totals.json` with tonight's leans and the forward record from today. King of the Court shows them beside the players they suit; they are not in the lead chances. Frozen: do not refit or move the 0.954 cutoff before 200 leans have settled.
 
 The same day the owner asked for player targets, not totals bets: King of the Court now opens its trends with "Players to Target Tonight" (`targetsBox`), the ten highest projected players in games leaning Over. Worth about half a PRA (`research/nba-totals/targets.py`).
+
+## 2026-12-29: King of the Court leans
+
+Four agents searched matchup, roster, schedule and the player himself on 2018-19 to 2023-24; graded once on the nights since (`research/king-leans/RESULTS.md`). `scripts/king-leans/tonight.py` runs in the same deploy step as the over/under leans and writes `tracker/nba-leans.json`. "Players to Target Tonight" now groups the ten highest projected players by lean, adds long shots and a cross-off list (`targetsBox`). Chances to lead are unchanged. Frozen until 60 nights have settled.

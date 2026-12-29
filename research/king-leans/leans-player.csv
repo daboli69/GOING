@@ -1,0 +1,9 @@
+lean,rule,n,extra_old_2019_21,extra_new_2022_24,t,n_top10,extra_old_top10,extra_new_top10,t_top10
+Long form above projection,"his last ~30 games (recent count more, last season included) average 2+ PRA above proj",3025,1.82,2.13,11.2,1105,1.38,1.51,4.8
+Long form below projection,same average 2+ PRA below proj,2846,-1.59,-2.11,-10.4,1134,-1.89,-2.89,-7.9
+Lucky three-point season,makes 0.8+ points a game more from threes this season than his long-run accuracy gives,3241,-1.02,-0.74,-5.3,1281,-1.17,-1.25,-4.3
+Unlucky three-point season,makes 0.5+ points a game less from threes than his long-run accuracy gives,4375,0.83,0.87,5.7,1546,0.33,0.44,1.5
+Usage rising,uses 3+ points more of team plays while on court in last 5 than over the season,3034,1.32,1.68,8.0,1102,1.49,1.39,4.1
+Usage falling,uses 3+ points less of team plays in last 5,2155,-0.59,-0.74,-3.1,707,-0.93,-0.69,-2.0
+Huge last game,beat his projection by 15+ last game,1607,1.48,1.47,5.8,618,0.89,0.98,2.1
+"Last year better, early season",under 30 games played and last season averaged 3+ PRA above proj,1730,1.54,2.17,8.8,519,1.54,2.42,5.0

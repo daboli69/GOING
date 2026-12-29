@@ -45,11 +45,13 @@ test('over/under leans name the players they suit, count the record and stay awa
   assert.match(reb,/Goes against a big rebound night from Big Star/);assert.match(reb,/Suits a big rebound night from Glass Man/);
   assert.equal(totalsBox(null,'2026-12-29','pra',board),'');assert.equal(totalsBox(file,'2026-12-20','pra',board),'');
 });
-test('players to target are the ten highest projected in games that lean Over',()=>{
-  const at='2026-12-29', game=(id,lean)=>({id,date:at,total:220.5,lean,strong:false}), file={games:{1:game('1','Over'),2:game('2','Under'),3:game('3',null)}};
-  const board=Array.from({length:14},(_,i)=>({id:'p'+i,name:'Man '+i,team:'T'+i%6,opp:'X',home:true,game:String(i%3+1),proj:45-i,chance:.1})), html=targetsBox(file,at,board), [main,rest]=html.split('Also in Those Games'), [also,care]=rest.split('Be Careful With');
-  assert.deepEqual([...main.matchAll(/Man \d+/g)].map(String),['Man 0','Man 3','Man 6','Man 9']);
-  assert.deepEqual([...also.matchAll(/Man \d+/g)].map(String),['Man 12']);assert.deepEqual([...care.matchAll(/Man \d+/g)].map(String),['Man 1','Man 4','Man 7']);
-  assert.equal(html.split('>First option<').length-1,4);assert.doesNotMatch(html,/undefined|NaN/);
-  assert.equal(targetsBox(null,at,board),'');assert.equal(targetsBox(file,'2026-12-20',board),'');assert.match(targetsBox({games:{3:game('3',null)}},at,board),/None of the ten/);
+test('the field is narrowed by lean, with ten favorites and the rest apart',()=>{
+  const at='2026-12-29', way=[1,0,-1], board=Array.from({length:15},(_,i)=>({id:'p'+i,name:'Man '+i+'.',team:'T'+i%6,opp:'X',home:true,game:'g'+i%3,proj:45-i,chance:(20-i)/200}));
+  const day={players:board.map((p,i)=>({id:p.id,lean:way[i%3],why:i%3===0?[['Regulars Out, More of the Ball',1]]:[]}))}, zero={players:0,led:0}, record={up:{players:4,led:1},mid:zero,down:zero,restUp:zero,restDown:zero};
+  const totals={games:{g0:{id:'g0',date:at,lean:'Over'}}}, html=targetsBox({days:{[at]:day},nights:0,record},totals,at,board), part=(a,b)=>[...html.split(a)[1].split(b)[0].matchAll(/Man (\d+)\./g)].map(m=>Number(m[1]));
+  assert.deepEqual(part('Favorites Leaning Up','Favorites With'),[0,3,6,9]);assert.deepEqual(part('No Clear Lean','Favorites Leaning Down'),[1,4,7]);assert.deepEqual(part('Favorites Leaning Down','Long Shots'),[2,5,8]);
+  assert.deepEqual(part('Long Shots Leaning Up','Cross Off'),[12]);assert.deepEqual(part('Cross Off','Live since'),[11,14]);
+  assert.equal(html.split('Game leans Over').length-1,5);assert.equal(html.split('Several Small Signs').length-1,3);assert.match(html,/no finished nights yet/);assert.doesNotMatch(html,/undefined|NaN/);
+  assert.match(targetsBox({days:{[at]:day},nights:2,record},totals,at,board),/2 nights finished\. Favorites leaning up led 1 of 4/);
+  assert.equal(targetsBox(null,totals,at,board),'');assert.equal(targetsBox({days:{}},totals,at,board),'');
 });
