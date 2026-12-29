@@ -98,7 +98,17 @@ export function bookLagFlags(legs,fanatics,{from,now=Infinity}={}){
     for(const [side,index] of [['Over',1],['Under',2]])
       add(key,side,'Fanatics',o.path,index,{date:o.date,game:o.game,tip:o.iso,name:o.player,stat,line},o.seen);
   }
-  return flags;
+  return onePerBet(flags);
+}
+// The archive can hold one bet twice: under two spellings ("Bobby Portis", "Bobby Portis Jr."), or as "20+" and as Over 19.5. It is one
+// bet, kept as it was first found, at the better price when both were found in the same minute. It is still open while either copy is.
+export function onePerBet(flags){
+  const kept=new Map();
+  for(const f of [...flags].sort((a,b)=>a.flaggedAt.localeCompare(b.flaggedAt)||a.price-b.price)){
+    const k=kept.get(f.id);
+    if(!k)kept.set(f.id,{...f});else if(f.live&&(!k.live||f.now.price<k.now.price))Object.assign(k,{live:true,now:f.now});
+  }
+  return flags.map(f=>f.id).filter((id,i,all)=>all.indexOf(id)===i).map(id=>kept.get(id));
 }
 
 // Forward record, each game counted once.

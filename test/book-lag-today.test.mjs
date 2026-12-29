@@ -49,3 +49,11 @@ test('each label keeps its own record, from the reference until the alert log is
   assert.equal(by.good.won,1);assert.deepEqual([by.conflict.sent,by.conflict.won+by.conflict.lost],[1,0]);assert.equal(by.perfect.test.n,117);
   const html=labelBox(l);assert.match(html,/match-perfect">Perfect match</);assert.match(html,/2 Perfect Matches graded/);assert.doesNotMatch(html,/undefined|NaN/);assert.equal(labelBox(null),'');
 });
+test('one bet logged under two spellings counts once, at the price it was first found',async()=>{
+  const {onePerBet}=await import('../scripts/book-lag.mjs'), {todayPlays}=await import('../site/book-lag-page.mjs');
+  const f=o=>({id:'a',name:'Bobby Portis',flaggedAt:'2026-12-29T10:34:00.000Z',price:.84,live:false,now:null,...o});
+  const out=onePerBet([f({name:'Bobby Portis Jr.'}),f({price:.8333}),f({flaggedAt:'2026-12-29T12:00:00.000Z',price:.8,live:true,now:{price:.8}}),f({id:'b'})]);
+  assert.deepEqual(out.map(x=>[x.id,x.price,x.live]),[['a',.8333,true],['b',.84,false]]);
+  const play={stat:'Rebounds',side:'Over',line:1.5,book:'Fanatics',american:-500,tip:'2026-12-30T01:00Z',result:null};
+  assert.equal(todayPlays({today:[{...play,name:'Bobby Portis Jr.'}],alerts:[{...play,name:'Bobby Portis'}]}).length,1);
+});
