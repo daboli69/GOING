@@ -569,3 +569,4 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - No alert rule, label or record changed. Discord messages are now split by size as well as by count (6,000 characters is the limit).
 - College football and the other sports have no links.
 - NBA and NFL Trends show Fanatics' current line and price beside each trend (`linePick`). Display only: how trends are found and graded did not change.
+- Live halftime study finished (branch `claude/live-halftime-study`, `research/live-halftime/RESULTS.md`): none of the three final rules passed on the 81 locked games, so NBA Live stays tracking only and flags no bets.
