@@ -1,49 +1,49 @@
 {
  "start": "2026-12-15",
- "lines": 3559,
- "slates": 7,
+ "lines": 6512,
+ "slates": 13,
  "ready": false,
  "F1": {
-  "model_minus_market": 0.00447,
+  "model_minus_market": 0.00441,
   "interval": [
-   0.0023,
-   0.0073
+   0.0027,
+   0.006
   ],
   "pass": false
  },
  "F2": {
-  "slope": 0.844,
+  "slope": 0.852,
   "interval": [
-   0.5571,
-   1.1123
+   0.617,
+   1.1033
   ],
   "pass": false
  },
  "F3": {
   "0.02": {
-   "bets": 1021,
-   "roi": -0.0778,
+   "bets": 1902,
+   "roi": -0.0838,
    "interval": [
-    -0.143,
-    -0.0344
+    -0.121,
+    -0.0539
    ],
    "pass": false
   },
   "0.05": {
-   "bets": 597,
-   "roi": -0.0275,
+   "bets": 1112,
+   "roi": -0.0605,
    "interval": [
-    -0.1144,
-    0.0484
+    -0.1102,
+    -0.0053
    ],
    "pass": false
   }
  },
  "F4": {
-  "slope": 1.293,
+  "slope": 1.323,
   "interval": [
-   1.0367,
-   1.5342
+   1.0914,
+   1.6179
   ],
   "pass": false
  }
