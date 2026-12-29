@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.29',date:'2026-12-29',title:'Easier to get around, and prices that fill themselves in',items:[
+    ['Changed','Save Image on King of the Court now makes a clean, phone-sized sheet to send to friends: who to target, why, and each player’s chance. Save Full Chart keeps the full table.','up/promo-tools.html'],
     ['New','King of the Court has a High column (best PRA this season) and Big Night Watch: players with a raised chance to beat it tonight, long shots first. Tested on 354 nights.','up/promo-tools.html'],
     ['New','King of the Court now shows how much PRA it usually takes to win a slate, by the number of games that night, from 1,307 nights since 2018.','up/promo-tools.html'],
     ['New','Every player in the King of the Court chart now has a color: Top Target, Worth a Look, Long Shot or Avoid. It sums up everything on the page, and you can tap a color to see only those players. Where the Kings Came From tracks which colors win, by slate size.','up/promo-tools.html'],

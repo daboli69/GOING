@@ -1233,6 +1233,19 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .king-from td:first-child small{display:block}
 @media(max-width:700px){.board.tiles.king-from th{white-space:normal}.board.tiles.king-trends.king-from td:first-child{min-width:84px;max-width:104px;padding:0 4px}.board.tiles.king-from .tile{padding:0 3px;min-width:44px}}
 .high-watch{display:block;width:fit-content;margin-top:2px;padding:0 5px;border-radius:5px;background:#c084fc;color:#14091f;font-size:10px;font-weight:700;line-height:1.5}
+/* The King of the Court picture for friends (nba-king-trends.mjs shareSheet), 430px wide */
+.share-sheet{display:grid;gap:6px;color:var(--fg);font-size:14px;line-height:1.35}.share-sheet[hidden]{display:none}.share-sheet p,.share-sheet h3{margin:0}
+.share-top{display:flex;justify-content:space-between;align-items:flex-start}.share-top small{display:block;color:var(--sub);font-size:13px;font-weight:600}.share-top>small{padding-top:9px}
+.share-name{display:block;font:italic 800 34px/1.1 var(--headline)}.share-ask{font-size:16px}
+.share-row{display:grid;grid-template-columns:40px minmax(0,1fr) repeat(3,51px);gap:5px;align-items:center;padding:5px 7px;border:2px solid var(--call);border-radius:11px;background:var(--panel)}
+.share-row .head{width:40px;height:40px;object-fit:cover;border-radius:8px}.share-row .tile{display:grid;place-items:center;height:38px;min-width:0;border-radius:8px;color:#1a211c;font-size:17px;font-weight:800}
+.share-who strong{display:block;font-size:15px;letter-spacing:-.01em;line-height:1.25}.share-who small{display:block;color:var(--sub);font-size:13px}.share-who small img{width:16px;height:16px;vertical-align:-3px}
+.share-who em{display:block;font-style:normal;font-size:12px;line-height:1.35}.share-who em b{display:block;font-weight:700}.share-who .good{color:#3ddc84}.share-who .bad{color:#ff8a8a}
+:root[data-theme=light] .share-who .good{color:#0c7a43}:root[data-theme=light] .share-who .bad{color:#b32626}
+.share-group{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,51px);gap:5px;align-items:end;padding-right:9px;margin-top:2px}.share-group h3{display:inline;color:var(--call);font-size:17px}.share-group small{color:var(--sub);font-size:13px}.share-group span small{margin-left:8px}
+.share-group>small{text-align:center;font-size:11.5px;font-weight:700;line-height:1.15}
+.share-row.call-long{padding:2px 7px}.share-row.call-long .head{width:32px;height:32px;margin:auto}.share-row.call-long .tile{height:32px}
+.share-notes{display:grid;gap:4px;margin-top:3px;padding:9px 11px;border-radius:11px;background:var(--panel)}.share-foot{color:var(--sub);font-size:12px}
 /* King of the Court trends */
 .king-list .king-why{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.king-list .tile{display:grid;place-items:center;min-width:64px;min-height:34px;border-radius:7px;color:#1a211c;font-weight:700}
 .board.tiles.king-trends td:first-child{white-space:normal;min-width:150px;max-width:230px;text-align:left;font-weight:600;color:var(--fg)}

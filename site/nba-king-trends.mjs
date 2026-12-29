@@ -3,7 +3,7 @@
 import {boards,CONDITIONS,kingBoard,kingSlate,sneaky} from './nba-king-core.mjs';
 import tested from './nba-king-trends-data.mjs';
 import versus from './nba-king-versus.mjs';
-import {current as S,badge,box,cell,empty,esc,table,team,tile,toggles} from './ui.mjs';
+import {current as S,badge,box,cell,dateLabel,empty,esc,headshot,logo,table,team,tile,toggles} from './ui.mjs';
 import {calls,countCalls,kingCalls,slateSizes,tested as callTest,winningGroups,winningPra} from './nba-king-calls.mjs';
 import {teamCode} from './market-watch-data.mjs';
 
@@ -36,7 +36,27 @@ export function highsBox(leans,date,rows=[]){
     <p class="tiny"><b>What raises the chance:</b> regular teammates out. With three or more out, new highs came 1.6 times as often as usual. A full lineup, a slow opponent or a long layoff lowers it. Hot streaks, a “lucky” old high and being home made no clear difference.</p>
     <p class="tiny"><b>Tested:</b> 354 nights since October 2024 that had no part in finding this. Marked players set 110 new highs when 55 were expected, about 1 in 19 tries. The mark does not change Final %.</p>
     <p class="tiny"><b>Live since December 29:</b> ${r?.marked?.players?`${r.marked.beat} new ${r.marked.beat===1?'high':'highs'} from ${r.marked.players} marked players, ${x(r.marked.expected)} expected. Everyone else: ${r.rest.beat} from ${r.rest.players}, ${x(r.rest.expected)} expected.`:'no finished nights yet.'}</p>`,
-    '“Expected” already counts how close he is to his high, his projection and how many games he has played. Players need a projection of 20 or more and 10 games this season. It uses tonight’s injury report and updates until tip.','in-picture');
+    '“Expected” already counts how close he is to his high, his projection and how many games he has played. Players need a projection of 20 or more and 10 games this season. It uses tonight’s injury report and updates until tip.');
+}
+// The picture for sending to friends ("Save image"): one tall sheet at phone width with only what helps to pick a player. Kept out of view on the page.
+const plainWhy={'Shares the Ball With Stars':'Shares With Stars','Better Over a Longer Stretch':'Better Long Term','Worse Over a Longer Stretch':'Worse Long Term','Does Well Shorthanded':'Good Shorthanded'};
+export function shareSheet({date,leans,totals,rows=[]},count,when){
+  const shown=calls.filter(c=>c.id!=='avoid').map(c=>[c,rows.filter(p=>p.call===c.id).slice(0,5)]).filter(([,l])=>l.length);if(!shown.length)return '';
+  const day=new Map((leans?.days?.[date]?.players??[]).map(p=>[String(p.id),p])), top=Math.max(...rows.map(p=>p.chance||0)), need=winningPra[Math.min(13,count)], tag=(w,good)=>`<b class="${good?'good':'bad'}">${esc(plainWhy[w]??w)}</b>`;
+  const why=p=>{
+    const game=totals?.games?.[p.g?.id], on=[...(p.watch?.mark?p.watch.why:[]).map(w=>[w,1]),...(day.get(String(p.id))?.why??[]),...(game?.lean&&game.date===date?[['Game Leans '+game.lean,game.lean==='Over']]:[])];
+    const said=on.some(([w])=>/^\d+ Regulars Out$/.test(w));   // the same news once
+    return on.filter(([w],i)=>on.findIndex(x=>x[0]===w)===i&&!(said&&/^(Regulars Out,|Big Hole|Does Well)/.test(w))).slice(0,2).map(([w,good])=>tag(w,good>0)).join('');
+  };
+  const head=p=>p.img&&/^https:\/\//.test(p.img)?`<img class="head" src="${esc(headshot(p.img))}" alt="">`:'<i></i>', num=(text,shade)=>tile(text,0,shade).html;
+  const line=(p,c)=>`<div class="share-row call-${c.id}">${head(p)}<span class="share-who"><strong>${esc(p.name)}</strong><small>${logo(p.team)} ${esc(p.team)} ${p.g?.a===p.team?'at':'vs'} ${esc(p.opp)}</small>${c.id==='long'?'':`<em>${why(p)}</em>`}</span>
+    ${num(Math.round(p.projected),(p.projected-14)/28)}${p.high?num(p.high.pra,p.high.shade):'<span class="tile"></span>'}${num(pct(p.chance,p.chance<.0995?1:0),p.chance/top)}</div>`;
+  const watch=rows.filter(p=>p.watch?.mark&&p.chance>=.002).slice(0,3), over=Object.values(totals?.games??{}).filter(g=>g.date===date&&g.lean==='Over').sort((a,b)=>Math.abs(b.size)-Math.abs(a.size)).slice(0,3);
+  return `<div class="share-sheet" hidden><div class="share-top"><span><b class="share-name">King of the Court</b><small>${esc(dateLabel(date,true))} · ${count} ${count===1?'game':'games'}</small></span><small>goingplaybook.com</small></div>
+    <p class="share-ask">Who will have the most <b>points + rebounds + assists</b> tonight?${need?` It usually takes about <b>${Math.round(need[1])}</b> to win.`:''}</p>
+    ${shown.map(([c,l],i)=>`<div class="share-group call-${c.id}"><span><h3>${c.name==='Worth a Look'?c.name:c.many}</h3><small>${{target:'Start here',consider:'Good second choice',long:'Need a big night'}[c.id]}</small></span>${i?'':'<small>Expected</small><small>Season best</small><small>Chance to win</small>'}</div>${l.map(p=>line(p,c)).join('')}`).join('')}
+    ${watch.length||over.length?`<div class="share-notes">${watch.length?`<p><b>Set up for a big night:</b> ${watch.map(p=>`${esc(p.name)}${/Regulars Out$/.test(p.watch.why[0]??'')?` (${esc(p.watch.why[0].replace(' Regulars Out',''))} key teammates out)`:''}`).join(', ')}</p>`:''}${over.length?`<p><b>Games leaning high-scoring:</b> ${over.map(g=>esc(code(g.a)+' at '+code(g.h))).join(', ')}</p>`:''}</div>`:''}
+    <p class="share-foot">Numbers are points + rebounds + assists. Green players won half of 354 test nights. Chances, not guarantees.${when?` Updated ${esc(when)} ET.`:''}</p></div>`;
 }
 // How much PRA it takes, for picking the line of a promo bet.
 export function numberBox(count){
@@ -46,7 +66,7 @@ export function numberBox(count){
     <p class="tiny">The columns 45 to 60 show how often that PRA would have led or tied.</p>
     <p class="tiny"><b>Picking a line:</b> if any PRA bet on him counts for the promo, the lowest line that meets its minimum odds is the easier bet. He can still win the slate with far more. Check the promo’s rules for minimum odds and alternate lines.</p>
     <p class="tiny"><b>Tested:</b> 1,307 nights since October 2018, checked against final scores. More games meant a higher number in all nine seasons. Since October 2024, slates of 8 to 10 games averaged about 2 lower than before. Single nights vary a lot, from 38 to 95.</p>`,
-    'Overtime counts. Nights with only one game are left out, and so are 7 nights whose box scores did not match the final score.','in-picture');
+    'Overtime counts. Nights with only one game are left out, and so are 7 nights whose box scores did not match the final score.');
 }
 // Which colors the kings came from, by the size of the slate.
 export function callsBox(file){
@@ -61,7 +81,7 @@ export function callsBox(file){
     <h3>Live Record</h3>${live.length?table(heads,lines(countCalls(live),share),look)+`<h3>Last Nights</h3>`+table(['Date','Games','King','PRA','His Color','Final %'],last,{cls:'compact'}):'<p class="subtle">Starts with the slate of December 29. The colors are saved before the first tip and graded once every game is final.</p>'}
     <h3>Tested: Share of Kings</h3>${table(heads,lines(callTest,share),look)}<p class="tiny">354 nights since October 2024, which had no part in setting the colors. An average night had ${(callTest.all.target[0]/354).toFixed(1)} top targets, ${(callTest.all.consider[0]/354).toFixed(1)} players worth a look and ${(callTest.all.long[0]/354).toFixed(1)} long shots. Everyone else was an avoid.</p>
     <h3>Tested: How Often One Player Wins</h3>${table(heads,lines(callTest,each),look)}<p class="tiny">The smallest and largest slates have 53 nights each, so those rows can move a lot. The test used who actually played and had no betting lines, so live results may differ.</p>`,
-    'When players tie, they share the win in the share of kings.','in-picture');
+    'When players tie, they share the win in the share of kings.');
 }
 // Mirrors ("no regular teammate is out") say the same thing twice, so a player shows the stronger half only.
 const chips=(why,most=3)=>[...why].sort((a,b)=>Math.abs(Math.log(b.lift2))-Math.abs(Math.log(a.lift2))).filter(t=>!(t.id==='mate'&&why.some(x=>['star','many','fresh'].includes(x.id)))).slice(0,most).map(t=>badge(t.label.replace(/ \(.*\)$/,''),t.lift2>=1?'g':'r')).join(' ');
@@ -82,7 +102,7 @@ export function totalsBox(file,date,k,board){
     <ul class="live-better king-list king-totals">${games.map(line).join('')}</ul>
     <p class="tiny"><b>Tested:</b> on 2,940 games since October 2024 that no method had seen, leans like these went 379-285 (57%). At -110 you need 52.4%. This season alone they were even, 39-39. <b>Live since December 29:</b> ${r&&r.w+r.l?`${r.w}-${r.l}, ${r.units>=0?'+':''}${r.units.toFixed(1)} units at -110`:'no finished leans yet'}. Treat it as a lean, not a proven edge.</p>
     <p class="tiny">A lean does not change anyone’s chance to lead. We tested that too, and it did not help. Use it to choose games and pair bets, and check the total and injuries again before tip.</p>`,
-    'Leans use the current total and injury report, and update until tip. A strong lean is in the top tenth of games we tested. The record uses the last lean and total before tip.','in-picture');
+    'Leans use the current total and injury report, and update until tip. A strong lean is in the top tenth of games we tested. The record uses the last lean and total before tip.');
 }
 // Narrowing the field for the jackpot: tonight's leans (scripts/king-leans, research/king-leans) beside each player's chance to lead.
 export function targetsBox(leans,totals,date,board){
@@ -99,7 +119,7 @@ export function targetsBox(leans,totals,date,board){
     ${long.length?`<h3>Long Shots Leaning Up</h3>${show(long)}<p class="tiny">Outside the ten highest projected. They led 18 times when 12 were expected, but each one wins less than 2 times in 100.</p>`:''}
     ${cross.length?`<h3>Cross Off</h3><p>${names(cross)}</p><p class="tiny">Outside the ten highest projected and leaning down. Players like these led 5 times in 1,823 tries.</p>`:''}
     <p class="tiny"><b>Live since December 29:</b> ${leans.nights?`${leans.nights} ${leans.nights===1?'night':'nights'} finished. Favorites leaning up led ${r.up.led} of ${r.up.players}, no clear lean ${r.mid.led} of ${r.mid.players}, leaning down ${r.down.led} of ${r.down.players}. Crossed-off players led ${r.restDown.led} of ${r.restDown.players}.`:'no finished nights yet.'}</p>`,
-    'The leans were found on 2018-19 to 2023-24 and tested once on the nights since. They use tonight’s injury report and expected starters, and update until tip. Betting lines, which already count in the chances, know part of this. Only 33 nights could be checked with lines, too few to say how much the leans still add.','in-picture');
+    'The leans were found on 2018-19 to 2023-24 and tested once on the nights since. They use tonight’s injury report and expected starters, and update until tip. Betting lines, which already count in the chances, know part of this. Only 33 nights could be checked with lines, too few to say how much the leans still add.');
 }
 function tonightList(rows,totals,k){
   const top=Math.max(...rows.map(r=>r.chance));
@@ -129,7 +149,7 @@ function pairs(k,label){
     <h3>Games of the Slate Leader</h3>${table(['How the game ended','When he led in '+say,'Usual for top players'],endings.map(([m,l])=>[cell(l,'left'),pct(e[m][0]),pct(e[m][1])]),{cls:'compact'})}
     <p class="tiny">Same-game parlay prices usually count this already, so a pair is only worth it when the price is better than the two chances together. It also means these bets lose together.</p>
     <details class="live-more"><summary>Tested for picking the leader, but no help</summary><p class="tiny">We tried tonight’s over/under leans, team over/under and spread trends from the Trends page, 54 mixes of spread, total and defense against his position, and each player’s own record in games like tonight’s. None made the leader easier to pick on later nights, on any of the four boards, so they do not change the chances above.</p></details>`,
-    'Top players are the ten highest projected on each night, since 2018-19. Overtime counts, which helps both the player and the Over.','in-picture');
+    'Top players are the ten highest projected on each night, since 2018-19. Overtime counts, which helps both the player and the Over.');
 }
 const weekday=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 export function kingTrends(input){
@@ -146,12 +166,12 @@ export function kingTrends(input){
     <h3>Sneaky picks</h3>${extra.length?tonightList(extra.slice(0,6),input.totals,k):near.length?'<p>Nobody clears the bar right now. The closest:</p>'+tonightList(near,input.totals,k):empty('Nobody outside the top five stands out right now.')}
     <p class="tiny">Players outside our top five whose chance the trends raise by a quarter or more. ${better?`On ${l.nights} later nights, players like these led ${each(l.led)} times per 100, against ${each(l.expected)} expected without the trends.`:`On ${l.nights} later nights, players like these led ${each(l.led)} times per 100, about the ${each(l.expected)} expected without the trends, so this list has not proven itself for ${say}.`} Each one still loses far more often than he wins, and this is not proven against any sportsbook’s price.</p>
     ${out.length?`<details class="live-more"><summary>Regulars counted as out: ${Object.values(slate.out).flat().length}</summary><p class="subtle">${out.join('<br>')}</p></details>`:''}`:empty('No slate to rank for this day.')),
-    'Chance is how often he has the most of everyone playing. Before trends is the same from his projection alone. Green labels have gone with more leaders than expected, red ones with fewer.','in-picture')+
+    'Chance is how often he has the most of everyone playing. Before trends is the same from his projection alone. Green labels have gone with more leaders than expected, red ones with fewer.')+
   totalsBox(input.totals,input.date,k,board)+
   box(`What ${label==='PRA'?'PRA':label} Leaders Had in Common`,`<p>“Expected” is how often leaders would have it just because good players do. A trend matters when leaders have it more often than that. 1.50x means one and a half times as many leaders as expected.</p>${trendTable(good)}
     <h3>Spread and total</h3>${trendTable(game)}<p class="tiny">${gameNote[k]}</p>
     <details class="live-more"><summary>Tested, but no reliable effect: ${rest.length}</summary>${trendTable(rest)}</details>
     <h3>Day of the week</h3>${table(['Day','Nights',label==='PRA'?'Average winning PRA':'Average winning number','Top pick won','Leader outside top five'],b.days.map((d,i)=>[cell(weekday[i],'left'),d.n,d.best.toFixed(1),pct(d.win),pct(d.out)]),{cls:'compact'})}
     <p class="tiny">Most of this is the number of games. Wednesdays and Fridays average more than nine, so more players can win. Tuesdays average six.</p>`,
-    `Found on ${tested.older} nights from 2018-19 to 2023-24, then checked on ${tested.newer} nights since. “Held up” means the same direction both times and stronger than luck both times, after allowing for how many trends we tried. Injuries use who actually sat out.`,'in-picture')+pairs(k,label);
+    `Found on ${tested.older} nights from 2018-19 to 2023-24, then checked on ${tested.newer} nights since. “Held up” means the same direction both times and stronger than luck both times, after allowing for how many trends we tried. Injuries use who actually sat out.`)+pairs(k,label);
 }

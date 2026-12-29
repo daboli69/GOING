@@ -5,7 +5,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {callOf,calls,countCalls,kingCalls,seasonHigh,slateSizes,tested,winningGroups,winningPra} from '../site/nba-king-calls.mjs';
-import {callsBox,highsBox,numberBox} from '../site/nba-king-trends.mjs';
+import {current as page} from '../site/ui.mjs';
+import {callsBox,highsBox,numberBox,shareSheet} from '../site/nba-king-trends.mjs';
 
 const row=(id,lead,projected,g='g1')=>({id,lead,projected,g:{id:g}});
 test('a call sums to a full chance and a lean moves a player up or down',()=>{
@@ -55,4 +56,12 @@ test('Big Night Watch lists marked players only, long shots first, and hides a h
   assert.ok(html.indexOf('Long Shot<')>0&&html.indexOf('>Star<')>html.indexOf('Has Been There'));assert.doesNotMatch(text,/Not Marked|No Hope|Ruled Out|0\.1% to beat|undefined|NaN/);
   assert.match(text,/5\.4% to beat it/);assert.match(text,/Several Small Signs/);assert.match(text,/1 new high from 9 marked players, 0\.4 expected\. Everyone else: 2 from 80, 2\.6 expected/);
   assert.equal(highsBox({days:{}},'2026-12-29',[]),'');assert.match(highsBox({days:{'2026-12-29':{highs:[]}}},'2026-12-29',[]),/No long shot is on watch/);
+});
+test('the sheet for friends shows the calls, never an avoid, and says each reason once',()=>{
+  page.route={sport:'nba'};
+  const p=(id,name,call,chance,more={})=>({id,name,team:'DAL',opp:'MIA',g:{id:'9',a:'MIA',h:'DAL'},call,chance,projected:40.4,high:{pra:63,shade:.95},...more});
+  const rows=[p(1,'A <b>','target',.26,{watch:{mark:true,why:['4 Regulars Out','Big Hole in the Lineup']}}),...Array.from({length:7},(_,i)=>p(10+i,'Long '+i,'long',.02)),p(30,'Never','avoid',.001)];
+  const leans={days:{'2026-12-29':{players:[{id:'1',why:[['Regulars Out, More of the Ball',1],['Soft Defense',1]]}]}}}, html=shareSheet({date:'2026-12-29',leans,totals:{games:{}},rows},9,'3:20 PM');
+  assert.match(html,/hidden/);assert.match(html,/A &lt;b&gt;/);assert.equal(html.match(/share-row call-long/g).length,5);assert.doesNotMatch(html,/Never|undefined|NaN|Big Hole|More of the Ball/);
+  assert.match(html,/4 Regulars Out.*Soft Defense/);assert.match(html,/about <b>59<\/b>/);assert.match(html,/26%/);assert.equal(shareSheet({date:'x',rows:[p(30,'Never','avoid',.001)]},9),'');
 });
