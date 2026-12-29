@@ -50,3 +50,10 @@ Live (`site/nba-king-calls.mjs`): the chance to lead is the geometric mean of th
 1,307 nights with two or more games, October 2018 to December 28, 2026. Points in the box scores match the final score for 19,815 of 19,822 teams; the 7 nights with a difference are left out and change nothing. All 64 nights this season that are
 in the site's own archive give the same winning number. One more game adds about 0.74 PRA (t 8.9 to 2023-24, t 5.9 since; the same sign in all nine seasons). Later nights against older ones: 2-4 games 53.3 and 52.8, 5-7 55.9 and 55.5,
 8-10 58.5 and 56.5 (t -3.1), 11+ 59.3 and 61.2. Slate size says little about one night: it cuts the average miss from 6.1 to 5.8 PRA.
+
+## Must he have been there already this season? (`been_there.py`)
+
+No, but it helps to sort the field. Season high before tonight against the average winning number for the slate size, winners with 5+ games played (1,331, ties counted; 393 since October 2024): 62% had reached it, 78% were within 5,
+89% within 10, 95% within 15; since October 2024 61, 78, 92, 95. 34% of winners set a new season high that night. Early in the season it means less: 41% had reached it 5 to 14 games in, 70% after 30.
+Since October 2024: reached it 6.7 players a night, 61% of kings, 10.1% each; under 5 short 5.5, 17%, 3.4%; 5-10 short 9.3, 14%, 1.6%; 10-15 short 13.3, 4%, .3%; 15+ short 98, 5%, .05%.
+Most of this is already in Final %. Added to it (fitted on older seasons) the gap moves held-back loss 2.6416 to 2.6275 (t 2.2), but the older seasons themselves show t 1.9 and five versions were tried, so Final % stays as it is.
