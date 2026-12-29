@@ -1171,3 +1171,12 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 @media(max-width:700px){.draft-layout>.panel:first-child:not(:only-child){display:none}}
 .grid>.nfl-trend-game{margin:0}
 .board .bet-chip.off{white-space:normal}
+
+/* Your slip: the + beside a price, and the bar that opens the slip. */
+.bet-add{display:inline-grid;place-items:center;min-width:28px;min-height:28px;padding:0;border:1px solid var(--rim);border-radius:7px;background:var(--panel);color:var(--sub);font:700 16px/1 var(--body);cursor:pointer}
+.bet-add:hover{border-color:var(--accent);color:var(--fg)}.bet-add.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#slip-bar{position:fixed;z-index:40;right:18px;bottom:18px;display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 18px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-ink);font:650 15px var(--body);box-shadow:0 8px 24px #0006;cursor:pointer}
+#slip-bar span{opacity:.8;margin-left:8px}
+.slip-legs{padding-left:22px;margin:12px 0}.slip-legs li{padding:6px 0;border-bottom:1px solid var(--edge)}.slip-legs li>span{display:inline-block;width:calc(100% - 96px);vertical-align:middle}.slip-legs small{display:block}.slip-legs .pill{min-width:86px}
+@media(pointer:coarse){.bet-add{min-width:40px;min-height:40px}}
+@media(max-width:760px){#slip-bar{left:12px;right:12px;bottom:calc(var(--dock,0px) + 10px);justify-content:center}html[data-slip] #toast{bottom:calc(var(--dock,0px) + 66px)}html[data-slip] body{padding-bottom:calc(var(--dock,0px) + 62px)}}

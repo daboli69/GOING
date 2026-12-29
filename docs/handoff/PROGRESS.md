@@ -605,3 +605,9 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - `minusSigns` in `site/platform.mjs` sets one minus sign on every page after drawing.
 - `ownTime` in `site/app.mjs` lists pages that show their own price time.
 - `.ledger` pages use the site's colors.
+
+## 2026-12-28 (late): Your slip
+
+- `site/my-slip.mjs`: bets picked with the + that `bet-slip.mjs` draws beside a current Fanatics or DraftKings price. Kept in `suite:slip`, 12 bets at most, dropped after tip-off. Not offered on NBA Live.
+- A stored spread line is the away team's number; `legOf` turns it into the chosen team's own number.
+- Saved slip bets carry `slip:{q,player,a,h}`. `nbaResult` and `nflResult` grade them by name, teams and date. `undefined` means a bet type My Plays cannot grade ("Tracked").

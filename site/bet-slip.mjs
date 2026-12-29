@@ -48,12 +48,24 @@ export const teamBet=({sport,team,a,h,line=0,market='Spread',...rest})=>{
 // `book` with `price` is the page's own price. If the book is Fanatics or DraftKings only that book's link is shown; a Kalshi price is
 // shown with its logo and then both books. `at` names the book to bet at when the price
 // comes from another one (the Jackpots are Fanatics promos). `bare` leaves the logo out where a column heading has it.
+const isYes=m=>yes.has(m)||m==='2+ TDs';
+// What the + beside a price puts on your slip: the bet in words, and what My Plays needs to grade it.
+function legOf(b,q){
+  const [a,h]=String(b.game??'').split('@'), m=q.m, line=m==='2+ TDs'?1.5:yes.has(m)?.5:Number(b.milestone!=null?b.milestone-.5:b.line)||0, over=b.side!=='Under';
+  if(isLine(m)){
+    if(!a||!h)return null;
+    const team=/total/i.test(m)?null:over?h:a, own=over?-line||0:line;   // the stored line is the away team's number
+    return {player:a+' @ '+h,team,a,h,side:team??(over?'Over':'Under'),line:team&&m!=='Moneyline'?own:line,
+      label:/team total/i.test(m)?`${b.player} ${m.toLowerCase()} ${over?'Over':'Under'} ${line}`:m==='Moneyline'?team+' to win':team?`${team} ${american(own)}${m==='Spread'?'':' '+m.toLowerCase()}`:`${a} @ ${h} ${over?'Over':'Under'} ${line}${m==='Total'?'':' '+m.toLowerCase()}`};
+  }
+  return {player:b.player,side:over?'Over':'Under',line,label:b.player+' '+(isYes(m)?m:b.milestone!=null?b.milestone+'+ '+m.toLowerCase():(over?'Over ':'Under ')+line+' '+m.toLowerCase())};
+}
 export function bet(b){
   const q=ask(b), own=bookLetter(b.at??b.book), start=b.book?bookPrice(b.book,b.price,b.bare):'';
-  return q?`<span class="bet-chips" data-bet="${pack({q,own,book:b.book??null,price:b.price??null,bare:b.bare,live:b.live||null})}">${start}</span>`:start;
+  return q?`<span class="bet-chips" data-bet="${pack({q,own,book:b.book??null,price:b.price??null,bare:b.bare,live:b.live||null,leg:b.live?null:legOf(b,q)})}">${start}</span>`:start;
 }
-export function ticket(legs,{books=['Fanatics','DraftKings'],note='',name='bet'}={}){
-  const list=legs.map(l=>({q:ask(l),label:l.label||l.player}));
+export const ticket=(legs,opts)=>ticketOf(legs.map(l=>({q:ask(l),label:l.label||l.player})),opts);
+export function ticketOf(list,{books=['Fanatics','DraftKings'],note='',name='bet'}={}){
   if(!list.some(l=>l.q))return '';
   return `<div class="bet-ticket" data-ticket="${pack({legs:list,books:books.map(bookLetter).filter(Boolean),name})}"></div>${note?`<p class="tiny bet-note">${esc(note)}</p>`:''}`;
 }
@@ -69,12 +81,15 @@ export function linePick(sport,a,h,{market,pick,day=null,tip=null}){
 }
 
 const begun=(r,now)=>Date.parse(r?.tip)<=now, started='<span class="bet-chip plain off">Started</span>';
+let picked=()=>false;   // my-slip.mjs says which bets are on your slip
+export const setPicked=f=>{picked=f;};
+const plus=(leg,q,r)=>leg&&q?`<button type="button" class="bet-add${picked(q)?' on':''}" aria-pressed="${picked(q)}" data-act="slipAdd" data-add="${pack({...leg,q,start:r?.tip??null})}" aria-label="Add ${esc(leg.label)} to your slip" title="Add to your slip">${picked(q)?'✓':'+'}</button>`:'';
 const link=(c,row,text,label,cls='')=>{
   const href=slipLink(c,[[row[1],row[2],row[3]]]);
-  return `<a class="bet-chip ${cls}" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(label)}" title="${esc(label)}">${text}</a>`;
+  return `<a class="bet-chip ${cls}" href="${esc(href)}" target="_blank" rel="noopener" data-book="${BOOKS[c]}" data-price="${row[0]}" aria-label="${esc(label)}" title="${esc(label)}">${text}</a>`;
 };
 const gone=(c,x)=>`<span class="bet-chip plain off">${bookMark(BOOKS[c])}${x?.line!=null?'line is now '+esc(x.line):'not up now'}</span>`;
-export function drawBet({own,book,price,bare,live},r,now=Date.now()){
+export function drawBet({own,book,price,bare,live,leg,q},r,now=Date.now()){
   if(!r)return null;   // the game is not on the Worker: say nothing about it
   if(!live&&begun(r,now))return (book?bookPrice(book,price,bare):'')+started;
   const other=own&&book&&bookLetter(book)!==own;
@@ -84,8 +99,9 @@ export function drawBet({own,book,price,bare,live},r,now=Date.now()){
     const was=own===c&&!other&&price!=null&&Number(price)!==x[0]?` <small>was ${esc(american(price))}</small>`:'';
     return link(c,x,(bare?'':bookMark(BOOKS[c]))+esc(american(x[0]))+was,'Open this bet at '+BOOKS[c]+', '+american(x[0]));
   };
-  if(own)return chip(own);
-  const chips=chip('f')+chip('d'), at=['f','d'].filter(c=>r[c]?.line!=null).map(c=>BOOKS[c]+' '+esc(r[c].line)).join(' · ');
+  const add=Array.isArray(r.f)||Array.isArray(r.d)?plus(leg,q,r):'';
+  if(own)return chip(own)+add;
+  const chips=chip('f')+chip('d')+(chip('f')||chip('d')?add:''), at=['f','d'].filter(c=>r[c]?.line!=null).map(c=>BOOKS[c]+' '+esc(r[c].line)).join(' · ');
   return (book?bookPrice(book,price):'')+(chips||`<span class="bet-chip plain off">${at||'not at Fanatics or DraftKings now'}</span>`);
 }
 const decimal=a=>a>0?1+a/100:1+100/-a, toAmerican=d=>d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));
@@ -111,11 +127,17 @@ export function drawLines({a,h},r,now=Date.now()){
   });
   return rows.length?'<p class="tiny">Lines now. Tap one to open it on your slip.</p>'+rows.join(''):null;
 }
-export function drawPick({a,h,pick:{market,side}},r,now=Date.now()){
+export function drawPick({q,a,h,pick:{market,side}},r,now=Date.now()){
   if(!r||begun(r,now))return null;
   const x=r.f??{}, home=side==='home', t=home?h:a;
   const [row,text]=market==='su'?[x[side],t+' to win']:market==='ats'?[home?x.sh:x.sa,x.s==null?'':t+' '+signed(home?-x.s||0:x.s)]:[side==='over'?x.o:x.u,(side==='over'?'Over ':'Under ')+x.t];
-  return row?link('f',row,`${bookMark(BOOKS.f)}<span>${esc(text)}</span> ${esc(american(row[0]))}`,'Open '+text+' at '+BOOKS.f+', '+american(row[0])):gone('f');
+  const pickLeg=()=>{
+    if(!q)return '';
+    const total=market==='ou', b=total?{sport:q.s,market:'Total',player:a+'@'+h,side:side==='over'?'Over':'Under',line:x.t,game:a+'@'+h,tip:r.tip}
+      :{...teamBet({sport:q.s,team:t,a,h,line:market==='su'?0:home?-x.s||0:x.s,market:market==='su'?'Moneyline':'Spread'}),tip:r.tip}, own=ask(b);
+    return own?plus(legOf(b,own),own,r):'';
+  };
+  return row?link('f',row,`${bookMark(BOOKS.f)}<span>${esc(text)}</span> ${esc(american(row[0]))}`,'Open '+text+' at '+BOOKS.f+', '+american(row[0]))+pickLeg():gone('f');
 }
 
 const cache=new Map(), waiting=new Map(), seen=new WeakSet(), onScreen=new Set();
