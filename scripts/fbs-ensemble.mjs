@@ -9,6 +9,7 @@ import {replay,fitStack,predictStack,grade,phi,MEMBERS} from './fbs-ensemble-cor
 import {kickoffForecasts,kickoffHour} from './weather.mjs';
 import {weatherConditions,totalPlay,weatherText,CONDITION_LABEL} from '../site/nfl-weather.mjs';
 import {logForward,gradeForward} from '../site/fbs-forward.mjs';
+import {withMissing,bestEstimate,logOuts,gradeOuts,bowlRecord} from '../site/fbs-bowls.mjs';
 
 const root=join(dirname(fileURLToPath(import.meta.url)),'..'),college=join(root,'site','data','college');
 const readJson=p=>readFile(p,'utf8').then(JSON.parse).catch(()=>null);
@@ -74,7 +75,8 @@ async function main(){
   });
   const stack=fitStack(rows.filter(x=>x.g.season>=first));
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date());
-  const upcoming=rows.filter(x=>x.g.as==null&&x.g.date>=today);
+  const known=g=>[g.homeId,g.awayId].every(id=>Number(id)>0);   // a later playoff round has no teams yet
+  const upcoming=rows.filter(x=>x.g.as==null&&x.g.date>=today&&known(x.g));
   // Kickoff forecasts for outdoor games in the next 7 days.
   const geoFile=join(college,'fbs-geo.json');
   const soon=upcoming.filter(x=>Date.parse(x.g.start)<Date.now()+7*86400000);
@@ -87,14 +89,18 @@ async function main(){
   for(const x of soon)if(x.g.indoor)weather[x.g.id]={roof:'dome'};
   const team=(g,side)=>({abbr:g[side],name:g[side+'Name'],id:g[side+'Id']});
   // GOING FBS v2 (scripts/fbs-v2.py, research/fbs-v2) is the forecast when it has one; v1 stays beside it.
-  const v2=await readJson(join(college,'fbs-v2.json'));
+  // `forecast` stays the plain model (the early-line forward test uses it); `adjusted` counts missing players in bowls and
+  // `best` leans on the line (site/fbs-bowls.mjs).
+  const v2=await readJson(join(college,'fbs-v2.json')),outs=await readJson(join(college,'fbs-outs.json'));
   const games=upcoming.map(x=>{
     const g=x.g,p=predictStack(stack,x),n=v2?.games?.[g.id];
     const v1f=p?{margin:r1(p.margin),wpH:Math.round(phi(p.margin/stack.sd)*1000)/1000,total:r1(p.total)}:null;
-    return {id:g.id,model:n?'v2':'v1',v1:v1f,first:g.firstSpread!=null||g.firstTotal!=null?{spread:g.firstSpread,total:g.firstTotal,at:g.firstAt}:null,date:g.date,time:g.time,start:g.start,a:team(g,'away'),h:team(g,'home'),neutral:!!g.neutral,note:g.note||'',
+    const forecast=n?{margin:n.margin,wpH:n.wpH,total:n.total}:v1f,read=outs?.games?.[g.id];
+    const market=g.spread!=null||g.total!=null?{spread:g.spread,total:g.total,aml:g.aml,hml:g.hml,wpH:noVig(g.aml,g.hml)}:null;
+    const o=n&&g.type==='POST'&&read&&Date.now()-Date.parse(read.at)<24*3600000?read:null;
+    return {id:g.id,model:n?'v2':'v1',bowl:g.type==='POST',outs:o?{a:o.a,h:o.h,at:o.at}:null,adjusted:o?withMissing(forecast,o.a,o.h):null,best:n?bestEstimate(forecast,market):null,v1:v1f,first:g.firstSpread!=null||g.firstTotal!=null?{spread:g.firstSpread,total:g.firstTotal,at:g.firstAt}:null,date:g.date,time:g.time,start:g.start,a:team(g,'away'),h:team(g,'home'),neutral:!!g.neutral,note:g.note||'',
       venue:g.venue,city:g.city,state:g.state,indoor:!!g.indoor,
-      market:g.spread!=null||g.total!=null?{spread:g.spread,total:g.total,aml:g.aml,hml:g.hml,wpH:noVig(g.aml,g.hml)}:null,
-      forecast:n?{margin:n.margin,wpH:n.wpH,total:n.total}:v1f,
+      market,forecast,
       weather:weatherNote(weather[g.id],g.total)};
   });
   const names=new Map(history.flatMap(g=>[[g.homeId,[g.home,g.homeName]],[g.awayId,[g.away,g.awayName]]]));
@@ -105,13 +111,17 @@ async function main(){
   await mkdir(trackerDir,{recursive:true});
   const log=logForward(await readJson(fwdFile),games);
   await save(fwdFile,log);
+  const outsFile=join(trackerDir,'fbs-bowl-outs.json'),outsLog=logOuts(await readJson(outsFile),games);
+  await save(outsFile,outsLog);
   const research=await readJson(join(root,'research','fbs-v2','results.json')),side=await readJson(join(root,'research','fbs-v2','side_results.json'));
+  const bowls=await readJson(join(root,'research','fbs-bowls','results.json'));
   await mkdir(college,{recursive:true});
   await save(geoFile,geo);
   await save(join(college,'fbs-ensemble.json'),{updated:new Date().toISOString(),seasons:[seasons[0],seasons.at(-1)],
     trained:stack.n,weights:stack.weights,sd:r1(stack.sd),totalSd:r1(stack.totalSd),holdout,games,ratings:v2?.ratings?.length?v2.ratings:ratings,
     ratingsModel:v2?.ratings?.length?'v2':'v1',v2:v2?{updated:v2.updated,through:v2.through}:null,
     research:research?{H1:research.H1,H2:research.H2,H3:research.H3,H4a:research.H4a,H4b:research.H4b,H5:research.H5,anchor:research.anchor_holdout}:null,
+    bowls:bowls?{accuracy:bowls.accuracy,B2:bowls.B2,B3:bowls.B3,B5:bowls.B5,season:bowlRecord(log,history),outs:gradeOuts(outsLog,history,v2?.played)}:null,
     side:side||null,forward:gradeForward(log,history)});
   console.log(`FBS ensemble: ${games.length} upcoming games, ${Object.keys(weather).length} with weather, stack on ${stack.n} games.`);
 }

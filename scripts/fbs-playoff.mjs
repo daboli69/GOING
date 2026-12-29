@@ -1,5 +1,7 @@
 import {cfpBrackets} from './cfp-brackets.mjs';
 import {fbsPlayoffModel} from './fbs-playoff-model.mjs';
+import {phi} from './fbs-ensemble-core.mjs';
+import {headline,MODEL_SD} from '../site/fbs-bowls.mjs';
 
 const known=id=>({possible:new Set([id]),probabilities:new Map([[id,1]]),pick:id});
 const pool=(a,b)=>new Set([...a,...b]);
@@ -79,10 +81,22 @@ export function projectPlayoffViews(bracket,events,predict){
   return {...board,firstRoundRun,outlook:{counts,title,contender:contender?.id??null}};
 }
 
-export function makeFbsPlayoff(season,finals,form,events,updated){
+// GOING FBS v2 for a bracket game: the published forecast when the two teams are set (missing players and the line counted),
+// otherwise the model's neutral-field margin between them. The older matchup model fills in when v2 has neither.
+export function withV2(predict,v2,ensemble){
+  const games=new Map((ensemble?.games||[]).map(g=>[g.id,g]));
+  return game=>{
+    const base=predict(game);if(!base)return base;
+    const {away:{id:a},home:{id:h}}=game,g=games.get(game.id),same=g&&g.a.id===a&&g.h.id===h,flip=g&&g.a.id===h&&g.h.id===a,f=same||flip?headline(g):null;
+    let margin=f?(flip?-f.margin:f.margin):null,pHome=f?(flip?1-f.wpH:f.wpH):null;
+    if(margin==null&&game.neutral){margin=v2?.pairs?.[a+'|'+h]??(v2?.pairs?.[h+'|'+a]!=null?-v2.pairs[h+'|'+a]:null);if(margin!=null)pHome=phi(margin/MODEL_SD);}
+    return margin==null?base:{...base,pHome,margin,method:f&&f===g.best?'best':'v2',drivers:[]};
+  };
+}
+export function makeFbsPlayoff(season,finals,form,events,updated,v2,ensemble){
   const bracket=cfpBrackets[season];
   if(!bracket)return null;
   const model=fbsPlayoffModel(finals,form,season,Date.parse(updated));
-  return {...projectPlayoffViews(bracket,events,model.predict),source:bracket.source,schedule:bracket.schedule,
-    season,updated,version:model.version,validation:model.validation};
+  return {...projectPlayoffViews(bracket,events,withV2(model.predict,v2,ensemble)),source:bracket.source,schedule:bracket.schedule,
+    season,updated,version:v2?.pairs?'fbs-v2':model.version,validation:v2?.pairs?null:model.validation};
 }

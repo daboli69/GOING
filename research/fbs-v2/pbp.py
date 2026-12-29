@@ -25,12 +25,14 @@ def b(s):
     return s.fillna(False).astype(str).str.lower().isin(['true', '1', '1.0'])
 
 
-def season(year):
+def season(year, players=False):
+    """players=True adds a fourth table: one row per player, game and kind (passer, rusher, receiver)."""
     path = os.path.join(CACHE, f'pbp_{year}.parquet')
     if not os.path.exists(path):
         urllib.request.urlretrieve(URL.format(year), path)
     have = set(pq.ParquetFile(path).schema.names)
-    t = pq.read_table(path, columns=[c for c in COLS if c in have]).to_pandas()
+    names = [k + '_player_name' for k in ('passer', 'rusher', 'receiver')] if players else []
+    t = pq.read_table(path, columns=[c for c in COLS + names if c in have]).to_pandas()
     for c in COLS:
         if c not in t: t[c] = None
     t['scrim'] = (b(t['rush']) | b(t['pass'])) & ~b(t['kneel_down']) & ~(t['qb_spike'].fillna(0).astype(float) > 0)
@@ -68,7 +70,13 @@ def season(year):
         g = d.groupby(['pos_team_id', col])[ycol].sum().reset_index().rename(columns={col: 'player_id', ycol: 'yards'})
         g['kind'] = kind; g['season'] = year; py.append(g)
     os.remove(path)
-    return a, meta, pd.concat(py)
+    if not players: return a, meta, pd.concat(py)
+    use = []
+    for kind in ('passer', 'rusher', 'receiver'):
+        i, n = kind + '_player_id', kind + '_player_name'
+        g = t[t[i].notna()].assign(n=t[n] if n in t else None).groupby(['game_id', 'pos_team_id', i]).agg(plays=('epa', 'size'), epa=('epa', 'sum'), name=('n', 'first')).reset_index()
+        use.append(g.rename(columns={i: 'player_id'}).assign(kind=kind))
+    return a, meta, pd.concat(py), pd.concat(use)
 
 
 def main():

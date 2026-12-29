@@ -7,9 +7,10 @@ import os, sys, json, math, urllib.request
 import numpy as np, pandas as pd
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-RESEARCH = os.path.join(ROOT, 'research', 'fbs-v2'); sys.path.insert(0, RESEARCH)
+RESEARCH = os.path.join(ROOT, 'research', 'fbs-v2'); sys.path[:0] = [RESEARCH, os.path.join(ROOT, 'research', 'fbs-bowls')]
 import model, pbp, elo
 from tune import design
+from absent import regulars
 
 COLLEGE = os.path.join(ROOT, 'site', 'data', 'college'); CACHE = os.path.join(ROOT, '.cache', 'fbs-v2')
 STATE = json.load(open(os.path.join(ROOT, 'scripts', 'data', 'fbs-v2-state.json')))
@@ -25,12 +26,12 @@ def remote_stamp(year):
 
 def season_tables(year):
     """Team-game rows and player yards for one season, cached until the release file changes."""
-    tg, py, stamp_file = (os.path.join(CACHE, f'{k}_{year}') for k in ('tg.csv', 'py.csv', 'stamp.txt'))
+    tg, py, pg, stamp_file = (os.path.join(CACHE, f'{k}_{year}') for k in ('tg.csv', 'py.csv', 'pg.csv', 'stamp.txt'))
     stamp = remote_stamp(year)
     old = open(stamp_file).read() if os.path.exists(stamp_file) else None
-    if not (os.path.exists(tg) and (old == stamp or not stamp)):
-        a, _, p = pbp.season(year)
-        a.to_csv(tg, index=False); p.to_csv(py, index=False); open(stamp_file, 'w').write(stamp)
+    if not (os.path.exists(tg) and os.path.exists(pg) and (old == stamp or not stamp)):
+        a, _, p, u = pbp.season(year, players=True)
+        a.to_csv(tg, index=False); p.to_csv(py, index=False); u.to_csv(pg, index=False); open(stamp_file, 'w').write(stamp)
     a = pd.read_csv(tg, dtype={'game_id': str, 'pos_team_id': str, 'def_pos_team_id': str})
     p = pd.read_csv(py, dtype={'pos_team_id': str, 'player_id': str})
     for c in ('pos_team_id', 'def_pos_team_id'): a[c] = a[c].str.replace(r'\.0$', '', regex=True)
@@ -58,6 +59,26 @@ def returning(py_last, py_now):
     back = set(zip(now['pos_team_id'], now['player_id']))
     last['yp'] = last['yards'].clip(lower=0); last['back'] = [(t, p) in back for t, p in zip(last['pos_team_id'], last['player_id'])]
     return {t: d.loc[d['back'], 'yp'].sum() / max(d['yp'].sum(), 1) for t, d in last.groupby('pos_team_id')}
+
+
+def bowl_players(year, gs, now):
+    """For every team with a bowl still to play: its regular quarterback, its regular runners and receivers and everyone who
+    has had the ball this season (research/fbs-bowls). Also who had the ball in each finished bowl, to check the calls."""
+    u = pd.read_csv(os.path.join(CACHE, f'pg.csv_{year}'), dtype={'game_id': str, 'pos_team_id': str, 'player_id': str})
+    for c in ('game_id', 'pos_team_id', 'player_id'): u[c] = u[c].str.replace(r'\.0$', '', regex=True)
+    u = u.merge(gs[['id', 't', 'post', 'done']], left_on='game_id', right_on='id'); u = u[u['done']]
+    qb_plays = u[u['kind'] == 'passer']; league = qb_plays['epa'].sum() / max(qb_plays['plays'].sum(), 1)
+    soon = gs[~gs['done'] & (gs['post'] == 1)]
+    teams = {}
+    for t in sorted(set(soon['homeId']) | set(soon['awayId'])):
+        past = u[u['pos_team_id'] == t].sort_values('t').copy(); order = list(dict.fromkeys(past['game_id']))
+        if len(order) < 3: continue
+        past['n'] = past['game_id'].map({g: len(order) - 1 - i for i, g in enumerate(order)})
+        qb, skill = regulars(past, league); names = past.dropna(subset=['name']).drop_duplicates('player_id', keep='last')
+        teams[t] = {'qb': qb and {**qb, 'value': round(qb['value'], 2)}, 'skill': [{**x, 'share': round(x['share'], 3)} for x in skill],
+                    'roster': [[i, n] for i, n in zip(names['player_id'], names['name'])]}
+    played = {g: sorted(set(d['player_id'])) for g, d in u[u['post'] == 1].groupby('game_id')}
+    return teams, played
 
 
 def unpack(R): return {m: (v[0], v[1], v[2], v[3]) for m, v in R.items()}
@@ -97,7 +118,7 @@ def main():
     R = model.fit(past, teams, prior, lam, now, s['halflife']) if len(past) else model.prior_ratings(prior, teams)
     played = past['pos_team_id'].value_counts()
     ordered = sorted([{**g, 'hs': g['hs'] if g['as'] is not None else None} for g in hist if g.get('start')], key=lambda g: g['start'])
-    elo_margin, _ = elo.replay(ordered, STATE['elo'])
+    elo_margin, elo_now = elo.replay(ordered, STATE['elo'])
     rows = []
     for _, g in upcoming.iterrows():
         r = {'id': g['id'], 'post': g['post'], 'n_h': played.get(g['homeId'], 0), 'n_a': played.get(g['awayId'], 0), 'elo': elo_margin.get(g['id'], 0.0)}
@@ -123,6 +144,18 @@ def main():
     out['ratings'] = [{'id': t, 'abbr': abbr.get(t), 'name': names.get(t), 'net': round((o[t] - ao) - (dd[t] - ad), 1), 'off': round(o[t] - ao, 1),
                        'def': round(-(dd[t] - ad), 1), 'epaOff': round(eo[t] - aeo, 3), 'epaDef': round(-(ed[t] - aed), 3),
                        'pace': round(po[t] + pdd.get(t, 0) - ap, 1)} for t in ranked[:25]]
+    bowls = gs[~gs['done'] & (gs['post'] == 1)]
+    if len(bowls):
+        out['players'], out['played'] = bowl_players(season, gs, now)
+        # Neutral-field margins between the best teams still playing, for the playoff bracket.
+        last = [t for t in ranked[:40] if t in set(bowls['homeId']) | set(bowls['awayId'])]; er = elo_now['ratings']
+        pairs = [{'id': f'{a}|{h}', 'post': 1, 'n_h': played.get(h, 0), 'n_a': played.get(a, 0), 'elo': (er[h] - er[a]) / elo.ELO['perPoint'],
+                  **model.features(R, h, a, 0)} for i, a in enumerate(last) for h in last[i + 1:]]
+        out['pairs'] = {}
+        if pairs:
+            d = pd.DataFrame(pairs); d['margin'] = design(d, STATE['margin_features']) @ np.array(STATE['bm'])
+            out['pairs'] = {r['id']: round(float(r['margin']), 1) for _, r in d.iterrows()}
+    else: out['regular'] = True
     json.dump(out, open(os.path.join(COLLEGE, 'fbs-v2.json'), 'w'))
     print(f"FBS v2: season {season}, {len(out['games'])} forecasts, plays through {out['through']}")
     return out

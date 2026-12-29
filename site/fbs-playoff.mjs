@@ -46,9 +46,9 @@ function matchupEvidence(g,byId){
     ['Efficiency profile as of',...ev.units.map(x=>x?.start?esc(eastern(x.start,false)):'—')],
   ];
   const favored=ev.margin>0?names[1]:names[0];
-  const margin=Number.isFinite(ev.margin)?' · Schedule-adjusted neutral margin '+(ev.margin===0?'even':favored+' by '+fmt(Math.abs(ev.margin),1)):'';
+  const margin=Number.isFinite(ev.margin)?(ev.method==='best'||ev.method==='v2'?' · Forecast margin ':' · Schedule-adjusted neutral margin ')+(ev.margin===0?'even':favored+' by '+fmt(Math.abs(ev.margin),1)):'';
   const drivers=ev.drivers?.map(d=>esc(d.label)+' favors '+names[d.side]).join(' · ');
-  return `<p class="subtle">${ev.method==='matchup'?'Matchup model':'Season Elo baseline'} ·
+  return `<p class="subtle">${{best:'GOING FBS v2 with the current line',v2:'GOING FBS v2',matchup:'Matchup model'}[ev.method]||'Season Elo baseline'} ·
     ${g.neutral?'Neutral site':`${names[1]} home field`}${margin}</p>`+
     (drivers?`<p class="subtle">${drivers}</p>`:'')+
     table(['Matchup inputs',...names],rows,{cls:'compact cfp-evidence-table'})+
@@ -120,7 +120,6 @@ export function fbsPlayoffPage(playoff){
       '<p class="tiny">Game percentages apply to the two teams shown. Advancement probabilities include alternate paths and update as final results are published.</p>')+
     box('Matchup evidence',tools(select('Game','cfpGame',games.map(g=>[g.key,g.bowl??g.teams.map(id=>byId.get(id)?.name??'TBD').join(' at ')])))+
       matchupEvidence(selected,byId)+`<details class="cfp-method"><summary>Model and validation</summary>
-      <p class="subtle">The matchup model uses season Elo, schedule-adjusted scoring margins, venue, and passing and rushing efficiency on both sides of the ball. Bowl games are treated as neutral. Exact 50–50 picks use the higher seed for the displayed path.</p>
-      ${method}<p class="subtle">November and conference championship games were scored using a fit from earlier games and pregame information.
-      Current forecasts refit through the latest completed games. Play-by-play is from SportsDataverse. Scores and kickoff times are from ESPN.</p></details>`);
+      <p class="subtle">Games with both teams set use the same win chance as <a href="models.html">Ensemble Forecasts</a>, which counts missing players and the current line. Later rounds use GOING FBS v2 on a neutral field with everyone playing, so a new injury or opt-out is not in those numbers yet. Exact 50–50 picks use the higher seed for the displayed path.</p>
+      ${method}<p class="subtle">Play-by-play is from SportsDataverse. Scores and kickoff times are from ESPN.</p></details>`);
 }

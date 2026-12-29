@@ -275,8 +275,15 @@ jobs:
       - name: Build FBS v2 forecasts
         run: |
           f=site/data/college/fbs-v2.json
-          if [ -s "$f" ] && [ $(( $(date +%s) - $(stat -c %Y "$f") )) -lt 10800 ]; then echo "FBS v2 is fresh"; exit 0; fi
+          if [ -s "$f" ] && grep -q '"pairs"\|"regular"' "$f" && [ $(( $(date +%s) - $(stat -c %Y "$f") )) -lt 10800 ]; then echo "FBS v2 is fresh"; exit 0; fi
           pip install -q pandas==3.1.2 pyarrow==27.0.0 numpy==2.5.5 && python3 scripts/fbs-v2.py || echo "::warning::FBS v2 forecasts could not refresh; keeping the last ones."
+
+      # Who the sportsbooks expect to play in the coming bowls (research/fbs-bowls): one request, at most hourly.
+      - name: Read bowl players from the sportsbooks
+        continue-on-error: true
+        env:
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
+        run: node scripts/fbs-outs.mjs || echo "::warning::Bowl players could not refresh; keeping the last reading."
 
       - name: Save college feeds
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6

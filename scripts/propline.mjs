@@ -4,7 +4,7 @@
 import {setTimeout as wait} from 'node:timers/promises';
 
 const host='https://api.prop-line.com/v1/';
-export const sportKey={nba:'basketball_nba',nfl:'football_nfl'};
+export const sportKey={nba:'basketball_nba',nfl:'football_nfl',fbs:'football_ncaaf'};
 const nicknames={
   nba:{Hawks:'ATL',Celtics:'BOS',Nets:'BKN',Hornets:'CHA',Bulls:'CHI',Cavaliers:'CLE',Mavericks:'DAL',Nuggets:'DEN',Pistons:'DET',Warriors:'GSW',
     Rockets:'HOU',Pacers:'IND',Clippers:'LAC',Lakers:'LAL',Grizzlies:'MEM',Heat:'MIA',Bucks:'MIL',Timberwolves:'MIN',Pelicans:'NO',Knicks:'NYK',
