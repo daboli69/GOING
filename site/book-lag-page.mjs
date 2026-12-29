@@ -29,13 +29,15 @@ export function todayPlays(d){
   const open=new Set([...d.open||[],...d.more?.open||[]].map(sameBet));
   return [...all.values()].map(f=>({...f,open:open.has(sameBet(f))})).sort((a,b)=>b.open-a.open||a.tip.localeCompare(b.tip)||a.name.localeCompare(b.name));
 }
-const labelText=k=>GRADES[k].icon+' '+GRADES[k].label[0]+GRADES[k].label.slice(1).toLowerCase();
+// The icons are for Discord only; the site uses color.
+const labelText=k=>GRADES[k].label[0]+GRADES[k].label.slice(1).toLowerCase();
+const labelBadge=k=>`<span class="badge match-${k}">${esc(labelText(k))}</span>`;
 // How each Discord label has done, beside the same label worked out for past plays.
 export function labelBox(l){
   if(!l?.rows)return '';
   const per=(won,needed,n)=>n?per100((won-needed)/n):'—', p=l.rows.find(r=>r.label==='perfect'), done=p.won+p.lost, enough=800;
   return box('Record by label',table(['Label','Sent','Record','Wins needed','Extra wins','Units','Past games','Extra wins in past games'],l.rows.map(r=>{const n=r.won+r.lost, t=r.test;
-    return [esc(labelText(r.label)),r.sent,n?r.won+'-'+r.lost:'—',n?r.needed.toFixed(1):'—',per(r.won,r.needed,n),n?(r.units>=0?'+':'')+r.units.toFixed(1):'—',t?t.won+'-'+(t.n-t.won):'—',t?per(t.won,t.needed,t.n):'—'];}),{cls:'compact'})+
+    return [labelBadge(r.label),r.sent,n?r.won+'-'+r.lost:'—',n?r.needed.toFixed(1):'—',per(r.won,r.needed,n),n?(r.units>=0?'+':'')+r.units.toFixed(1):'—',t?t.won+'-'+(t.n-t.won):'—',t?per(t.won,t.needed,t.n):'—'];}),{cls:'compact'})+
     `<p class="subtle">A label says whether the matchup and the player’s season agree with the bet. It does not mean a better chance to win: in past games the labels did not finish in order, and some Conflict and No season data picks did as well as matches. So a label is no reason to take or skip a pick. <strong>No label is proven yet.</strong> ${done.toLocaleString('en-US')} Perfect Match${done===1?'':'es'} graded so far. It takes about ${enough} to tell a real advantage from luck.</p>`+
     `<p class="tiny">Every alert sent to Discord counts once, at the price in the alert${l.since?', since '+esc(when(l.since))+' ET, when labels were first saved':''}. Wins needed is how many the prices needed to break even. Past games is a test on every play found ${esc(monthDay(l.test.from))} to ${esc(monthDay(l.test.through))}, with the label worked out afterward from what was known before each game. Those plays are not part of the record.</p>`);
 }
@@ -45,7 +47,7 @@ export function todayBox(d,start='Tip',now=Date.now()){
   const plays=todayPlays(d), both=bothSides(plays), n=r=>plays.filter(f=>f.result===r).length, waiting=plays.filter(f=>!f.result).length, nfl=start!=='Tip';
   const said={won:badge('Hit','g'),lost:badge('Miss','r'),push:'Push',void:'No action'};
   return box(nfl?'Today’s picks and picks still to come':'Today’s picks',(plays.length?`<p><strong>${plays.length} pick${plays.length===1?'':'s'}</strong>: ${waiting} waiting, ${n('won')} hit, ${n('lost')} missed${n('push')+n('void')?`, ${n('push')+n('void')} push or no action`:''}.</p>`+
-    table(['Bet','Result','Price','Label','Extra wins when found',start],plays.map(f=>[esc(betName({...f,player:f.name,market:f.stat}))+(both(f)&&!f.result?' '+badge('Both sides listed'):''),said[f.result]??(f.open?badge('Open now','g'):Date.parse(f.tip)>now?'Price gone':now-Date.parse(f.tip)<4*36e5?'Playing':'Not graded yet'),f.open&&f.book?slip(f,start):f.book?bookPrice(f.book,f.american):esc(signed(f.american)),esc(labelText(GRADES[f.label]?f.label:'none')),f.gap==null?'—':per100(f.gap),esc(when(f.tip))]),{cls:'compact',cards:'TmPsSs'}):
+    table(['Bet','Result','Price','Label','Extra wins when found',start],plays.map(f=>[esc(betName({...f,player:f.name,market:f.stat}))+(both(f)&&!f.result?' '+badge('Both sides listed'):''),said[f.result]??(f.open?badge('Open now','g'):Date.parse(f.tip)>now?'Price gone':now-Date.parse(f.tip)<4*36e5?'Playing':'Not graded yet'),f.open&&f.book?slip(f,start):f.book?bookPrice(f.book,f.american):esc(signed(f.american)),labelBadge(GRADES[f.label]?f.label:'none'),f.gap==null?'—':per100(f.gap),esc(when(f.tip))]),{cls:'compact',cards:'TmPsSs'}):
     '<p class="subtle">No picks yet. They are added here as soon as they are found.</p>')+
     `<p class="tiny">${nfl?'Every alert sent to Discord for an NFL game that is today or still to come. “Open now” means the price was still there at the last check; those come first. The others show the price when found.':'Every play found for today’s games, including ones no longer open, at the price when it was found. “Open now” means the price was still there at the last check; those come first. Every pick has a label by the same rule. The ones sent to Discord keep the label from their alert. Several lines on one player count separately. “Both sides listed” means the Over and the Under each qualified at some point: do not take both.'} New picks and results are added about every 20 to 30 minutes.${nfl?'':' The list starts over at 6 AM ET, and graded picks move to the forward test below.'}</p>`);
 }
@@ -62,7 +64,7 @@ export function moreBox(m,start='Tip'){
   const test=table(['Bet type','Plays','Against the final price','Wins against what the price needed','Final price since '+monthDay(m.since)],b.types.map(t=>{const now=r.types.find(x=>x.stat===t.stat);
     return [esc(t.stat),t.n,t.clv==null?'—':per100(t.clv),t.outcome==null?'—':per100(t.outcome),now?.clv.n?per100(now.clv.mean)+' on '+now.clv.n+' plays':'—'];}),{cls:'compact'});
   return box('More bet types: still being tested',`<p class="callout"><strong>No profit shown yet.</strong> In a replay of ${b.games} past games, Kalshi’s final price said these bets should win ${moreTimes(b.all.clv)} than their prices needed (${luckNote(b.all.clvT)}). They actually won ${moreTimes(b.all.outcome)} than needed, which ${luck(b.all.outcomeT)}. Treat them as tips to check, not as proven bets.</p>`+
-    `<p class="subtle">${kinds}. Same rule as above. Discord sends the ones with 3 or more extra wins per 100 bets, shown in green here, marked 🆕.</p>`+open+
+    `<p class="subtle">${kinds}. Same rule as above. Discord sends the ones with 3 or more extra wins per 100 bets, shown in green here.</p>`+open+
     `<p class="tiny">${m.checked?'Checked '+esc(when(m.checked))+' ET, about every 30 minutes. ':''}Confirm the line and price in the book before betting.</p>`+
     grid(3,[metric('Games replayed',m.games,'since '+monthDay(m.since)),metric('Against the final price',per100(r.all.clv.mean),r.all.clv.n+' plays · '+luckNote(r.all.clv.t)),metric('Wins against what the price needed',per100(r.all.outcome.mean),luckNote(r.all.outcome.t)+' · Discord-size plays: '+per100(r.alerts.outcome.mean))])+
     `<details><summary>How each bet type did in the replay</summary>${test}<p class="tiny">Many of these rest on only a few games, so differences between types are mostly luck.</p></details>`)+

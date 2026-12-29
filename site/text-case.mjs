@@ -33,6 +33,7 @@ const titles='h1,h2,h3,h4,th,button,summary,dt,legend,option,.pill,.viewtab,.nav
 const never='script,style,textarea,input,svg,code,pre,.bet-button,.slip-add,.info,[data-keep-case]';
 // GOING YARD's board names an arm's form in capitals.
 const yardWords=/\b(?:DEALING|STEADY|SLIPPING|SHELLABLE|HITTABLE|BOUNCING|IMPROVING|BACK|BAD|POWER|AVOID|TARGET|THIN|HOME|AWAY|WORN|GASSED|FRESH)\b/g;
+export const emoji=/(?![\d#*©®™])\p{Emoji}[\uFE0F\u200D\u{1F3FB}-\u{1F3FF}]*\s?/gu;
 const blockOf=n=>n.parentElement?.closest(titles);
 // Pieces side by side in a row read as one line ("61.8% of 309 graded").
 const inline=x=>{
@@ -44,9 +45,9 @@ const inline=x=>{
 const leads=(n,block,lines)=>{for(let x=n;x!==block;x=x.parentNode)for(let p=x.previousSibling;p;p=p.previousSibling)if(p.nodeName==='BR'||p.nodeType===1&&lines&&!inline(p))return true;else if(p.nodeType!==8&&/[\p{L}\d]/u.test(p.textContent))return false;return true;};
 const trails=(n,block)=>{for(let x=n;x!==block;x=x.parentNode)for(let p=x.nextSibling;p;p=p.nextSibling)if(p.nodeType!==8&&/[\p{L}\d]/u.test(p.textContent))return false;return true;};
 function fix(n,sport){
-  const old=n.data;if(!/[\p{L}\d]/u.test(old))return;
+  const old=n.data;if(!/[\p{L}\d]/u.test(old)&&old.search(emoji)<0)return;
   const at=n.parentElement;if(!at||at.closest(never)||at.tagName==='OPTION'&&!at.hasAttribute('value'))return;   // without a value, an option's text is its value
-  let t=old;
+  let t=old.replace(emoji,'');   // no emoji anywhere on the site, whatever a data source sends
   if(t.includes('@'))t=gameNames(t,sport);
   if(t.includes('-'))t=readableDate(t).replace(/(^|[\s(:/$])-(?=[\d.$])/g,'$1−');
   if(sport==='mlb')t=t.replace(yardWords,w=>w[0]+w.slice(1).toLowerCase());

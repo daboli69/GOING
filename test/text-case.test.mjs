@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sentence,titleCase} from '../site/text-case.mjs';
+import {readFile,readdir} from 'node:fs/promises';
+import {emoji,sentence,titleCase} from '../site/text-case.mjs';
 
 test('titles are in Title Case and keep names, codes and numbers',()=>{
   for(const [from,to] of [['Wins against what the price needed','Wins Against What the Price Needed'],['Check for updates','Check for Updates'],['same-game parlays','Same-Game Parlays'],
@@ -12,4 +13,11 @@ test('titles are in Title Case and keep names, codes and numbers',()=>{
 test('a note starts with a capital and is otherwise left alone',()=>{
   assert.equal(sentence('graded after each game'),'Graded after each game');assert.equal(sentence(' (sent to Discord)'),' (Sent to Discord)');
   for(const same of ['hoopR box scores','vs BOS','27.5 points','goingplaybook.com','xFG by zone'])assert.equal(sentence(same),same);
+});
+test('no emoji on the site: none in its code, and any from a data source are taken out',async()=>{
+  assert.equal('🔥 Hot ⚠️ pick ↗'.replace(emoji,''),'Hot pick ');
+  assert.equal('60+ min → ✓ #3 ★'.replace(emoji,''),'60+ min → ✓ #3 ★');
+  const root=new URL('../site/',import.meta.url);
+  for(const f of await readdir(root))if(/\.(mjs|css)$/.test(f)&&f!=='book-lag-names.mjs')   // that file keeps Discord's icons
+    assert.deepEqual((await readFile(new URL(f,root),'utf8')).match(emoji)??[],[],f);
 });

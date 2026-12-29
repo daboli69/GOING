@@ -47,5 +47,5 @@ test('each label keeps its own record, from the reference until the alert log is
   const by=Object.fromEntries(l.rows.map(x=>[x.label,x]));
   assert.deepEqual([by.perfect.sent,by.perfect.won,by.perfect.lost,by.perfect.needed,by.perfect.units],[2,1,1,1,0]);
   assert.equal(by.good.won,1);assert.deepEqual([by.conflict.sent,by.conflict.won+by.conflict.lost],[1,0]);assert.equal(by.perfect.test.n,117);
-  const html=labelBox(l);assert.match(html,/⭐ Perfect match/);assert.match(html,/2 Perfect Matches graded/);assert.doesNotMatch(html,/undefined|NaN/);assert.equal(labelBox(null),'');
+  const html=labelBox(l);assert.match(html,/match-perfect">Perfect match</);assert.match(html,/2 Perfect Matches graded/);assert.doesNotMatch(html,/undefined|NaN/);assert.equal(labelBox(null),'');
 });

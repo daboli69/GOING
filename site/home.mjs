@@ -93,7 +93,7 @@ export function matchupCard(s,model,now){
   if(s==='nba'&&model.date)params.set('day',model.date);
   return `<a class="match-print" href="${href(sections[s].home)}?${esc(params.toString())}" style="--pick:${color(p.team,s)};--other:${color(p.opp,s)}">
     <svg viewBox="0 0 300 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true" fill="none" stroke="currentColor">${field}</svg>
-    <span class="print-label">${s.toUpperCase()} · Strongest model pick <span aria-hidden="true">↗</span></span>
+    <span class="print-label">${s.toUpperCase()} · Strongest model pick <span aria-hidden="true">→</span></span>
     <span class="print-teams">${side(p.team)}<span class="print-prob"><strong>${pct(p.p,1)}</strong>${esc(p.team)} win</span>${side(p.opp)}</span>
     ${clock('Forecast',model.generated_at,now)}</a>`;
 }
@@ -105,7 +105,7 @@ export function accuracyBoard(report){
     const cell=v=>`<td style="--rate:${v*100}%">${pct(v,1)}</td>`;
     return `<tr><th scope="row">${s.toUpperCase()} <small>${plural(r.games,'game')}</small></th>${cell(r.modelAccuracy)}${cell(r.marketAccuracy)}</tr>`;
   }).join('');
-  return rows?`<table class="accuracy-board"><caption>Winner accuracy <span>Only games with a saved betting price</span></caption>
+  return rows?`<table class="accuracy-board"><caption>Winner Accuracy <span>Only games with a saved betting price</span></caption>
     <thead><tr><th scope="col">League</th><th scope="col">GOING</th><th scope="col">Betting favorite</th></tr></thead>
     <tbody>${rows}</tbody></table>`:'';
 }
@@ -162,8 +162,6 @@ export function homePage(){
   const card=(s,x)=>`<article class="door" data-door="${s}"><h2 class="door-name"><a href="${href(x.home)}">${esc(x.league)}</a></h2><p class="door-sport">${esc(x.name)} · ${esc(x.sport)}</p>`+
     `<dl class="door-facts">${facts(s)||'<div><dt>Today</dt><dd class="muted">No snapshot yet</dd></div>'}</dl><nav class="door-links" aria-label="${esc(x.name)} shortcuts">${links(s)}</nav>`+
     `<div class="door-updates">${updates(s).map(([label,iso])=>clock(label,iso,now)).join('')}</div></article>`;
-  // The other sports take one short row each.
-  const row=(s,x)=>`<article class="door-row" data-door="${s}"><h3><a href="${href(x.home)}">${esc(x.league)}</a></h3><dl class="door-facts">${facts(s)}</dl><nav class="door-links" aria-label="${esc(x.name)} shortcuts">${links(s)}</nav></article>`;
   const open=Object.entries(sections).filter(([,x])=>x.home&&inSeason(x)), main=open.filter(([s])=>s==='nba'||s==='nfl'), rest=open.filter(([s])=>s!=='nba'&&s!=='nfl');
   const go=(path,text,cls='')=>`<a class="pill ${cls}" href="${href(path)}">${text}</a>`;
   return `<section class="going-intro desk"><div class="board-intro"><div class="day-stamp" data-board-date>${boardDate(now)}</div>
@@ -173,9 +171,9 @@ export function homePage(){
     lagStrip(summary.best,now)+
     `<div class="match-prints">${['nba','nfl'].map(s=>matchupCard(s,summary.models?.[s],now)).join('')}</div>`+
     `<div class="doors">${main.map(x=>card(...x)).join('')}</div>`+whatsNew(1)+
-    `<div class="league-heading"><h2>More sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool ↗</button></div><div class="door-rows">${rest.map(x=>row(...x)).join('')}</div>`+
+    `<div class="league-heading"><h2>More sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool →</button></div><div class="doors">${rest.map(x=>card(...x)).join('')}</div>`+
     accuracyBoard(summary.market)+testingStrip(summary.best)+
-    `<div class="home-actions"><a class="going-ladders-home" href="${href('ladders/')}"><span><strong>GOING Ladders</strong><span>Custom cash goals, deadlines, and wager tracking</span></span><b>Open ladders <span aria-hidden="true">↗</span></b></a>`+
-    (christmasOpen(day)?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">↗</span></b></a>`:'')+
+    `<div class="home-actions"><a class="going-ladders-home" href="${href('ladders/')}"><span><strong>GOING Ladders</strong><span>Custom cash goals, deadlines, and wager tracking</span></span><b>Open ladders <span aria-hidden="true">→</span></b></a>`+
+    (christmasOpen(day)?`<a class="christmas-home" href="${href(christmasLadder.path)}"><span><strong>Christmas Ladder</strong><span>Daily singles and parlays through Dec. 25</span></span><b>Starts at $40 <span aria-hidden="true">→</span></b></a>`:'')+
     '</div>';
 }

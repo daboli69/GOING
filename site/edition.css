@@ -1186,11 +1186,6 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .lag-count{display:grid;gap:3px;padding:12px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--panel);color:var(--fg);text-decoration:none}
 .lag-count b{font-size:12px;color:var(--sub)}.lag-count strong{font-size:22px}.lag-count span:last-child{font-size:13px;color:var(--sub)}
 .lag-count:hover{border-color:var(--accent)}
-.door-rows{display:grid;gap:10px;margin-bottom:22px}
-.door-row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:8px 16px;padding:12px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--panel)}
-.door-row h3{margin:0;font-size:18px}.door-row h3 a{color:inherit}
-.door-row .door-facts{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0}
-@media(max-width:700px){.door-row{grid-template-columns:54px minmax(0,1fr)}.door-row .door-links{grid-column:1/-1}}
 .today-card{list-style:none;margin:0;padding:0}.today-card li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) auto;gap:10px;padding:8px 0;border-top:1px solid var(--edge)}.today-card li:first-child{border:0}
 
 /* Sections that start closed on a phone (fold in ui.mjs). */
@@ -1215,3 +1210,7 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .duel .tile{display:grid;place-items:center;text-align:center;min-height:42px;border-radius:7px;color:#1a211c;font-weight:700;font-size:15px;padding:4px 2px}.duel .tile.plain{color:var(--ink)}
 .duel-role{text-align:left}.duel-mobile{margin:0;padding:0 16px;font-size:13px;color:var(--sub)}
 @media(max-width:700px){.duel-teams,.duel-row summary{padding-inline:10px}.duel-role{font-size:13px}}
+.badge.match-perfect{background:#e9c46a;color:#1a211c}
+.badge.match-good{color:#1a211c;background:#8fd8a4}
+.badge.match-conflict{color:#1a211c;background:#eaa29d}
+.league-heading+.doors{margin-bottom:28px}.home-actions{margin-top:18px}
