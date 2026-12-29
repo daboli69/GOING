@@ -138,3 +138,9 @@ test('a bet type that later reads skip gets old by itself, and a game with every
   save2([{...board[0],bookmakers:[]}],loop,now+71*min);
   assert.equal(find(store,[ask(joker)],now+71*min)[0].f,undefined);
 });
+test('a Jackpot ticket under its minimum says so',()=>{
+  const at=new Date().toISOString(), tip=new Date(Date.now()+36e5).toISOString(), leg=(g,a)=>({at,tip,g,f:[a,'o','m','e']});
+  const spec={legs:[{label:'A'},{label:'B'}],books:['f'],name:'parlay',min:2000};
+  assert.match(drawTicket(spec,[leg('x',300),leg('y',300)]),/Under \+2000 at these prices/);
+  assert.doesNotMatch(drawTicket(spec,[leg('x',400),leg('y',400)]),/Under/);
+});

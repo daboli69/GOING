@@ -6,6 +6,14 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.28',date:'2026-12-28',title:'Live targets, faster scores, and tap to bet',items:[
+    ['New','Tonight: your bets, the picks still open, injury news and every NBA and NFL game today, on one page.','tonight.html'],
+    ['New','When the other book pays more for the same bet, its price now shows beside the first one.','up/book-lag.html'],
+    ['GOING LONG','New Injury News page for the NFL, and a player search on both injury pages.','long/injury-news.html'],
+    ['GOING LONG','TD Board shows Fanatics touchdown prices for the coming week, before Kalshi posts its own. They are for reference and never count as picks.','long/td-board.html'],
+    ['Fix','A Jackpot ticket now warns you when its live Fanatics total has dropped under the promo’s minimum.','up/fanatics-nba-jackpot.html'],
+    ['Fix','The Pick Tracker has Today and Yesterday, and says that NBA props from December 22 to 27 are incomplete.','tracker.html'],
+    ['Fix','Price Finder leaves out prices that beat the other books by less than half a percent, and the Research Log lists the newest tests.','up/price-finder.html'],
+    ['Site','Search now finds players too: type a name and open that player in the NBA or NFL props.',null],
     ['New','Your slip: tap + beside a price to collect bets from any NBA or NFL page, then open them together at Fanatics or DraftKings.','payout-builder.html'],
     ['New','Save the bets you placed to My Plays in one tap. Player bets, spreads, totals and winners are graded once the game’s stats are in.','plays.html'],
     ['New','NBA Live now marks targets in gold: players whose live price looks too low by GOING’s projection, with Kalshi agreeing. The card gives the reason and the price. It is a test with its own record, not a proven pick.','up/live.html'],
@@ -65,7 +73,7 @@ export const UPDATES=[
     ['Fix','1st Basket no longer overrates players who changed teams. It compared their shots for every team with their current team’s games only, which put some of them near the top of the board.','up/first-basket.html'],
     ['Fix','NFL Book Lag alerts now rank a defense by the yards it allows per game. They used an efficiency rank, which could say the opposite.','long/book-lag.html'],
     ['Fix','NFL Book Lag and Price Finder no longer skip a healthy player because someone with the same name on another team is hurt.','long/price-finder.html'],
-    ['Fix','The Pick Tracker records every NBA prop pick again. From December 22 to 28 it saved only the first 50 rows of the All Props table, about 8 picks a game instead of about 100, so NBA prop results for those days are incomplete.','tracker.html'],
+    ['Fix','The Pick Tracker records every NBA prop pick again. From December 22 to 27 it saved only the first 50 rows of the All Props table, about 8 picks a game instead of about 100, so NBA prop results for those days are incomplete.','tracker.html'],
     ['GOING UP','New Injury News page: every NBA injury update, newest first, and the recent absences in the next games. It checks again every three minutes while it is open.','up/injury-news.html'],
     ['GOING UP','When Pinnacle and our NBA model are far apart, the “Check the news” note now names the players newly listed out or questionable.','up/'],
     ['Fix','The “Check the news” note on NBA forecasts now compares Pinnacle with the six-model pick, not the calibrated number, which sits closer to 50% on purpose and set the note off too often.','up/'],
@@ -223,8 +231,13 @@ export const latest=UPDATES[0];
 const href=p=>p==null?null:BASE+p;
 const itemHtml=([area,text,path])=>'<li><span class="badge">'+esc(area)+'</span> '+esc(text)+(path!=null?' <a href="'+href(path)+'">Open ↗</a>':'')+'</li>';
 const dateText=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'});
+// New things first, fixes folded, so a long day stays readable.
+const grouped=items=>{
+  const fixes=items.filter(([k])=>k==='Fix'), rest=items.filter(([k])=>k!=='Fix'), list=x=>'<ul class="updates-list">'+x.map(itemHtml).join('')+'</ul>';
+  return items.length<8||!fixes.length?list(items):list(rest)+'<details><summary>'+fixes.length+' fixes</summary>'+list(fixes)+'</details>';
+};
 const versionHtml=u=>'<section class="panel updates-version"><h2 class="heading">'+esc(u.title)+'</h2><p class="tiny subtle">Version '+esc(u.version)+' · '+esc(dateText(u.date))+'</p>'+
-  '<ul class="updates-list">'+u.items.map(itemHtml).join('')+'</ul></section>';
+  grouped(u.items)+'</section>';
 
 export function updatesPage(){
   return '<h1>Site Updates</h1><p class="subtle">What changed or was added on GOING, newest first.</p>'+UPDATES.map(versionHtml).join('');
@@ -239,12 +252,15 @@ const seenKey='going-updates-seen';
 export function showUpdatesOnce(routeId){
   if(routeId==='updates'||typeof document==='undefined')return;
   const seen=local(seenKey,null);
-  if(seen===latest.version)return;
-  store(seenKey,latest.version);
-  if(seen===null)return;   // a first visit: nothing is new to someone who has not been here
+  // The number of items is kept too, so something added later the same day is still announced.
+  const mark=latest.version+'/'+latest.items.length, [version,count]=String(seen??'').split('/');
+  if(seen===mark)return;
+  store(seenKey,mark);
+  const added=version===latest.version?latest.items.length-(Number(count)||latest.items.length):latest.items.length;
+  if(seen===null||added<1)return;   // a first visit: nothing is new to someone who has not been here
   dialog('What’s new on GOING','<p class="tiny subtle">Version '+esc(latest.version)+' · '+esc(dateText(latest.date))+'</p><p><strong>'+esc(latest.title)+'</strong></p>'+
     // The pop-up shows the first few changes; a phone screen is small, so the rest sit behind the full list.
-    '<ul class="updates-list">'+latest.items.slice(0,3).map(itemHtml).join('')+'</ul>'+
-    (latest.items.length>3?'<p class="tiny subtle">and '+(latest.items.length-3)+' more.</p>':'')+
+    '<ul class="updates-list">'+latest.items.slice(0,Math.min(3,added)).map(itemHtml).join('')+'</ul>'+
+    (added>3?'<p class="tiny subtle">and '+(added-3)+' more.</p>':'')+
     '<p><a class="pill primary" href="'+href('updates.html')+'">See all updates</a></p>');
 }

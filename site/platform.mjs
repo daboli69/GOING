@@ -2,7 +2,7 @@ import {connectCharts} from './visuals.mjs';
 import {bindPins,personalize} from './pins.mjs';
 import {routes,sections,href,tabsFor} from './config.mjs';
 import {directoryLinks} from './directory.mjs';
-import {dialog,local,store} from './ui.mjs';
+import {dialog,esc,local,store} from './ui.mjs';
 
 const pixel=matchMedia('(prefers-reduced-motion: reduce)');
 const root=document.documentElement;
@@ -35,7 +35,7 @@ export function mobileNav(route){
     ['Home','','M3 10L12 3l9 7v11h-6v-7H9v7H3Z'],
     ['NBA',sections.nba.home,'M12 2a10 10 0 1 0 .01 0M2 12h20M12 2v20M5 5q8 7 0 14M19 5q-8 7 0 14'],
     ['NFL',sections.nfl.home,'M3 21Q1 1 21 3Q23 23 3 21ZM8 16l8-8M9 11l4 4M12 8l4 4'],
-    ['Tracker','tracker.html','M4 20v-7h3v7ZM11 20V4h3v16ZM18 20V9h3v11Z'],
+    ['Tonight','tonight.html','M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z'],
     ['My Plays','plays.html','M6 3h12v18l-6-4-6 4Z']
   ];
   return items.map(([label,path,d])=>{
@@ -46,10 +46,10 @@ export function mobileNav(route){
 
 export function directory(query='',sport=''){
   const lists=directoryLinks(sport);
-  dialog('Explore GOING',`<div class="find-bar"><input type="search" aria-label="Find a tool or league" placeholder="Search leagues, trackers, props…" autocomplete="off">
+  dialog('Explore GOING',`<div class="find-bar"><input type="search" aria-label="Find a tool or league" placeholder="Search tools, sports or a player…" autocomplete="off">
     <details><summary>Display</summary><div class="tools"><label><input type="checkbox" data-pref="designMotion" ${motion()?'checked':''} ${pixel.matches?'disabled':''}> Motion${pixel.matches?' (off in system settings)':''}</label>
     <label><input type="checkbox" data-pref="designLight" ${local('designLight',false)?'checked':''}> Illustrated headers</label></div></details></div>
-    <p class="tiny" role="status" id="find-count"></p><div class="directory">${lists}</div>`,true);
+    <p class="tiny" role="status" id="find-count"></p><div class="tools" id="find-player"></div><div class="directory">${lists}</div>`,true);
   const d=document.querySelector('#dialog'),input=d.querySelector('input[type=search]');
   d.scrollTop=0;
   for(const box of d.querySelectorAll('[data-pref]'))box.onchange=()=>{
@@ -59,14 +59,15 @@ export function directory(query='',sport=''){
     const words=input.value.toLowerCase().trim().split(/\s+/);
     let n=0;
     for(const a of d.querySelectorAll('[data-find]')){
-      a.hidden=!words.every(w=>a.dataset.find.includes(w));
+      a.hidden=!words.every(w=>(' '+a.dataset.find).includes(' '+w)||w.length>3&&a.dataset.find.includes(w));
       if(!a.hidden)n++;
     }
     for(const group of d.querySelectorAll('.directory section'))group.hidden=!group.querySelector('a:not([hidden])');
-    d.querySelector('#find-count').textContent=n?n+(n===1?' destination':' destinations'):'No matches. Try a sport or market.';
+    d.querySelector('#find-count').textContent=n?n+(n===1?' destination':' destinations'):'No page matches.';
+    d.querySelector('#find-player').innerHTML=input.value.trim().length>2?['NBA','NFL'].map(s=>`<a class="pill" href="${href(s==='NBA'?'up/all-props.html':'long/player-props.html')}?find=${encodeURIComponent(input.value.trim())}">Find “${esc(input.value.trim())}” in ${s} player props</a>`).join(''):'';
   };
   input.onkeydown=e=>{
-    if(e.key==='Enter'){e.preventDefault();d.querySelector('[data-find]:not([hidden])')?.click();}
+    if(e.key==='Enter'){e.preventDefault();d.querySelector('[data-find]:not([hidden]),#find-player a')?.click();}
   };
   input.value=query;input.oninput();input.focus();
 }

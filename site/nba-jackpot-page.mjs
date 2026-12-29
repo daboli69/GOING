@@ -256,7 +256,7 @@ function ticketCard(ticket){
     references?references+' reference '+(references===1?'leg needs':'legs need')+' Fanatics verification':'Fanatics leg prices'),
     metric('Chance this parlay hits',pct(bookChance(ticket),1),'about 1 in '+Math.round(1/bookChance(ticket))+' by the book’s prices · GOING '+pct(ticket.chance,1)),
     metric('Ticket',ticket.legs.length+' legs',format+(builders?' · '+builders+' builder':''))])+notes+
-    slipTicket(ticket.legs.map(leg=>({...slip(leg),label:label(leg)})),{books:['Fanatics'],name:'parlay',note:'Before you place it, check that the Jackpot promo shows on the slip and that the odds still meet its minimum.'})+
+    slipTicket(ticket.legs.map(leg=>({...slip(leg),label:label(leg)})),{books:['Fanatics'],name:'parlay',min:2000,note:'Before you place it, check that the Jackpot promo shows on the slip and that the odds still meet its minimum.'})+
     copyTicket('GOING NBA Jackpot ticket',ticket.legs.map(leg=>label(leg)+', '+matchup(leg)+', '+oddsText(leg.price)+' '+leg.provider))+
     '<ol class="parlay-pool">'+ticket.legs.map(leg=>'<li><div class="parlay-pool-row"><div><strong>'+esc(label(leg))+'</strong>'+(leg.b2b?' '+b2bTag:'')+
       '<div>'+(leg.stud?'<span class="badge g">Stud</span> ':'')+esc(matchup(leg)+' · ')+bet(slip(leg))+esc((isBuilder(leg)?' · Builder milestone':isAlternate(leg)?' · Plus-money alternate':'')+

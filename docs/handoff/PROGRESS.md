@@ -611,3 +611,12 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 - `site/my-slip.mjs`: bets picked with the + that `bet-slip.mjs` draws beside a current Fanatics or DraftKings price. Kept in `suite:slip`, 12 bets at most, dropped after tip-off. Not offered on NBA Live.
 - A stored spread line is the away team's number; `legOf` turns it into the chosen team's own number.
 - Saved slip bets carry `slip:{q,player,a,h}`. `nbaResult` and `nflResult` grade them by name, teams and date. `undefined` means a bet type My Plays cannot grade ("Tracked").
+
+## 2026-12-28 (late): Tonight, NFL Injury News, and audit leftovers
+
+- `site/tonight.mjs` (`tonight.html`): saved bets, open Book Lag picks, games with lines, injuries. No odds requests. It takes the Tracker's place in the phone's bottom bar; the Tracker stays in the top menu and on the homepage.
+- `nba-injury-news.mjs` takes a sport. ESPN's "Active" entries are left out.
+- `drawBet` shows the other book when it pays at least 1 more win per 100 bets on the same line. Not on NBA Live or for Jackpot legs.
+- `ticket(..., {min})`: warns when a cross-game total is under the Jackpot minimum.
+- TD Board: Fanatics Anytime TD prices fill in when Kalshi has none (hold setting applied). They never rank a player or make a pick, because early one-sided prices mostly show roles the model has wrong. `scripts/track.mjs` does not load them, so the saved record is unchanged.
+- Held on purpose: changing `propOdds` to prefer Fanatics would change which price the Pick Tracker records.
