@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.29',date:'2026-12-29',title:'Easier to get around, and prices that fill themselves in',items:[
+    ['New','King of the Court now shows over/under leans for tonight’s games, from three separate methods, next to the players they suit. On games the methods had never seen, leans like these won 57%. The live record starts today.','up/promo-tools.html'],
     ['GOING UP','King of the Court trends now show what goes with a big night. When a top player goes 20% over his projected PRA, his game goes over the total 64% of the time. For rebounds it leans to the Under.','up/promo-tools.html'],
     ['Fix','Book Lag picks for today were missing their labels this morning. They show Perfect Match, Good, Mixed or Conflict again.','up/book-lag.html'],
     ['GOING LONG','The TD Jackpot page now shows when to bet. Waiting until Sunday was better than betting early in the week, mostly because fewer players on your ticket end up sitting.','long/fanatics-td-jackpot.html'],

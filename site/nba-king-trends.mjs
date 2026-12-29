@@ -21,9 +21,27 @@ export function kingTonight({date,players,games,out,lines}){
 // Mirrors ("no regular teammate is out") say the same thing twice, so a player shows the stronger half only.
 const chips=(why,most=3)=>[...why].sort((a,b)=>Math.abs(Math.log(b.lift2))-Math.abs(Math.log(a.lift2))).filter(t=>!(t.id==='mate'&&why.some(x=>['star','many','fresh'].includes(x.id)))).slice(0,most).map(t=>badge(t.label.replace(/ \(.*\)$/,''),t.lift2>=1?'g':'r')).join(' ');
 const named=new Map(CONDITIONS.map(c=>[c.id,c]));
-function tonightList(rows){
+// Over/under leans (scripts/nba-totals, research/nba-totals). An Over suits points, assists and PRA; an Under suits rebounds (see `ended` below).
+const suits=(lean,k)=>(lean==='Over')===(k!=='reb');
+const leanChip=(g,k)=>g?.lean?badge('Game leans '+g.lean,suits(g.lean,k)?'g':'r'):'';
+const methods=[['score','Team scoring'],['players','Who is playing'],['schedule','Line and schedule']];
+export function totalsBox(file,date,k,board){
+  const games=Object.values(file?.games??{}).filter(g=>g.date===date).sort((a,b)=>Math.abs(b.size)-Math.abs(a.size)), r=file?.record?.all, say={pra:'PRA',pts:'scoring',reb:'rebound',ast:'assist'}[k];
+  if(!games.length)return '';
+  const line=g=>{
+    const top=board.filter(p=>String(p.game)===String(g.id)).slice(0,2).map(p=>esc(p.name)).join(' and '), agree=methods.filter(([m])=>g.lean&&(g.parts[m]>.2)===(g.lean==='Over')&&Math.abs(g.parts[m])>.2).map(([,l])=>l.toLowerCase());
+    const end=g.points==null?'':` · ended ${g.points}`;
+    return `<li><span><span><strong>${team(code(g.a))} @ ${team(code(g.h))}</strong> <small class="muted">total ${g.total}${end}</small></span>${g.lean?`<small class="muted">Points that way: ${agree.join(', ')||'all three, slightly'}.${top?` ${suits(g.lean,k)?'Suits a big '+say+' night from ':'Goes against a big '+say+' night from '}${top}.`:''}</small>`:''}</span><span>${g.lean?badge(g.lean+(g.strong?', strong':''),g.lean==='Over'?'g':''):'<small class="muted">No lean</small>'}${g.won==null?'':badge(g.won?'Won':'Lost',g.won?'g':'r')}</span></li>`;
+  };
+  return box('Over/Under Leans',`<p>Three separate methods judge each total: team scoring, who is playing, and the line with the schedule. We show a lean only when their average is strong.</p>
+    <ul class="live-better king-list king-totals">${games.map(line).join('')}</ul>
+    <p class="tiny"><b>Tested:</b> on 2,940 games since October 2024 that no method had seen, leans like these went 379-285 (57%). At -110 you need 52.4%. This season alone they were even, 39-39. <b>Live since December 29:</b> ${r&&r.w+r.l?`${r.w}-${r.l}, ${r.units>=0?'+':''}${r.units.toFixed(1)} units at -110`:'no finished leans yet'}. Treat it as a lean, not a proven edge.</p>
+    <p class="tiny">A lean does not change anyone’s chance to lead. We tested that too, and it did not help. Use it to pair bets, and check the total and injuries again before tip.</p>`,
+    'Leans use the current total and injury report, and update until tip. A strong lean is in the top tenth of games we tested. The record uses the last lean and total before tip.','in-picture');
+}
+function tonightList(rows,totals,k){
   const top=Math.max(...rows.map(r=>r.chance));
-  return `<ul class="live-better king-list">${rows.map(r=>`<li><span><span><strong>${esc(r.name)}</strong> <small class="muted">${esc(r.team)} ${r.home?'vs':'@'} ${esc(r.opp)} · projected ${r.proj.toFixed(1)}</small></span><span class="king-why">${chips(r.why)}</span></span><span>${tile(pct(r.chance,1),r.chance,r.chance/top).html}<small class="muted">${pct(r.base,1)} before trends</small></span></li>`).join('')}</ul>`;
+  return `<ul class="live-better king-list">${rows.map(r=>`<li><span><span><strong>${esc(r.name)}</strong> <small class="muted">${esc(r.team)} ${r.home?'vs':'@'} ${esc(r.opp)} · projected ${r.proj.toFixed(1)}</small></span><span class="king-why">${leanChip(totals?.games?.[r.game],k)}${chips(r.why)}</span></span><span>${tile(pct(r.chance,1),r.chance,r.chance/top).html}<small class="muted">${pct(r.base,1)} before trends</small></span></li>`).join('')}</ul>`;
 }
 const odds=new Set(['close','mid','wide','blowout','fav','dog','high','low','top','shootout']);
 const gameNote={pra:'Close games did not produce more PRA leaders, and favorites did no better than underdogs. High totals helped a little before 2024, but not reliably since.',
@@ -48,7 +66,7 @@ function pairs(k,label){
     ${table(['His night, against our projection','Game went over'],[['20% or more above',0],['Close to it',1],['20% or more below',2]].map(([l,i])=>[cell(l,'left player-cell'),tile(pct(e.split[i]),e.split[i],color(e.split[i]))]),{cls:'compact tiles board-teams king-trends'})}
     <h3>Games of the Slate Leader</h3>${table(['How the game ended','When he led in '+say,'Usual for top players'],endings.map(([m,l])=>[cell(l,'left'),pct(e[m][0]),pct(e[m][1])]),{cls:'compact'})}
     <p class="tiny">Same-game parlay prices usually count this already, so a pair is only worth it when the price is better than the two chances together. It also means these bets lose together.</p>
-    <details class="live-more"><summary>Tested for picking the leader, but no help</summary><p class="tiny">We tried team over/under and spread trends from the Trends page, 54 mixes of spread, total and defense against his position, and each player’s own record in games like tonight’s. None made the leader easier to pick on later nights, on any of the four boards, so they do not change the chances above.</p></details>`,
+    <details class="live-more"><summary>Tested for picking the leader, but no help</summary><p class="tiny">We tried tonight’s over/under leans, team over/under and spread trends from the Trends page, 54 mixes of spread, total and defense against his position, and each player’s own record in games like tonight’s. None made the leader easier to pick on later nights, on any of the four boards, so they do not change the chances above.</p></details>`,
     'Top players are the ten highest projected on each night, since 2018-19. Overtime counts, which helps both the player and the Over.','in-picture');
 }
 const weekday=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -61,11 +79,12 @@ export function kingTrends(input){
   const better=l.led>l.expected*1.25;
   return box('Who Leads the Slate: Trends',`<div class="tools">${toggles(Object.values(boards),'kingBoard')}</div>
     <p>We checked ${tested.nights.toLocaleString('en-US')} nights since 2018, every day of the week. Our top pick led ${label==='PRA'?'in PRA':'in '+say} on <b>${pct(b.rank.first)}</b> of them. The leader came from outside our top five on <b>${pct(b.rank.fifteen+b.rank.rest)}</b>.</p>`+
-    (board.length?`<h3>Tonight’s best chances</h3>${tonightList(board.slice(0,8))}<p class="tiny">${lined?'Betting lines are out and count for most of this. They already know who is injured, so the trends count half.':'Betting lines are not out yet, so the trends count in full. This changes when lines and injury news arrive.'}${input.games.length<3?' The trends were tested on nights with three or more games, so read tonight with care.':''}</p>
-    <h3>Sneaky picks</h3>${extra.length?tonightList(extra.slice(0,6)):near.length?'<p>Nobody clears the bar right now. The closest:</p>'+tonightList(near):empty('Nobody outside the top five stands out right now.')}
+    (board.length?`<h3>Tonight’s best chances</h3>${tonightList(board.slice(0,8),input.totals,k)}<p class="tiny">${lined?'Betting lines are out and count for most of this. They already know who is injured, so the trends count half.':'Betting lines are not out yet, so the trends count in full. This changes when lines and injury news arrive.'}${input.games.length<3?' The trends were tested on nights with three or more games, so read tonight with care.':''}</p>
+    <h3>Sneaky picks</h3>${extra.length?tonightList(extra.slice(0,6),input.totals,k):near.length?'<p>Nobody clears the bar right now. The closest:</p>'+tonightList(near,input.totals,k):empty('Nobody outside the top five stands out right now.')}
     <p class="tiny">Players outside our top five whose chance the trends raise by a quarter or more. ${better?`On ${l.nights} later nights, players like these led ${each(l.led)} times per 100, against ${each(l.expected)} expected without the trends.`:`On ${l.nights} later nights, players like these led ${each(l.led)} times per 100, about the ${each(l.expected)} expected without the trends, so this list has not proven itself for ${say}.`} Each one still loses far more often than he wins, and this is not proven against any sportsbook’s price.</p>
     ${out.length?`<details class="live-more"><summary>Regulars counted as out: ${Object.values(slate.out).flat().length}</summary><p class="subtle">${out.join('<br>')}</p></details>`:''}`:empty('No slate to rank for this day.')),
     'Chance is how often he has the most of everyone playing. Before trends is the same from his projection alone. Green labels have gone with more leaders than expected, red ones with fewer.','in-picture')+
+  totalsBox(input.totals,input.date,k,board)+
   box(`What ${label==='PRA'?'PRA':label} Leaders Had in Common`,`<p>“Expected” is how often leaders would have it just because good players do. A trend matters when leaders have it more often than that. 1.50x means one and a half times as many leaders as expected.</p>${trendTable(good)}
     <h3>Spread and total</h3>${trendTable(game)}<p class="tiny">${gameNote[k]}</p>
     <details class="live-more"><summary>Tested, but no reliable effect: ${rest.length}</summary>${trendTable(rest)}</details>

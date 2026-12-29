@@ -716,3 +716,7 @@ The owner does not want a bigger plan. The day was heading past 5,000: about 130
 ## 2026-12-29: King of the Court, team trends and similar games
 
 Tested team over/under and spread trends, mixes of spread, total and defense, and each player's similar games (`research/king-context`). None improved the leader's chance on later nights, so the model is unchanged. The page has a new box, "What Goes With a Big Night", with how those games ended (over 64% when a top player beats his PRA projection by 20%).
+
+## 2026-12-29: NBA over/under leans
+
+Three agents built separate over/under methods on 2018-19 to 2023-24; all were graded once on the 2,940 games since (`research/nba-totals`). Their average passed: strongest 20% 383-282 (57.6%). `scripts/nba-totals/tonight.py` (Python, deploy step "NBA over/under leans", at most every 20 minutes) writes `tracker/nba-totals.json` with tonight's leans and the forward record from today. King of the Court shows them beside the players they suit; they are not in the lead chances. Frozen: do not refit or move the 0.954 cutoff before 200 leans have settled.

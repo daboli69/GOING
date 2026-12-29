@@ -1015,7 +1015,7 @@ function kotc(){
 function kingSection({current,statuses,lines,ready}){
   const trends=pageCode.court;if(!trends)return '';
   const games=current&&!ready?[]:S.games;
-  return trends.kingTrends({date:S.day,players:players(),games,out:p=>courtOut(statuses.get(p.team)?.get(nbaName(p.name))),lines:p=>lines[nbaName(p.name)]});
+  return trends.kingTrends({date:S.day,totals:S.nbaTotals,players:players(),games,out:p=>courtOut(statuses.get(p.team)?.get(nbaName(p.name))),lines:p=>lines[nbaName(p.name)]});
 }
 // The King of the Court chart: one colored tile a number, red through tan to green. The colors compare players within a column.
 function courtChart(shown,field,thresholds){

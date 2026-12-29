@@ -570,6 +570,7 @@ async function load(){
     const propBoard=id==='nba-props'?await nbaPropPrices(d,dayGames||[],publishedOdds,S.f.nbaPropBoard):null;
     // Fair price columns: the GOING UP opportunity projections built at the last archive refresh.
     if(id==='nba-props'||id==='nba-jackpot')S.opportunity=await readSnapshot('models/nba-opportunity.json',20000).catch(()=>null)||S.opportunity||null;
+    if(id==='court')S.nbaTotals=await readSnapshot('tracker/nba-totals.json',8000).catch(()=>null)||S.nbaTotals||null;
     if(id==='court')S.courtQuotes=await courtQuotes(d)??(S.courtQuotes?.day===d?S.courtQuotes:null);
     if(id==='nba-jackpot'||id==='nba-spots')S.nbaGames=await readSnapshot('nba-trends-games.json',20000).catch(()=>null)||S.nbaGames||[];
     if(id==='nba-jackpot')S.nbaSituations=await readSnapshot('models/nba-situations.json',20000).catch(()=>null)||S.nbaSituations||null;

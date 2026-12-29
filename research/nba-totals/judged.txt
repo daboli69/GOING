@@ -1,0 +1,40 @@
+A   older     slope +1.05 t +3.79 | all sides 3289-3149 (51.1%) [50 to 52] | top 10% 365-327 (52.7%) [49 to 57] | bets 1170-1076 (52.1%) [50 to 54] | log loss vs 50% -0.0005
+A   HELD BACK slope +0.90 t +2.34 | all sides 1392-1312 (51.5%) [50 to 53] | top 10% 161-133 (54.8%) [49 to 61] | bets 541-497 (52.1%) [49 to 55] | log loss vs 50% -0.0006
+A   2025      slope +0.94 t +1.67 | all sides 600-552 (52.1%) [49 to 55] | top 10% 70-54 (56.5%) [47 to 65] | bets 227-215 (51.4%) [47 to 56] | log loss vs 50% -0.0004
+A   2026      slope +0.79 t +1.31 | all sides 577-575 (50.1%) [47 to 53] | top 10% 66-58 (53.2%) [44 to 62] | bets 222-212 (51.2%) [46 to 56] | log loss vs 50% -0.0006
+A   2027      slope +1.03 t +1.00 | all sides 215-185 (53.8%) [49 to 59] | top 10% 26-22 (54.2%) [39 to 69] | bets 92-70 (56.8%) [49 to 65] | log loss vs 50% -0.0013
+B   older     slope +2.17 t +7.35 | all sides 3195-2786 (53.4%) [52 to 55] | top 10% 385-309 (55.5%) [52 to 59] | bets 831-659 (55.8%) [53 to 58] | log loss vs 50% -0.0020
+B   HELD BACK slope +1.38 t +4.00 | all sides 1281-1190 (51.8%) [50 to 54] | top 10% 165-131 (55.7%) [50 to 61] | bets 425-381 (52.7%) [49 to 56] | log loss vs 50% -0.0013
+B   2025      slope +0.93 t +1.98 | all sides 545-529 (50.7%) [48 to 54] | top 10% 74-50 (59.7%) [50 to 68] | bets 190-166 (53.4%) [48 to 59] | log loss vs 50% -0.0015
+B   2026      slope +1.54 t +2.67 | all sides 563-513 (52.3%) [49 to 55] | top 10% 67-58 (53.6%) [44 to 63] | bets 189-175 (51.9%) [47 to 57] | log loss vs 50% -0.0011
+B   2027      slope +2.50 t +2.64 | all sides 173-148 (53.9%) [48 to 59] | top 10% 26-22 (54.2%) [39 to 69] | bets 46-40 (53.5%) [42 to 64] | log loss vs 50% -0.0010
+C   older     slope +3.46 t +12.47 | all sides 3513-2924 (54.6%) [53 to 56] | top 10% 437-258 (62.9%) [59 to 66] | bets 804-541 (59.8%) [57 to 62] | log loss vs 50% -0.0043
+C   HELD BACK slope +1.25 t +3.29 | all sides 1406-1299 (52.0%) [50 to 54] | top 10% 165-129 (56.1%) [50 to 62] | bets 295-236 (55.6%) [51 to 60] | log loss vs 50% -0.0015
+C   2025      slope +0.38 t +0.81 | all sides 595-558 (51.6%) [49 to 55] | top 10% 68-56 (54.8%) [46 to 64] | bets 143-108 (57.0%) [51 to 63] | log loss vs 50% -0.0012
+C   2026      slope +1.66 t +2.65 | all sides 604-548 (52.4%) [50 to 55] | top 10% 73-51 (58.9%) [50 to 68] | bets 135-115 (54.0%) [48 to 60] | log loss vs 50% -0.0021
+C   2027      slope +2.13 t +2.21 | all sides 207-193 (51.8%) [47 to 57] | top 10% 24-24 (50.0%) [35 to 65] | bets 17-13 (56.7%) [37 to 75] | log loss vs 50% -0.0005
+ALL older     slope +3.91 t +11.47 | all sides 3499-2939 (54.3%) [53 to 56] | top 10% 421-275 (60.5%) [57 to 64]
+ALL HELD BACK slope +1.96 t +4.74 | all sides 1416-1289 (52.3%) [50 to 54] | top 10% 171-123 (58.2%) [52 to 64]
+ALL 2025      slope +1.18 t +2.16 | all sides 597-556 (51.8%) [49 to 55] | top 10% 73-51 (58.9%) [50 to 68]
+ALL 2026      slope +2.37 t +3.35 | all sides 607-545 (52.7%) [50 to 56] | top 10% 74-50 (59.7%) [50 to 68]
+ALL 2027      slope +3.09 t +2.62 | all sides 212-188 (53.0%) [48 to 58] | top 10% 26-22 (54.2%) [39 to 69]
+older all three agree 1212-941 (56.3%) [54 to 58] | not 2287-1998 (53.4%) [52 to 55]
+HELD BACK all three agree 482-415 (53.7%) [50 to 57] | not 934-874 (51.7%) [49 to 54]
+correlation of edges, held back
+        edgeA  edgeB  edgeC
+edgeA   1.00   0.03   0.19
+edgeB   0.03   1.00   0.50
+edgeC   0.19   0.50   1.00
+Holm [('B', np.float64(0.0)), ('C', np.float64(0.001)), ('A', np.float64(0.01))]
+pra older player result per 1 sd of combined edge +0.18 t +2.86 n 25928
+pra HELD BACK player result per 1 sd of combined edge +0.04 t +0.48 n 11257
+pra leader model: today 2.6298 with edge 2.6265 t +0.61 nights 341 weight +0.122
+pts older player result per 1 sd of combined edge +0.24 t +3.97 n 18895
+pts HELD BACK player result per 1 sd of combined edge -0.02 t -0.24 n 8269
+pts leader model: today 3.0439 with edge 3.0370 t +0.93 nights 341 weight +0.169
+reb older player result per 1 sd of combined edge +0.01 t +0.19 n 11789
+reb HELD BACK player result per 1 sd of combined edge +0.11 t +2.42 n 4194
+reb leader model: today 3.0410 with edge 3.0409 t +0.04 nights 334 weight +0.044
+ast older player result per 1 sd of combined edge +0.17 t +7.26 n 14364
+ast HELD BACK player result per 1 sd of combined edge +0.03 t +1.24 n 6555
+ast leader model: today 2.8973 with edge 2.8973 t +0.01 nights 338 weight +0.098
