@@ -13,7 +13,7 @@ import { pruneShiftCache,shiftReader } from './nhl-shifts.mjs';
 import { kickoffHour,nflWeather } from './weather.mjs';
 import { priceStatus } from './freshness-policy.mjs';
 import { kickoff,refreshNflAvailability,upcomingNflGames } from '../site/nfl-availability.mjs';
-import { syncKickoffs } from './nfl-kickoffs.mjs';
+import { syncKickoffs,syncLines } from './nfl-kickoffs.mjs';
 import { fetchSleeperNfl,mergeSleeperNfl } from '../site/nfl-workload.mjs';
 import {nhlTag,seasonFor} from '../site/season.mjs';
 
@@ -166,8 +166,8 @@ for(const [board,prefix,label] of [[main,'nba-main-lines-','main lines'],[milest
   }
 }
 const schedule=await read('nfl-schedule.json')||[];
-// The schedule file refreshes once a day. ESPN has a moved or newly set kickoff first (Week 18, playoffs).
-if(syncKickoffs(schedule,nflBoards)){
+// The schedule file refreshes once a day. ESPN has a moved or newly set kickoff first (Week 18, playoffs), and the current lines.
+if(syncKickoffs(schedule,nflBoards)+syncLines(schedule,ladderGameLines.nfl?.games)){
   await writeFile(join(data,'nfl-schedule.json.tmp'),JSON.stringify(schedule));await rename(join(data,'nfl-schedule.json.tmp'),join(data,'nfl-schedule.json'));
 }
 const nflUpcoming=upcomingNflGames(schedule,Date.now()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));

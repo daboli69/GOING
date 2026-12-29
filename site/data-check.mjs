@@ -25,7 +25,7 @@ export function indexRows(rows){
 export function checkNotes(c,q){
   if(!c||c.verdict==='No data')return ['No season record for this line.'];
   const over=q.side==='Over', pc=x=>Math.round(x*100)+'%', m=c.margin;
-  const out=[`Cleared this line in ${c.season.hits} of ${c.season.n} games (${pc(c.season.rate)}).`,
+  const out=[`Would have hit in ${c.season.hits} of ${c.season.n} games (${pc(c.season.rate)}).`,
     `Season average ${c.avg.toFixed(1)} vs line ${q.line} (${m>=0?'+':''}${m.toFixed(1)} toward the ${q.side}).`];
   if(c.last10!=null)out.push(`Last 10: ${pc(c.last10)}.`);
   if(c.venue!=null)out.push(`This venue: ${pc(c.venue.rate)} in ${c.venue.n} games.`);

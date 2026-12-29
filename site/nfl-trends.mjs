@@ -79,13 +79,18 @@ function gameCard(g,withGames,league){
     <p class="tiny">${lines} · ${g.screened.toLocaleString()} condition sets screened</p>${body}</article>`;
 }
 
+// At -110 a bet needs 52.4%. Each record is beside that, with whether luck could explain the difference.
+function fullVerdict(t){
+  const one=(x,name)=>{const n=x.w+x.l;if(!n)return '';const gap=x.w/n-110/210, z=gap/Math.sqrt(.25/n);return name+(gap>=0?' is above it':' is below it')+(Math.abs(z)>=3?'':', by no more than luck could explain');};
+  return 'A −110 price needs 52.4%. '+[one(t.ats,'The spread record'),one(t.ou,'The totals record')].filter(Boolean).join('. ')+'.';
+}
 // The whole out-of-sample record, so one good or bad week is never the first number on the page.
 function fullRecord(data){
   const weeks=[...(data?.weeks||[])];
   if(data?.slate?.games.some(g=>g.trends.some(x=>x.result!=null)))weeks.push(data.slate);
   const t=tally(weeks.flatMap(w=>w.games));
   const share=x=>rec(x.w,x.l)+' ('+(100*x.w/((x.w+x.l)||1)).toFixed(1)+'%)';
-  return t.ats.w+t.ats.l?`<p class="callout"><strong>All graded weeks: ${share(t.ats)} against the spread, ${share(t.ou)} on totals.</strong> A −110 price needs 52.4%, so these trends have not shown an edge.</p>`:'';
+  return t.ats.w+t.ats.l?`<p class="callout"><strong>All graded weeks: ${share(t.ats)} against the spread, ${share(t.ou)} on totals.</strong> ${fullVerdict(t)}</p>`:'';
 }
 function weekPage(week,{graded,league}){
   if(!week)return box('',empty(graded?'No finished week yet.':'The next week’s lines are not posted yet. Trends appear once the games are listed with a spread.'));
@@ -94,7 +99,7 @@ function weekPage(week,{graded,league}){
     metric('Trends graded',rec(t.all.w,t.all.l)+(t.all.p?'-'+t.all.p:''),pctText(t.all.w,t.all.l)),
     metric('Against the spread',rec(t.ats.w,t.ats.l),pctText(t.ats.w,t.ats.l)),
     metric('Over/under',rec(t.ou.w,t.ou.l),pctText(t.ou.w,t.ou.l)),
-    metric('Moneyline',rec(t.su.w,t.su.l),t.mlBets?signed(t.units)+' units':'')
+    metric('Moneyline',rec(t.su.w,t.su.l),t.mlBets?signed(t.units)+' units on '+t.mlBets+' priced':'')
   ],'nfl-trend-metrics'):'';
   // Games still to play come first, in kickoff order; finished games follow.
   const order=[...week.games].sort((a,b)=>(a.as!=null)-(b.as!=null)||(a.date+a.time).localeCompare(b.date+b.time));

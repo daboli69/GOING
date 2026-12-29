@@ -63,6 +63,11 @@ export function courtField(players,games,defense,{statusFor=()=>null,scoringType
   }
   const shares=leaderShares(rows,row=>row.projected,row=>row.sd,runs);
   for(const row of rows)row.lead=shares.get(row.id);
+  // The book's "Most PRA" bet is for one game, not the whole night.
+  if(runs>=10000)for(const g of new Set(rows.map(row=>row.g))){
+    const field=rows.filter(row=>row.g===g), own=leaderShares(field,row=>row.projected,row=>row.sd,runs);
+    for(const row of field)row.gameLead=own.get(row.id);
+  }
   rows.sort((a,b)=>b.lead-a.lead||b.av-a.av);
   return {rows,excluded};
 }

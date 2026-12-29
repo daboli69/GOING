@@ -164,7 +164,7 @@ export function assess(row,side,cfg,context){
 
   // 6: hit rates on the last 8, venue, reads, and agreement with the role edge.
   if(!checks['Games played']&&!limitedRole)check('Hit rate',last8.rate==null||last8.rate<cfg.hit/100?'Last 8 hit rate':null);
-  if(last8.n)say('form','Cleared '+leg.line+' in '+last8.hits+' of '+last8.n+(qbSplit?' with '+qb.name:
+  if(last8.n)say('form',(over?'Went over ':'Stayed under ')+leg.line+' in '+last8.hits+' of '+last8.n+(qbSplit?' with '+qb.name:
     priorStarts?' prior starts':injuryForm?' (verified games with the teammate out)':useComparable?' (recent comparable games)':' (last 8)'));
   if(venue.n>=3){
     check('Venue split',venue.rate<.5?'Home or away split':null);

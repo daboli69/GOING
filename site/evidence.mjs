@@ -1,14 +1,14 @@
 // Evidence levels, weakest to strongest, for every GOING tool that makes picks. Computed at deploy time from the Pick
 // Tracker (scripts/evidence.mjs writes data/evidence.json) and shown as a badge under each tool page's title.
-//   1 Win rate only: graded, but too few priced picks to say anything about the price.
-//   2 Profit record: 30+ priced picks over 30+ games, but the edge over the price is not proven (t under 3).
+//   1 Too few prices to judge: graded, but too few priced picks to say anything about the price.
+//   2 Not proven: 30+ priced picks over 30+ games, but the edge over the price is not proven (t under 3).
 //   3 Edge over price: the average of (outcome - price paid, fees in) has t of 3 or more, each game counted once.
 //   4 Closing value and out of sample: level 3, plus a positive closing-value record and a passed forward test.
 import {moreTimes,luck} from './plain-chance.mjs';
 import {esc} from './ui.mjs';
 import {BASE} from './config.mjs';
 
-export const LEVELS={1:'Win rate only',2:'Profit record',3:'Beats the price',4:'Beats the price, confirmed'};
+export const LEVELS={1:'Too few prices to judge',2:'Not proven',3:'Beats the price',4:'Beats the price, confirmed'};
 export const MIN_PRICED=30, T_BAR=3;
 
 // Pick Tracker tools behind each tool page (sport:route id).
@@ -47,7 +47,7 @@ export function evidenceBadge(route,evidence){
   const e=evidence?.routes?.[key];
   if(!e)return `<p class="evidence-badge" data-level="0"><span class="badge">Evidence: no graded picks yet</span></p>`;
   const steps=[1,2,3,4].map(n=>`<i class="${!e.behind&&n<=e.level?'on':''}" title="${esc(LEVELS[n])}"></i>`).join('');
-  return `<p class="evidence-badge" data-level="${e.level}"><span class="badge ${e.level>=3?'g':''}">Evidence${e.behind?'':` ${e.level} of 4`}: ${esc(e.name)}</span>`+
+  return `<p class="evidence-badge" data-level="${e.level}"><span class="badge ${e.level>=3?'g':''}">Evidence${e.behind||e.level<3?'':` ${e.level} of 4`}: ${esc(e.name)}</span>`+
     `<span class="evidence-steps" aria-hidden="true">${steps}</span> <span class="tiny subtle">${esc(e.detail)} From the ${link}.</span></p>`;
 }
 // Places the badge under the page's first heading (once).

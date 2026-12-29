@@ -52,7 +52,9 @@ name="tracker-$now.tar.gz"
 (cd "$dir" && tar -cf - -- *.json) | gzip -4 >"$work/$name"
 gh release view "$tag" --repo "$repo" >/dev/null 2>&1 ||
   gh release create "$tag" --repo "$repo" --draft --title "Working copy of the pick record" --notes "Written by scripts/tracker-store.sh on every deploy. The tracker branch holds the permanent record." >/dev/null || true
-if gh release upload "$tag" "$work/$name" --repo "$repo"; then
+# A stuck upload once held a deploy for minutes: give it 90 seconds, twice, then use the branch.
+upload(){ timeout 90 gh release upload "$tag" "$work/$name" --repo "$repo" --clobber; }
+if upload || upload; then
   stored=1; echo "Pick record stored as $name ($(du -h "$work/$name" | cut -f1))."
   for old in $(assets | tail -n +$((keep+1))); do gh release delete-asset "$tag" "$old" --repo "$repo" --yes || true; done
 else echo "::warning::The working copy could not be uploaded. Committing to the tracker branch instead."; fi
