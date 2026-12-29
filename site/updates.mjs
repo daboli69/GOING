@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.29',date:'2026-12-29',title:'Easier to get around, and prices that fill themselves in',items:[
+    ['GOING LONG','The TD Jackpot page now shows when to bet. Waiting until Sunday was better than betting early in the week, mostly because fewer players on your ticket end up sitting.','long/fanatics-td-jackpot.html'],
     ['Site','New Bet Calculators: what a profit boost or bonus bet is worth, how much to hedge, the value of an NFL half point, fair odds, parlay math, deposit bonuses, bets at two books and Kalshi prices.','calculators.html'],
     ['GOING UP','NBA Jackpot tickets now count the chance that a player sits, which voids the entry. Each entry shows its void risk and the best time to bet. Its running test starts over today with the new rules.','up/fanatics-nba-jackpot.html'],
     ['Fix','Save image now saves the chart the way it looks on the site, with its colors, faces, logos and odds, on every page with that button. King of the Court includes the trends.','up/promo-tools.html'],
