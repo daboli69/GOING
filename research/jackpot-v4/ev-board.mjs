@@ -1,0 +1,18 @@
+import {readdirSync,readFileSync,writeFileSync} from 'node:fs';import {gunzipSync} from 'node:zlib';
+const W='/tmp/claude-0/s/827694363349/scratchpad/w2/';const {imp}=await import(W+'site/quote-core.mjs');const {at,finals,pricePaths}=await import(W+'scripts/propline-replay.mjs');
+const [shard]=process.argv.slice(2).map(Number),raw='../sharp/raw/';
+const files=readdirSync(raw).filter(f=>f.startsWith('nba-')&&f.endsWith('.gz')).sort();
+const first=JSON.parse(readFileSync('first.json'));
+const S={player_points:'pts',player_rebounds:'reb',player_assists:'ast',player_threes:'tpm'}, B=['kalshi','novig','pinnacle','draftkings','fanduel','betmgm'];
+const mid=(o,u,ex)=>{const a=imp(o),b=imp(u);if(a==null||b==null)return null;const x=a+b-1;return ex?(x>=-.005&&x<=.0401?(a+1-b)/2:null):(x>=0&&x<=.10?a/(a+b):null);};
+const out=[];const r4=x=>x==null?'':+x.toFixed(4);
+files.forEach((f,i)=>{if(i%4!==shard)return;const {e,r,h}=JSON.parse(gunzipSync(readFileSync(raw+f)));const {start,paths,names}=pricePaths(h,'nba'),done=finals(r,'nba');
+ const date=new Date(Date.parse(e.commence_time)-6*36e5).toISOString().slice(0,10),f0=first[date];
+ for(const [k,p] of paths){const [book,stat,pl,side,line]=k.split('|');if(book!=='fanatics'||!S[stat])continue;const v=done.get(stat+'|'+pl);if(v==null)continue;
+  const ks=(b,s)=>paths.get([b,stat,pl,s,line].join('|'));
+  const row=(lead)=>{const t=f0-lead,pr=at(p,t);if(pr==null)return;
+   const fair=(b,T)=>{const o=ks(b,'Over'),u=ks(b,'Under');if(!o||!u)return null;const x=mid(at(o,T),at(u,T),b==='kalshi'||b==='novig');return x==null?null:side==='Over'?x:1-x;};
+   const last=p.filter(x=>x[0]<=t).at(-1)[0];
+   out.push([date,lead,e.id,start,'"'+names.get(pl)+'"',S[stat],side,line,pr,r4(imp(pr)),Math.round(t-last),...B.map(b=>r4(fair(b,t))),r4(fair('kalshi',start-.01)),r4(fair('novig',start-.01)),v==='void'?1:0,v==='void'?'':v].join(','));};
+  row(60);row(240);}});
+writeFileSync('b'+shard+'.csv',out.join('\n')+'\n');console.log(shard,out.length);

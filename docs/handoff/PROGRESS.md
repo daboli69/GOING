@@ -770,3 +770,6 @@ Four separate methods against the Jackpot picker, tested once on 21 held-back ni
 
 ## 2026-12-30: Jackpot Stars, Regulars, Everyone
 `planFor` in `site/nba-jackpot-picks.mjs`; the choice is kept in the browser (`nba-jackpot-who`), Stars by default. The frozen test still saves Everyone (`?freeze=1`), with five Stars entries beside it (`stars` in the saved file, `starsEntriesWon` in the record). Numbers: end of `research/jackpot-v4/PREREG.md`.
+
+## 2026-12-30: Jackpot Strong Entry and +EV marks
+`isStrong` (5.5%) and `strongEv` in `site/nba-jackpot-page.mjs`. Why the +EV data is a mark and not part of the chance, and the timing test: end of `research/jackpot-v4/PREREG.md`.
