@@ -995,7 +995,7 @@ export function courtTonight(){
   return {rows,excluded,defense,current,reports,statuses,lines,lined};
 }
 // What the trends need to know about tonight.
-export const kingInput=({current,statuses,lines,reports})=>({date:S.day,totals:S.nbaTotals,leans:S.nbaLeans,calls:S.kingCalls,players:players(),games:current&&!reports?[]:S.games,out:p=>courtOut(statuses.get(p.team)?.get(nbaName(p.name))),lines:p=>lines[nbaName(p.name)]});
+export const kingInput=({current,statuses,lines,reports})=>({date:S.day,totals:S.nbaTotals,leans:S.nbaLeans,calls:S.kingCalls,review:S.nightReview,players:players(),games:current&&!reports?[]:S.games,out:p=>courtOut(statuses.get(p.team)?.get(nbaName(p.name))),lines:p=>lines[nbaName(p.name)]});
 function kotc(){
   const night=courtTonight(), {excluded,defense,current,reports,lined}=night, trends=pageCode.court;
   const watch=new Map((S.nbaLeans?.days?.[S.day]?.highs??[]).map(p=>[String(p.id),p])), found=trends?trends.callsTonight(kingInput(night),night.rows):new Map(), need=winningPra[Math.min(13,S.games.length)]?.[1], rows=night.rows.map(p=>({...p,...found.get(p.id),high:seasonHigh(source().pg?.[p.id],S.day,need),watch:watch.get(String(p.id))})).sort((a,b)=>(b.chance??0)-(a.chance??0)||b.lead-a.lead);

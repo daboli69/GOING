@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.29',date:'2026-12-29',title:'Easier to get around, and prices that fill themselves in',items:[
+    ['GOING UP','King of the Court now checks itself after the games. “Did We See It Coming?” fills in as games end: the biggest nights, whether the leans, colors and Big Night Watch pointed to them before tip, what we missed, and running totals.','up/promo-tools.html'],
     ['New','Build Your Parlay: set your stake, the payout you want and the number of legs, and GOING picks the likeliest legs that get there at Fanatics’ prices. Choose the stats, Overs or Unders, and same-game or not. Keep, swap or remove any leg, then open it at your book.','up/suggested-parlays.html'],
     ['New','Prop Leans: a color chart of tonight’s players in points, rebounds, assists, threes, steals, blocks and combos. Green leans Over, red leans Under. Tap a number for the reason, alternate lines with their chance, and buttons to add the bet to your slip. It follows the injury news until tip.','up/prop-leans.html'],
     ['New','Prop Leans also lists the likeliest legs for a parlay and which props go with an Over or Under game. Tested on 367 nights the leans had never seen; the live record starts today.','up/prop-leans.html'],

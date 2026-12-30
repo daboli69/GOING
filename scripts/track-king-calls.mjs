@@ -19,8 +19,8 @@ let saved=false, graded=0;
 // Without the injury report the page shows no chances, so nothing is saved. After the first tip the last save counts.
 if(archive&&slate.length>1&&!slate.some(started)&&Object.keys(injuries??{}).length){
   Object.assign(S,{route:routes.find(r=>r.sport==='nba'&&r.id==='court'),day:today,hoops:year,data:archive,games:slate,odds:odds??[],injuries,courtQuotes:Array.isArray(quotes)?{day:today,rows:quotes}:null,nbaTotals:totals,nbaLeans:leans,f:{}});
-  const night=courtTonight(), found=callsTonight(kingInput(night),night.rows);
-  const players=night.rows.map(r=>({id:String(r.id),name:r.name,team:r.team,...found.get(r.id)})).filter(p=>p.call!=='avoid').sort((a,b)=>b.chance-a.chance).map(p=>({...p,chance:+p.chance.toFixed(4)}));
+  const night=courtTonight(), input=kingInput(night), found=callsTonight(input,night.rows), plain=callsTonight({...input,leans:null,totals:null},night.rows);
+  const players=night.rows.map(r=>({id:String(r.id),name:r.name,team:r.team,...found.get(r.id)})).filter(p=>p.call!=='avoid').sort((a,b)=>b.chance-a.chance).map(p=>({...p,chance:+p.chance.toFixed(4),plain:+plain.get(p.id).chance.toFixed(4)}));
   if(players.length){
     const row={date:today,games:slate.length,ids:slate.map(g=>String(g.id)),field:night.rows.length,at:new Date(now).toISOString(),lines:night.lined,leans:!!leans?.days?.[today],players}, at=nights.findIndex(n=>n.date===today);
     if(at<0)nights.push(row);else if(!nights[at].kings)nights[at]=row;
