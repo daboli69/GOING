@@ -5,13 +5,15 @@
 // may load a page, its HTML or its filters: docs/pick-generation.md. scripts/pick-capture.mjs decides what a run may drop.
 // Model picks come from the published ensemble feeds. Grading reuses each sport's result function.
 import {gradeLeg,lateVoid} from '../site/nfl-parlay-tracking.mjs';
-import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+import { readFile, mkdir, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { nflKnows, nflResult, nflSlate } from '../site/nfl-picks.mjs';
-import { captureKey } from '../site/pick-core.mjs';
+import { captureKey, dayOfGame } from '../site/pick-core.mjs';
 import { nbaCaptures, nbaKnows, nbaResult } from '../site/nba-picks.mjs';
 import { captureSummary, feedGaps, judgeCaptures, priceLost, runCapture, unchecked, withdrawn } from './pick-capture.mjs';
+import { quoteJudge, quoteProblems, readQuotes } from './quote-check.mjs';
+import { recoverRecord, saveRecord } from './record-files.mjs';
 import { nhlKnows, nhlResult, nhlSlate } from '../site/nhl-picks.mjs';
 import { outcome, leanOf, impliedProb, mlbStat } from '../site/track-core.mjs';
 import { collegeSports, isCollege, collegePicks, collegeCaptureKey, collegeScheduleChange, collegeSettlement, isRetiredCollegePick } from '../site/college-core.mjs';
@@ -38,6 +40,12 @@ const read=name=>readFile(join(data,name),'utf8').then(JSON.parse).catch(error=>
   if(error.code!=='ENOENT')console.warn(`::warning::Pick tracker could not read ${name}: ${error.message}`);
   return null;
 });
+// A list file that holds something else counts as unreadable.
+const list=async name=>{
+  const x=await read(name);
+  if(x!=null&&!Array.isArray(x))console.warn(`::warning::Pick tracker could not use ${name}: not a list`);
+  return Array.isArray(x)?x:null;
+};
 
 /* ---------- archives ---------- */
 const archives={};
@@ -54,14 +62,18 @@ function archive(s,y){
 /* ---------- existing record ---------- */
 const store=new Map();
 await mkdir(out,{recursive:true});
-for(const f of await readdir(out).catch(()=>[]))if(/^picks-\d{4}-\d\d\.json$/.test(f))
-  for(const p of JSON.parse(await readFile(join(out,f),'utf8')))store.set(p.k,p);
+{const done=await recoverRecord(out);if(done)console.warn(`::warning::Pick tracker: an interrupted save of the record was ${done}.`);}
+const months={};   // every month file there is, so one that loses its last pick is emptied rather than left as it was
+for(const f of await readdir(out))if(/^picks-\d{4}-\d\d\.json$/.test(f))months[f.slice(6,13)]=[];
+for(const m of Object.keys(months))
+  for(const p of JSON.parse(await readFile(join(out,`picks-${m}.json`),'utf8')))store.set(p.k,p);
 const before=store.size;
 
 /* ---------- capture ---------- */
 // seen: records found by this run. scope: 'sport|game' where the feed is complete, so a line that is gone was withdrawn.
 // unsure: 'sport|game|tool' where the tool did not work this run (scripts/pick-capture.mjs says when).
-// lost: recorded picks whose player is gone from the season archive, which is damage and never a withdrawal.
+// lost: recorded picks whose line cannot be called withdrawn: the player is gone from the season archive, or a price that is or
+// may be his cannot be read (scripts/quote-check.mjs).
 const seen=new Set(), scope=new Set(), unsure=new Map(), lost=new Set(), problems=[], toolLog={};
 const manifest=await read('live/manifest.json');
 const problem=(key,text)=>{problems.push({key,text});console.warn('::warning::Pick capture: '+text);};
@@ -75,10 +87,12 @@ function upsert(rec){
     {odds:rec.odds??null,line:rec.line??null,prob:Object.values(rec.tools||{})[0]?.prob??null,at:nowIso});
   store.set(rec.k,{...rec,at:nowIso,first});
 }
-const kept=new Set();   // records left as they were, because an incomplete feed had no price for them
+// Prices with a name nobody recognised, by sport. Kept in the index, so the next run can tell a new one.
+const strangers={...(await read('tracker/index.json'))?.capture?.strangers};
+const kept=new Set();   // records left as they were, because their price could not be read
 function record(sport,tool,play,games,check){
   const g=games.get(String(play.game));
-  if(!g||play.line==null||play.id==null||Date.parse(g.start)<=now)return;
+  if(!g||play.line==null||!Number.isFinite(+play.line)||play.id==null||Date.parse(g.start)<=now)return;
   const k=captureKey({...play,sport});
   if(kept.has(k))return;
   const meta={prob:play.prob??null,edge:play.edge??null,rating:play.rating&&play.rating!=='—'?play.rating:null};
@@ -88,6 +102,7 @@ function record(sport,tool,play,games,check){
     proj:play.projection??null,avg:play.average??null,tools:{[tool]:meta}};
   const old=store.get(k);
   if(!seen.has(k)&&old&&!old.result){
+    if(check.doubt(old))check={...check,trusted:false};
     if(priceLost(old,rec,check.trusted)){seen.add(k);kept.add(k);return;}
     rec.tools={...rec.tools,...unchecked({...old,tools:Object.fromEntries(Object.entries(old.tools||{}).filter(([t])=>t!==tool))},check)};
   }
@@ -97,8 +112,12 @@ function record(sport,tool,play,games,check){
 const knows={nba:nbaKnows,nfl:nflKnows,nhl:nhlKnows};
 function capture(sport,label,{slate,games,quotes,gaps},jobs){
   if(!games.size)return;
-  const captures=jobs.map(runCapture), pending=[...store.values()].filter(p=>p.sport===sport&&p.kind==='prop'&&!p.result&&games.has(p.game));
-  const judged=judgeCaptures(captures,{games,quotes,pending}), trusted=!gaps.length&&quotes.length>0;
+  // The NFL price file can hold another week's lines, so its rows are placed on the whole schedule.
+  const known=sport==='nfl'?slate.data.schedule.map(g=>({...g,day:dayOfGame(g,today)})):slate.games.map(g=>({...g,day:slate.day}));
+  const posted=readQuotes(sport,quotes,known);
+  slate.odds=posted.usable;
+  const captures=jobs().map(runCapture), pending=[...store.values()].filter(p=>p.sport===sport&&p.kind==='prop'&&!p.result&&games.has(p.game));
+  const judged=judgeCaptures(captures,{games}), judge=quoteJudge(sport,posted,captures,{games,pending,accepted:strangers[sport]&&new Set(strangers[sport])}), trusted=!gaps.length&&quotes.length>0;
   for(const x of judged.problems)problem(sport+' '+x.tool,label+': '+x.text);
   const missing=pending.filter(p=>!knows[sport](slate.data,p.id));
   for(const p of missing)lost.add(p.k);
@@ -106,7 +125,15 @@ function capture(sport,label,{slate,games,quotes,gaps},jobs){
   unsure.set(sport,new Set([...unsure.get(sport)||[],...judged.unsure]));
   if(trusted)for(const id of games.keys())scope.add(sport+'|'+id);
   if(gaps.length)console.warn(`Pick capture ${label}: incomplete, so no line counts as withdrawn (${gaps.join('; ')}).`);
-  for(const c of captures)for(const play of c.picks)record(sport,c.tool,play,games,{trusted,unsure:judged.unsure});
+  for(const c of captures)for(const play of c.picks)record(sport,c.tool,play,games,{trusted,unsure:judged.unsure,doubt:judge.doubt});
+  // A pick that already stays because its tool failed or its player is missing needs no second reason.
+  const inDoubt=pending.filter(p=>(!seen.has(p.k)||kept.has(p.k))&&!lost.has(p.k)&&withdrawn(p,judged.unsure))
+    .flatMap(p=>{const why=judge.doubt(p);return why?[{p,why}]:[];});
+  for(const {p} of inDoubt)lost.add(p.k);
+  for(const x of quoteProblems(posted.damaged,inDoubt,games))problem(sport+' price '+x.why,label+': '+x.text);
+  // Names accepted this run, and earlier ones whose game is still to come: a price can be missing for an hour.
+  const ahead=new Set([...games.keys(),...[...store.values()].filter(p=>p.sport===sport&&Date.parse(p.start)>now).map(p=>p.game)]);
+  strangers[sport]=[...new Set([...judge.accepted(),...(strangers[sport]||[]).filter(key=>ahead.has(key.split('|')[1]))])].sort();
   for(const x of captureSummary(captures,pending)){
     toolLog[label+' '+x.tool]={status:x.status,picks:x.picks};
     console.log(`Pick capture ${label} ${x.tool}: ${x.status}, ${x.picks} picks offered, ${x.before} recorded before.`);
@@ -114,7 +141,7 @@ function capture(sport,label,{slate,games,quotes,gaps},jobs){
 }
 // One day of one sport: its slate for the pick tools, the games still to start, and what is missing from its feed.
 async function openDay(s,d){
-  const year=seasonFor(s,d),[arch,slate,odds,injuries,lineups]=await Promise.all([archive(s,year),read(`live/slate-${s}-${d}.json`),read(`live/odds-${s}-${d}.json`),
+  const year=seasonFor(s,d),[arch,slate,odds,injuries,lineups]=await Promise.all([archive(s,year),list(`live/slate-${s}-${d}.json`),list(`live/odds-${s}-${d}.json`),
     read(`live/injuries-${s}.json`),s==='nhl'?read(`live/nhl-lineups-${d}.json`):null]);
   const needed={'the slate':slate,'the price file':odds,'the injury report':injuries,...(s==='nhl'?{'the GOING GOAL model file':arch?.model}:{})};
   const gaps=feedGaps(s,{manifest,needed,now});
@@ -124,17 +151,21 @@ async function openDay(s,d){
   const games=new Map(slate.filter(g=>['FUT','PRE'].includes(g.status)&&Date.parse(g.iso)>now).map(g=>[String(g.id),{...g,start:g.iso}]));
   return {slate:{day:d,today,now,ice:year,data:arch,odds:odds||[],injuries:injuries||{},lineups:lineups||{},games:slate},games,quotes:odds||[],gaps};
 }
-const promos=await read('tracker/goal-promos.json')||{days:{}};let promosChanged=false;
-const ensemble=await read('tracker/nhl-ensemble.json')||{games:{}};let ensembleChanged=false;
+// A log that is there but cannot be read is reported and left alone. Starting a new one over it would lose its history.
+async function log(name,empty){
+  try{return JSON.parse(await readFile(join(out,name),'utf8'))||empty;}
+  catch(error){if(error.code==='ENOENT')return empty;problem(name,`${name} cannot be read (${error.message}), so nothing was added to it`);return null;}
+}
+const promos=await log('goal-promos.json',{days:{}}), ensemble=await log('nhl-ensemble.json',{games:{}});let promosChanged=false, ensembleChanged=false;
 for(const d of [today,add(today,1)]){
   const nba=await openDay('nba',d);
-  if(nba)capture('nba','nba '+d,nba,nbaCaptures(nba.slate));
+  if(nba)capture('nba','nba '+d,nba,()=>nbaCaptures(nba.slate));
   const nhl=await openDay('nhl',d), games=nhl?.games, goal=nhl&&nhlSlate(nhl.slate);
-  if(nhl)capture('nhl','nhl '+d,nhl,goal.captures());
+  if(nhl)capture('nhl','nhl '+d,nhl,()=>goal.captures());
   // GOING GOAL promos: the day's Icebreaker, Hat Trick and Crease numbers, kept from the last run before the
   // first puck drop of the day, for the promo forward tests.
   // NHL Ensemble Forecasts: every pregame game, keeping the first and the latest pregame moneyline and chances.
-  if(games?.size&&nhl.slate.data.model){
+  if(ensemble&&games?.size&&nhl.slate.data.model){
     try{
       for(const r of goal.ensembleRows()){
         const g=r.g,id=String(g.id);if(!games.has(id))continue;
@@ -144,25 +175,23 @@ for(const d of [today,add(today,1)]){
       }
     }catch(e){console.warn('Could not log NHL ensemble: '+e.message);}
   }
-  if(d===today&&games?.size&&nhl.slate.data.model&&nhl.slate.games.every(g=>Date.parse(g.iso)>now)){
+  if(promos&&d===today&&games?.size&&nhl.slate.data.model&&nhl.slate.games.every(g=>Date.parse(g.iso)>now)){
     try{promos.days[d]={at:nowIso,...goal.promoSnapshot()};promosChanged=true;}catch(e){console.warn('Could not log NHL promos: '+e.message);}
   }
 }
-if(promosChanged)await writeFile(join(out,'goal-promos.json'),JSON.stringify(promos));
-if(ensembleChanged)await writeFile(join(out,'nhl-ensemble.json'),JSON.stringify(ensemble));
 { // NFL: the week of the next unplayed game.
   const schedule=await read('nfl-schedule.json')||[];
   const next=schedule.filter(g=>g.sa==null&&g.date>=today).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
   const year=next?+next.id.slice(0,4):null, arch=year&&await archive('nfl',year);
   if(arch){
     const week=schedule.filter(g=>+g.id.slice(0,4)===year&&g.week===next.week).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
-    const [odds,report,injuries,projections]=await Promise.all(['live/odds-nfl.json','live/nfl-availability.json',
-      'live/injuries-nfl.json','live/nfl-projections.json'].map(read));
+    const [odds,report,injuries,projections]=await Promise.all([list('live/odds-nfl.json'),...['live/nfl-availability.json',
+      'live/injuries-nfl.json','live/nfl-projections.json'].map(read)]);
     const slate={year,week:next.week,day:today,today,data:arch,odds:odds||[],injuries:report?.teams||injuries||{},games:week,
       nflAvailability:report,nflProjections:projections};
     const games=new Map(week.map(g=>[String(g.id),{...g,start:kickoff(g.date,g.time)}]).filter(([,g])=>Date.parse(g.start)>now));
     const gaps=feedGaps('nfl',{manifest,needed:{'the price file':odds,'the injury report':report?.teams||injuries},now});
-    capture('nfl','nfl week '+next.week,{slate,games,quotes:odds||[],gaps},nflSlate(slate).captures(week.filter(g=>games.has(String(g.id))),now));
+    capture('nfl','nfl week '+next.week,{slate,games,quotes:odds||[],gaps},()=>nflSlate(slate).captures(week.filter(g=>games.has(String(g.id))),now));
   }else if(year&&(await read('live/odds-nfl.json'))?.length)problem('nfl archive',`nfl week ${next.week}: the season archive is missing or unreadable, so no props were captured`);
 }
 
@@ -410,15 +439,18 @@ for(const p of store.values()){
 }
 
 /* ---------- write ---------- */
-const months={};
+const files={};
 for(const p of store.values())(months[p.date.slice(0,7)]??=[]).push(p);
 for(const [m,list] of Object.entries(months)){
   list.sort((a,b)=>a.start.localeCompare(b.start)||a.k.localeCompare(b.k));
-  await writeFile(join(out,`picks-${m}.json`),JSON.stringify(list));
+  files[`picks-${m}.json`]=JSON.stringify(list);
 }
 const all=[...store.values()];
-await writeFile(join(out,'index.json'),JSON.stringify({updated:nowIso,months:Object.keys(months).sort(),
+if(promosChanged)files['goal-promos.json']=JSON.stringify(promos);
+if(ensembleChanged)files['nhl-ensemble.json']=JSON.stringify(ensemble);
+files['index.json']=JSON.stringify({updated:nowIso,months:Object.keys(months).filter(m=>months[m].length).sort(),
   picks:all.length,pending:all.filter(p=>!p.result).length,graded:all.filter(p=>p.result&&p.result!=='void').length,
   gradingBacklog:confirmedBacklog(all.filter(p=>!p.result),p=>finals.has(p.sport+'|'+p.game),now),
-  capture:{problems,held,tools:toolLog}}));
-console.log(`Tracker: ${store.size} picks (${store.size-before>=0?'+':''}${store.size-before}), ${seen.size} captured this run, ${dropped} pulled lines dropped, ${held?held+' kept because a tool or its data failed, ':''}${graded} newly graded, ${corrected} corrected.`);
+  capture:{problems,held,tools:toolLog,strangers}});
+await saveRecord(out,files);
+console.log(`Tracker: ${store.size} picks (${store.size-before>=0?'+':''}${store.size-before}), ${seen.size} captured this run, ${dropped} pulled lines dropped, ${held?held+' kept because a tool, a price or other data failed, ':''}${graded} newly graded, ${corrected} corrected.`);

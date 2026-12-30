@@ -80,50 +80,57 @@ export function nflSlate(s){
       const o=quoteFor('nfl',s,p,m),recent=mean(p.logs.slice(-5),x=>x[value]),volume=volumeProjection(p.logs,m);
       const baseline=recent==null?null:volume==null?recent:(recent+volume)/2;
       const estimate=context?.projection(p,m,baseline);
-      return {p,o,estimate,status:context?.status(p)?.status,pick:estimate?.out?null:
-        makePick('nfl',s,p,m,undefined,{line:o?.line,odds:o?.over,side:'Over',average:mean(p.logs,x=>x[value]),projection:estimate?.value})};
+      const pick=makePick('nfl',s,p,m,undefined,{line:o?.line,odds:o?.over,side:'Over',average:mean(p.logs,x=>x[value]),projection:estimate?.value});
+      return {p,o,estimate,status:context?.status(p)?.status,pick:estimate?.out?null:pick,...(estimate?.out?{left:{...pick,skip:'ruled out'}}:{})};
     });
   }
   // TD Data: a team's listed scorers, or its first-touchdown candidates.
-  function tdRows(t,first=false){
+  const tdRows=(t,first=false)=>tdAll(t,first).slice(0,tdListed);
+  function tdAll(t,first=false){
     const m=first?'First TD':'Anytime TD';
-    return (first?firstScorers(t):scorers(t)).slice(0,tdListed).map(p=>{
+    return (first?firstScorers(t):scorers(t)).map(p=>{
       const o=quoteFor('nfl',s,p,m);
       return {p,pick:makePick('nfl',s,p,m,undefined,{line:o?.line,odds:o?.over,side:'Over'})};
     });
   }
   // Best Plays: priced players in one market whose own hit rate beats the price, best edge first.
-  function bestRows(m,games=s.games,now=Date.now()){
+  const bestRows=(m,games=s.games,now=Date.now())=>bestAll(m,games,now).filter(r=>!r.pick.skip).sort((a,b)=>b.edge-a.edge);
+  function bestAll(m,games,now){
     const stat=statOf(m), rows=[];
     for(const g of games){
       if(!(Date.parse(kickoff(g.date,g.time))>now)||isFinal(g))continue;
       for(const t of [g.a,g.h]){
         const unavailable=new Set(gameInjuries(g,t).filter(r=>nflOut(r.status)).map(r=>nflName(r.name)));
         for(const p of footballPlayers(t)){
-          if(unavailable.has(nflName(p.name)))continue;
           const o=quoteFor('nfl',s,p,m);if(!o||o.line==null)continue;
+          const leave=skip=>rows.push({p,o,g,pick:makePick('nfl',s,p,m,g,{line:o.line,odds:o.over,side:'Over',skip})});
+          if(unavailable.has(nflName(p.name))){leave('ruled out');continue;}
           const marketChance=implied(o.over);
-          if(marketChance==null||!p.logs.length)continue;
+          if(marketChance==null||!p.logs.length){leave('no Over price');continue;}
           const raw=rate(p.logs,x=>x[stat]>o.line),weight=p.logs.length/(p.logs.length+6),over=marketChance+(raw-marketChance)*weight;
           // The rating is kept for the tracker's record and not shown. Rated only past the fee, half the spread and the model's error. These hit rates have no graded record yet,
           // so the error is the wide default until they do.
           const edge=over-marketChance, test=edgeTest(over,o.over,{provider:o.provider,paired:o.under});
           const rating=!test?.clears?'Check':'Lean';
-          if(edge<bestEdge)continue;
+          if(edge<bestEdge){leave('edge too small');continue;}
           rows.push({p,o,g,over,edge,raw,pick:makePick('nfl',s,p,m,g,{line:o.line,odds:o.over,side:'Over',prob:over,edge,rating})});
         }
       }
     }
-    return rows.sort((a,b)=>b.edge-a.edge);
+    return rows;
   }
 
   // The tools the tracker records, as jobs it can run one by one (see scripts/pick-capture.mjs). `games` are the ones still to start.
   const captures=(games,now)=>[
-    ...bestMarkets.map(view=>({tool:'nfl-best',view,markets:[view],run:()=>bestRows(view,s.games,now).map(r=>r.pick)})),
+    ...bestMarkets.map(view=>({tool:'nfl-best',view,markets:[view],run:()=>{
+      const all=bestAll(view,s.games,now);
+      return [...all.filter(r=>!r.pick.skip).sort((a,b)=>b.edge-a.edge),...all.filter(r=>r.pick.skip)].map(r=>r.pick);
+    }})),
     ...games.flatMap(g=>[
-      ...Object.keys(yardage).map(view=>({tool:'nfl-props',view,games:[g.id],markets:[view],everyQuote:true,
-        run:()=>[g.a,g.h].flatMap(t=>propRows(t,view,now)).flatMap(r=>r.pick||[])})),
-      {tool:'nfl-td',games:[g.id],markets:['Anytime TD'],everyQuote:true,run:()=>[g.a,g.h].flatMap(t=>tdRows(t)).map(r=>r.pick)}])];
+      ...Object.keys(yardage).map(view=>({tool:'nfl-props',view,games:[g.id],markets:[view],
+        run:()=>[g.a,g.h].flatMap(t=>propRows(t,view,now)).map(r=>r.pick||r.left)})),
+      {tool:'nfl-td',games:[g.id],markets:['Anytime TD'],
+        run:()=>[g.a,g.h].flatMap(t=>tdAll(t).map((r,i)=>i<tdListed?r.pick:{...r.pick,skip:'past the listed scorers'}))}])];
   return {allGames,getPlayer,pool,logs,gameInjuries,footballPlayers,propRows,tdRows,bestRows,captures};
 }
 

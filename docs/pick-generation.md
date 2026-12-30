@@ -54,15 +54,18 @@ browser and reads the JSON block written there for it.
 
 1. Write `site/<sport>-picks.mjs` with its rows, a captures function, a result function and a `knows(archive, id)` check. Build
    picks with `makePick`.
-2. A capture job is `{tool, markets, run}`, with `view` for a tool that has several, `games` if it covers only some games, and
-   `everyQuote: true` if the tool lists every posted price of its markets. `run` returns an array of picks and may throw.
-3. In `scripts/track.mjs`, add the sport to `openDay` and `knows`, and call `capture(...)` with its jobs. Add its result function.
+2. A capture job is `{tool, markets, run}`, with `view` for a tool that has several and `games` if it covers only some games.
+   `run` returns an array of picks and may throw. It must account for every price it can match: a pick the tool's own rule leaves
+   out (bench player, ruled out, edge too small) is returned with `skip: 'reason'`. It is not recorded. Without it, the tracker
+   takes the posted price for one that was not matched and keeps the pick.
+3. In `scripts/track.mjs`, add the sport to `openDay` and `knows`, its price feed to `series` in `market-data.mjs`, and call `capture(...)` with its jobs. Add its result function.
 4. Have the page draw the same rows.
 5. Add the sport to the frozen slate and to the page-against-tracker test.
 
 ## When something breaks
 
-A recorded pick that a run does not find is dropped only if the run can show that the line is gone. `pick-capture.mjs` decides.
+A recorded pick that a run does not find is dropped only if the run can show that the line is gone. `pick-capture.mjs` judges the
+tools and feeds, `quote-check.mjs` the price rows, one pick at a time.
 
 | What happened | New picks | Picks already recorded | Reported |
 |---|---|---|---|
@@ -70,7 +73,11 @@ A recorded pick that a run does not find is dropped only if the run can show tha
 | No games, or no prices yet | none | nothing dropped | no |
 | A price, slate or injury feed is old, missing, unreadable or listed as missing in the live manifest | recorded from what is there | all of that sport kept, with their tools and last price | the feed check already reports it; the reason is in the run log |
 | A tool threw an error | other tools carry on | that tool's picks kept for the games it covers | yes |
-| An `everyQuote` tool finds nothing although its prices are posted and it had picks | none | all of that sport kept | yes |
+| A price row has no name, an unknown market, a game that is not on the slate or no line | the row is not used | every pick the row may belong to kept, with its last price | yes |
+| A price is not a possible American price, or a row has none at all | recorded without that price | that pick kept, with its last price | yes, once a pick is kept |
+| A player's price is posted, but a tool that recorded him neither picks it nor says why not | others carry on | that pick kept | yes |
+| A name appears that matches no player, and a pick in that game and market goes missing | others carry on | the missing picks of that game and market kept | yes |
+| A tool leaves a player out by its own rule | | dropped, as always | no |
 | A player with recorded picks is missing from the season archive | others carry on | his picks kept | yes |
 | The season archive is missing while prices are posted | none | all of that sport kept | yes |
 
@@ -80,8 +87,26 @@ A recorded pick that a run does not find is dropped only if the run can show tha
 Nothing is changed once a game has started or a pick is graded. The first price and line seen are kept when either moves. The
 line is not part of a pick's identity (`captureKey`), so a moved line updates the same record.
 
-One case is not caught: an input that is wrong but complete enough to look normal, such as an archive with every player and
-half of his games. The counts per tool in the index are the place to look.
+**Unknown names.** Some names never match: team defenses, rookies, "Elias Pettersson (#25)". They are not faults. The tracker keeps
+the ones it has seen in `capture.strangers` of `tracker/index.json` and only doubts a name that was not there before. The first
+run without that list doubts them only where no name in a game and market matched. If a real new name appears in the same hour as a
+real withdrawal in that game and market, the withdrawn pick stays until its game and is graded at its last price.
+
+**At the source.** `market-data.mjs` counts an open, priced listing without a player name or line as a market that was not read, so
+the live manifest reports it. On December 30 none of 2,680 open listings in seven markets was like that.
+
+These are not caught:
+- Rows that are simply absent while the manifest says the feed is complete look the same as lines taken down.
+- A wrong value that is possible: one player's name on another's price, or a line of 25.5 for 15.5.
+- An archive with every player and half of his games. The counts per tool in the index are the place to look.
+
+## The record on disk
+
+`record-files.mjs` saves all changed files as one step. They are written in full beside the old ones, then `record.commit` is put in
+place, then they are moved over the old ones. A run stopped before the commit leaves the old record, one stopped after it is finished
+by the next run, or by `tracker-store.sh` before it stores a copy. A month that loses its last pick is saved as an empty list and
+left out of the index. A month file that cannot be read stops the run before anything is written: restore it as the
+[runbook](RUNBOOK.md) says. A damaged promo or ensemble log is reported and left alone.
 
 ## Two numbers that came from the pages
 
@@ -99,12 +124,15 @@ They are kept so the record stays the same sample, and they no longer follow the
   read the difference before committing it.
 - `test/pick-capture.test.mjs`: moved and withdrawn lines, missing and damaged feeds, failing tools, started and graded games,
   the page files deleted or changed, and each page against what the tracker recorded.
+- `test/quote-check.test.mjs`: damaged and unmatched prices in every sport, next to real withdrawals, and recovery.
+- `test/record-files.test.mjs`: the tracker killed at every step of its save, emptied months, damaged files.
 
-Both run the real tracker in a temporary folder with the clock stopped (`TRACK_NOW`) and the network off. To try one by hand,
+They run the real tracker in a temporary folder with the clock stopped (`TRACK_NOW`) and the network off. To try one by hand,
 copy `site/data` somewhere else and run `GOING_DATA=/that/copy TRACK_NOW=2026-12-30T16:34:00Z node scripts/track.mjs`. Never
 point a test at the real tracker folder.
 
 ## Undo
 
-Revert the commits of this change, newest first. No stored file changes shape: the monthly pick files are as before, and `capture` in
+Revert the commits of this change, newest first. If a run was cut off just before, first run
+`node scripts/record-files.mjs recover DIR` on the tracker folder. No stored file changes shape: the monthly pick files are as before, and `capture` in
 `tracker/index.json` is an extra field that older code ignores.

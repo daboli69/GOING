@@ -33,11 +33,14 @@ export function nbaRowPicks(slate,{p,m,price,avg}){
 }
 
 // The tools the tracker records, as jobs it can run one by one (see scripts/pick-capture.mjs).
-export const nbaCaptures=slate=>[{tool:'nba-props',markets:nbaMarkets,everyQuote:true,run:()=>
-  nbaPropRows(slate,nbaPlayers(slate.data,slate.day).filter(p=>gameOf(slate,p.team))).flatMap(row=>{
+export const nbaCaptures=slate=>[{tool:'nba-props',markets:nbaMarkets,run:()=>{
+  const players=nbaPlayers(slate.data,slate.day).filter(p=>gameOf(slate,p.team));
+  const bench=players.filter(p=>p.min!=null&&p.min<rotationMinutes).flatMap(p=>nbaMarkets.map(m=>({p,m,price:quoteFor('nba',slate,p,m)}))).filter(row=>row.price);
+  return [...nbaPropRows(slate,players).flatMap(row=>{
     const {over,under}=nbaRowPicks(slate,row);
     return under?[over,under]:[over];
-  })}];
+  }),...bench.map(row=>({...nbaRowPicks(slate,row).over,skip:'not in the rotation'}))];
+}}];
 
 // Does the archive still hold this player? Every recorded pick came from it, so a missing player means it is damaged.
 export const nbaKnows=(archive,id)=>!!archive.players?.[id]&&!!archive.pg?.[id]?.length;

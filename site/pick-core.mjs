@@ -27,6 +27,8 @@ function plainName(s){
   return name;
 }
 const aliases={'Points':'points','Threes':'threes','Assists':'assists','Rebounds':'rebounds','Shots on Goal':'shots','Anytime Goals':'goals','Saves':'saves','Receiving':'receiving','Rushing':'rushing','Passing':'passing','Anytime TD':'td','First TD':'firsttd'};
+// The market a price row is for, as the tools name it; null when no tool knows it.
+export const marketOf=m=>typeof m==='string'?Object.keys(aliases).find(name=>name.toLowerCase()===m.toLowerCase()||aliases[name]===m.toLowerCase())??null:null;
 function matcher(sport,slate,p,m){
   const g=gameOf(slate,p.team),names=[m.toLowerCase(),aliases[m]],id=String(p.id),name=plainName(p.name),day=pickDay(sport,slate,g);
   return o=>names.includes(o.market?.toLowerCase())&&(String(o.id)===id||plainName(o.player)===name)

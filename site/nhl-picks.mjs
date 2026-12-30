@@ -12,8 +12,8 @@ export const nhlMarkets=['Shots on Goal','Anytime Goals','Points','Saves'];
 export const getLog=(r,m)=>m==='Saves'?r[9]:m==='Shots on Goal'?r[8]:m==='Anytime Goals'?r[6]:r[6]+r[7];
 const getAvg=(p,m)=>m==='Saves'?p.saves:m==='Shots on Goal'?p.sog:m==='Anytime Goals'?p.g:p.pts;
 // The five prop tools and what each one picks from.
-export const nhlTools=[{tool:'nhl-best',markets:nhlMarkets,pricedOnly:true,minEdge:nhlBestEdge},{tool:'nhl-shots',markets:['Shots on Goal'],everyQuote:true},
-  {tool:'nhl-goals',markets:['Anytime Goals'],everyQuote:true},{tool:'nhl-points',markets:['Points'],everyQuote:true},{tool:'nhl-saves',markets:['Saves'],everyQuote:true}];
+export const nhlTools=[{tool:'nhl-best',markets:nhlMarkets,pricedOnly:true,minEdge:nhlBestEdge},{tool:'nhl-shots',markets:['Shots on Goal']},
+  {tool:'nhl-goals',markets:['Anytime Goals']},{tool:'nhl-points',markets:['Points']},{tool:'nhl-saves',markets:['Saves']}];
 // The tracker records each tool's 100 highest-ranked rows. That number came from the page, which draws 100 rows at first, and it
 // is kept here so the record stays the same sample. It no longer follows the page. On a busy night it leaves out some goal rows.
 export const nhlRecordedRows=100;
@@ -245,7 +245,11 @@ export function nhlSlate(s){
   const rowPick=({p,m,g,x,line,side,avg,proj,prob,edge,rating})=>makePick('nhl',s,p,m,g,{line,side,odds:side==='Over'?x?.over:x?.under,average:avg,projection:proj,prob,edge,rating});
 
   // The tools the tracker records, as jobs it can run one by one (see scripts/pick-capture.mjs).
-  const captures=()=>nhlTools.map(({tool,everyQuote,...rule})=>({tool,markets:rule.markets,everyQuote,run:()=>rankRows(propRows(rule)).slice(0,nhlRecordedRows).map(rowPick)}));
+  const captures=()=>nhlTools.map(({tool,minEdge=0,...rule})=>({tool,markets:rule.markets,run:()=>{
+    const rows=rankRows(propRows(rule)), small=row=>minEdge>0&&(row.edge??-1)*100<minEdge;
+    const recorded=new Set(rows.filter(row=>!small(row)).slice(0,nhlRecordedRows));
+    return rows.map(row=>recorded.has(row)?rowPick(row):{...rowPick(row),skip:small(row)?'edge too small':'past the recorded rows'});
+  }}));
   return {archive,reg,openRecords,people,roster,findNamed,before,seasonTeam,allShotRows,official,getLine,modelState,teamModel,skaterModel,goalieModel,edgesProven,v2Chance,propModel,
     propRows,rankRows,rowPick,listedGoalies,goalieCandidates,creaseSamples,promoRanking,promoSnapshot,ensembleRows,captures};
 }

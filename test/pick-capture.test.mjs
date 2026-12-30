@@ -250,7 +250,7 @@ test('a tool that suddenly finds nothing while its prices are still posted is a 
   await write(dir,fresh(files));
   const after=await ran(dir,later);
   assert.deepEqual(of(after,'nba'),of(before,'nba'));
-  assert.match(after.index.capture.problems[0].text,/nba-props found no picks although \d+ of its prices are posted/);
+  assert.match(after.index.capture.problems[0].text,/\d+ players with recorded picks are missing from the season archive/);
 });
 
 test('players missing from a damaged archive keep their picks, while real withdrawals still drop',async t=>{
@@ -273,10 +273,8 @@ test('capture results tell a failure, an empty tool and a tool with picks apart'
   assert.equal(withdrawn({game:'1',tools:{x:{},y:{}}},one.unsure),false);
   assert.equal(withdrawn({game:'1',tools:{y:{}}},one.unsure),true);
   assert.equal(withdrawn({game:'2',tools:{x:{}}},one.unsure),true);
-  const quotes=[{market:'Points',line:1,a:'A',h:'B'}],pending=[{tools:{x:{}}}], empty=()=>[job('x',()=>[],{everyQuote:true}),job('best',()=>[])];
-  assert.equal(judgeCaptures(empty(),{games,quotes,pending}).unsure.size,4,'its inputs are in doubt, so the whole sport is');
-  assert.equal(judgeCaptures(empty(),{games,quotes:[],pending}).unsure.size,0,'no prices posted: nothing to pick');
-  assert.equal(judgeCaptures(empty(),{games,quotes,pending:[]}).unsure.size,0,'nothing recorded before: nothing to protect');
+  assert.equal(job('x',()=>[{line:null}]).status,'empty','rows without a line are not picks');
+  assert.deepEqual([job('x',()=>[{line:1},{line:2,skip:'why'}])].map(c=>[c.picks.length,c.skipped.length]),[[1,1]]);
 });
 test('a feed confirms a withdrawal only when it is recent and nothing it needs is missing',()=>{
   const at=Date.parse(now), manifest={updated:now,missing:['nhl lineups '+day,'DraftKings NBA main lines (Points)','weather nfl (1)']};

@@ -14,7 +14,7 @@ assets(){ gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].na
 branch_time(){ local at; at=$(gh api "repos/$repo/commits/tracker" --jq .commit.committer.date 2>/dev/null) && date -d "$at" +%s 2>/dev/null || { fetch && git log -1 --format=%ct refs/remotes/origin/tracker 2>/dev/null; } || echo 0; }
 fetch(){ git fetch -q --depth 1 origin +tracker:refs/remotes/origin/tracker 2>/dev/null; }
 from_branch(){ if fetch; then git archive refs/remotes/origin/tracker | tar -x -C "$work/branch"; replace "$work/branch"; fi; }
-replace(){ rm -f "$dir"/*.json; cp "$1"/*.json "$dir"/; }
+replace(){ rm -f "$dir"/*.json "$dir"/*.new "$dir"/record.commit; cp "$1"/*.json "$dir"/; }
 
 if [ "$mode" = restore ]; then
   mkdir -p "$dir"; rm -f "$blocked"
@@ -46,6 +46,8 @@ fi
 
 [ "$mode" = save ] || { echo "Unknown mode $mode"; exit 2; }
 ls "$dir"/*.json >/dev/null 2>&1 || exit 0
+# Finish a save that was cut off, so half of it is never stored (scripts/record-files.mjs).
+node "$(dirname "${BASH_SOURCE[0]}")/record-files.mjs" recover "$dir" || { echo "::error::An interrupted save of the pick record could not be finished. Nothing was stored."; exit 1; }
 if [ -f "$blocked" ]; then echo "::error::Pick record not saved: the newest copy could not be restored at the start of this run."; exit 1; fi
 work=$(mktemp -d) now=$(date +%s) status=0 stored=0
 name="tracker-$now.tar.gz"
