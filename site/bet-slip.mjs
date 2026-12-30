@@ -169,10 +169,15 @@ export async function pricesFor(bets){
   await Promise.all(Array.from({length:Math.ceil(real.length/most)},async(_,n)=>{
     const part=real.slice(n*most,(n+1)*most);
     const r=await fetch(url,{method:'POST',body:JSON.stringify(part.map(x=>x[0])),signal:AbortSignal.timeout(8000)}).then(x=>x.ok?x.json():[]).catch(()=>[]);
-    part.forEach(([,i],k)=>{const x=r[k];if(x&&!begun(x,Date.now()))out[i]={f:Array.isArray(x.f)?x.f[0]:null,d:Array.isArray(x.d)?x.d[0]:null};});
+    part.forEach(([q,i],k)=>{const x=r[k];if(x)cache.set(keyOf(q),{at:Date.now(),r:x});out[i]=prices(x);});
   }));
+  for(const el of onScreen)if(el.isConnected)draw(el);   // the slip buttons show the same answer as the page that asked
   return out;
 }
+const prices=x=>x&&!begun(x,Date.now())?{f:Array.isArray(x.f)?x.f[0]:null,d:Array.isArray(x.d)?x.d[0]:null}:null;
+// The last answer for one bet, whoever asked: {at, now: {f,d} or null}. A page that built something from prices uses it to stay in step with
+// its own slip buttons; 'going:prices' is sent each time new answers arrive.
+export const priceNow=b=>{const q=ask(b), x=q&&cache.get(keyOf(q));return x?{at:x.at,now:prices(x.r)}:null;};
 let timer=null, failed=0;
 async function flush(){
   timer=null;
@@ -187,6 +192,7 @@ async function flush(){
     list.forEach((q,i)=>cache.set(keyOf(q),{at,r:found[i]}));
     failed=0;
     for(const el of onScreen)if(el.isConnected)draw(el);else onScreen.delete(el);
+    document.dispatchEvent(new Event('going:prices'));
   }catch{failed=Date.now();}
 }
 function want(el){

@@ -3,7 +3,7 @@
 // over DraftKings. Prop leans and GOING's projection move a leg a little; nothing else tested (night themes, stars, stacks) helped.
 import {bookChance} from './market-chance.mjs';
 import {implied} from './math.mjs';
-import {pricesFor} from './bet-slip.mjs';
+import {priceNow,pricesFor} from './bet-slip.mjs';
 import {teamGameDates} from './nba-jackpot-players.mjs';
 import {chanceOver,leanDay,leanStats,read} from './nba-prop-leans.mjs';
 import {jackpotLegRange,jackpotMinLegs,jackpotMinimum,jackpotRules} from './nba-jackpot-engine.mjs';
@@ -106,7 +106,15 @@ export const live={by:new Map(),busy:false,at:null,failed:false};
 export const checked=(l,now=Date.now())=>{const x=live.by.get(l.key);return x&&now-x.at<keepMs?x:null;};
 export const applyLive=(props,look=checked)=>props.flatMap(l=>{const x=look(l);return !x?[l]:x.price==null?[]:[{...l,price:x.price}];});
 export const slipOf=l=>({sport:'nba',player:l.name,market:l.stat,side:l.side,...(l.milestone!=null?{milestone:l.milestone}:{line:l.line}),...(l.tip?{tip:l.tip}:{day:l.date})});
-export async function checkPrices(build,{ask=pricesFor,look=checked,rounds=12}={}){
+const usable=x=>Math.abs(Number(x?.f))>=100?Number(x.f):null;
+// Takes over a newer price the slip buttons have already read, so an entry and its button never disagree. True when it is a different price.
+export function follow(l,read=priceNow){
+  const x=read(slipOf(l)), have=live.by.get(l.key);
+  if(!x||have&&have.at>=x.at)return false;
+  const price=usable(x.now);live.by.set(l.key,{price,at:x.at});
+  return price!==(have?have.price:l.price);
+}
+export async function checkPrices(build,{ask=pricesFor,look=checked,rounds=30}={}){
   let changed=false;
   for(let i=0;i<rounds;i++){
     const need=build().flatMap(t=>t.legs).filter(l=>!look(l));
@@ -114,7 +122,7 @@ export async function checkPrices(build,{ask=pricesFor,look=checked,rounds=12}={
     const got=await ask(need.map(slipOf));
     if(!got.some(Boolean)){live.failed=true;return changed;}
     need.forEach((l,n)=>{
-      const p=Number(got[n]?.f), price=!got[n]?l.price:Math.abs(p)>=100?p:null;
+      const price=usable(got[n]);   // no answer for this game: its price cannot be confirmed, so the leg is left out
       live.by.set(l.key,{price,at:Date.now()});changed||=price!==l.price;
     });
   }
