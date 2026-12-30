@@ -23,6 +23,7 @@ import {typeLetters as letters,minimumTypeShots,shotMixLabels,eligibleShot,shotM
 import {currentStint,evidenceGroups,exactRecord,firstBasketHistory,pastDefenseRanks,propStats,propValue,roleTrend,sharedAvailability,teamStrength} from './nba-role-data.mjs';
 import {playerTracking} from './nba-tracking-stats.mjs';
 import {pageCode} from './page-code.mjs';
+import {nbaPlayers,nbaPropRows,nbaResult as gradeNba,nbaRowPicks,playedBefore} from './nba-picks.mjs';
 import {makerAction} from './nba-parlay-maker.mjs';
 import {leanNote,openLean} from './nba-prop-leans.mjs';
 import {showRotations,verifyStarters} from './nba-rotation-view.mjs';
@@ -35,7 +36,7 @@ const zones=['Restricted Area','Paint','Mid-Range','Corner 3','Above the Break 3
 const periods=['Season','Last 10','Last 5','Last 3'];
 const source=()=>S.data;
 const teams=()=>Object.keys(source().teams||{}).sort((a,b)=>teamName(a).localeCompare(teamName(b)));
-const played=(l,d=S.day)=>l.filter(r=>r[1]<d).sort((a,b)=>a[1].localeCompare(b[1]));
+const played=(l,d=S.day)=>playedBefore(l,d);
 let memo, archive, lastDay;
 function reset(){
   if(archive!==source()||lastDay!==S.day){
@@ -58,15 +59,8 @@ const profile=id=>reset().types[id]??=playerProfile((shots().players[id]||[]).fi
 const type=id=>profile(id).letter||'—';
 const typeLabel=id=>[type(id),profile(id).lean].filter(Boolean).join(' / ');
 function players(){
-  const m=reset();if(m.players)return m.players;
-  // Past slates keep the team he played for then.
-  const moved=source().roster?.day<=S.day?source().roster.players:null;
-  return m.players=Object.entries(source().players||{}).map(([id,[name,pos,img,team]])=>{
-    const l=played(source().pg?.[id]||[]),a=mean(l,x=>x[8]),reb=mean(l,x=>x[9]);
-    const position=pos==='G'?a>=3.2?'PG':'SG':pos==='F'?reb>=5?'PF':'SF':pos;
-    const last=l.at(-1)?.[2]||team, now=moved?.[id]||last;
-    return {id,name,pos:position,rawPos:pos,img,team:now,...(now!==last?{newTeam:true}:{}),logs:l,gp:l.length,min:mean(l,x=>x[5])};
-  }).filter(p=>p.gp);
+  const m=reset();
+  return m.players??=nbaPlayers(source(),S.day);
 }
 const scheduled=(all=false)=>players().filter(p=>all||gamesFor(p.team));
 const filtered=()=>scheduled(!S.games.length).filter(p=>(S.f.position==='All'||!S.f.position||p.pos===S.f.position||p.rawPos===S.f.position)&&(!S.f.search||p.name.toLowerCase().includes(S.f.search.toLowerCase()))&&(!S.f.gameFilter||S.f.gameFilter==='All games'||gamesFor(p.team)?.id===S.f.gameFilter)&&(!S.game||S.f.allGames||[S.game.a,S.game.h].includes(p.team)));
@@ -361,7 +355,6 @@ function propTable(){
   const a=S.route.title,all=a==='All Props',ast=a==='Assist Spots';
   const markets=all?Object.keys(nbaKeys).filter(k=>S.f.markets?.includes(k)??true):[ast?'Assists':a];
   const priced=S.f.pricing==='With A Line', expanded=S.f.filters;
-  const data=filtered().filter(p=>p.min>=12);
   const filters=S.f.propBounds||{};
   const metrics={Line:r=>r.price?.line,Average:r=>r.avg,Minutes:r=>r.p.min,
     'Game Total':r=>gameNumber(gamesFor(r.p.team)?.odds?.total),
@@ -370,7 +363,7 @@ function propTable(){
       return mean(defenseLogs(r.m,r.p.pos,nbaKeys[r.m],false).samples.get(opp)||[]);
     }};
   const bound=(v,limit,compare)=>limit==null||limit===''||(v!=null&&compare(Number(v),Number(limit)));
-  const list=data.flatMap(p=>markets.map(m=>({p,m,price:propOdds(p,m),avg:mean(p.logs,r=>r[nbaKeys[m]])})))
+  const list=nbaPropRows(S,filtered(),markets)
     .filter(r=>(!priced||r.price?.line!=null)&&Object.entries(filters).every(([name,range])=>{
       if(!Object.hasOwn(metrics,name)||!range||(!range.min&&!range.max))return true;
       const v=metrics[name](r);
@@ -385,10 +378,10 @@ function propTable(){
     screens.map(screen=>btn(esc(screen.name),'nbaPropLoad',screen.name)).join(''));
   list.sort((a,b)=>b.avg-a.avg);
   const savedPlays=local('plays',[]);
-  const rows=list.map(({p,m,price,avg})=>{
+  const rows=list.map(row=>{
+    const {p,m,price,avg}=row,{over:overPick,under:underPick}=nbaRowPicks(S,row);
     const k=nbaKeys[m],l=p.logs,g=gamesFor(p.team),opp=g?(g.a===p.team?g.h:g.a):null,line=price?.line;
-    const play=basePlay(p,m,g,{line,side:'Over',odds:price?.over,average:avg});
-    const over=price?.over!=null?market(price.over,play):market('—',play), under=price?.under!=null?market(price.under,{...play,side:'Under',odds:price.under}):'—';
+    const over=market(price?.over??'—',overPick), under=underPick?market(price.under,underPick):'—';
     const saved=savedPlays.filter(x=>x.sport==='nba'&&x.date===S.day&&x.id===p.id&&x.market===m&&String(x.game)===String(g?.id)&&line!=null&&x.line!=null&&Number.isFinite(Number(x.line))&&Number(x.line)!==Number(line));
     const alt=side=>saved.some(x=>(x.side||'Over')===side)?' '+badge('✓ Alt','g'):'';
     const lean=leanNote(p.id,m), who=person(p), b=[all||!lean?who:{...who,html:who.html+lean},...(all?[badge(m)+lean]:[]),line??'—',over+alt('Over'),under+alt('Under'),cell(round(avg),heat(avg,line??(m==='Points'?12:2),m==='Points'?4:1))];
@@ -1260,16 +1253,4 @@ export function nbaPage(){
     'nba-spots':()=>pageCode['nba-spots'].spotsPage({games:S.games,logs:source().pg||{},history:S.nbaGames||[]}),
     league,keys,standouts,zones:zoneTargets,types:typePage,shotcharts:shotCharts,basket,court:kotc})[S.route.id]();
 }
-export function nbaResult(p){
-  if(p.slip){
-    // A bet from your slip knows the player's name, the teams and the date, not the box score's ids.
-    if(p.slip.a){const row=(source().tg?.[p.slip.h]||[]).find(r=>r[1]===p.date&&r[2]===p.slip.a);if(!row)return null;
-      return p.market==='Total'?row[4]+row[5]:['Spread','Moneyline'].includes(p.market)?(p.side===p.slip.h?row[4]-row[5]:row[5]-row[4]):undefined;}
-    const keys=String(p.market).split('+').map(k=>nbaKeys[({Pts:'Points',Reb:'Rebounds',Ast:'Assists'})[k]??k]);
-    if(keys.some(k=>k==null))return undefined;
-    const id=Object.keys(source().players||{}).find(k=>nbaName(source().players[k][0])===nbaName(p.slip.player)), row=(source().pg?.[id]||[]).find(r=>r[1]===p.date);
-    return row?keys.reduce((n,k)=>n+(row[k]||0),0):null;
-  }
-  const idx=nbaKeys[p.market];if(idx==null)return null;
-  return (source().pg?.[p.id]||[]).find(r=>r[0]===p.game)?.[idx]??null;
-}
+export const nbaResult=p=>gradeNba(source(),p);
