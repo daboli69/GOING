@@ -13,6 +13,7 @@ import {propQuotes} from './ui.mjs';
 import {teamCode} from './market-watch-data.mjs';
 import {nbaName} from './nba-names.mjs';
 import {kalshiOver} from './market-chance.mjs';
+import {plainOdds} from './track-core.mjs';
 import {nbaFairChain,verdictText} from './fair-price.mjs';
 import {nbaFairEvidence} from './nba-fair-evidence.mjs';
 import {allowedRanks,markets} from './nba-parlay-engine.mjs';
@@ -761,7 +762,7 @@ export async function fbLivePrices(){
   fbNow={day,at,by:new Map(rows.map((r,i)=>[r.p.id,found[i]]).filter(([,v])=>v))};
   return fbNow.by.size>0;
 }
-export function fbPrice(id,value){const all=fbPrices();if(String(value).trim())all[id]=String(value).trim();else delete all[id];store('fb-prices:'+S.day,all);}
+export function fbPrice(id,value){const all=fbPrices();if(String(value).trim())all[id]=plainOdds(value);else delete all[id];store('fb-prices:'+S.day,all);}
 // Projected starters: who started the team's last game, minus anyone listed out or scratched here, filled by recent starts.
 function projectedStarters(t,report,scratched){
   const roster=players().filter(p=>p.team===t);

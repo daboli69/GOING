@@ -142,7 +142,7 @@ function comparison(rows,f){
         s.won+s.lost,s.stake,esc(record(s)),hitCell(s),pct(breakeven(s),1),edgeCell(s),tCell(s,tz),neededCell(s,tz),unitsText(s.stake?s.units:null),bar,rangeCell(roiRange(s,z)),s.pending];
     }),{sort:'tracker-comparison',cls:'standard record-list comparison-records',limit:20,wrap:'box',empty:'No groups match these filters and sample size.'});
   return box('Compare results',controls+body,
-    'Select a group to filter the tracker to it. Extra wins is how many more (or fewer) of every 100 picks won than their prices needed, fees included: the honest test of a record, since a favorite that wins as often as its price says has no edge. t counts each game once; Picks needed is how many more priced picks, at this edge, it would take for t to reach '+tz.toFixed(1)+' (2, raised for the '+groups.length+' groups compared). ROI uses one unit per priced win or loss, after Kalshi taker fees. Ranges treat each game as one draw and are widened for the '+groups.length+' groups compared, so only a range entirely above zero is evidence of an edge. A pick can appear in several tool rows and counts once within each row.');
+    'Select a group to filter the tracker to it. Extra wins is how many more (or fewer) of every 100 picks won than their prices needed, fees included: the honest test of a record, since a favorite that wins as often as its price says has no edge. t counts each game once; Picks needed is how many more priced picks, at this edge, it would take for t to reach '+tz.toFixed(1)+' (2, raised for the '+groups.length+' groups compared). ROI uses one unit per priced win or loss, after the estimated Kalshi fee. Ranges treat each game as one draw and are widened for the '+groups.length+' groups compared, so only a range entirely above zero is evidence of an edge. A pick can appear in several tool rows and counts once within each row.');
 }
 
 function describe(p){
@@ -204,7 +204,7 @@ export function todayCard(rows,lag,today=dateKey()){
 }
 export function trackerPage(){
   const f=S.f, range=dates(f);
-  const head=`<h1>Pick Tracker ${info('The tracker records pregame picks and grades them from reported results. ROI uses the price at capture and a flat one-unit stake per priced win or loss. Kalshi prices include the taker fee, which the audit found turns a −1.9% record into −6.9%.')}</h1>`+
+  const head=`<h1>Pick Tracker ${info('The tracker records pregame picks and grades them from reported results. ROI uses the price at capture and a flat one-unit stake per priced win or loss. Most prices are Kalshi’s and serve as a benchmark, not a bet at your sportsbook. Those returns include an estimated Kalshi fee: 7% × price × (1 − price) on an order of 100 contracts. Until December 30 the fee was rounded up to a cent on every contract, which made returns look worse.')}</h1>`+
     (index.updated?`<p class="subtle">Updated ${ago(index.updated)} · ${(index.picks??0).toLocaleString()} picks recorded</p>`:'')+
     (notice?`<p class="subtle" role="status">${esc(notice)}</p>`:'')+
     tools(`<a class="pill outline" href="${href('up/parlay-tracker.html')}">NBA parlay legs</a><a class="pill outline" href="${href('long/parlay-tracker.html')}">NFL parlay legs</a>`);
@@ -219,7 +219,7 @@ export function trackerPage(){
     metric('Hit rate, priced picks',pct(rate(priced),1),even==null?'No priced results yet':'Needed '+pct(even,1)+' to break even'),
     metric('Hit rate, no price',pct(rate(unpriced),1),unpriced.won+unpriced.lost?(unpriced.won+unpriced.lost).toLocaleString('en-US')+' picks, mostly favorites to win':'Every pick here has a price'),
     metric('Net units',unitsText(all.stake?all.units:null),all.stake.toLocaleString()+' priced decisions'),
-    metric('ROI after fees',roi(all)==null?'—':signed(roi(all)*100,1)+'%',all.stake?roiNote(all):'Awaiting priced results'),
+    metric('Estimated ROI after fees',roi(all)==null?'—':signed(roi(all)*100,1)+'%',all.stake?roiNote(all):'Awaiting priced results'),
     metric('Extra wins against the price',per100(edgeOverPrice(all)),edgeT(all)==null?'Awaiting priced results':luckNote(edgeT(all))+' (t '+round(edgeT(all),1)+') · '+
       (picksNeeded(all)==null?'not ahead of the price yet':picksNeeded(all)===0?'enough picks to be more than luck':picksNeeded(all).toLocaleString('en-US')+' more picks to be more than luck')),
     metric('Closing line',all.clvN?per100(all.clv/all.clvN):'—',all.clvN?all.clvN.toLocaleString('en-US')+' picks on an unchanged line · '+pct(all.clvUp/all.clvN,0)+' moved our way. Kalshi’s asking price usually falls as its spread narrows before a game, so this reads low':'Needs picks whose line did not move'),

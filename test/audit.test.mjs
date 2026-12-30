@@ -8,8 +8,9 @@ import {nflMarketRecord} from '../site/model-market.mjs';
 test('Kalshi taker fee comes out of tracked returns',()=>{
   assert.equal(kalshiFee(.5),.02);
   assert.equal(kalshiFee(.9),.01);
-  // -150 is a 60-cent ask; the fee is 2 cents, so a win returns 38 cents on 62.
-  assert.ok(Math.abs(units('won','-150','Kalshi')-.38/.62)<1e-12);
+  // -150 is a 60-cent ask; the fee on 100 contracts is $1.68, so a win returns 38.32 cents on 61.68. The older rule took 2 cents.
+  assert.ok(Math.abs(units('won','-150','Kalshi')-.3832/.6168)<1e-12);
+  assert.ok(Math.abs(units('won','-150','Kalshi',kalshiFee)-.38/.62)<1e-12);
   assert.equal(units('won','-150','DraftKings'),100/150);
   assert.equal(units('lost','-150','Kalshi'),-1);
   const s=blank();

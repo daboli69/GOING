@@ -5,7 +5,8 @@
 //   clears when edge > fee + half spread + model error
 import {americanToProb} from './fair-price.mjs';
 
-// Kalshi taker fee per contract, in dollars: ceil(0.07 x price x (1 - price) x 100) cents.
+// Kalshi taker fee per contract, in dollars: ceil(0.07 x price x (1 - price) x 100) cents. A real order is rounded once, so this is
+// up to a cent high; it stays because it decides which picks qualify (docs/kalshi-fees.md). Records use kalshiOrderFee in track-core.mjs.
 export const kalshiFee=c=>c>0&&c<1?Math.ceil(.07*c*(1-c)*100-1e-9)/100:0;
 
 // The price you would pay, the fair midpoint and the costs between them. With a paired price the margin is removed

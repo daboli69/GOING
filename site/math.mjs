@@ -16,7 +16,7 @@ export const heat=(x,m=0.5,step=0.15,invert=false)=>{
   const z=(x-m)*(invert?-1:1);return z>=step?'good heat':z<=-step?'bad heat':'mid heat';
 };
 export const american=p=>p>0&&p<1?(p>=.5?String(-Math.round(100*p/(1-p))):'+'+Math.round(100*(1-p)/p)):'—';
-export const implied=a=>a==null||!Number.isFinite(+a)||+a===0?null:+a>0?100/(+a+100):(-a)/(-a+100);
+export const implied=a=>a==null||!(Math.abs(+a)>=100&&Math.abs(+a)<Infinity)?null:+a>0?100/(+a+100):(-a)/(-a+100);
 export function poissonTail(lambda,k){
   if(lambda==null||!Number.isFinite(lambda)||lambda<0||!Number.isFinite(k))return null;
   if(k<1)return 1;

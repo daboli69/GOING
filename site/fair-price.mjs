@@ -3,18 +3,19 @@
 // The model side takes no market inputs. The market side is the paired no-vig price from the same book.
 import {lineProbabilities,opportunityMeans,quantiles} from './nba-opportunity.mjs';
 import {nbaFairEvidence} from './nba-fair-evidence.mjs';
+import {americanNumber,kalshiFee,kalshiOrderFee} from './track-core.mjs';
 
 const sigmoid=z=>1/(1+Math.exp(-z)), clip=p=>Math.min(.995,Math.max(.005,p));
 export const statKey={Points:'pts',Rebounds:'reb',Assists:'ast',Threes:'tpm'};
 
 export function americanToProb(v){
-  const n=Number(String(v??'').replace('−','-'));
-  return !Number.isFinite(n)||Math.abs(n)<100?null:n<0?-n/(-n+100):100/(n+100);
+  const n=americanNumber(v);
+  return n==null?null:n<0?-n/(-n+100):100/(n+100);
 }
 // Profit per 1 staked when the bet wins.
 export function americanProfit(v){
-  const n=Number(String(v??'').replace('−','-'));
-  return !Number.isFinite(n)||Math.abs(n)<100?null:n<0?100/-n:n/100;
+  const n=americanNumber(v);
+  return n==null?null:n<0?100/-n:n/100;
 }
 // American odds whose win profit makes the bet break even: profit = lose / win (a push returns the stake).
 export function fairAmerican(win,lose=1-win){
@@ -32,12 +33,15 @@ export function expectedValue(win,price,push=0){
   const profit=americanProfit(price);
   return profit==null||win==null?null:win*profit-(1-win-push);
 }
-// Kalshi charges a taker fee per contract of ceil(0.07 x price x (1 - price) x 100) cents. The American price shown for
-// a Kalshi quote is converted to its contract cost, the fee added, and the cost converted back, so the edge is net.
-export function kalshiNetAmerican(v){
+// A Kalshi quote is converted to its contract cost, the taker fee added, and the cost converted back, so the edge is net.
+// This one rounds the fee up on every contract: the frozen rule named in research/fair-price/PREREG.md. Pages use kalshiOrderAmerican.
+export const kalshiNetAmerican=v=>netAmerican(v,kalshiFee);
+// The same at the fee of an ordinary order (docs/kalshi-fees.md).
+export const kalshiOrderAmerican=v=>netAmerican(v,kalshiOrderFee);
+function netAmerican(v,feeOf){
   const c=americanToProb(v);
   if(c==null)return null;
-  const cost=Math.round(c*100)/100, fee=Math.ceil(.07*cost*(1-cost)*100-1e-9)/100, total=cost+fee;
+  const cost=Math.round(c*100)/100, total=cost+feeOf(cost);
   if(!(total<1))return null;
   const profit=(1-total)/total;
   return profit>=1?'+'+Math.round(100*profit):String(-Math.round(100/profit));
@@ -60,7 +64,7 @@ export function nbaFairChain(player,stat,line,prices={},params,evidence=nbaFairE
   const live=1-lp.push, rawOver=lp.over/live;                 // chance of Over among non-push outcomes
   const fairOver=calibrated(stat,rawOver,evidence)*live, fairUnder=live-fairOver;
   const market=noVig(prices.over,prices.under);
-  const net=prices.provider==='Kalshi'?{over:kalshiNetAmerican(prices.over),under:kalshiNetAmerican(prices.under)}:prices;
+  const net=prices.provider==='Kalshi'?{over:kalshiOrderAmerican(prices.over),under:kalshiOrderAmerican(prices.under)}:prices;
   const edge={over:expectedValue(fairOver,net.over,lp.push),under:expectedValue(fairUnder,net.under,lp.push)};
   const side=edge.over==null&&edge.under==null?null:(edge.over??-Infinity)>=(edge.under??-Infinity)?'over':'under';
   const best=side?edge[side]:null, minimum=evidence.minimumEdge;

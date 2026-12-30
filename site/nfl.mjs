@@ -16,6 +16,7 @@ import {expectedQuarterback,qbReceiving,quarterbackHistory,quarterbackProjection
 import {neutralEarlyDowns,rainCarryBudget,rainRushingProjection,rushingProp} from './nfl-rushing.mjs';
 import {weatherEffect,teamTotalShift} from './nfl-weather.mjs';
 import {edgeText} from './edge-test.mjs';
+import {plainOdds} from './track-core.mjs';
 import {whoGetsWork,targetMix} from './nfl-usage.mjs';
 import {nflForecast} from './nfl-forecast.mjs';
 import {pageCode} from './page-code.mjs';
@@ -248,8 +249,8 @@ function nflProps(){
 function bestNfl(){
   const m=S.f.view||'Receiving';
   const prices=bestRows(m,S.games.filter(g=>!S.f.gameFilter||S.f.gameFilter==='All games'||g.id===S.f.gameFilter));
-  return `<h1>Best Plays · ${nflWeekName(S.week||null)} ${info('These are empirical hit rates, compared with any imported market prices.')}</h1>`+tools(btn('YTD Model Performance','performance','NFL'))+restWarning(S.week)+
-    '<p class="callout">These are hit rates from each player’s own games, compared with the market price. <strong>This tool has not beaten the price:</strong> its graded picks have not won more often than their prices needed. The current record is under the title. A large “edge” here usually means a small sample, not a mispriced line, so plays carry no rating. This is research, not a list of bets.</p>'+slate({navOnly:true})+tools(toggles(['Receiving','Rushing','Passing','Anytime TD','First TD'],'view')+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+
+  return `<h1>Best Plays · ${nflWeekName(S.week||null)} ${info('These are empirical hit rates, compared with any imported market prices. The edge is GOING’s chance minus the chance in the price, before any fee.')}</h1>`+tools(btn('YTD Model Performance','performance','NFL'))+restWarning(S.week)+
+    '<p class="callout">These are hit rates from each player’s own games, compared with the market price. <strong>This tool has not beaten the price:</strong> its graded picks have not won more often than their prices needed. The current record is under the title. A large “edge” here usually means a small sample, not a mispriced line, so plays carry no rating. Edges are before any Kalshi fee. This is research, not a list of bets.</p>'+slate({navOnly:true})+tools(toggles(['Receiving','Rushing','Passing','Anytime TD','First TD'],'view')+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+
     table(['Player','Bet','Chance','Fair','Best Price','Raw edge (unproven)','Hit','Why'],prices.map(({p,o,over,edge,raw,pick})=>[person(p),market('o'+o.line,pick),pct(over),american(over),esc(o.over),cell(signed(Math.min(edge,.12)*100)+(edge>.12?'+':''),heat(Math.min(edge,.12),0,.05)),pct(raw),p.logs.length+' games']),{sort:'nflbest',wrap:'box',empty:'No priced props meet these filters. Use the Receiving, Rushing, Passing, and TD Data tabs to research the full slate.'});
 }
 const started=g=>final(g)||Date.parse(kickoff(g.date,g.time))<=Date.now();
@@ -619,7 +620,7 @@ let tdMemo={};
 const tdPeriod=()=>S.year+'-'+S.week;
 export const tdPrices=()=>local('td-prices:'+tdPeriod(),{});
 export const tdScratched=()=>local('td-out:'+tdPeriod(),[]);
-export function tdPrice(key,value){const all=tdPrices();if(String(value).trim())all[key]=String(value).trim();else delete all[key];store('td-prices:'+tdPeriod(),all);}
+export function tdPrice(key,value){const all=tdPrices();if(String(value).trim())all[key]=plainOdds(value);else delete all[key];store('td-prices:'+tdPeriod(),all);}
 export function tdBoardData(){
   const key=[S.data,S.extra,S.week,S.year,S.odds,S.injuries,S.nflAvailability?.games,S.games,S.models,S.weather,JSON.stringify(tdScratched()),S.f?.tdDst,JSON.stringify(Object.entries(S.f||{}).filter(([k])=>k.startsWith('tdOpen:')))];
   if(tdMemo.key&&tdMemo.key.every((x,i)=>x===key[i]))return tdMemo.data;

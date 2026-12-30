@@ -3,7 +3,7 @@
 // research/nfl-opportunity. Test A (2025, opened once): better than season and last-4 averages for receptions,
 // receiving yards and passing yards; not for rush attempts or rushing yards. Test B: far behind Kalshi's no-vig price
 // at its lines, so these are fair prices for comparison, never a betting edge. Probabilities assume the player plays.
-import {calibrated as calibrateBy,expectedValue,fairAmerican,noVig,kalshiNetAmerican} from './fair-price.mjs';
+import {calibrated as calibrateBy,expectedValue,fairAmerican,noVig,kalshiOrderAmerican} from './fair-price.mjs';
 
 const statOf={Receptions:'rec',Receiving:'recyd','Rush Attempts':'ratt',Rushing:'rushyd',Passing:'passyd'};
 const lgamma=x=>{ // Lanczos
@@ -50,7 +50,7 @@ export function nflFairChain(player,market,line,prices={},params){
   if(!lp)return null;
   const live=1-lp.push, map=params.recalibration?{map:params.recalibration}:null;
   const over=(map?calibrateBy(market,lp.over/live,map):lp.over/live)*live, under=live-over;
-  const net=prices.provider==='Kalshi'?{over:kalshiNetAmerican(prices.over),under:kalshiNetAmerican(prices.under)}:prices;
+  const net=prices.provider==='Kalshi'?{over:kalshiOrderAmerican(prices.over),under:kalshiOrderAmerican(prices.under)}:prices;
   const market_=prices.over&&prices.under?noVig(prices.over,prices.under):null;
   return {stat,mean:means[stat],validated:!!params.validated?.[stat],push:lp.push,raw:lp,fair:{over,under},
     fairOdds:{over:fairAmerican(over,under),under:fairAmerican(under,over)},market:market_,

@@ -2,6 +2,10 @@
 
 This audit set out to prove the models wrong: to find data leakage, overfitting and unrealistic assumptions, and to test every prediction against the betting market on the same games. It used the public pick record (tracker branch, picks graded Nov. 12 to Dec. 9, 2026), the published model feeds, ESPN's odds archive, nflverse closing lines, and the CBB research data.
 
+> **Correction, December 30, 2026.** The after-fee figures below (−6.9%, −7.2% and the after-fee ranges) rounded Kalshi's fee up to a whole
+> cent on every contract. Kalshi rounds once per order, so they overstate the loss. The figures are left as published. Current method,
+> sources and both sets of numbers: [kalshi-fees.md](kalshi-fees.md). The verdict does not change.
+
 ## Verdict
 
 No GOING model has shown that it beats the market, and several measurably lose to it.
