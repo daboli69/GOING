@@ -758,3 +758,6 @@ Numbers in `research/live-targets/PREREG.md`. Fixed: results are read again hour
 ## 2026-12-30: Fanatics NBA Jackpot, fourth version
 
 Three agents, judged on Dec 21 to 29 (`research/jackpot-v4/PREREG.md`). Picking moved to `site/nba-jackpot-picks.mjs`: exact +2000 search on Fanatics legs only, Kalshi's middle price first, projection and prop leans as a small push, more weight on players who may sit, and every picked leg checked at Fanatics with `pricesFor`. The page opens with the five entries; "I Placed This" keeps an entry in this browser. Removed: +2200 target, league-night swings, the longshot and alternative tickets, DraftKings reference tickets. The running test restarts today (`RESTART`), with a price-only set beside it. Frozen for 30 nights. A night with open legs is now `anyHit: null` instead of false.
+
+## 2026-12-30: second Jackpot audit
+Four separate methods against the Jackpot picker, tested once on 21 held-back nights: no change to the picks (`research/jackpot-v4/PREREG.md`). Open lead: same-player points and threes, which needs Fanatics' same-game slip price.

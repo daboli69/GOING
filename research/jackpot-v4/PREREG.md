@@ -57,3 +57,22 @@ The same picker (Fanatics' price, projection and lean) on Fanatics' prices 4 hou
 Early was higher on 10 of 13 nights (+0.4, standard error 0.15), much of it from Dec 21. Players sit more often after an early bet: about 2.5% against 1.0% each
 (back-to-back 7.3% against about 2.8%), so roughly 9% of early entries are lost against 3 to 4%. After that: 4.0% early, 3.8% late, which is within noise. No prices from the morning were tested.
 The page therefore labels each entry: late when a leg's player played yesterday, missed his last game or has no Kalshi market, early otherwise. This does not change which entries are picked.
+
+## Second audit, December 30 (four methods, one test on 21 held-back nights)
+Prices only, players and projections, a learned model, and how legs are combined: about 340 variants in all. Each method was frozen, then run once on nights nobody had used. The picking rules did not change.
+
+| Method | Closing chance per entry, 7 nights of real Fanatics prices | At least one of five |
+|---|---|---|
+| In use | 4.8% | 22.0% |
+| Prices only | 4.5% | 20.6% |
+| Players and projections | 4.8% | 21.9% |
+| Learned model (froze the rule in use, finer search) | 5.0% | 22.6% |
+| Combining legs (finer search) | 4.9% | 22.1% |
+
+No gain over the rule in use passes two standard errors on the whole boards. With every sitter left out, all but the first are within 0.1.
+
+- **No help once the price is known:** prop type, Over or Under, totals, spreads, defense ranks, form, minutes trend, rest, line moves, night themes, teammates.
+- **GOING's projection** is right on average (within 0.4%) but its chance curve for points is too low on Overs at its own line (says 50.0%, was 53.5% over eight seasons; about 1 point this season). Correcting it moved no Jackpot leg enough to matter.
+- **Betting time:** 2 to 5 hours ahead was within noise of one hour ahead.
+- **Same player, points and threes on the same side** hit together 1.4 to 1.5 times as often as separate legs would (held-back nights 1.42 and 1.44, se .03). Points and rebounds 1.09 to 1.15. It helps only if Fanatics' same-game price takes back less than about 30%. No same-game slip prices are recorded, so it is not used.
+- **Flaw in the shared data:** projected minutes and leans are blank for players who sat, so sitter counts are flattering for every method alike.
