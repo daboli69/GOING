@@ -89,7 +89,9 @@ line is not part of a pick's identity (`captureKey`), so a moved line updates th
 
 **Unknown names.** Some names never match: rookies, "Elias Pettersson (#25)". They are not faults, but one could also be a recorded
 player whose name was damaged. Two prices posted together belong to two people, so the tracker keeps when each unknown name first
-appeared (`capture.strangers` of `tracker/index.json`) and compares it with `at`, when the pick's own price was last seen:
+appeared (`capture.strangers` of `tracker/index.json`) and compares it with the last time the pick's own price was seen in a complete
+feed. That is `at`, unless the pick has `confirmed`: an incomplete feed can hold an old price next to the damaged one that replaced
+it, so a sighting there moves `at` and leaves the earlier time in `confirmed` (null if there is none). The next complete feed removes it.
 - The name was there then: it is someone else, and the missing pick was withdrawn.
 - The name is newer, or nothing is known about it: it may be the pick, so the pick stays.
 
@@ -98,7 +100,8 @@ the first run is the careful one. Team defenses and "No Touchdown" are never tak
 
 The price of this care: a line really taken down in the same hour a new name appears in its game and market, or in the first run without a
 list, cannot be told from a damaged name. That pick stays until the name leaves or the game starts, and is then graded at its last
-price. Picks seen beside that name are judged as usual from the next run on.
+price. Picks seen beside that name are judged as usual from the next run on. The same goes for a line
+seen only in incomplete feeds.
 
 **At the source.** `market-data.mjs` counts an open, priced listing without a player name or line as a market that was not read, so
 the live manifest reports it. On December 30 none of 2,680 open listings in seven markets was like that.

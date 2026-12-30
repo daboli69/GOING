@@ -7,7 +7,8 @@
 //     says otherwise. Picks it might be stay; every other pick is judged as usual.
 //   - A name nobody recognises is normal for a rookie, but it may also be his, spelled in a way that does not match. What tells
 //     them apart is having been posted together: a name that was already there when his own price was last seen is someone else.
-//     So the tracker keeps when each such name first appeared. Without that, the name may be his.
+//     So the tracker keeps when each such name first appeared. Without that, the name may be his. A sighting in an incomplete
+//     feed proves nothing, since an old row can stand next to its own replacement: then `confirmed` keeps the time before it.
 // No row that is or might be his: the line was withdrawn.
 import {nbaName} from '../site/nba-names.mjs';
 import {marketOf} from '../site/pick-core.mjs';
@@ -72,23 +73,22 @@ export function quoteJudge(sport,{rows,damaged},captures,{games,pending=[],since
     if(p.odds==null&&accounted(p))return null;
     const row=damaged.find(row=>(!row.name&&!row.id||names(row,p))&&at(row,p));
     if(row)return row.why;
-    const together=x=>Date.parse(x.since)<=Date.parse(p.at);
+    const together=x=>Date.parse(x.since)<=Date.parse(p.confirmed===undefined?p.at:p.confirmed);
     return strangers.some(x=>x.game===p.game&&x.market===p.market&&!together(x))?'has a name that matches no player':null;
   }
   // When each unknown name first appeared, for the next run. Only for a complete feed: an incomplete one can hold an old row next to
   // the damaged one that replaced it. For the same reason a new name is not added while a damaged row may be from its market.
   // A name that is gone is forgotten, unless prices of its market are damaged or new to us (then its own may be one of them) or no
   // tool could read that market.
-  function firstSeen(){
-    const damage=x=>damaged.some(row=>at(row,x)), there=new Set(strangers.map(x=>x.key)), out={};
-    for(const x of strangers)if(x.since||times.get(x.key)===1&&!damage(x))out[x.key]=x.since||new Date(now).toISOString();
-    for(const [key,time] of Object.entries(since)){
-      const [of,game,market]=key.split('|'), x={game,market};
-      if(of===sport&&games.has(game)&&!there.has(key)&&(damage(x)||failed(game,market)||strangers.some(y=>y.game===game&&y.market===market&&!y.since)))out[key]=time;
-    }
-    return out;
-  }
-  return {doubt,firstSeen};
+  const damage=x=>damaged.some(row=>at(row,x)), there=new Set(strangers.map(x=>x.key));
+  const absent=Object.keys(since).map(key=>{const [of,game,market]=key.split('|');return {key,of,game,market};})
+    .filter(x=>x.of===sport&&games.has(x.game)&&!there.has(x.key)&&(damage(x)||failed(x.game,x.market)||strangers.some(y=>y.game===x.game&&y.market===x.market&&!y.since)));
+  const firstSeen=()=>Object.fromEntries([
+    ...strangers.filter(x=>x.since||times.get(x.key)===1&&!damage(x)).map(x=>[x.key,x.since||new Date(now).toISOString()]),
+    ...absent.map(x=>[x.key,since[x.key]])]);
+  // Whether being seen in this feed puts a pick beside every listed name of its market. Not while one of those names is absent.
+  const beside=p=>!absent.some(x=>x.game===String(p.game)&&x.market===p.market);
+  return {doubt,firstSeen,beside};
 }
 
 // One problem per kind of fault: how many rows, how many recorded picks were kept, and where.

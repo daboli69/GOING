@@ -364,3 +364,39 @@ test('a pick held beside a real unknown name is let go when that name leaves, an
   assert.deepEqual([...new Set(gone(second,third).map(k=>second.picks.get(k).player))],[gonePlayer]);
   assert.deepEqual([problems(third),third.index.capture.held,third.index.capture.strangers],[[],0,{}]);
 });
+
+/* ---------- a damaged feed, then an incomplete one ---------- */
+const clock=m=>new Date(Date.parse(hour(15))+m*60_000).toISOString();
+async function feed(dir,files,m,missing=[]){
+  await write(dir,{...files,'live/manifest.json':{updated:clock(m-5),missing}});
+  const r=await track(dir,{at:clock(m)});assert.equal(r.status,0,r.out);return r;
+}
+for(const s of ['nba','nhl','nfl'])for(const second of ['an incomplete feed with both rows','a complete feed with the right name and another unknown one'])
+  test(s.toUpperCase()+': a garbled name, '+second+', then the garbled name again: the picks and their first prices stay',async t=>{
+    const files=slate([s]),dir=await folder(t,files),start=await feed(dir,files,0);
+    await resets['a record from the tracker before this list'](join(dir,'tracker/index.json'));
+    const at=files[odds[s]].findIndex(q=>rowsOf[s](q)&&posted(start,q)),row=files[odds[s]][at],mine=r=>of(r,p=>p.player===row.player&&p.market===row.market);
+    if(s==='nba')assert.deepEqual([start.picks.size,row.over],[150,'+105']);
+    const bad=copy(files);bad[odds[s]][at].player='ZZunknown';
+    const both=copy(second.startsWith('an inc')?bad:files);both[odds[s]].push(second.startsWith('an inc')?row:{...row,player:'YYother'});
+    const fixed=copy(files);fixed[odds[s]][at].over='-125';
+    const runs=[start,await feed(dir,bad,15),await feed(dir,both,30,second.startsWith('an inc')?['prices '+s+' ('+row.market+')']:[]),await feed(dir,bad,45),await feed(dir,fixed,60)];
+    for(const r of runs)assert.deepEqual([...r.picks.keys()].sort(),[...start.picks.keys()].sort());
+    for(const r of [runs[1],runs[3]])assert.deepEqual([problems(r),r.index.capture.held],[[s+' price has a name that matches no player'],mine(start).length]);
+    // First price, first time and tools never change. The time last seen is that of the last run with his name.
+    const kept=r=>mine(r).map(p=>[p.k,p.first,Object.keys(p.tools)]);
+    for(const r of runs)assert.deepEqual(kept(r),kept(start));
+    assert.deepEqual(runs.map(r=>[...new Set(mine(r).map(p=>p.at))]),[0,0,30,30,60].map(m=>[clock(m)]));
+    assert.deepEqual(runs.map(r=>[...new Set(mine(r).map(p=>p.confirmed))]),[[undefined],[undefined],[clock(0)],[clock(0)],[undefined]]);
+    const over=mine(runs[4]).find(p=>p.side==='Over');
+    if(over)assert.deepEqual([over.odds,over.first.odds,over.first.at],['-125',row.over,clock(0)]);
+    assert.deepEqual([problems(runs[4]),runs[4].index.capture.held],[[],0]);
+    // Taken down for real, right after an incomplete feed: it goes.
+    const missing=['prices '+s+' ('+row.market+')'], without=copy(files), its=mine(start).map(p=>p.k).sort();without[odds[s]].splice(at,1);
+    await feed(dir,files,75,missing);
+    assert.deepEqual(gone(start,await feed(dir,without,90)).sort(),its);
+    // A line first seen in an incomplete feed has no confirmed sighting. One complete feed gives it that, and then it can go too.
+    assert.ok(mine(await feed(dir,files,105,missing)).every(p=>p.confirmed===null));
+    assert.ok(mine(await feed(dir,files,120)).every(p=>!('confirmed' in p)));
+    assert.deepEqual(gone(start,await feed(dir,without,135)).sort(),its);
+  });

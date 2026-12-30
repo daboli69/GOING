@@ -109,6 +109,9 @@ function record(sport,tool,play,games,check){
     if(priceLost(old,rec,check.trusted)){seen.add(k);kept.add(k);return;}
     rec.tools={...rec.tools,...unchecked({...old,tools:Object.fromEntries(Object.entries(old.tools||{}).filter(([t])=>t!==tool))},check)};
   }
+  // `at` is when the line was last seen. Where that sighting cannot tell names apart, `confirmed` keeps the last one that could
+  // (null: none yet). Without it the two are the same.
+  if(!check.confirms(rec))rec.confirmed=old?old.confirmed===undefined?old.at:old.confirmed:null;
   upsert(rec);
 }
 // Run a slate's tools, then record what they found. Every tool runs before anything is recorded, so one that fails is known.
@@ -128,7 +131,7 @@ function capture(sport,label,{slate,games,quotes,gaps},jobs){
   unsure.set(sport,new Set([...unsure.get(sport)||[],...judged.unsure]));
   if(trusted)for(const id of games.keys())scope.add(sport+'|'+id);
   if(gaps.length)console.warn(`Pick capture ${label}: incomplete, so no line counts as withdrawn (${gaps.join('; ')}).`);
-  for(const c of captures)for(const play of c.picks)record(sport,c.tool,play,games,{trusted,unsure:judged.unsure,doubt:judge.doubt});
+  for(const c of captures)for(const play of c.picks)record(sport,c.tool,play,games,{trusted,unsure:judged.unsure,doubt:judge.doubt,confirms:p=>trusted&&judge.beside(p)});
   // A pick that already stays because its tool failed or its player is missing needs no second reason.
   const inDoubt=pending.filter(p=>(!seen.has(p.k)||kept.has(p.k))&&!lost.has(p.k)&&withdrawn(p,judged.unsure))
     .flatMap(p=>{const why=judge.doubt(p);return why?[{p,why}]:[];});
