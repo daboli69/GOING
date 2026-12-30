@@ -3,6 +3,7 @@
 // hr-board's functions (site/yard-engine.mjs); this module adds the layout and box-score grading.
 import {current as S,esc,box,grid,metric,table,cell,tools,btn,select,search,empty,badge,dateKey,toast} from './ui.mjs';
 import {signed} from './math.mjs';
+import {plainOdds} from './track-core.mjs';
 import {href} from './config.mjs';
 import * as E from './yard-engine.mjs';
 import {board,heatCell,pageHead} from './yard.mjs';
@@ -153,7 +154,7 @@ export function betAction(act,v){
   if(act==='betSave'){
     if(!draft.legs.length)return 'Add at least one player to the bet.';
     const bets=E.loadBets();
-    bets.push({id:Date.now(),date:dateKey(),slate:board().fallback?null:board().slate_date||null,type:draft.type,stake:draft.stake,odds:draft.odds,close:draft.close||'',result:'pending',payout:'',legs:draft.legs});
+    bets.push({id:Date.now(),date:dateKey(),slate:board().fallback?null:board().slate_date||null,type:draft.type,stake:draft.stake,odds:plainOdds(draft.odds),close:plainOdds(draft.close),result:'pending',payout:'',legs:draft.legs});
     E.saveBets(bets);draft={type:draft.type,stake:'',odds:'',close:'',legs:[]};return 'Bet logged';
   }
   const bets=E.loadBets(),find=id=>bets.find(x=>String(x.id)===String(id));
@@ -176,7 +177,7 @@ export function betField(t){
   if(k==='betClose'){draft.close=t.value;return 'keep';}
   const bets=E.loadBets();
   if(t.dataset.betPayout){const b=bets.find(x=>String(x.id)===t.dataset.betPayout);if(b){b.payout=t.value;E.saveBets(bets);}return true;}
-  if(t.dataset.betClose){const b=bets.find(x=>String(x.id)===t.dataset.betClose);if(b){b.close=t.value;b.closeManual=true;b.closeAuto=false;E.saveBets(bets);}return true;}
+  if(t.dataset.betClose){const b=bets.find(x=>String(x.id)===t.dataset.betClose);if(b){b.close=plainOdds(t.value);b.closeManual=true;b.closeAuto=false;E.saveBets(bets);}return true;}
   if(t.dataset.betImport!==undefined&&t.files?.[0]){
     t.files[0].text().then(txt=>{
       try{const d=JSON.parse(txt);if(!Array.isArray(d?.bets))throw new Error('not a Going Yard backup');

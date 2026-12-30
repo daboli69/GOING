@@ -301,4 +301,4 @@ export function guide(){
 }
 // A price typed into the Edge Finder, saved the way hr-board saves it.
 import {setManualPrice} from './yard-store.mjs';
-export function setPrice(id,value){setManualPrice(board().slate_date,id,value,E.oddsManual());}
+export function setPrice(id,value){return setManualPrice(board().slate_date,id,value,E.oddsManual());}

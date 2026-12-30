@@ -18,7 +18,7 @@ export function plattFit(rows,ridge=1){
   return {a,b};
 }
 export const applyPlatt=(p,fit)=>fit&&Number.isFinite(p)?sigmoid(fit.a+fit.b*logit(p)):p;
-export const americanProb=v=>{const n=Number(v);return !Number.isFinite(n)||n===0?null:n<0?-n/(-n+100):100/(n+100);};
+export const americanProb=v=>{const n=Number(v);return !Number.isFinite(n)||Math.abs(n)<100?null:n<0?-n/(-n+100):100/(n+100);};
 export function noVigHome(row){
   const h=americanProb(row?.hml),a=americanProb(row?.aml);
   return h&&a?h/(h+a):null;

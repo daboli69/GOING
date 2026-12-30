@@ -4,7 +4,7 @@ import {href} from './config.mjs';
 import {bet} from './bet-slip.mjs';
 import {current as S,box,btn,dateAdd,dateKey,dialog,empty,esc,grid,metric,select,table,tools} from './ui.mjs';
 import {pct,round,signed} from './math.mjs';
-import {add,blank,brier,breakeven,impliedProb,rate,roi} from './track-core.mjs';
+import {add,blank,brier,breakeven,grossRoi,impliedProb,rate,roi} from './track-core.mjs';
 import {legKey,adjustedLegChance} from './parlay-core.mjs';
 import {legFeed} from './leg-feed.mjs';
 export {round,signed,pct,impliedProb};
@@ -185,10 +185,10 @@ function page(){
   return head+coverage+filters+(opts.estimateHelp?`<p class="subtle">${esc(opts.estimateHelp)}</p>`:'')+
     grid(4,[metric('Decided legs',(s.won+s.lost).toLocaleString('en-US'),s.won.toLocaleString('en-US')+' hits · '+s.lost.toLocaleString('en-US')+' misses'),
       metric('Hit rate',pct(rate(s),1),'Break-even '+pct(breakeven(s),1)),
-      metric('Flat-stake ROI',roi(s)==null?'—':signed(roi(s)*100,1)+'%',s.stake?signed(s.units,1)+' hypothetical units':''),
+      metric('Flat-stake ROI',roi(s)==null?'—':signed(roi(s)*100,1)+'%',s.stake?signed(s.units,1)+' hypothetical units'+(grossRoi(s)!=null&&Math.abs(grossRoi(s)-roi(s))>.0005?' after estimated fees · before fees '+signed(grossRoi(s)*100,1)+'%':''):''),
       metric('Pending',s.pending.toLocaleString('en-US'),s.push+' pushes · '+s.void+' voids')])+
     box('Selection results',tableGroups('Decision',groups(rows,l=>[l.alternate?'Alternate · '+l.decision:l.decision]),'parlay-decisions'),
-      'These are leg-level results at captured quotes before fees. Multiple lines on the same player are related observations. Use sample counts and future slates to check any apparent improvement.')+
+      'These are leg-level results at captured quotes. Kalshi legs include an estimated Kalshi fee; sportsbook legs have none. Multiple lines on the same player are related observations. Use sample counts and future slates to check any apparent improvement.')+
     byRule(rows,rules)+breakdown(rows)+calibration(rows)+box('Leg history',legTable(rows))+savedResults();
 }
 

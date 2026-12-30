@@ -6,6 +6,10 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.30',date:'2026-12-30',title:'NFL incentives and milestones, and a rebuilt NBA Jackpot page',items:[
+    ['Fix','Pick Tracker: Kalshi’s fee was rounded up to a full cent on every contract, which made returns look worse than they were. It is now worked out on an order of 100 contracts, rounded up once, the way Kalshi charges it. Returns after fees read about one point better and are still a loss. No pick, price or result changed.','tracker.html'],
+    ['Fix','The parlay leg records said their returns were before fees, but Kalshi’s fee was already taken out. They now say so and show the return before fees too.','up/parlay-tracker.html'],
+    ['Fix','Prices you type now work with a comma (1,100) or a long minus sign (−110).','calculators.html'],
+    ['Site','GOING GOAL and GOING LONG Best Plays now say their edges are before any Kalshi fee.','goal/best.html'],
     ['GOING UP','Ensemble Forecasts has a new GOING pick for every NBA game. It averages three methods (teams, available players and earlier betting lines), follows the injury report until tip, and says how it got there. On 289 games this season it picked more winners than the six older models and nearly as many as the betting favorite.','up/'],
     ['Fix','King of the Court: the record of which colors the winners had now fills in the next morning instead of a day later.','up/promo-tools.html'],
     ['New','Fanatics NBA Jackpot messages on Discord, on Wednesdays and Fridays: the plan in the morning, a ticket marked Bet Now when a slow price makes it likelier to win, and the rest of the five tickets about an hour before the first game. Each opens at Fanatics.','up/fanatics-nba-jackpot.html'],

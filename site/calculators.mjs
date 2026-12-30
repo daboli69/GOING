@@ -1,12 +1,12 @@
 // Bet Calculators: what a promo, a hedge or a half point is worth. The math is in the pure functions; the page below only shows it.
 import {american,implied} from './math.mjs';
+import {americanNumber,kalshiOrderFee} from './track-core.mjs';
 import {box,current as S,empty,esc,grid,metric,select,table,toggles,tools} from './ui.mjs';
 
 // American odds as typed: -110, +150, 150. Null for anything that is not a price.
 export function readOdds(text){
-  const t=String(text??'').trim().replace(/[−–—]/g,'-');
-  if(!/^[+-]?\d{3,6}$/.test(t))return null;
-  return Number(t);
+  const n=americanNumber(text);
+  return Number.isInteger(n)&&Math.abs(n)<1e6?n:null;
 }
 export const readNumber=(text,{min=0,max=1e7}={})=>{
   const t=String(text??'').replace(/[$,%\s]/g,''), n=t===''?NaN:Number(t);
@@ -52,9 +52,9 @@ export function twoBooks({a,b,stake}){
   const sum=implied(a)+implied(b), first=stake*implied(a)/sum;
   return {sum,first,second:stake-first,pays:stake/sum,profit:stake/sum-stake,share:1/sum-1};
 }
-// Kalshi: what a contract costs with the standard taker fee of 7% x price x (1 - price).
+// Kalshi: what a contract costs with the standard taker fee, on the same 100-contract order the records use.
 export function contract(cents){
-  const p=cents/100, fee=.07*p*(1-p);
+  const p=cents/100, fee=kalshiOrderFee(p);
   return {fee,cost:p+fee,odds:p,oddsWithFee:p+fee};
 }
 
@@ -162,7 +162,7 @@ const pages={
     if(cents==null)return form+wrong('Enter a price from 1 to 99 cents.');
     const r=contract(cents);
     return form+grid(3,[metric('As Sportsbook Odds',american(r.odds),pct(r.odds)+' chance'),metric('With the Fee',american(r.oddsWithFee),'fee about '+(100*r.fee).toFixed(1)+' cents a contract'),
-      metric('Has to Win',pct(r.oddsWithFee),'to break even')])+note('Uses Kalshi’s standard fee for taking a posted price. Some markets charge less, and Kalshi rounds each order’s fee up to the cent.');
+      metric('Has to Win',pct(r.oddsWithFee),'to break even')])+note('Uses Kalshi’s standard fee for taking a posted price, for an order of 100 contracts. Some markets charge less. Rounding costs more per contract on very small orders.');
   }
 };
 const about={'Profit Boost':'What a boost adds, and whether the boosted bet is worth making.','Bonus Bet':'How much real money a bonus bet or FanCash turns into.',Hedge:'One leg left on a parlay? See how much to bet the other way.',

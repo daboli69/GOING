@@ -12,6 +12,7 @@ import {drawLiveNow,refreshLiveNow,tickLiveAge} from './live-now.mjs';
 import {tickArena} from './arena.mjs';
 import {updatesPage,showUpdatesOnce} from './updates.mjs';
 import {placeEvidence} from './evidence.mjs';
+import {americanNumber} from './track-core.mjs';
 import {isCollege} from './college-core.mjs';
 import {refreshScores} from './live-scores.mjs';
 import {loadPageCode,pageCode} from './page-code.mjs';
@@ -1020,8 +1021,8 @@ document.addEventListener('click',e=>{
   }
   if(act==='savePlayPrice'){
     const dialogNode=$('#dialog'),input=dialogNode.querySelector('[data-play-price]');
-    const value=Number(input?.value);
-    if(!Number.isSafeInteger(value)||Math.abs(value)<100){
+    const value=americanNumber(input?.value);
+    if(!Number.isSafeInteger(value)){
       dialogNode.querySelector('[data-price-error]').textContent='Enter American odds such as +125 or -110.';
       input?.focus();
       return;
@@ -1155,7 +1156,7 @@ document.addEventListener('change',e=>{
   if(k==='lean'){S.f.lean=t.checked;render();return;}
   if(k==='hideThin'){S.f.hideThin=t.checked;render();return;}
   if(S.route.sport==='mlb'&&M.mlb){const r=M.mlb.input(t);if(r){if(r!=='keep')render();return;}}
-  if(t.dataset.yardPrice&&M.mlb){M.mlb.setPrice(t.dataset.yardPrice,t.value);render();return;}
+  if(t.dataset.yardPrice&&M.mlb){if(M.mlb.setPrice(t.dataset.yardPrice,t.value)===false)toast('Enter American odds such as +450 or -110.');render();return;}
   if((S.route.id==='nba-parlays'||nflDraftViews.has(S.route.id))&&t.dataset.parlay){
     M[S.route.sport].action('parlayField',JSON.stringify([t.dataset.parlay,t.type==='checkbox'?t.checked:t.value]),t);
     if(t.type!=='number'||S.route.id==='nfl-sgp'||S.route.id==='nba-parlays')render();

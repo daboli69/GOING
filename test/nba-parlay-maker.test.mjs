@@ -22,7 +22,9 @@ test('the box draws a ticket from Fanatics prices, skips started games, and its 
   const now=Date.now(), iso=new Date(now+36e5).toISOString(), date='2026-12-29', games=['1','2','3'].map(id=>({id,a:'A'+id,h:'H'+id,iso})), player=id=>({id:'p'+id,name:'Player '+id,team:'A'+id,opp:'H'+id,game:id,s:{pts:[20,.2,1,19.5,['Regulars Out']]}});
   const file={days:{[date]:{players:['1','2','3'].map(player)}},curve:{pts:[-1.893,1.378]}}, board={through:date,props:['1','2','3'].flatMap(id=>[{game:id,player:'Player '+id,market:'points',line:19.5,kind:'over_under',prices:{Over:-110,Under:-120},checked:new Date(now).toISOString()},{game:id,player:'Player '+id,market:'points',line:25,kind:'milestone',prices:{Yes:250},checked:new Date(now).toISOString()}])};
   Object.assign(current,{day:date,games,route:{sport:'nba',id:'nba-parlays',path:'up/suggested-parlays.html'},propLeans:file,f:{makerLegs:'3',makerPays:'60',makerStake:'10'}});
-  assert.equal(makerPool({file,board,games,date}).length,9);assert.equal(makerPool({file,board,games:games.map(g=>({...g,iso:new Date(now-1).toISOString()})),date}).length,0);
+  const pool=makerPool({file,board,games,date});assert.equal(pool.length,9);
+  for(const l of pool.filter(l=>l.price===-110)){assert.ok(Math.abs(l.dec-21/11)<1e-12);assert.ok(Math.abs(l.fair-(11/21)/(11/21+6/11))<1e-12);}assert.ok(pool.some(l=>l.price===-110));
+  assert.equal(makerPool({file,board,games:games.map(g=>({...g,iso:new Date(now-1).toISOString()})),date}).length,0);
   let html=makerBox({file,board,games,date});assert.match(html,/Chance to hit/);assert.equal((html.match(/data-act="makerKeep"/g)||[]).length,3);assert.ok(!/undefined|NaN|\[object/.test(html));
   assert.ok(makerAction('makerSwap','p1'));html=makerBox({file,board,games,date});assert.match(html,/Only 2 games have/);assert.ok(makerAction('makerReset',''));assert.ok(makerAction('makerStat','pts'));
   current.f.makerPays='99999';assert.match(makerBox({file,board,games,date}),/reach that payout|Choose|legs that fit/);assert.equal(makerAction('other',''),false);
