@@ -1,0 +1,3 @@
+2024 6 largest change in points A,C,B [0. 0.] 0.0
+2025 1 largest change in points A,C,B [0. 0.] 0.0
+2026 10 largest change in points A,C,B [0. 0.] 0.0

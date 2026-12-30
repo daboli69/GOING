@@ -1,0 +1,58 @@
+fitted weights [-0.065 -0.269  0.733  0.619]
+feed 2026-12-30T11:10:02+00:00 106 {'on_time': 104, 'late_valid': 2}
+
+OLDER (2015-23, settings chosen here): 2449 games. Favorite 65.6% LL 0.6146
+  A        64.5% LL 0.6350 Brier 0.2221 slope 1.00 | vs fav LL +0.0204 (0.0043) p1 1.0000 winners -1.1 (0.7)
+  B        65.0% LL 0.6245 Brier 0.2178 slope 1.01 | vs fav LL +0.0099 (0.0032) p1 0.9992 winners -0.7 (0.7)
+  C        64.9% LL 0.6286 Brier 0.2193 slope 1.02 | vs fav LL +0.0140 (0.0042) p1 0.9995 winners -0.7 (0.8)
+  AVG      65.6% LL 0.6244 Brier 0.2175 slope 1.12 | vs fav LL +0.0098 (0.0033) p1 0.9985 winners +0.0 (0.6)
+  FIT      65.5% LL 0.6204 Brier 0.2159 slope 1.00 | vs fav LL +0.0058 (0.0031) p1 0.9714 winners -0.2 (0.7)
+  B_exp    64.7% LL 0.6293 Brier 0.2196 slope 1.00 | vs fav LL +0.0147 (0.0036) p1 1.0000 winners -0.9 (0.7)
+  AVG_exp  65.5% LL 0.6265 Brier 0.2183 slope 1.10 | vs fav LL +0.0119 (0.0036) p1 0.9996 winners -0.1 (0.6)
+
+HELD BACK: 807 games. Favorite 68.3% LL 0.5998
+  A        64.1% LL 0.6270 Brier 0.2188 slope 1.12 | vs fav LL +0.0272 (0.0069) p1 1.0000 winners -4.2 (1.4)
+  B        67.3% LL 0.6146 Brier 0.2129 slope 1.09 | vs fav LL +0.0148 (0.0065) p1 0.9890 winners -1.0 (1.2)
+  C        64.1% LL 0.6228 Brier 0.2168 slope 1.18 | vs fav LL +0.0231 (0.0069) p1 0.9996 winners -4.2 (1.2)
+  AVG      67.3% LL 0.6158 Brier 0.2136 slope 1.26 | vs fav LL +0.0160 (0.0055) p1 0.9982 winners -1.0 (1.1)
+  FIT      67.5% LL 0.6104 Brier 0.2108 slope 1.11 | vs fav LL +0.0106 (0.0060) p1 0.9624 winners -0.7 (1.2)
+  B_exp    67.7% LL 0.6179 Brier 0.2142 slope 1.10 | vs fav LL +0.0181 (0.0067) p1 0.9966 winners -0.6 (1.3)
+  AVG_exp  67.0% LL 0.6174 Brier 0.2142 slope 1.25 | vs fav LL +0.0176 (0.0057) p1 0.9989 winners -1.2 (1.2)
+
+2024: 285 games. Favorite 70.5% LL 0.5879
+  A        67.0% LL 0.6242 Brier 0.2172 slope 1.17 | vs fav LL +0.0363 (0.0131) p1 0.9973 winners -3.5 (2.6)
+  B        68.1% LL 0.6143 Brier 0.2128 slope 1.18 | vs fav LL +0.0264 (0.0126) p1 0.9818 winners -2.5 (2.2)
+  C        66.3% LL 0.6191 Brier 0.2147 slope 1.30 | vs fav LL +0.0311 (0.0129) p1 0.9922 winners -4.2 (1.9)
+  AVG      70.5% LL 0.6131 Brier 0.2119 slope 1.39 | vs fav LL +0.0252 (0.0109) p1 0.9894 winners +0.0 (2.0)
+  FIT      68.1% LL 0.6092 Brier 0.2100 slope 1.22 | vs fav LL +0.0212 (0.0116) p1 0.9665 winners -2.5 (2.1)
+  B_exp    68.8% LL 0.6143 Brier 0.2125 slope 1.22 | vs fav LL +0.0264 (0.0114) p1 0.9898 winners -1.8 (2.1)
+  AVG_exp  70.9% LL 0.6137 Brier 0.2121 slope 1.39 | vs fav LL +0.0258 (0.0107) p1 0.9921 winners +0.4 (1.9)
+
+2025: 284 games. Favorite 65.8% LL 0.6074
+  A        62.3% LL 0.6369 Brier 0.2232 slope 0.98 | vs fav LL +0.0295 (0.0104) p1 0.9978 winners -3.5 (2.3)
+  B        62.7% LL 0.6276 Brier 0.2194 slope 0.92 | vs fav LL +0.0202 (0.0080) p1 0.9942 winners -3.2 (1.8)
+  C        59.9% LL 0.6368 Brier 0.2232 slope 0.97 | vs fav LL +0.0294 (0.0122) p1 0.9921 winners -6.0 (2.5)
+  AVG      63.4% LL 0.6283 Brier 0.2195 slope 1.04 | vs fav LL +0.0209 (0.0082) p1 0.9948 winners -2.5 (1.9)
+  FIT      63.7% LL 0.6252 Brier 0.2182 slope 0.92 | vs fav LL +0.0178 (0.0086) p1 0.9808 winners -2.1 (2.1)
+  B_exp    63.0% LL 0.6351 Brier 0.2223 slope 0.89 | vs fav LL +0.0277 (0.0106) p1 0.9955 winners -2.8 (2.1)
+  AVG_exp  62.7% LL 0.6315 Brier 0.2208 slope 1.02 | vs fav LL +0.0241 (0.0093) p1 0.9951 winners -3.2 (2.1)
+
+2026: 238 games. Favorite 68.5% LL 0.6049
+  A        62.6% LL 0.6185 Brier 0.2156 slope 1.26 | vs fav LL +0.0136 (0.0120) p1 0.8706 winners -5.9 (2.1)
+  B        71.8% LL 0.5995 Brier 0.2052 slope 1.22 | vs fav LL -0.0054 (0.0116) p1 0.3199 winners +3.4 (1.8)
+  C        66.4% LL 0.6107 Brier 0.2117 slope 1.36 | vs fav LL +0.0058 (0.0091) p1 0.7373 winners -2.1 (1.7)
+  AVG      68.1% LL 0.6040 Brier 0.2085 slope 1.41 | vs fav LL -0.0008 (0.0080) p1 0.4592 winners -0.4 (1.9)
+  FIT      71.4% LL 0.5942 Brier 0.2031 slope 1.25 | vs fav LL -0.0107 (0.0088) p1 0.1128 winners +2.9 (1.8)
+  B_exp    71.8% LL 0.6015 Brier 0.2066 slope 1.25 | vs fav LL -0.0034 (0.0118) p1 0.3878 winners +3.4 (1.9)
+  AVG_exp  67.6% LL 0.6049 Brier 0.2089 slope 1.43 | vs fav LL +0.0001 (0.0084) p1 0.5033 winners -0.8 (2.1)
+
+SIX-MODEL GAMES: 105 games. Favorite 68.6% LL 0.5837
+  fav      68.6% LL 0.5837 Brier 0.2007 slope 1.12 | vs SIX LL -0.0168 (0.0204) p1 0.2057 winners -1.0 (4.7)
+  A        61.9% LL 0.6004 Brier 0.2082 slope 1.30 | vs SIX LL -0.0001 (0.0117) p1 0.4976 winners -7.6 (4.0)
+  B        69.5% LL 0.6014 Brier 0.2063 slope 1.02 | vs SIX LL +0.0009 (0.0301) p1 0.5122 winners +0.0 (5.0)
+  C        67.6% LL 0.5897 Brier 0.2026 slope 1.49 | vs SIX LL -0.0108 (0.0164) p1 0.2564 winners -1.9 (5.6)
+  AVG      65.7% LL 0.5921 Brier 0.2038 slope 1.33 | vs SIX LL -0.0083 (0.0172) p1 0.3134 winners -3.8 (4.1)
+  FIT      71.4% LL 0.5931 Brier 0.2030 slope 1.10 | vs SIX LL -0.0074 (0.0306) p1 0.4052 winners +1.9 (4.5)
+  B_exp    69.5% LL 0.6094 Brier 0.2104 slope 0.99 | vs SIX LL +0.0090 (0.0270) p1 0.6302 winners +0.0 (4.8)
+  AVG_exp  64.8% LL 0.5947 Brier 0.2050 slope 1.33 | vs SIX LL -0.0058 (0.0163) p1 0.3613 winners -4.8 (3.5)
+  SIX      69.5% LL 0.6004 Brier 0.2064 slope 1.42 | vs SIX LL +0.0000 (0.0000) p1 0.5000 winners +0.0 (0.0)
