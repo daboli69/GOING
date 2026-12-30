@@ -19,7 +19,7 @@ import {alertsPerHour,dayET,gameOf,legOf,needUntil,propOffers,proplineReader,rea
 import {liveKey} from './live-key.mjs';
 import {slipSender} from './bet-slips.mjs';
 
-export const RULES={everySec:10,pricesSec:20,slowSec:60,othersPerMin:1.1,slipsSec:55,worth:.005,heldGapSec:120,beforeMin:12,startWithinMin:45,minutes:340,patienceSec:3,reserve:350,lineSpread:3,oldPriceMin:3,pairedSec:90,idleSec:600};
+export const RULES={everySec:10,pricesSec:20,slowSec:60,othersPerMin:1.1,slipsSec:55,worth:.005,heldGapSec:120,beforeMin:12,startWithinMin:45,minutes:340,patienceSec:3,reserve:350,lineSpread:3,oldPriceMin:3,pairedSec:90,idleSec:600,recheckHours:8};
 const site='https://goingplaybook.com', code=t=>teamCode('nba',t), books={fanatics:'Fanatics',draftkings:'DraftKings'};
 export const markets=['h2h','spreads','totals',...Object.keys(liveStats)];
 const bookmakers='fanatics,draftkings,kalshi';
@@ -147,6 +147,17 @@ export function logTargets(picks,games,now=Date.now()){
 // won: 1, 0, or null while it waits. A live bet stands even if the player never comes back. A game that cannot be read for two days is dropped as void.
 export async function gradeTargets(picks,final,get=json,now=Date.now()){
   let changed=false;
+  // The league corrects some stats after the final whistle, so each result is read once more, hours later.
+  const again=picks.filter(p=>p.won!=null&&!p.checked&&now-Date.parse(p.at)>RULES.recheckHours*36e5);
+  for(const id of new Set(again.map(p=>p.game))){
+    const box=await get(`${ESPN}/${sportPath.nba}/summary?event=${id}`).then(boxOf).catch(()=>null);
+    if(box?.status!=='FINAL'||!box.players.length)continue;
+    for(const p of again.filter(p=>p.game===id)){
+      const x=box.players.find(x=>x.name===p.name&&x.team===p.team);
+      if(x){p.final=x.have[p.stat];p.won=Number((p.final>p.line)===(p.side==='Over'));if(p.final===p.line){p.won=null;p.void=true;}}
+      p.checked=true;changed=true;
+    }
+  }
   for(const id of new Set(picks.filter(p=>p.won==null&&!p.void).map(p=>p.game))){
     const mine=picks.filter(p=>p.game===id&&p.won==null&&!p.void), first=Math.min(...mine.map(p=>Date.parse(p.at)));
     if(!final.has(id)&&now-first<4*36e5)continue;

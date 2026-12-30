@@ -35,8 +35,9 @@ test('the chances before the leans are recovered from a saved night',()=>{
 test('the saved review grows as games end, stops changing after the last one, and needs that night’s leans',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'review-')), put=(f,x)=>writeFile(join(dir,f),JSON.stringify(x));await mkdir(join(dir,'tracker'));
   await put('tracker/nba-king-calls.json',{nights:[night]});await put('tracker/nba-leans.json',{days:{[day]:leans}});await put('tracker/nba-stat-leans.json',{days:{[day]:props}});
-  const go=list=>review(dir,{load:async()=>new Map(list)}), two=['2',final({3:[30,1,1]})];
+  const go=(list,now)=>review(dir,{load:async()=>new Map(list),now}), two=['2',final({3:[30,1,1]})];
   assert.equal((await go([])).nights.length,0);assert.equal((await go([one])).nights[0].done,1);assert.equal((await go([one])).changed,0);assert.equal((await go([one,two])).nights[0].done,2);
   assert.equal((await go([one,two])).changed,0);assert.equal(JSON.parse(await readFile(join(dir,'tracker/nba-night-review.json'),'utf8')).nights.length,1);
+  const later=Date.now()+5*36e5, fixed=['1',final({1:[44,10,10],2:[10,5,5]})], r=await go([fixed,two],later);assert.deepEqual([r.nights[0].best[0].pra,r.nights[0].checked],[64,true]);assert.equal((await go([one,two],later+9e7)).changed,0);
   await put('tracker/nba-leans.json',{days:{}});assert.equal((await go([one,two])).nights.length,1);
 });

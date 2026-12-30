@@ -29,3 +29,26 @@ box score; a live bet stands if he never comes back. Kept at `https://live.going
 | All 196 | 122 | 52.5% | 49.5% | | |
 
 Too few bets to tell from luck, and the newer games fell short.
+
+# Audit after two nights (2026-12-30; a look, not the verdict)
+
+The rule is unchanged. 288 bets, 13 games, every grade checked against the final box scores: one was wrong (Amen Thompson points, corrected
+after the final from 13 to 15). `gradeTargets` now reads every result once more, eight hours or more after the bet.
+
+| | Bets | Won | Needed | Kalshi said | GOING said | t by game |
+|---|---|---|---|---|---|---|
+| All | 288 | 55.9% | 50.5% | 54.3% | 62.1% | 2.0 |
+| DraftKings | 169 | 60.4% | 51.2% | 55.4% | 63.6% | 2.4 |
+| Fanatics | 119 | 49.6% | 49.4% | 52.8% | 60.0% | 0.0 |
+| Fanatics, 3 or more per 100 over Kalshi | 48 | 58.3% | 47.0% | 53.3% | 57.9% | 1.5 |
+| Fanatics, less than that | 71 | 43.7% | 51.0% | 52.4% | 61.4% | |
+| First three quarters | 271 | 58.3% | 50.8% | 54.7% | 62.2% | 2.8 |
+| Fourth quarter | 17 | 17.6% | 45.5% | 49.2% | 59.8% | -4.0 |
+
+- GOING's chance is too high by about 6 per 100, and predicts worse than Kalshi alone (log loss .672 against .660; best mix 20% GOING).
+- Prices, from the provider's one-minute history: at the moment of logging 65% were the same or better, half a minute later 52%, a minute 43%.
+  Betting whatever price was up 30 to 60 seconds later still returned +0.07 to +0.09 per $1; at Fanatics about 0.
+- "Better than Kalshi" is not logged. Rebuilt for the same 13 games (first time each player and stat showed, price needing 20 to 75):
+  495 bets, won 52.5%, needed 47.5%, t 2.9. They beat Kalshi's own chance too (50.2%), so part of these two nights was luck. On the 81 locked
+  games of `live-halftime` the closest rule fell short (38.2% against 41.2%).
+- Splits were picked after looking, out of about 40. They are leads, not rules.
