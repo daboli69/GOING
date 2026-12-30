@@ -146,6 +146,9 @@ test('each target is logged once, graded from the final box score, and never wip
   assert.equal(await gradeTargets(picks,new Set(),async()=>end,now),false,'the game is still on');
   assert.equal(await gradeTargets(picks,new Set(['e1']),async()=>end,now),true);assert.deepEqual([picks[0].won,picks[0].final],[1,16]);
   const r=targetRecord(picks);assert.deepEqual([r.n,r.won,r.games,r.units],[1,1,1,1.1]);
+  // A stat corrected after the final whistle: read once more, hours later, and only once.
+  end.boxscore.players[0].statistics[0].athletes[0].stats[1]='3';assert.equal(await gradeTargets(picks,new Set(),async()=>end,now+36e5),false);
+  assert.equal(await gradeTargets(picks,new Set(),async()=>end,now+9*36e5),true);assert.deepEqual([picks[0].won,picks[0].final,picks[0].checked],[0,3,true]);assert.equal(await gradeTargets(picks,new Set(),async()=>end,now+10*36e5),false);
   const saved=[];await watch({read:reader,get:async()=>board('post'),put:async()=>{},targets:{load:async()=>{throw new Error('down');},save:async x=>saved.push(x)},minutes:5,now:()=>now,sleep:async()=>{},log:()=>{}});assert.deepEqual(saved,[]);
 });
 test('Tonight’s picks: where each bet stands',()=>{

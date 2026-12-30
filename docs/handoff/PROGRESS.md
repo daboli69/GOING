@@ -750,3 +750,7 @@ FTN's play tags (drops, catchable, contested, first read, "luck") did not improv
 ## 2026-12-29: King of the Court night review
 
 `scripts/night-review.mjs` (deploy step after the King calls) compares what was saved before tip (colors, player leans, Big Night Watch, prop leans) with final box scores from `loadNbaFinals`, and fills in `tracker/nba-night-review.json` as games end. A finished night is not changed. Shown as "Did We See It Coming?" (`site/nba-night-review.mjs`). `track-king-calls.mjs` now also saves each chance without the leans (`plain`); December 29 uses `beforeLeans`, which recovers it from the saved chance.
+
+## 2026-12-30: NBA Live targets audited
+
+Numbers in `research/live-targets/PREREG.md`. Fixed: results are read again hours later (stat corrections), in the target log and the night review; the page no longer compares the live record with the past-games test as if they were the same.

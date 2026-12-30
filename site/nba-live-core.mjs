@@ -60,5 +60,5 @@ export function targetRecord(picks){
   const done=picks.filter(p=>p.won===0||p.won===1), games=new Map(), n=done.length, d=p=>p.won-p.need, mean=n?done.reduce((s,p)=>s+d(p),0)/n:null;
   for(const p of done)(games.get(p.game)??games.set(p.game,[]).get(p.game)).push(d(p)-mean);
   const k=games.size, se=k>1?Math.sqrt([...games.values()].reduce((s,l)=>s+l.reduce((x,y)=>x+y,0)**2,0)*k/(k-1))/n:null;
-  return {n,won:done.filter(p=>p.won).length,needed:done.reduce((s,p)=>s+p.need,0),units:+done.reduce((s,p)=>s+(p.won?(p.american>0?p.american/100:-100/p.american):-1),0).toFixed(2),games:k,t:se?+(mean/se).toFixed(2):null};
+  return {n,won:done.filter(p=>p.won).length,needed:done.reduce((s,p)=>s+p.need,0),claimed:+done.reduce((s,p)=>s+(p.going??0),0).toFixed(2),units:+done.reduce((s,p)=>s+(p.won?(p.american>0?p.american/100:-100/p.american):-1),0).toFixed(2),games:k,t:se?+(mean/se).toFixed(2):null};
 }

@@ -5,6 +5,9 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
+  {version:'2026.12.30',date:'2026-12-30',title:'NBA Live results, checked twice',items:[
+    ['Fix','NBA Live: every target result is now read again hours after the game, because the league sometimes corrects a stat. The record also shows how often the targets won, what their prices needed and what GOING expected.','up/live.html'],
+  ]},
   {version:'2026.12.29',date:'2026-12-29',title:'Easier to get around, and prices that fill themselves in',items:[
     ['GOING UP','King of the Court now checks itself after the games. “Did We See It Coming?” fills in as games end: the biggest nights, whether the leans, colors and Big Night Watch pointed to them before tip, what we missed, and running totals.','up/promo-tools.html'],
     ['New','Build Your Parlay: set your stake, the payout you want and the number of legs, and GOING picks the likeliest legs that get there at Fanatics’ prices. Choose the stats, Overs or Unders, and same-game or not. Keep, swap or remove any leg, then open it at your book.','up/suggested-parlays.html'],
