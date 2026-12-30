@@ -76,3 +76,6 @@ No gain over the rule in use passes two standard errors on the whole boards. Wit
 - **Betting time:** 2 to 5 hours ahead was within noise of one hour ahead.
 - **Same player, points and threes on the same side** hit together 1.4 to 1.5 times as often as separate legs would (held-back nights 1.42 and 1.44, se .03). Points and rebounds 1.09 to 1.15. It helps only if Fanatics' same-game price takes back less than about 30%. No same-game slip prices are recorded, so it is not used.
 - **Flaw in the shared data:** projected minutes and leans are blank for players who sat, so sitter counts are flattering for every method alike.
+
+## Dec 30, 8:30 AM ET: display change, same picking rules
+The user asked that every suggested entry pay +2000. The page now shows an entry only when each leg has a current Fanatics price and together they pay +2000 or longer, and rebuilds entries when a price moves. A leg Fanatics does not answer for is left out (before, its saved price was kept). Same-game fallback entries on tiny slates are no longer suggested, so such a night has no entries to grade. How a leg's chance is set and how an entry is chosen did not change, and no night had been graded yet.

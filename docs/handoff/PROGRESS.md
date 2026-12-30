@@ -764,3 +764,6 @@ Four separate methods against the Jackpot picker, tested once on 21 held-back ni
 
 ## 2026-12-30: NFL Incentives & Milestones
 `long/milestones.html`. `scripts/nfl-milestones.mjs` (each deploy) reads nflverse weekly stats, `scripts/data/nfl-career-2025.json` and Kalshi's lines, and finds season and career marks in reach by itself. Bonuses and records are listed by hand in `site/nfl-milestones-list.mjs` with totals through Week 16; the script adds later weeks and warns when a listed total does not match the stats. Next season: new list, new `THROUGH`, new career file. Test of round numbers: `research/nfl-milestones`.
+
+## 2026-12-30: Jackpot entries always +2000
+`confirmed` in `site/nba-jackpot-page.mjs`: an entry shows only with current Fanatics prices at +2000 or longer. The page follows prices the slip buttons read (`priceNow`, event `going:prices`), re-checks about once a minute, and waits rather than show old prices when Fanatics does not answer.

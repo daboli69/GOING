@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {anyHits,applyLive,bestTicket,checkPrices,kalshiMiddle,live,missedLast,planNight,readLegs} from '../site/nba-jackpot-picks.mjs';
-import {nbaJackpotAction,nbaJackpotPage,waits} from '../site/nba-jackpot-page.mjs';
-import {nbaJackpotQuotes} from '../site/nba-jackpot-engine.mjs';
+import {anyHits,applyLive,bestTicket,checkPrices,follow,kalshiMiddle,live,missedLast,planNight,readLegs} from '../site/nba-jackpot-picks.mjs';
+import {confirmed,nbaJackpotAction,nbaJackpotPage,waits} from '../site/nba-jackpot-page.mjs';
+import {jackpotProps,nbaJackpotQuotes} from '../site/nba-jackpot-engine.mjs';
 import {gradeSet} from '../scripts/nba-jackpot-freeze.mjs';
 import {current as S} from '../site/ui.mjs';
 
@@ -72,6 +72,9 @@ test('the page shows the entries first, lets a leg or player be removed, and kee
   const row=i=>({date,player:{id:String(i),name:'Player '+i,team:'ATL',pos:'SG'},game:{id:'game'+i%5,iso:date+'T23:00Z',h:'ATL',status:'FUT'},stat:'Points',avg:11.6,opp:'BOS',spread:4,total:226,reads:[],type:'A',typeDeltas:[],
     out:false,absences:[],form:{season:results,last10:results,last5:results.slice(-5),venue:results,home:results,away:[]},quote:{provider:'Fanatics',line:9.5,over:180,under:-220,capturedAt:date+'T19:45Z'}});
   const rows=Array.from({length:18},(_,i)=>row(i)), page=(at=now)=>nbaJackpotPage({rows,alternates:[],logs:{},referenceRows:[]},at);
+  live.by.clear();t.after(()=>live.by.clear());
+  const first=page();assert.match(first,/Checking that it still pays/);assert.doesNotMatch(first,/I Placed This/,'no entry is shown before its prices are checked');
+  const pool=jackpotProps(rows,[],{},now,[],{relaxed:true,opportunity:S.opportunity,situations:S.nbaSituations,games:[]});for(const l of pool)live.by.set(l.key,{price:l.price,at:Date.now()});
   const html=page(), data=JSON.parse(/id="jackpot-entries">(.*?)<\/script>/.exec(html)[1]);
   assert.equal(data.version,4);assert.equal(data.entries.entries.length,5);assert.ok(data.entries.entries.every(e=>e.decimal>=21));
   assert.ok(html.indexOf('Entry 1')<html.indexOf('How GOING Picks These'));
@@ -100,4 +103,14 @@ test('a night still being played is neither hit nor missed',()=>{
   const l={game:'1',player:'2',stat:'Points',side:'Over',line:4.5,bookChance:.5};
   assert.equal(gradeSet({entries:[{legs:[l]}]},new Map(),new Map()).anyHit,null);
   assert.equal(gradeSet({entries:[{legs:[l]}]},new Map(),new Map([['1|2|Points',3]])).anyHit,false);
+});
+
+test('an entry is shown only at a checked +2000, and follows a price the slip has read',()=>{
+  const l=ready(leg(1)), at=Date.now(), t=(decimal,more={})=>({legs:[l],decimal,...more}), look=x=>({price:x.price,at});
+  assert.ok(confirmed(t(21),look));assert.ok(!confirmed(t(20.9),look),'+1990 is not enough');
+  assert.ok(!confirmed(t(30),()=>null),'not checked');assert.ok(!confirmed(t(30),()=>({price:l.price-10,at})),'the price moved');assert.ok(!confirmed(t(30,{sameGame:true}),look));
+  live.by.clear();
+  assert.equal(follow(l,()=>({at,now:{f:l.price}})),false);assert.equal(follow(l,()=>({at:at+1,now:{f:120}})),true);assert.equal(live.by.get(l.key).price,120);
+  assert.equal(follow(l,()=>({at,now:{f:300}})),false,'an older answer is ignored');assert.equal(follow(l,()=>({at:at+2,now:null})),true);assert.equal(live.by.get(l.key).price,null);
+  live.by.clear();
 });
