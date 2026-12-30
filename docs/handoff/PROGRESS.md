@@ -742,3 +742,7 @@ Four agents searched for what moves a player above or below his projection in te
 ## 2026-12-29: Build Your Parlay
 
 `site/nba-parlay-maker.mjs` is a box at the top of Suggested Parlays and on Prop Leans: stake, payout, legs (2 to 10 or Any), sides, stats, same game or not, bonus bet, with Keep, Swap and Remove. It picks the likeliest legs that reach the payout from the Fanatics board (`solve`, a price-weighted search with swaps), then checks each picked leg with `pricesFor` and replaces any that are gone. A leg's chance is the price without the margin, moved by GOING's own chance by at most 3 in 100: on 90,243 graded Overs about two thirds of the claimed difference was real, and it is not proven at Fanatics. No record is kept for these tickets.
+
+## 2026-12-29: FTN charting tested, not used
+
+FTN's play tags (drops, catchable, contested, first read, "luck") did not improve NFL receptions or receiving yards on 2025 and 2026 (`research/ftn-charting/RESULTS.md`). The free play-by-play numbers used as the control did (target depth, yards after catch, team pass attempts, opponent catch rate), but that was a secondary comparison and is not in production.
