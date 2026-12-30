@@ -767,3 +767,6 @@ Four separate methods against the Jackpot picker, tested once on 21 held-back ni
 
 ## 2026-12-30: Jackpot entries always +2000
 `confirmed` in `site/nba-jackpot-page.mjs`: an entry shows only with current Fanatics prices at +2000 or longer. The page follows prices the slip buttons read (`priceNow`, event `going:prices`), re-checks about once a minute, and waits rather than show old prices when Fanatics does not answer.
+
+## 2026-12-30: Jackpot Stars, Regulars, Everyone
+`planFor` in `site/nba-jackpot-picks.mjs`; the choice is kept in the browser (`nba-jackpot-who`), Stars by default. The frozen test still saves Everyone (`?freeze=1`), with five Stars entries beside it (`stars` in the saved file, `starsEntriesWon` in the record). Numbers: end of `research/jackpot-v4/PREREG.md`.

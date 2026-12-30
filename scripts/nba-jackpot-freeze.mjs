@@ -94,7 +94,7 @@ export function gradeSet(set,legs,actual){
   return {entries,anyHit:entries.some(e=>e.won===true)?true:entries.every(e=>e.won===false)?false:null,anyBook:set.anyBook,anyGoing:set.anyGoing};
 }
 export function grade(file,legs,actual=new Map()){
-  return {page:gradeSet(file.frozen.entries,legs,actual),baseline:gradeSet(file.frozen.baseline,legs,actual)};
+  return {page:gradeSet(file.frozen.entries,legs,actual),baseline:gradeSet(file.frozen.baseline,legs,actual),...(file.frozen.stars?{stars:gradeSet(file.frozen.stars,legs,actual)}:{})};
 }
 
 // Running record and the pre-registered verdict (30 promo nights).
@@ -119,7 +119,7 @@ export function summary(files){
   }
   return {nights:nights.length,nightsWithHit:nights.filter(f=>f.graded.page.anyHit).length,
     expectedNightsWithHit:nights.reduce((s,f)=>s+(f.graded.page.anyBook||0),0),
-    entriesWon:count('page'),baselineEntriesWon:count('baseline'),legsGraded:legs.length,legsHit:legs.filter(l=>l.hit).length,
+    entriesWon:count('page'),baselineEntriesWon:count('baseline'),starsEntriesWon:count('stars'),legsGraded:legs.length,legsHit:legs.filter(l=>l.hit).length,
     hitsOverStated:hitRatio,meanClosingValue:m,closingValueCi:ci,verdict};
 }
 
@@ -156,7 +156,7 @@ async function main(){
     if(legFiles.length&&!f.graded?.complete){
       const rows=(await Promise.all(legFiles.map(n=>readJson(join(tracker,n))))).flat().filter(Boolean);
       const g=grade(f,tracked(rows),actuals(rows));
-      const pending=[g.page,g.baseline].filter(Boolean).some(s=>s.entries.some(e=>e.won==null));
+      const pending=[g.page,g.baseline,g.stars].filter(Boolean).some(s=>s.entries.some(e=>e.won==null));
       f.graded={...g,complete:!pending&&now-Date.parse(f.frozenAt)>36*3600000};
       await save(path,f);
     }
@@ -165,7 +165,7 @@ async function main(){
   const record={...summary(files),since:RESTART};
   await save(join(tracker,'jackpot-forward.json'),{updated:new Date(now).toISOString(),...record,
     nightsList:files.filter(f=>f.date>=RESTART).map(f=>({date:f.date,frozenAt:f.frozenAt,anyHit:f.graded?.page?.anyHit??null,anyBook:f.frozen.entries?.anyBook??null,
-      baselineAnyHit:f.graded?.baseline?.anyHit??null}))});
+      baselineAnyHit:f.graded?.baseline?.anyHit??null,starsAnyHit:f.graded?.stars?.anyHit??null}))});
   console.log('Jackpot forward:',JSON.stringify(record));
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e);process.exit(1);});

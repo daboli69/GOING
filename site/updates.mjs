@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.30',date:'2026-12-30',title:'NFL incentives and milestones, and a rebuilt NBA Jackpot page',items:[
+    ['New','Fanatics NBA Jackpot: choose Stars, Regulars or Everyone. Stars uses only star players at any of their lines, such as 23+ or 26+ points, starting with the ones tonight’s signals point up for.','up/fanatics-nba-jackpot.html'],
     ['Fix','Fanatics NBA Jackpot: an entry is now shown only when its live Fanatics prices pay +2000 or longer. If a price moves while the page is open, the entry is rebuilt.','up/fanatics-nba-jackpot.html'],
     ['New','Incentives & Milestones: what NFL players still need for contract bonuses, records and round numbers, their chance to get there this week, and the matching bets at Fanatics and DraftKings.','long/milestones.html'],
     ['Fix','NBA Live: every target result is now read again hours after the game, because the league sometimes corrects a stat. The record also shows how often the targets won, what their prices needed and what GOING expected.','up/live.html'],

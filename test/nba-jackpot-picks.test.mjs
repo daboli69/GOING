@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {anyHits,applyLive,bestTicket,checkPrices,follow,kalshiMiddle,live,missedLast,planNight,readLegs} from '../site/nba-jackpot-picks.mjs';
+import {anyHits,applyLive,bestTicket,checkPrices,follow,kalshiMiddle,live,missedLast,planFor,planNight,readLegs} from '../site/nba-jackpot-picks.mjs';
 import {confirmed,nbaJackpotAction,nbaJackpotPage,waits} from '../site/nba-jackpot-page.mjs';
 import {jackpotProps,nbaJackpotQuotes} from '../site/nba-jackpot-engine.mjs';
 import {gradeSet} from '../scripts/nba-jackpot-freeze.mjs';
@@ -72,7 +72,7 @@ test('the page shows the entries first, lets a leg or player be removed, and kee
   const row=i=>({date,player:{id:String(i),name:'Player '+i,team:'ATL',pos:'SG'},game:{id:'game'+i%5,iso:date+'T23:00Z',h:'ATL',status:'FUT'},stat:'Points',avg:11.6,opp:'BOS',spread:4,total:226,reads:[],type:'A',typeDeltas:[],
     out:false,absences:[],form:{season:results,last10:results,last5:results.slice(-5),venue:results,home:results,away:[]},quote:{provider:'Fanatics',line:9.5,over:180,under:-220,capturedAt:date+'T19:45Z'}});
   const rows=Array.from({length:18},(_,i)=>row(i)), page=(at=now)=>nbaJackpotPage({rows,alternates:[],logs:{},referenceRows:[]},at);
-  live.by.clear();t.after(()=>live.by.clear());
+  live.by.clear();t.after(()=>live.by.clear());nbaJackpotAction('nbaJackpotWho','Everyone');assert.match(nbaJackpotPage({rows,alternates:[],logs:{},referenceRows:[]},now),/aria-pressed="true"[^>]*data-v="Everyone"/);
   const first=page();assert.match(first,/Checking that it still pays/);assert.doesNotMatch(first,/I Placed This/,'no entry is shown before its prices are checked');
   const pool=jackpotProps(rows,[],{},now,[],{relaxed:true,opportunity:S.opportunity,situations:S.nbaSituations,games:[]});for(const l of pool)live.by.set(l.key,{price:l.price,at:Date.now()});
   const html=page(), data=JSON.parse(/id="jackpot-entries">(.*?)<\/script>/.exec(html)[1]);
@@ -113,4 +113,15 @@ test('an entry is shown only at a checked +2000, and follows a price the slip ha
   assert.equal(follow(l,()=>({at,now:{f:l.price}})),false);assert.equal(follow(l,()=>({at:at+1,now:{f:120}})),true);assert.equal(live.by.get(l.key).price,120);
   assert.equal(follow(l,()=>({at,now:{f:300}})),false,'an older answer is ignored');assert.equal(follow(l,()=>({at:at+2,now:null})),true);assert.equal(live.by.get(l.key).price,null);
   live.by.clear();
+});
+
+test('Stars uses star Overs with the signals first, and regulars only when stars run out',()=>{
+  const star=(i,o={})=>({...ready(leg(i)),stud:true,lean:.05,...o}), minutes=()=>34;
+  const pool=[...Array.from({length:18},(_,i)=>star(i,{game:'g'+i%6})),...Array.from({length:18},(_,i)=>({...ready(leg(i+20)),game:'g'+i%6,stud:false,lean:0,chance:.5}))];
+  const five=planFor('Stars',pool,{minutes});assert.equal(five.length,5);assert.ok(five.every(t=>t.decimal>=21&&t.legs.every(l=>l.stud)));
+  assert.ok(planFor('Everyone',pool,{minutes})[0].legs.every(l=>!l.stud),'everyone takes the likelier legs');
+  const few=planFor('Stars',pool.filter((l,i)=>i<6||i>=18),{minutes});assert.equal(few.length,5);assert.ok(few.slice(0,2).every(t=>t.legs.every(l=>l.stud)));assert.ok(few.slice(2).flatMap(t=>t.legs).some(l=>!l.stud));
+  const players=few.flatMap(t=>t.legs.map(l=>l.player));assert.equal(new Set(players).size,players.length);
+  assert.equal(planFor('Regulars',pool,{minutes:()=>20}).length,0);
+  const down=pool.map((l,i)=>i<3?{...l,lean:-.1,chance:.6}:l);assert.ok(planFor('Stars',down,{minutes,entries:1})[0].legs.every(l=>l.lean>0));
 });

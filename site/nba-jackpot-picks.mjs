@@ -52,7 +52,7 @@ export function readLegs(props,{rows=[],logs={},leans=null,date}={}){
     let sit=l.sit||0;const away=missed.has(id), noMarket=!quiet&&!listed.has(id);
     if(away)sit=RULES.missed*sit/(1-sit+RULES.missed*sit);
     if(noMarket)sit=Math.max(sit,RULES.unlisted);
-    return {...l,plain:expit(base),hit,sit,missed:away,noMarket,kalshi,own,decimal:1/implied(l.price),chance:hit*(1-sit)};
+    return {...l,plain:expit(base),hit,sit,missed:away,noMarket,kalshi,own,lean:x?x.boost*sign:0,decimal:1/implied(l.price),chance:hit*(1-sit)};
   });
 }
 
@@ -97,6 +97,20 @@ export function planNight(legs,{entries=jackpotRules.entries,used=[],plain=false
     tickets.push(ticketOf(t,same));t.forEach(l=>gone.add(String(l.player)));
   }
   return tickets;
+}
+
+// Who may be on an entry. Stars: each team's top scorers and creators (l.stud) with 28+ projected minutes, Overs at any of Fanatics' lines
+// (23+, 26+ and so on), first the ones tonight's signals point up for. Regulars: anyone with 28+ projected minutes. When the night has too
+// few stars for five entries, the rest use regulars. Tested in research/jackpot-v4 (stars.py): stars cost some chance, regulars about none.
+export const groups=['Stars','Regulars','Everyone'], regularMinutes=28;
+export function planFor(who,legs,{minutes=()=>null,entries=jackpotRules.entries,used=[]}={}){
+  const regular=legs.filter(l=>minutes(l.player)>=regularMinutes), star=regular.filter(l=>l.stud&&l.side!=='Under');
+  const pools=who==='Stars'?[star.filter(l=>l.lean>0),star,regular]:who==='Regulars'?[regular]:[legs], out=[];
+  for(const pool of pools){
+    if(out.length>=entries)break;
+    out.push(...planNight(pool,{entries:entries-out.length,used:[...used,...out.flatMap(t=>t.legs.map(l=>l.player))]}).filter(t=>!t.sameGame));
+  }
+  return out;
 }
 
 // The saved board is up to 90 minutes old, and a ticket built at exactly +2000 needs today's prices. Every leg picked is looked up at Fanatics;
