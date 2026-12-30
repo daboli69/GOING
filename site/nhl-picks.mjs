@@ -249,6 +249,9 @@ export function nhlSlate(s){
   return {archive,reg,openRecords,people,roster,findNamed,before,seasonTeam,allShotRows,official,getLine,modelState,teamModel,skaterModel,goalieModel,edgesProven,v2Chance,propModel,
     propRows,rankRows,rowPick,listedGoalies,goalieCandidates,creaseSamples,promoRanking,promoSnapshot,ensembleRows,captures};
 }
+// Does the archive still hold this player? Every recorded pick came from it, so a missing player means it is damaged.
+export const nhlKnows=(archive,id)=>[archive.skaters,archive.goalies].some(list=>list?.some(x=>String(x.playerId)===id));
+
 export function nhlResult(archive,p){
   const row=(archive.logs?.[p.id]||[]).find(x=>x[0]===p.game);
   return row?getLog(row,p.market)??null:null;

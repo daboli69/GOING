@@ -127,6 +127,9 @@ export function nflSlate(s){
   return {allGames,getPlayer,pool,logs,gameInjuries,footballPlayers,propRows,tdRows,bestRows,captures};
 }
 
+// Does the archive still hold this player? Every recorded pick came from it, so a missing player means it is damaged.
+export const nflKnows=(archive,id)=>!!archive.players?.[id];
+
 // The final number for a pick: null when it is not known yet, undefined when GOING cannot grade the bet.
 export function nflResult(archive,p){
   const allGames=archive.schedule||[];

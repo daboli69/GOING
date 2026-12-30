@@ -131,6 +131,8 @@ export function healthProblems({live,archive,college,ufc,tracker,parlays,nflParl
     stale('Lab server prop capture',capture.written,1.5);
     for(const text of capture.problems||[])problems.push({key:'capture:'+text.replace(/[\d.]+/g,'#'),text:'Lab server prop capture: '+text});
   }
+  // A pick tool that failed in the last run (scripts/pick-capture.mjs). Its recorded picks were kept, but no new ones were added.
+  for(const p of tracker?.capture?.problems||[])problems.push({key:'picks:'+p.key,text:'Pick tracker: '+p.text});
   problems.push(...alertLoopProblems(alertRuns,nbaToday,now));
   if(worker)problems.push(...liveWorkerProblems(worker,nbaToday,now));
   if(saved&&saved!=='success')problems.push({key:'tracker:save',text:'The pick record was not saved this run. The site still shows it, but the next run starts from the last saved copy'});

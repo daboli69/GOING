@@ -39,6 +39,9 @@ export const nbaCaptures=slate=>[{tool:'nba-props',markets:nbaMarkets,everyQuote
     return under?[over,under]:[over];
   })}];
 
+// Does the archive still hold this player? Every recorded pick came from it, so a missing player means it is damaged.
+export const nbaKnows=(archive,id)=>!!archive.players?.[id]&&!!archive.pg?.[id]?.length;
+
 // The final stat for a pick: null when it is not known yet, undefined when GOING cannot grade the bet.
 export function nbaResult(archive,p){
   if(p.slip){

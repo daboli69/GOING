@@ -8,11 +8,11 @@ import {gradeLeg,lateVoid} from '../site/nfl-parlay-tracking.mjs';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { nflResult, nflSlate } from '../site/nfl-picks.mjs';
+import { nflKnows, nflResult, nflSlate } from '../site/nfl-picks.mjs';
 import { captureKey } from '../site/pick-core.mjs';
-import { nbaCaptures, nbaResult } from '../site/nba-picks.mjs';
+import { nbaCaptures, nbaKnows, nbaResult } from '../site/nba-picks.mjs';
 import { captureSummary, feedGaps, judgeCaptures, priceLost, runCapture, unchecked, withdrawn } from './pick-capture.mjs';
-import { nhlResult, nhlSlate } from '../site/nhl-picks.mjs';
+import { nhlKnows, nhlResult, nhlSlate } from '../site/nhl-picks.mjs';
 import { outcome, leanOf, impliedProb, mlbStat } from '../site/track-core.mjs';
 import { collegeSports, isCollege, collegePicks, collegeCaptureKey, collegeScheduleChange, collegeSettlement, isRetiredCollegePick } from '../site/college-core.mjs';
 import { collegeResultRow, fetchCollegeResults } from './college-feeds.mjs';
@@ -61,7 +61,8 @@ const before=store.size;
 /* ---------- capture ---------- */
 // seen: records found by this run. scope: 'sport|game' where the feed is complete, so a line that is gone was withdrawn.
 // unsure: 'sport|game|tool' where the tool did not work this run (scripts/pick-capture.mjs says when).
-const seen=new Set(), scope=new Set(), unsure=new Map(), problems=[], toolLog={};
+// lost: recorded picks whose player is gone from the season archive, which is damage and never a withdrawal.
+const seen=new Set(), scope=new Set(), unsure=new Map(), lost=new Set(), problems=[], toolLog={};
 const manifest=await read('live/manifest.json');
 const problem=(key,text)=>{problems.push({key,text});console.warn('::warning::Pick capture: '+text);};
 function upsert(rec){
@@ -93,11 +94,15 @@ function record(sport,tool,play,games,check){
   upsert(rec);
 }
 // Run a slate's tools, then record what they found. Every tool runs before anything is recorded, so one that fails is known.
-function capture(sport,label,{games,quotes,gaps},jobs){
+const knows={nba:nbaKnows,nfl:nflKnows,nhl:nhlKnows};
+function capture(sport,label,{slate,games,quotes,gaps},jobs){
   if(!games.size)return;
   const captures=jobs.map(runCapture), pending=[...store.values()].filter(p=>p.sport===sport&&p.kind==='prop'&&!p.result&&games.has(p.game));
   const judged=judgeCaptures(captures,{games,quotes,pending}), trusted=!gaps.length&&quotes.length>0;
   for(const x of judged.problems)problem(sport+' '+x.tool,label+': '+x.text);
+  const missing=pending.filter(p=>!knows[sport](slate.data,p.id));
+  for(const p of missing)lost.add(p.k);
+  if(missing.length)problem(sport+' players',`${label}: ${new Set(missing.map(p=>p.id)).size} players with recorded picks are missing from the season archive`);
   unsure.set(sport,new Set([...unsure.get(sport)||[],...judged.unsure]));
   if(trusted)for(const id of games.keys())scope.add(sport+'|'+id);
   if(gaps.length)console.warn(`Pick capture ${label}: incomplete, so no line counts as withdrawn (${gaps.join('; ')}).`);
@@ -157,7 +162,7 @@ if(ensembleChanged)await writeFile(join(out,'nhl-ensemble.json'),JSON.stringify(
       nflAvailability:report,nflProjections:projections};
     const games=new Map(week.map(g=>[String(g.id),{...g,start:kickoff(g.date,g.time)}]).filter(([,g])=>Date.parse(g.start)>now));
     const gaps=feedGaps('nfl',{manifest,needed:{'the price file':odds,'the injury report':report?.teams||injuries},now});
-    capture('nfl','nfl week '+next.week,{games,quotes:odds||[],gaps},nflSlate(slate).captures(week.filter(g=>games.has(String(g.id))),now));
+    capture('nfl','nfl week '+next.week,{slate,games,quotes:odds||[],gaps},nflSlate(slate).captures(week.filter(g=>games.has(String(g.id))),now));
   }else if(year&&(await read('live/odds-nfl.json'))?.length)problem('nfl archive',`nfl week ${next.week}: the season archive is missing or unreadable, so no props were captured`);
 }
 
@@ -240,7 +245,7 @@ if(yard?.players?.length&&!yard.fallback){
 // run of every tool that recorded it: a pick that was only missed stays.
 let dropped=0, held=0;
 for(const [k,p] of store)if(!p.result&&Date.parse(p.start)>now&&scope.has(p.sport+'|'+p.game)&&!seen.has(k)&&p.kind==='prop'){
-  if(withdrawn(p,unsure.get(p.sport)||new Set())){store.delete(k);dropped++;}else held++;
+  if(!lost.has(k)&&withdrawn(p,unsure.get(p.sport)||new Set())){store.delete(k);dropped++;}else held++;
 }
 
 /* ---------- college capture and grading ---------- */
@@ -416,4 +421,4 @@ await writeFile(join(out,'index.json'),JSON.stringify({updated:nowIso,months:Obj
   picks:all.length,pending:all.filter(p=>!p.result).length,graded:all.filter(p=>p.result&&p.result!=='void').length,
   gradingBacklog:confirmedBacklog(all.filter(p=>!p.result),p=>finals.has(p.sport+'|'+p.game),now),
   capture:{problems,held,tools:toolLog}}));
-console.log(`Tracker: ${store.size} picks (${store.size-before>=0?'+':''}${store.size-before}), ${seen.size} captured this run, ${dropped} pulled lines dropped, ${held?held+' kept because a tool failed, ':''}${graded} newly graded, ${corrected} corrected.`);
+console.log(`Tracker: ${store.size} picks (${store.size-before>=0?'+':''}${store.size-before}), ${seen.size} captured this run, ${dropped} pulled lines dropped, ${held?held+' kept because a tool or its data failed, ':''}${graded} newly graded, ${corrected} corrected.`);
