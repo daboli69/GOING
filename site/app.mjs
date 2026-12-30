@@ -577,7 +577,7 @@ async function load(){
     const propBoard=id==='nba-props'?await nbaPropPrices(d,dayGames||[],publishedOdds,S.f.nbaPropBoard):null;
     // Fair price columns: the GOING UP opportunity projections built at the last archive refresh.
     if(id==='nba-props'||id==='nba-jackpot')S.opportunity=await readSnapshot('models/nba-opportunity.json',20000).catch(()=>null)||S.opportunity||null;
-    if(id==='court')await Promise.all([['nbaTotals','totals'],['nbaLeans','leans'],['kingCalls','king-calls']].map(async([k,f])=>{S[k]=await readSnapshot('tracker/nba-'+f+'.json',8000).catch(()=>null)||S[k]||null;}));
+    if(id==='court')await Promise.all([['nbaTotals','totals'],['nbaLeans','leans'],['kingCalls','king-calls'],['nightReview','night-review']].map(async([k,f])=>{S[k]=await readSnapshot('tracker/nba-'+f+'.json',8000).catch(()=>null)||S[k]||null;}));
     if(leanViews.has(id)&&s==='nba')await loadLeans(id);
     if(id==='court')S.courtQuotes=await courtQuotes(d)??(S.courtQuotes?.day===d?S.courtQuotes:null);
     if(id==='nba-jackpot'||id==='nba-spots')S.nbaGames=await readSnapshot('nba-trends-games.json',20000).catch(()=>null)||S.nbaGames||[];

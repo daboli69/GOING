@@ -746,3 +746,7 @@ Four agents searched for what moves a player above or below his projection in te
 ## 2026-12-29: FTN charting tested, not used
 
 FTN's play tags (drops, catchable, contested, first read, "luck") did not improve NFL receptions or receiving yards on 2025 and 2026 (`research/ftn-charting/RESULTS.md`). The free play-by-play numbers used as the control did (target depth, yards after catch, team pass attempts, opponent catch rate), but that was a secondary comparison and is not in production.
+
+## 2026-12-29: King of the Court night review
+
+`scripts/night-review.mjs` (deploy step after the King calls) compares what was saved before tip (colors, player leans, Big Night Watch, prop leans) with final box scores from `loadNbaFinals`, and fills in `tracker/nba-night-review.json` as games end. A finished night is not changed. Shown as "Did We See It Coming?" (`site/nba-night-review.mjs`). `track-king-calls.mjs` now also saves each chance without the leans (`plain`); December 29 uses `beforeLeans`, which recovers it from the saved chance.

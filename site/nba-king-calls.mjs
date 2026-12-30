@@ -15,6 +15,14 @@ export function kingCalls({rows,board=[],leans,totals,date}){
   }), top=Math.max(...z), e=z.map(v=>Math.exp(v-top)), sum=e.reduce((s,v)=>s+v,0);
   return new Map(rows.map((r,i)=>[r.id,{call:callOf(Math.round(e[i]/sum*1000)/1000),chance:e[i]/sum}]));
 }
+// What the saved chances would have been without the player leans and the over/under leans, for a night saved without that number. `players`: that
+// night's leans. Players with no saved chance (avoids) are left as one group, so this is a close estimate.
+export function beforeLeans(night,players,games){
+  const by=new Map((players??[]).map(p=>[String(p.id),p])), half=night.lines?.5:1;
+  const raw=night.players.map(p=>{const l=by.get(String(p.id)), x=l?.size??0, ou=games?.[l?.game]?.size??0;return p.chance/Math.exp(half*(weights.lean*x+(l?.place>10?weights.deep*Math.min(0,x):0)+weights.total*ou));});
+  const sum=raw.reduce((s,v)=>s+v,0)+Math.max(0,1-night.players.reduce((s,p)=>s+p.chance,0));
+  return new Map(night.players.map((p,i)=>[String(p.id),raw[i]/sum]));
+}
 export const slateSizes=[['2-4','2 to 4 games',2,4],['5-7','5 to 7 games',5,7],['8-10','8 to 10 games',8,10],['11+','11 or more',11,99]];
 // The 354 nights since October 2024, which had no part in setting the calls: [players, kings (a tie is shared), players who led].
 export const tested={all:{nights:354,target:[829,178.7,191],consider:[1345,67.5,76],long:[2980,68.7,77],avoid:[41875,39.2,49]},

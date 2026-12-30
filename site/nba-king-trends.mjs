@@ -5,6 +5,7 @@ import tested from './nba-king-trends-data.mjs';
 import versus from './nba-king-versus.mjs';
 import {current as S,badge,box,cell,dateLabel,empty,esc,headshot,logo,table,team,tile,toggles} from './ui.mjs';
 import {calls,countCalls,kingCalls,slateSizes,tested as callTest,winningGroups,winningPra} from './nba-king-calls.mjs';
+import {reviewBox} from './nba-night-review.mjs';
 import {teamCode} from './market-watch-data.mjs';
 
 const pct=(x,n=0)=>(100*x).toFixed(n)+'%', code=t=>teamCode('nba',t), times=x=>x.toFixed(2)+'x';
@@ -159,7 +160,7 @@ export function kingTrends(input){
   const out=Object.entries(slate.out??{}).map(([t,l])=>`${esc(t)}: ${l.map(p=>esc(p.name)+(p.fresh?' (new)':'')).join(', ')}`);
   const good=b.trends.filter(t=>t.ok&&!odds.has(t.id)).sort((x,y)=>Math.abs(Math.log(y.lift2*y.lift))-Math.abs(Math.log(x.lift2*x.lift))), game=b.trends.filter(t=>odds.has(t.id)), rest=b.trends.filter(t=>!t.ok&&!odds.has(t.id)&&t.share>0), l=b.later, each=x=>(100*x/l.sneaky).toFixed(1);
   const better=l.led>l.expected*1.25;
-  return numberBox(input.games.length)+highsBox(input.leans,input.date,input.rows)+targetsBox(input.leans,input.totals,input.date,k==='pra'?board:kingBoard(slate,'pra',tested.boards.pra))+callsBox(input.calls)+
+  return reviewBox(input.review)+numberBox(input.games.length)+highsBox(input.leans,input.date,input.rows)+targetsBox(input.leans,input.totals,input.date,k==='pra'?board:kingBoard(slate,'pra',tested.boards.pra))+callsBox(input.calls)+
   box('Who Leads the Slate: Trends',`<div class="tools">${toggles(Object.values(boards),'kingBoard')}</div>
     <p>We checked ${tested.nights.toLocaleString('en-US')} nights since 2018, every day of the week. Our top pick led ${label==='PRA'?'in PRA':'in '+say} on <b>${pct(b.rank.first)}</b> of them. The leader came from outside our top five on <b>${pct(b.rank.fifteen+b.rank.rest)}</b>.</p>`+
     (board.length?`<h3>Tonight’s best chances</h3>${tonightList(board.slice(0,8),input.totals,k)}<p class="tiny">${lined?'Betting lines are out and count for most of this. They already know who is injured, so the trends count half.':'Betting lines are not out yet, so the trends count in full. This changes when lines and injury news arrive.'}${input.games.length<3?' The trends were tested on nights with three or more games, so read tonight with care.':''}</p>

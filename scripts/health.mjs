@@ -85,6 +85,7 @@ export const watched=[
   ['tracker/nba-stat-leans.json','updated','Prop leans',6,inSeason('10-28','04-12')],
   ['tracker/nba-leans.json','updated','King of the Court leans',6,inSeason('10-28','04-12')],
   ['tracker/nba-king-calls.json','updated','King of the Court calls',6,inSeason('10-28','04-12')],
+  ['tracker/nba-night-review.json','updated','King of the Court night review',6,inSeason('10-28','04-12')],
   ['models/nba.json','generated_at','NBA model feed',36,inSeason('10-22','06-20')],['models/nfl.json','generated_at','NFL model feed',36,inSeason('09-05','02-15')]];
 
 // The live Worker: the NBA Live file during games, and the bet links at any time a game is ahead or on.
