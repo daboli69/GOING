@@ -1,9 +1,7 @@
 import test from 'node:test';
 import {bookChance,nbaPriceRatio} from '../site/market-chance.mjs';
 import assert from 'node:assert/strict';
-import {setChance,fanaticsQuoteMaxAge,findNbaJackpot,matchupReads,preferMatchups,jackpotEntryPlan,nightPlan,jackpotTarget,jackpotEntryValue,jackpotRules,jackpotLegRange,jackpotLongshot,jackpotProps,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
-import {nbaJackpotAction,nbaJackpotPage} from '../site/nba-jackpot-page.mjs';
-import {current as S} from '../site/ui.mjs';
+import {fanaticsQuoteMaxAge,findNbaJackpot,jackpotLegRange,jackpotProps,jackpotRules,nbaJackpotQuotes,nbaJackpotTicketKey} from '../site/nba-jackpot-engine.mjs';
 
 const date='2026-11-25', now=Date.parse(date+'T15:00Z'), tip=date+'T23:00Z';
 const leg=(key,game,chance,decimal,options={})=>({key,game,marketKey:key,chance,decimal,kind:'prop',...options});
@@ -172,107 +170,11 @@ test('quoted plus-money alternates can form a three-leg ticket above their main 
   assert.deepEqual(jackpotProps([],[stale],{},now),[]);
 });
 
-test('the jackpot regenerates after blocking an exact leg or whole player and restores blocks after reload',t=>{
-  const previous={day:S.day,route:S.route,f:S.f}, stored=new Map();
-  const localStorageDescriptor=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
-  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)}});
-  t.after(()=>{
-    Object.assign(S,previous);
-    if(localStorageDescriptor)Object.defineProperty(globalThis,'localStorage',localStorageDescriptor);
-    else delete globalThis.localStorage;
-  });
-  Object.assign(S,{day:date,route:{sport:'nba'},f:{}});
-  const alternates=Array.from({length:8},(_,i)=>milestone(i+1));
-  const last=alternates.at(-1), fanatics={...last,quote:{...last.quote,provider:'Fanatics'}};
-  const render=()=>nbaJackpotPage({rows:[fanatics],alternates,logs:{}},now);
-  assert.match(nbaJackpotPage({rows:[],alternates,logs:{}},now),/No current Fanatics prop quotes/);
-  assert.match(render(),/8 legs/,'eight -170 legs clear the +2200 target; seven only clear +2000');
-  assert.match(render(),/reference legs need Fanatics verification/);
-  assert.match(render(),/No Fanatics price at the last update; about [+-]\d+ expected there/);
-  assert.match(render(),/Alternative tickets/);
-  const [first]=jackpotProps([],alternates,{},now);
-  const shown=html=>html.split('Best estimated +2000 parlay')[1];
-  assert.match(shown(render()),/Player 1 Over 5\.5 Points/);
-  assert.equal(nbaJackpotAction('nbaJackpotBlockLeg',JSON.stringify([first.key,'Player 1 Over 5.5 Points'])),true);
-  assert.match(render(),/Unblock Player 1 Over 5\.5 Points/);
-  assert.doesNotMatch(shown(render()),/Player 1 Over/);
-  S.f={};
-  assert.doesNotMatch(shown(render()),/Player 1 Over/);
-  nbaJackpotAction('nbaJackpotBlockPlayer','["2","Player 2"]');
-  assert.match(render(),/No \+2000 ticket with at least 3 player props/);
-  nbaJackpotAction('nbaJackpotUnblockLeg',first.key);
-  assert.match(shown(render()),/Player 1 Over/);
-  assert.doesNotMatch(shown(render()),/Player 2 Over/);
-  nbaJackpotAction('nbaJackpotClear','');
-  assert.doesNotMatch(render(),/Clear all blocks/);
-  nbaJackpotAction('nbaJackpotBlockPlayer','["8","Player 8"]');
-  const [main,fallback]=render().split('DraftKings and Kalshi reference tickets');
-  assert.match(main,/Your blocks excluded every eligible Fanatics leg/);
-  assert.match(fallback,/7 legs/);
-  assert.doesNotMatch(fallback,/Player 8 Over/);
-});
-
-test('expired Fanatics prices keep fresh DraftKings estimates visible in a separate, reversible fallback',t=>{
-  const previous={day:S.day,route:S.route,f:S.f};
-  Object.assign(S,{day:date,route:{sport:'nba'},f:{['nba-jackpot-legs:'+date]:[],'nba-jackpot-players':[]}});
-  t.after(()=>Object.assign(S,previous));
-  const alternates=Array.from({length:9},(_,i)=>milestone(i+1));
-  const anchor=alternates[0];
-  // Captured 30 minutes before the DraftKings references, so it expires while they are still fresh.
-  const fanatics={...anchor,quote:{...anchor.quote,provider:'Fanatics',
-    capturedAt:new Date(Date.parse(anchor.quote.capturedAt)-fanaticsQuoteMaxAge+60*60000).toISOString()}};
-  const render=(at,row=fanatics)=>nbaJackpotPage({rows:[row],alternates,logs:{}},at);
-  const cutoff=Date.parse(fanatics.quote.capturedAt)+fanaticsQuoteMaxAge;
-  assert.match(render(cutoff),/\-170 Fanatics/);
-  assert.doesNotMatch(render(cutoff),/DraftKings and Kalshi reference tickets/);
-
-  const expiredAt=cutoff+1;
-  const [main,fallback]=render(expiredAt).split('DraftKings and Kalshi reference tickets');
-  assert.match(main,/No current Fanatics prop quotes/);
-  assert.doesNotMatch(main,/Estimated combined odds/i);
-  assert.match(fallback,/These estimates use DraftKings and Kalshi prices only/);
-  assert.match(fallback,/8 legs/);
-  const skip=findNbaJackpot(jackpotProps([],alternates,{},expiredAt),{count:3,minimum:jackpotTarget}).tickets
-    .map(ticket=>nbaJackpotTicketKey(ticket.legs));
-  nbaJackpotAction('nbaJackpotNext',JSON.stringify(skip));
-  const next=render(expiredAt);
-  assert.match(next,/Back to top tickets/);
-  const firstLegList=html=>html.match(/<ol class="parlay-pool">.*?<\/ol>/)?.[0];
-  assert.notEqual(firstLegList(next),firstLegList(fallback));
-
-  const updated={...fanatics,quote:{...fanatics.quote,capturedAt:new Date(expiredAt).toISOString()}};
-  assert.match(render(expiredAt,updated),/\-170 Fanatics/);
-  assert.doesNotMatch(render(expiredAt,updated),/DraftKings and Kalshi reference tickets/);
-  assert.doesNotMatch(render(expiredAt,updated),/Back to top tickets/);
-  assert.doesNotMatch(render(Date.parse(anchor.quote.capturedAt)+120*60000+1),/Find more reference tickets/);
-});
-
 test('game lines cannot qualify a ticket or outrank a qualifying player-prop ticket',()=>{
   const a=leg('a','a',.65,5), b=leg('b','b',.60,4.5), c=leg('c','c',.70,1.5);
   const gameLines=['Moneyline','Spread','Total'].map(stat=>leg(stat,stat,.98,10,{kind:'game',stat}));
   assert.equal(findNbaJackpot([...gameLines,a,b]).ticket,null);
   assert.deepEqual(findNbaJackpot([...gameLines,a,b,c]).ticket.legs.map(x=>x.key).sort(),['a','b','c']);
-});
-
-test('a slate where no leg passes the full checks falls back to the promo rules and the hard checks',t=>{
-  const previous={day:S.day,route:S.route,f:S.f};
-  Object.assign(S,{day:date,route:{sport:'nba'},f:{['nba-jackpot-legs:'+date]:[],'nba-jackpot-players':[]}});
-  t.after(()=>Object.assign(S,previous));
-  // A line above the season average fails "Line vs average", one of the soft checks.
-  const above=i=>{const row=propRow(i);return {...row,quote:{...row.quote,line:12.5,over:'+180',under:-220}};};
-  const rows=[1,2,3,4].map(above);
-  assert.deepEqual(jackpotProps(rows,[],{},now).filter(x=>x.side==='Over'),[],'no Over passes the full checks');
-  assert.ok(jackpotProps(rows,[],{},now).every(x=>x.side==='Under'),'Fanatics main-line Unders enter on the hard checks');
-  const relaxed=jackpotProps(rows,[],{},now,[],{relaxed:true});
-  assert.equal(relaxed.filter(x=>x.side==='Over').length,4);
-  const html=nbaJackpotPage({rows,alternates:[],logs:{}},now);
-  assert.match(html,/use only the promo rules/);
-  assert.match(html,/\+180 Fanatics/);
-  // Hard checks still apply in the fallback.
-  const out=rows.map(row=>({...row,out:true}));
-  assert.deepEqual(jackpotProps(out,[],{},now,[],{relaxed:true}),[]);
-  const started={...rows[0],game:{...rows[0].game,iso:date+'T14:00Z'}};
-  assert.deepEqual(jackpotProps([started],[],{},now,[],{relaxed:true}),[]);
 });
 
 test('leg prices stay from -400 to +400 when a ticket can reach +2000 that way, and widen only when none can',()=>{
@@ -283,18 +185,6 @@ test('leg prices stay from -400 to +400 when a ticket can reach +2000 that way, 
   assert.ok(banded.legs.length>=4&&banded.decimal>=21);
   assert.equal(findNbaJackpot([long,...locks],{legRange:jackpotLegRange}).ticket,null);
   assert.ok(findNbaJackpot([long,...locks]).ticket.legs.some(x=>x.key==='long'));
-});
-
-test('the longshot mix takes exactly one leg from +400 to +1500 and keeps the rest inside the default range',()=>{
-  const longs=[leg('l1','g1',.11,8),leg('l2','g2',.1,9)], locks=[3,4].map(i=>leg('lock'+i,'g'+i,.97,1.03));
-  const mid=[5,6,7,8].map(i=>leg('mid'+i,'g'+i,.6,1.6));
-  const result=findNbaJackpot([...longs,...locks,...mid],{legRange:jackpotLongshot.range,long:jackpotLongshot.long,count:5});
-  assert.ok(result.tickets.length>0);
-  for(const ticket of result.tickets){
-    assert.equal(ticket.legs.filter(x=>x.decimal>5).length,1);
-    assert.ok(ticket.legs.every(x=>x.decimal>=1.25));
-    assert.ok(ticket.decimal>=21);
-  }
 });
 
 test('same-game tickets can mix both teams: each team is measured on its own shared games, opponents as independent',()=>{
@@ -316,27 +206,6 @@ test('any injury tag keeps a player out of the Jackpot pool, because a voided le
   const row=propRow(1);
   assert.ok(jackpotProps([row],[],{},now).length);
   for(const tag of ['Day-To-Day','DTD','Doubtful','Questionable'])assert.deepEqual(jackpotProps([{...row,uncertain:tag}],[],{},now),[]);
-});
-
-test('the five-entry plan uses disjoint players and the entry value follows the pool rules',()=>{
-  const mk=(key,game,chance,decimal)=>leg(key,game,chance,decimal,{player:key,team:'T'+key,date,stat:'Points',line:8.5,side:'Over'});
-  const pool=Array.from({length:12},(_,i)=>mk('p'+i,'g'+i,.34,2.8));
-  const plan=jackpotEntryPlan(pool,{entries:5});
-  assert.equal(plan.tickets.length,4,'12 players make four 3-leg tickets at 2.8^3 = 21.95');
-  const players=plan.tickets.flatMap(t=>t.legs.map(x=>x.player));
-  assert.equal(new Set(players).size,players.length);
-  const c=.34**3;
-  assert.ok(Math.abs(plan.independent-(1-(1-c)**4))<1e-12);
-  // All-points entries share the league-wide points swing: tickets rise and fall together, but each ticket's legs move
-  // together too, so the chance at least one hits stays close to the independent figure.
-  assert.ok(Math.abs(plan.anyHit/plan.independent-1)<.06);
-  assert.deepEqual(plan.mix,{Points:12});
-  const v=jackpotEntryValue(plan.tickets[0]);
-  assert.equal(v.stake,jackpotRules.minStake);
-  assert.ok(Math.abs(v.parlay-5*(c*2.8**3-1))<1e-9);
-  assert.ok(Math.abs(v.shareAt(100)-c*1000)<1e-9);
-  assert.ok(Math.abs(v.breakeven*-v.parlay-c*jackpotRules.pool)<1e-6);
-  assert.equal(jackpotEntryValue({chance:.06,decimal:21}).breakeven,Infinity);
 });
 
 test('bothTeams keeps only tickets with legs from both sides of the game',()=>{
@@ -366,31 +235,6 @@ test('jackpot legs read each book through its measured price curve: heavy favori
   assert.equal(bookChance(-110,'Some Book'),null);
 });
 
-test('matchups break near-ties only: within 2% of the best chance the strongest reads go first',()=>{
-  const good={posRank:{rank:28,end:28,total:30},typeRank:{rank:27,end:27,total:30},readsFor:5,readsAgainst:1};
-  const mk=(id,ctx)=>({key:id,side:'Over',line:10.5,avg:ctx?12:8,context:ctx||{posRank:{rank:2,end:2,total:30}}});
-  assert.equal(matchupReads(mk('a',good)).length,4);
-  assert.equal(matchupReads(mk('b')).length,0);
-  const best={legs:[mk('b'),mk('c'),mk('d')],chance:.050,decimal:21};
-  const close={legs:[mk('e',good),mk('f',good),mk('g')],chance:.0495,decimal:21};
-  const far={legs:[mk('h',good),mk('i',good),mk('j',good)],chance:.045,decimal:21};
-  const [first]=preferMatchups([best,close,far]);
-  assert.equal(first.chance,.0495,'1% less likely but better matchups: preferred');
-  assert.equal(first.matchupOver.chance,.050);
-  assert.equal(preferMatchups([best,far])[0],best,'10% less likely: never preferred, whatever the matchups');
-});
-
-test('night effects: a one-stat set swings together night to night, while its chance at least one hits stays close to independence',()=>{
-  const lg=(k,stat,side='Over')=>({key:k,stat,side,chance:.4,player:k});
-  const t=(legs)=>({legs,chance:legs.reduce((a,l)=>a*l.chance,1)});
-  const reb=[0,1,2,3,4].map(i=>t([lg('r'+i+'a','Rebounds'),lg('r'+i+'b','Rebounds'),lg('r'+i+'c','Rebounds')]));
-  const independent=1-(1-.064)**5;
-  assert.ok(Math.abs(setChance(reb)/independent-1)<.06);
-  // A rebounding night 1.5 standard deviations below average sinks every rebound ticket at once.
-  const bad={Rebounds:-1.5*.051}, ticketBad=(.4-1.5*.051)**3;
-  assert.ok(ticketBad<.6*.064);
-});
-
 test('same-game parlays count, but the Jackpot builds cross-game first and uses same-game legs only as a fallback',()=>{
   assert.equal(jackpotRules.sameGameEligible,true);
   const log=(i,day,played)=>['past'+i,day,'ATL','BOS','home',30,played?14:6,0,0,played?7:3];
@@ -407,17 +251,4 @@ test('same-game parlays count, but the Jackpot builds cross-game first and uses 
   assert.ok(small.ticket.legs.filter(l=>l.game==='one').length===2,'small slate: same-game legs fill the ticket');
 });
 
-test('the night plan aims for +2200, prefers legs another book prices, and gives each up only to fill five entries',()=>{
-  const make=(i,outside,decimal=3)=>({key:'k'+i,kind:'prop',marketKey:'m'+i,game:'g'+i,player:'p'+i,team:'A',stat:['Points','Assists','Threes','Rebounds'][i%4],side:'Over',line:4.5,provider:'Fanatics',
-    price:Math.round((decimal-1)*100),decimal,bookDecimal:decimal,chance:.93/decimal,outside,reasons:[],context:{}});
-  // Three legs at 3.0 pay 27, over the target. Fifteen checked legs fill five entries, so no unchecked leg is needed.
-  const checked=Array.from({length:15},(_,i)=>make(i,true)), unchecked=Array.from({length:15},(_,i)=>({...make(i+20,false),chance:.34}));
-  const full=nightPlan([...checked,...unchecked],{requiredBook:'Fanatics'});
-  assert.equal(full.tickets.length,5);
-  assert.ok(full.tickets.every(t=>t.decimal>=jackpotTarget&&t.legs.every(l=>l.outside)));
-  assert.equal(nightPlan([...checked.slice(0,6),...unchecked],{requiredBook:'Fanatics'}).tickets.length,5,'unchecked legs fill the night');
-  // Three legs at 2.8 pay 21.95: over the promo minimum, under the target. They still count when nothing better exists.
-  const short=nightPlan(Array.from({length:3},(_,i)=>make(i,true,2.8)),{requiredBook:'Fanatics'});
-  assert.equal(short.tickets.length,1);assert.ok(short.tickets[0].decimal<jackpotTarget);
-});
 test('a Fanatics price older than 90 minutes is not used',()=>{assert.equal(fanaticsQuoteMaxAge,90*60000);});

@@ -754,3 +754,7 @@ FTN's play tags (drops, catchable, contested, first read, "luck") did not improv
 ## 2026-12-30: NBA Live targets audited
 
 Numbers in `research/live-targets/PREREG.md`. Fixed: results are read again hours later (stat corrections), in the target log and the night review; the page no longer compares the live record with the past-games test as if they were the same.
+
+## 2026-12-30: Fanatics NBA Jackpot, fourth version
+
+Three agents, judged on Dec 21 to 29 (`research/jackpot-v4/PREREG.md`). Picking moved to `site/nba-jackpot-picks.mjs`: exact +2000 search on Fanatics legs only, Kalshi's middle price first, projection and prop leans as a small push, more weight on players who may sit, and every picked leg checked at Fanatics with `pricesFor`. The page opens with the five entries; "I Placed This" keeps an entry in this browser. Removed: +2200 target, league-night swings, the longshot and alternative tickets, DraftKings reference tickets. The running test restarts today (`RESTART`), with a price-only set beside it. Frozen for 30 nights. A night with open legs is now `anyHit: null` instead of false.

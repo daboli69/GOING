@@ -1498,7 +1498,7 @@ async function tickOpenView(s,token){
     await tickNbaInputs();
     if(token!==req||isEditing())return;
     // The leans follow the injury news; a new file comes about every 20 minutes.
-    if(['nba-prop-leans','nba-parlays'].includes(S.route.id)&&S.day===dateKey()&&Date.now()-(S.f.leansAt??0)>5*60000&&await loadLeans(S.route.id)&&token===req&&!isEditing()&&!document.querySelector('#dialog')?.open)render({keepPosition:true});
+    if(['nba-prop-leans','nba-parlays','nba-jackpot'].includes(S.route.id)&&S.day===dateKey()&&Date.now()-(S.f.leansAt??0)>5*60000&&await loadLeans(S.route.id)&&token===req&&!isEditing()&&!document.querySelector('#dialog')?.open)render({keepPosition:true});
   }
   if(S.route.id==='home'){
     if(await tickHomeClocks()&&token===req)render();

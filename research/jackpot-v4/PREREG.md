@@ -1,0 +1,46 @@
+# Fanatics NBA Jackpot, fourth version (December 30, 2026)
+
+Question: what gives five $5 entries (3 or more NBA props, +2000 or longer) the best chance that one wins?
+
+Three agents worked apart on Nov 13 to Dec 20: A on the legs, B on the shape of the ticket and the set of five, C from scratch, working back from
+winning tickets. About 230 variants in all, plus C's placebo runs. Their notes and frozen pickers are in `agent-a`, `agent-b`, `agent-c`.
+Dec 21 to 29 (8 nights with real Fanatics prices, 40 entries per method) was kept from them.
+
+## What they agreed on
+- Ask for +2000, not +2200: worth about a tenth of the chance.
+- A player who sits is the largest avoidable loss. Signs known before betting: no tight Kalshi market for him, an old Fanatics price, played
+  yesterday, missed his team's last game.
+- Three to five legs priced -400 to +400. Fanatics' long shots cost far more margin.
+- Kalshi's middle price is the one to believe; DraftKings adds little beside Fanatics' own price.
+- GOING's projection and the prop leans together add a little to the price. Requiring a lean lowers the chance.
+- No help: stars, matchups, night-long themes, teammates together, sharing a leg between entries.
+
+## Two corrections made while judging
+1. The shared table had no projection for players who sat, so any method using projections avoided them unfairly. Filled with each player's last
+   projection (`prep2.py`).
+2. The table's copy of the current method lost 14 of 40 entries to players who sat. The real page, which drops injury tags and prices over 90 minutes old, lost
+   1 of 54. So the comparison was run again with the page's 90-minute rule, and once more with every sitter removed (`judge2.py`, `judge3.py`).
+
+## Kept-aside nights, with the 90-minute rule (chance from closing prices; an entry with a sitter counts as 0)
+| Method | Chance per entry | At least one of five | Entries won of 40 |
+|---|---|---|---|
+| Before (+2200) | 3.7% | 17.1% | 1 |
+| Before, at +2000 | 4.0% | 18.5% | 2 |
+| Agent A / B / C | 4.5 / 4.3 / 4.6% | 20.7 / 19.8 / 20.8% | 1 / 3 / 3 |
+| Combined (used now) | 4.6% | 21.1% | 5 |
+
+With every sitter removed the same rows are 4.2% (19.1%), 4.7% (21.3%) and 4.7% (21.6%): then nearly all of the gain is the +2000 target.
+The combined method states 4.5% where closing prices say 4.6%. Its legs hit 1.14 times what closing prices said (before: 0.89), on few nights that share many legs.
+The 8 nights were looked at three times (three pickers, the 90-minute rule, the combination), so the combination has no untouched test. The running test is that test.
+
+## Used now (`site/nba-jackpot-picks.mjs`)
+- Leg: 87% Kalshi's middle and 13% Fanatics' price in log odds; without Kalshi, 80% Fanatics and 20% the other book. Then 18.4% toward the projection and
+  .708 x the prop lean. Times the chance he plays: the existing rate by hours to tip and back-to-back, odds x4 if he missed the last game, at least 15% if Kalshi lists others but not him.
+- Ticket: the likeliest 3 to 6 legs, one a game, -400 to +400, at +2000 or longer. Exact search. No player in two entries. With too few games, legs may share a game and aim for +2200.
+- Every picked leg is looked up at Fanatics when the page opens, and replaced if it is gone.
+- The form and matchup screen no longer removes legs (it hid about two thirds of the Fanatics board and never predicted hits). Hard checks stay: injury tag, current price, game not started, 5 games logged.
+
+## Running test (starts December 30, 2026)
+The last capture before the first tip is graded, beside five entries built from the prices alone. After 30 nights: better if the closing value is above zero with its whole 95% range
+and the legs hit at least 95% as often as the price said; worse if the range is below zero or they hit under 85%. Rules above stay as they are until then.
+Honest expectation: about 4 to 4.6% an entry and one night in five or six. Ten nights in a row without a winner happens about one time in ten.
