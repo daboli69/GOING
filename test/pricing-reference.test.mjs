@@ -73,6 +73,10 @@ test('removing the margin: in proportion for sportsbooks, the midpoint for excha
   assert.equal(fairOver('kalshi',-120,-120),null,'a spread over 4 cents is not used');assert.equal(fairOver('pinnacle',-150,-150),null);
   // The leg pages still use the proportional method on Kalshi pairs. Changing it is model research.
   near(kalshiOver([{provider:'Kalshi',line:1.5,over:900,under:-1150}],1.5),.1/1.02,'kalshiOver');
+  // Book Lag and its alerts: 10c Yes and 92c No is a fair 9c Over, 91c Under. A +1200 price needs 1/13.
+  const row={player:'A',market:'Points',line:20.5,capturedAt:'2026-12-20T20:00:00Z'}, [over,under]=Q.gate([['Over',1200],['Under',-1200]].map(([side,american])=>({book:'Fanatics',...row,side,american,checked:row.capturedAt,kind:'over_under'})),
+    {now:'2026-12-20T20:01:00Z',kalshi:[{...row,over:'+900',under:'-1150'}]});
+  near(over.fair,.09,'Book Lag Over');near(under.fair,.91,'Book Lag Under');near(over.gap,.09-1/13,'Book Lag gap');
   // A field adds to 1 when it is full, and is divided by the hold when it is not.
   near(fairField({a:100,b:100,c:300},.3).c,.2,'full field');near(fairField({a:300},.25).a,.2,'part field');near(fairChances({a:100,b:100,c:300},.3).fair.a,.4,'basket');
 });
