@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.30',date:'2026-12-30',title:'NFL incentives and milestones, and a rebuilt NBA Jackpot page',items:[
+    ['Fix','King of the Court: the record of which colors the winners had now fills in the next morning instead of a day later.','up/promo-tools.html'],
     ['New','Discord alerts for the Fanatics NBA Jackpot. On Wednesdays and Fridays you get a message when a +2000 or longer entry is likelier to win than usual, with a link that opens it at Fanatics, and a reminder about an hour before the first game.','up/fanatics-nba-jackpot.html'],
     ['New','Fanatics NBA Jackpot: a Strong Entry label tells you when a slow Fanatics price makes an entry likelier than usual, and legs that are Strong +EV bets are marked.','up/fanatics-nba-jackpot.html'],
     ['New','Fanatics NBA Jackpot: choose Stars, Regulars or Everyone. Stars uses only star players at any of their lines, such as 23+ or 26+ points, starting with the ones tonight’s signals point up for.','up/fanatics-nba-jackpot.html'],

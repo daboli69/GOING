@@ -12,8 +12,8 @@ import {seasonFor} from '../site/season.mjs';
 const data=process.env.KING_DATA||fileURLToPath(new URL('../site/data/',import.meta.url)), store=join(data,'tracker','nba-king-calls.json');
 const now=Date.parse(process.env.TRACK_NOW||'')||Date.now(), today=dateKey(new Date(now)), year=seasonFor('nba',today);
 const read=name=>readFile(join(data,name),'utf8').then(JSON.parse).catch(()=>null);
-const [archive,games,odds,injuries,quotes,totals,leans,file]=await Promise.all([read(`nba-${year}.json`),read(`live/slate-nba-${today}.json`),read(`live/odds-nba-${today}.json`),
-  read('live/injuries-nba.json'),read(`live/nba-alternate-lines-${today}.json`),read('tracker/nba-totals.json'),read('tracker/nba-leans.json'),read('tracker/nba-king-calls.json')]);
+const [archive,games,odds,injuries,quotes,totals,leans,file,review]=await Promise.all([read(`nba-${year}.json`),read(`live/slate-nba-${today}.json`),read(`live/odds-nba-${today}.json`),
+  read('live/injuries-nba.json'),read(`live/nba-alternate-lines-${today}.json`),read('tracker/nba-totals.json'),read('tracker/nba-leans.json'),read('tracker/nba-king-calls.json'),read('tracker/nba-night-review.json')]);
 const nights=file?.nights??[], started=g=>!(Date.parse(g.iso)>now), off=g=>/postponed|canceled/i.test(`${g.status} ${g.detail??''}`), slate=(games??[]).filter(g=>!off(g));
 let saved=false, graded=0;
 // Without the injury report the page shows no chances, so nothing is saved. After the first tip the last save counts.
@@ -31,7 +31,11 @@ for(const n of nights){
   if(n.kings||n.date>=today)continue;
   const seen=new Set(), rows=[];
   for(const [id,logs] of Object.entries(archive?.pg??{}))for(const l of logs)if(l[1]===n.date&&n.ids.includes(String(l[0]))&&l[5]>0){seen.add(String(l[0]));rows.push({id,name:archive.players?.[id]?.[0]??id,pra:l[6]+l[8]+l[9]});}
-  if(seen.size<n.ids.length)continue;
+  if(seen.size<n.ids.length){
+    // The archive runs about a day late. The night review has the same box scores, read again hours after the games.
+    const r=review?.nights?.find(x=>x.date===n.date);if(!r?.checked||r.done<n.ids.length||!r.best?.length)continue;
+    rows.splice(0,Infinity,...r.best);
+  }
   n.pra=Math.max(...rows.map(r=>r.pra));n.kings=rows.filter(r=>r.pra===n.pra).map(({id,name})=>({id,name}));graded++;
 }
 nights.sort((a,b)=>a.date.localeCompare(b.date));
