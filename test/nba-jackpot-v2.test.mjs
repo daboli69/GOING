@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {legChance,legWeights,sitChance,sitRates} from '../site/nba-jackpot-players.mjs';
-import {ticketPreference,voidRisk} from '../site/nba-jackpot-engine.mjs';
 import {actuals,readEntries,freeze,tracked,grade,summary} from '../scripts/nba-jackpot-freeze.mjs';
 
 test('leg chance: the price stands alone, and GOING\'s projection pulls it a little', ()=>{
@@ -12,12 +11,10 @@ test('leg chance: the price stands alone, and GOING\'s projection pulls it a lit
   assert.deepEqual(Object.keys(legWeights),['projection'],'spread, total and back-to-back did not beat the price');
 });
 
-test('sit chance falls toward tip, is about three times as high on a back-to-back, and sets a ticket\'s void risk', ()=>{
+test('sit chance falls toward tip, and is about three times as high on a back-to-back', ()=>{
   for(const b2b of [false,true])for(let h=0;h<12;h+=.25)assert.ok(sitChance(h,b2b)<=sitChance(h+.25,b2b)+1e-12);
   for(const [h,back,other] of sitRates){assert.equal(sitChance(h,true),back);assert.equal(sitChance(h,false),other);}
   assert.equal(sitChance(null,true),.128,'an unknown tip counts as far off');
-  assert.ok(Math.abs(voidRisk([{sit:.1},{sit:.1},{}])-.19)<1e-12);
-  assert.ok(ticketPreference({legs:[{side:'Under',line:5,avg:9}]})>ticketPreference({legs:[{side:'Over',line:5,avg:9}]}),'near-ties go to Unders');
 });
 
 const leg=(over={})=>({key:'k',game:'1',player:'p1',name:'A',team:'X',opp:'Y',stat:'Rebounds',side:'Over',line:4.5,price:'+150',
@@ -47,9 +44,9 @@ test('grading matches tracked legs, scores closing value and keeps a running ver
   assert.equal(g.page.entries[0].won,true);
   assert.equal(g.baseline.entries[0].won,false);
   assert.ok(g.page.entries[0].legs.every(l=>l.clv>0),'price moved toward the leg (+150 at freeze, +120 at close)');
-  assert.equal(summary([{...file,date:'2026-12-29',graded:{...g,complete:false}}]).nights,0,'a night with legs still open is not counted');
+  assert.equal(summary([{...file,date:'2026-12-30',graded:{...g,complete:false}}]).nights,0,'a night with legs still open is not counted');
   assert.equal(summary([{...file,graded:{...g,complete:true}}]).nights,0,'nights saved after tip-off, before the restart, are not counted');
-  const s=summary([{...file,date:'2026-12-29',graded:{...g,complete:true}}]);
+  const s=summary([{...file,date:'2026-12-30',graded:{...g,complete:true}}]);
   assert.equal(s.nights,1);assert.equal(s.entriesWon,1);assert.equal(s.baselineEntriesWon,0);
   assert.match(s.verdict,/30 needed/);
 });

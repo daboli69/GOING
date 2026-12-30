@@ -1,0 +1,122 @@
+// Tonight's Fanatics NBA Jackpot entries (research/jackpot-v4). Three separate studies agreed on what raises the chance of a +2000 entry:
+// ask for exactly +2000 at current prices, leave out players who may sit, keep to a few legs priced -400 to +400, and believe Kalshi
+// over DraftKings. Prop leans and GOING's projection move a leg a little; nothing else tested (night themes, stars, stacks) helped.
+import {bookChance} from './market-chance.mjs';
+import {implied} from './math.mjs';
+import {pricesFor} from './bet-slip.mjs';
+import {teamGameDates} from './nba-jackpot-players.mjs';
+import {chanceOver,leanDay,leanStats,read} from './nba-prop-leans.mjs';
+import {jackpotLegRange,jackpotMinLegs,jackpotMinimum,jackpotRules} from './nba-jackpot-engine.mjs';
+
+export const RULES={kalshi:.87,other:.2,projection:.18428,lean:.708,missed:4,unlisted:.15,maxLegs:6,sameGame:23};
+const statOf=Object.fromEntries(Object.entries(leanStats).map(([k,v])=>[v[0],k]));
+const logit=p=>{const x=Math.min(.995,Math.max(.005,p));return Math.log(x/(1-x));}, expit=x=>1/(1+Math.exp(-x));
+const times=(list,f)=>list.reduce((a,x)=>a*f(x),1);
+
+// Kalshi's own chance for one side: the middle of its two prices, when they are close together.
+export function kalshiMiddle(rows){
+  const mid=new Map();
+  for(const {quote:q,player} of rows){
+    if(q?.provider!=='Kalshi'||!player?.id)continue;
+    const over=implied(q.over), under=implied(q.under), gap=over+under-1;
+    if(!(over>0&&under>0)||gap<-.02||gap>.04)continue;
+    const p=(over+1-under)/2;
+    mid.set([player.id,q.market??q.stat,q.line,'Over'].join('|'),p);mid.set([player.id,q.market??q.stat,q.line,'Under'].join('|'),1-p);
+  }
+  return mid;
+}
+// Did he miss his team's last game? Such players sat four times as often.
+export function missedLast(logs,date){
+  const teams=teamGameDates(logs), out=new Set();
+  for(const [id,rows] of Object.entries(logs||{})){
+    const days=(rows||[]).filter(r=>r?.[1]&&r[2]&&String(r[1]).slice(0,10)<date).sort((a,b)=>a[1]<b[1]?1:-1);
+    if(!days.length)continue;
+    const last=(teams.get(days[0][2])||[]).filter(d=>d<date).at(-1);
+    if(last&&String(days[0][1]).slice(0,10)<last)out.add(String(id));
+  }
+  return out;
+}
+// Fanatics' legs with the chance that each one wins. `hit` is the chance if he plays, `chance` counts sitting, `plain` is the price alone.
+export function readLegs(props,{rows=[],logs={},leans=null,date}={}){
+  const mid=kalshiMiddle(rows), listed=new Set([...mid.keys()].map(k=>k.split('|')[0])), missed=missedLast(logs,date);
+  const legs=props.filter(l=>l.provider==='Fanatics'), players=new Set(legs.map(l=>String(l.player)));
+  // Kalshi leaves out players it expects to sit. When it is missing for most of the slate, that says nothing.
+  const quiet=[...players].filter(id=>!listed.has(id)).length>.4*players.size;
+  const byId=new Map((leanDay(leans,date)?.players??[]).map(p=>[String(p.id),p]));
+  return legs.map(l=>{
+    const id=String(l.player), own=bookChance(l.price,'Fanatics')??l.priceChance, kalshi=mid.get([l.player,l.stat,l.line,l.side].join('|'))??null;
+    const base=kalshi!=null?RULES.kalshi*logit(kalshi)+(1-RULES.kalshi)*logit(own):l.outside?RULES.other*logit(l.priceChance)+(1-RULES.other)*logit(own):logit(own);
+    const k=statOf[l.stat], x=read(byId.get(id)?.s?.[k]), over=x?chanceOver(leans,k,x.base,l.line):null, sign=l.side==='Under'?-1:1;
+    const model=over==null?l.modeled?.chance:sign>0?over:1-over;
+    const hit=expit(base+(model!=null?RULES.projection*(logit(model)-base):0)+(x?RULES.lean*x.boost*sign:0));
+    let sit=l.sit||0;const away=missed.has(id), noMarket=!quiet&&!listed.has(id);
+    if(away)sit=RULES.missed*sit/(1-sit+RULES.missed*sit);
+    if(noMarket)sit=Math.max(sit,RULES.unlisted);
+    return {...l,plain:expit(base),hit,sit,missed:away,noMarket,kalshi,own,decimal:1/implied(l.price),chance:hit*(1-sit)};
+  });
+}
+
+// The likeliest ticket of 3 to 6 legs, one from each group, that pays at least `target`. Exact, on a fine grid of log prices.
+export function bestTicket(legs,{target=jackpotMinimum,group=l=>String(l.game),chance=l=>l.chance,range=jackpotLegRange,step=.001}={}){
+  const need=Math.ceil(Math.log(target)/step-1e-9), by=new Map();
+  for(const l of legs){
+    const p=chance(l);
+    if(!(p>.03&&p<.97)||l.decimal<range.min-1e-9||l.decimal>range.max+1e-9)continue;
+    const g=group(l), row={l,w:Math.floor(Math.log(l.decimal)/step+1e-9),v:Math.log(p)};
+    if(!by.has(g))by.set(g,[]);by.get(g).push(row);
+  }
+  const at=(n,w)=>n*(need+1)+w, size=(RULES.maxLegs+1)*(need+1);
+  let best=new Array(size).fill(null);best[0]={v:0};
+  for(const list of by.values()){
+    let top=-Infinity;const keep=[];
+    for(const x of list.sort((a,b)=>b.w-a.w||b.v-a.v))if(x.v>top){keep.push(x);top=x.v;}
+    const next=best.slice();
+    for(let n=0;n<RULES.maxLegs;n++)for(let w=0;w<=need;w++){
+      const from=best[at(n,w)];if(!from)continue;
+      for(const x of keep){const i=at(n+1,Math.min(need,w+x.w)), v=from.v+x.v;if(!next[i]||v>next[i].v)next[i]={v,leg:x.l,from};}
+    }
+    best=next;
+  }
+  let win=null;
+  for(let n=jackpotMinLegs;n<=RULES.maxLegs;n++){const x=best[at(n,need)];if(x&&(!win||x.v>win.v))win=x;}
+  if(!win)return null;
+  const out=[];for(let x=win;x.leg;x=x.from)out.push(x.leg);
+  return out;
+}
+const ticketOf=(legs,sameGame)=>({legs,sameGame,decimal:times(legs,l=>l.decimal),chance:times(legs,l=>l.chance),plain:times(legs,l=>l.plain*(1-l.sit)),sit:1-times(legs,l=>1-l.sit)});
+export const anyHits=tickets=>1-times(tickets,t=>1-t.chance);
+// Up to five entries that share no player. With too few games for one leg a game, legs may share a game; the book pays less for those,
+// so they aim higher.
+export function planNight(legs,{entries=jackpotRules.entries,used=[],plain=false}={}){
+  const gone=new Set(used.map(String)), tickets=[], chance=plain?l=>l.plain*(1-l.sit):l=>l.chance;
+  while(tickets.length<entries){
+    const open=legs.filter(l=>!gone.has(String(l.player)));
+    let t=bestTicket(open,{chance}), same=false;
+    if(!t){t=bestTicket(open,{chance,target:RULES.sameGame,group:l=>String(l.player)});same=true;}
+    if(!t)break;
+    tickets.push(ticketOf(t,same));t.forEach(l=>gone.add(String(l.player)));
+  }
+  return tickets;
+}
+
+// The saved board is up to 90 minutes old, and a ticket built at exactly +2000 needs today's prices. Every leg picked is looked up at Fanatics;
+// a leg that is gone is replaced, a new price is used, and the entries are built again until all of them stand on current prices.
+const keepMs=2*60000;
+export const live={by:new Map(),busy:false,at:null,failed:false};
+export const checked=(l,now=Date.now())=>{const x=live.by.get(l.key);return x&&now-x.at<keepMs?x:null;};
+export const applyLive=(props,look=checked)=>props.flatMap(l=>{const x=look(l);return !x?[l]:x.price==null?[]:[{...l,price:x.price}];});
+export const slipOf=l=>({sport:'nba',player:l.name,market:l.stat,side:l.side,...(l.milestone!=null?{milestone:l.milestone}:{line:l.line}),...(l.tip?{tip:l.tip}:{day:l.date})});
+export async function checkPrices(build,{ask=pricesFor,look=checked,rounds=12}={}){
+  let changed=false;
+  for(let i=0;i<rounds;i++){
+    const need=build().flatMap(t=>t.legs).filter(l=>!look(l));
+    if(!need.length){live.at=Date.now();live.failed=false;return changed;}
+    const got=await ask(need.map(slipOf));
+    if(!got.some(Boolean)){live.failed=true;return changed;}
+    need.forEach((l,n)=>{
+      const p=Number(got[n]?.f), price=!got[n]?l.price:Math.abs(p)>=100?p:null;
+      live.by.set(l.key,{price,at:Date.now()});changed||=price!==l.price;
+    });
+  }
+  return changed;
+}
