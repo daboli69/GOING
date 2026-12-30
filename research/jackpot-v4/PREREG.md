@@ -44,3 +44,16 @@ The 8 nights were looked at three times (three pickers, the 90-minute rule, the 
 The last capture before the first tip is graded, beside five entries built from the prices alone. After 30 nights: better if the closing value is above zero with its whole 95% range
 and the legs hit at least 95% as often as the price said; worse if the range is below zero or they hit under 85%. Rules above stay as they are until then.
 Honest expectation: about 4 to 4.6% an entry and one night in five or six. Ten nights in a row without a winner happens about one time in ten.
+
+## Early or late (`timing.py`, 13 nights with real Fanatics prices, Dec 16 to 29)
+The same picker (Fanatics' price, projection and lean) on Fanatics' prices 4 hours before, 1 hour before and at the reading time, an hour before the first tip. Players who sat are left out here.
+
+| Prices from | Chance by closing prices | Still +2000 at the reading time |
+|---|---|---|
+| 4 hours earlier | 4.4% | 20% |
+| 1 hour earlier | 4.1% | 52% |
+| An hour before the first tip | 4.0% | all |
+
+Early was higher on 10 of 13 nights (+0.4, standard error 0.15), much of it from Dec 21. Players sit more often after an early bet: about 2.5% against 1.0% each
+(back-to-back 7.3% against about 2.8%), so roughly 9% of early entries are lost against 3 to 4%. After that: 4.0% early, 3.8% late, which is within noise. No prices from the morning were tested.
+The page therefore labels each entry: late when a leg's player played yesterday, missed his last game or has no Kalshi market, early otherwise. This does not change which entries are picked.

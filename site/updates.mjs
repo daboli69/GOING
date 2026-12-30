@@ -7,7 +7,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 export const UPDATES=[
   {version:'2026.12.30',date:'2026-12-30',title:'A rebuilt NBA Jackpot page, and NBA Live results checked twice',items:[
     ['Fix','NBA Live: every target result is now read again hours after the game, because the league sometimes corrects a stat. The record also shows how often the targets won, what their prices needed and what GOING expected.','up/live.html'],
-    ['GOING UP','Fanatics NBA Jackpot is rebuilt around tonight’s five entries. They aim at exactly +2000, avoid players who may sit, and every leg is checked at Fanatics’ current price when you open the page. Tap I Placed This and that entry stays put while the others keep updating.','up/fanatics-nba-jackpot.html'],
+    ['GOING UP','Fanatics NBA Jackpot is rebuilt around tonight’s five entries. They aim at exactly +2000, avoid players who may sit, and every leg is checked at Fanatics’ current price when you open the page. Each entry says whether to bet it early or late. Tap I Placed This and that entry stays put while the others keep updating.','up/fanatics-nba-jackpot.html'],
   ]},
   {version:'2026.12.29',date:'2026-12-29',title:'Easier to get around, and prices that fill themselves in',items:[
     ['GOING UP','King of the Court now checks itself after the games. “Did We See It Coming?” fills in as games end: the biggest nights, whether the leans, colors and Big Night Watch pointed to them before tip, what we missed, and running totals.','up/promo-tools.html'],

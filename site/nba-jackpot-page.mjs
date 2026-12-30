@@ -204,9 +204,19 @@ const legRow=l=>`<li class="${l.side==='Under'?'down':'up'}"><span><strong>${esc
   ${leanNote(l.player,l.stat,l.side)}${whyLeg(l)?`<small class="jack-why">${esc(whyLeg(l))}</small>`:''}
   <details class="jack-more"><summary>More on This Leg</summary>${legDetail(l)}${tools(legEvidenceButton(l)+btn('Skip Player','nbaJackpotBlockPlayer',JSON.stringify([String(l.player),l.name]),'outline'))}</details>
   ${btn('Remove Leg','nbaJackpotBlockLeg',JSON.stringify([l.key,legName(l)]),'outline jack-swap')}</li>`;
-const entryCard=(t,n)=>{
+// Early prices were a little better and late entries lost fewer players, which came out even (research/jackpot-v4). So an entry waits only when
+// someone on it is likelier than usual to sit.
+export const waits=t=>t.legs.filter(l=>l.b2b||l.missed||l.noMarket);
+const whenToBet=(t,now)=>{
+  const first=firstTip(t.legs), late=[...new Set(waits(t).map(l=>l.name))], from=first-4*36e5, last=first-36e5;
+  if(!Number.isFinite(first)||now>=last)return '<p class="jack-when"><b>Bet Now</b> Its first game is less than an hour away.</p>';
+  return late.length?`<p class="jack-when late"><b>Bet Late</b> Wait until about ${esc(timeOf(last))}: ${esc(late.join(' and '))} may sit.</p>`:
+    `<p class="jack-when"><b>Fine to Bet Early</b> ${now<from?'Any time from about '+esc(timeOf(from)):'Now is fine'}. Nobody on it is a known risk to sit.</p>`;
+};
+const entryCard=(t,n,now)=>{
   const save={n,legs:t.legs.map(l=>({key:l.key,player:String(l.player),name:legName(l),tip:l.tip})),decimal:t.decimal,chance:t.chance};
   return `<section class="jack-entry"><div class="jack-head"><h3>Entry ${n}</h3><b>${american(1/t.decimal)}</b><span>${pct(t.chance,1)} to win<small>${oneIn(t.chance)}</small></span></div>
+    ${whenToBet(t,now)}
     ${t.sameGame?'<p class="tiny">Some legs share a game, so Fanatics may pay less than these odds. Check that the slip still says +2000 or longer.</p>':''}
     <ol class="lean-list">${t.legs.map(legRow).join('')}</ol>
     ${slipTicket(t.legs.map(l=>({...slip(l),label:label(l)})),{books:['Fanatics'],name:'parlay',min:2000,note:'Before you place it, check that the Jackpot shows on the slip and that the odds are +2000 or longer.'})}
@@ -217,15 +227,16 @@ const more=(name,html)=>html?`<details class="jack-fold"><summary>${esc(name)}</
 const entryNumbers=mine=>[1,2,3,4,5].filter(n=>!mine.some(e=>e.n===n));
 
 export function entriesBox(tickets,mine,now=Date.now()){
-  const all=[...tickets,...mine], any=anyHits(all), tips=[...tickets.map(t=>firstTip(t.legs)),...mine.map(e=>firstTip(e.legs))].filter(Number.isFinite), first=Math.min(...tips), free=entryNumbers(mine);
+  const all=[...tickets,...mine], any=anyHits(all), tips=[...tickets.map(t=>firstTip(t.legs)),...mine.map(e=>firstTip(e.legs))].filter(Number.isFinite), first=Math.min(...tips), free=entryNumbers(mine), early=tickets.filter(t=>!waits(t).length).length;
   const current=tickets.every(t=>t.legs.every(l=>checked(l,now)));
   const price=!tickets.length?'':current&&live.at?'Prices checked at Fanatics at '+timeOf(live.at)+'.':live.failed?'Fanatics’ live prices did not answer, so these are the last saved ones. The slip may pay less than +2000.':'Checking these prices at Fanatics now.';
-  return box('Tonight’s '+all.length+' '+(all.length===1?'Entry':'Entries'),`<div class="maker-total"><span><small>Entries</small><b>${all.length} of ${jackpotRules.entries}</b><small>no shared players</small></span><span><small>At Least One Wins</small><b>${pct(any,0)}</b><small>about 1 night in ${Math.max(1,Math.round(1/any))}</small></span><span><small>Best Time to Bet</small><b>${first-36e5<=now?'Now':timeOf(first-36e5).replace(' ET','')}</b><small>${first-36e5<=now?'first game '+timeOf(first):'an hour before the first game'}</small></span></div>
-    <p>${esc(price)} Bet close to game time, when it is known who plays: if one of your players sits, that entry is out. The prices keep moving, so place an entry as soon as its slip says +2000 or longer.</p>`)+
-    `<div class="jack-entries">${tickets.map((t,i)=>entryCard(t,free[i])).join('')}${mine.map(placedCard).join('')}</div>`;
+  return box('Tonight’s '+all.length+' '+(all.length===1?'Entry':'Entries'),`<div class="maker-total"><span><small>Entries</small><b>${all.length} of ${jackpotRules.entries}</b><small>no shared players</small></span><span><small>At Least One Wins</small><b>${pct(any,0)}</b><small>about 1 night in ${Math.max(1,Math.round(1/any))}</small></span><span><small>When to Bet</small><b>${early} early, ${tickets.length-early} late</b><small>${Number.isFinite(first)?'first game '+timeOf(first):''}</small></span></div>
+    <p>${esc(price)} Each entry says when to bet it. If one of your players sits, that entry is out. The odds move, so place an entry as soon as its slip says +2000 or longer: one built 4 hours ahead still paid +2000 only 1 time in 5.</p>`)+
+    `<div class="jack-entries">${tickets.map((t,i)=>entryCard(t,free[i],now)).join('')}${mine.map(placedCard).join('')}</div>`;
 }
 const howItWorks=()=>`<ul><li><b>Exactly +2000.</b> Asking for longer odds only makes an entry harder to hit. That needs current prices, so every leg is checked at Fanatics when you open the page.</li>
   <li><b>Players who will play.</b> Nobody with an injury tag is used. A player who played yesterday, missed his team’s last game, or has no market at Kalshi is marked down, because one who sits ruins the entry.</li>
+  <li><b>Early or late?</b> On 13 nights it came out even. Prices about 4 hours ahead gave an entry a slightly better chance, and waiting until the last hour lost fewer entries to players sitting. So bet an entry early when nobody on it is a known risk to sit, and late when somebody is.</li>
   <li><b>Three to six legs, each -400 to +400, one per game.</b> Fanatics’ long shots pay too little for how often they hit.</li>
   <li><b>The chance of each leg</b> starts from Kalshi’s price, or Fanatics’ own when Kalshi has none, and moves a little with GOING’s projection and tonight’s prop leans.</li>
   <li><b>What did not help:</b> favoring stars, matchups, teammates together, or one kind of stat across the night. None of these is used to pick.</li></ul>
