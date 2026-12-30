@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {anyHits,applyLive,bestTicket,checkPrices,follow,kalshiMiddle,live,missedLast,planFor,planNight,readLegs} from '../site/nba-jackpot-picks.mjs';
-import {confirmed,nbaJackpotAction,nbaJackpotPage,waits} from '../site/nba-jackpot-page.mjs';
+import {confirmed,isStrong,nbaJackpotAction,nbaJackpotPage,strongEv,waits} from '../site/nba-jackpot-page.mjs';
 import {jackpotProps,nbaJackpotQuotes} from '../site/nba-jackpot-engine.mjs';
 import {gradeSet} from '../scripts/nba-jackpot-freeze.mjs';
 import {current as S} from '../site/ui.mjs';
@@ -78,7 +78,7 @@ test('the page shows the entries first, lets a leg or player be removed, and kee
   const html=page(), data=JSON.parse(/id="jackpot-entries">(.*?)<\/script>/.exec(html)[1]);
   assert.equal(data.version,4);assert.equal(data.entries.entries.length,5);assert.ok(data.entries.entries.every(e=>e.decimal>=21));
   assert.ok(html.indexOf('Entry 1')<html.indexOf('How GOING Picks These'));
-  assert.match(html,/Fine to Bet Early/);assert.match(page(now+30*60000),/Now is fine/);
+  assert.match(html,/Can Wait/);assert.doesNotMatch(html,/Strong Entry:/);
   const target=data.entries.entries[0].legs[0];
   nbaJackpotAction('nbaJackpotBlockPlayer',JSON.stringify([target.player,target.name]));
   const entriesOf=h=>JSON.parse(/id="jackpot-entries">(.*?)<\/script>/.exec(h)[1]).entries.entries.flatMap(e=>e.legs.map(l=>l.player));
@@ -124,4 +124,11 @@ test('Stars uses star Overs with the signals first, and regulars only when stars
   const players=few.flatMap(t=>t.legs.map(l=>l.player));assert.equal(new Set(players).size,players.length);
   assert.equal(planFor('Regulars',pool,{minutes:()=>20}).length,0);
   const down=pool.map((l,i)=>i<3?{...l,lean:-.1,chance:.6}:l);assert.ok(planFor('Stars',down,{minutes,entries:1})[0].legs.every(l=>l.lean>0));
+});
+
+test('a strong entry and a Strong +EV leg are told apart from the usual ones',()=>{
+  assert.ok(isStrong({chance:.055})&&!isStrong({chance:.054}));
+  const now=Date.now(), l={name:'Jimmy Butler III',stat:'Points',side:'Over',line:19.5}, row={agree:true,book:'Fanatics',player:'Jimmy Butler',stat:'Points',side:'Over',line:19.5,checked:new Date(now).toISOString()};
+  assert.ok(strongEv(l,[row],now));
+  for(const bad of [{agree:false},{book:'DraftKings'},{line:20.5},{side:'Under'},{checked:new Date(now-20*60000).toISOString()}])assert.ok(!strongEv(l,[{...row,...bad}],now));
 });

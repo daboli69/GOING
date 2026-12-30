@@ -128,10 +128,12 @@ export function follow(l,read=priceNow){
   const price=usable(x.now);live.by.set(l.key,{price,at:x.at});
   return price!==(have?have.price:l.price);
 }
-export async function checkPrices(build,{ask=pricesFor,look=checked,rounds=30}={}){
+export async function checkPrices(build,{ask=pricesFor,look=checked,rounds=30,also=()=>[]}={}){
   let changed=false;
   for(let i=0;i<rounds;i++){
-    const need=build().flatMap(t=>t.legs).filter(l=>!look(l));
+    let need=build().flatMap(t=>t.legs).filter(l=>!look(l));
+    // The first time, the most promising other legs are asked for too, so replacements are already checked.
+    if(!i&&need.length)need=[...new Map([...need,...also().filter(l=>!look(l))].map(l=>[l.key,l])).values()];
     if(!need.length){live.at=Date.now();live.failed=false;return changed;}
     const got=await ask(need.map(slipOf));
     if(!got.some(Boolean)){live.failed=true;return changed;}

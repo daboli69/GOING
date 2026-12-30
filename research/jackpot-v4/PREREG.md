@@ -94,3 +94,21 @@ Stars: top two on a team by projected points + 1.5 x assists, or 24+ projected p
 | Stars | 16.6 to 17.0% | 17.0 to 17.5% | -0.9 to -1.3 (0.6) |
 
 The ranges come from players who sat: their projected minutes are blank in the saved data, so the low end counts them as regulars. Eleven other versions were tried first: stars with no signal rule cost about 3, only lines at or below his main line cost 5.5.
+
+## Dec 30: does the +EV list help the Jackpot? (Kalshi, Novig, Pinnacle)
+Data: stored minute-by-minute prices for 197 NBA games, Nov 28 to Dec 27; 23 nights with enough games. Judged by closing prices at Kalshi and Novig. Scripts: `ev-board.mjs`, `ev-prep.py`, `ev-sharpness.py`, `ev-plans.py`. About 25 versions tried.
+
+- **Per leg:** Novig is as accurate as Kalshi (log loss -0.2 per 1,000, t -1.4, 18,299 lines) and covers 68 to 76% of points, rebounds and assists Unders where Kalshi covers 18 to 51%. Pinnacle, DraftKings and FanDuel are each a little worse than Kalshi, and mixing them in did not help.
+- **In entries, at a fixed time:** filling with Novig, averaging Kalshi and Novig, the +EV list's own fair chance, and a bonus for Strong +EV legs all came out within 0.5 of the page's way (chance of a winner among five). Over ten different hours, averaging was 0.3 lower (se 0.2). Not used.
+- **Strong +EV legs the Jackpot can use** are rare: about three a night and mostly gone by the next hourly check. They won 32 of 53 where the price needed 26.
+- **Timing did help.** Taking an entry the first hour its stated chance passes a cutoff, and the rest an hour before the first game:
+
+| Cutoff | Chance of a winner among five | Gain (se) | Entries taken early |
+|---|---|---|---|
+| All at one hour before | 20.3% | | 0% |
+| 4.7% | 21.7% | +1.5 (0.9) | 83% |
+| 5.2% | 23.1% | +2.9 (1.2) | 48% |
+| 5.7% | 22.7% | +2.5 (0.9) | 25% |
+| 6.2% | 21.8% | +1.5 (0.7) | 15% |
+
+Actual wins did not differ (10 to 13 entries each), which 23 nights cannot settle. The page uses 5.5%. How entries are picked did not change, so the frozen test goes on.
