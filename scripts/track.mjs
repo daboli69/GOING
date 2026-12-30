@@ -1,20 +1,18 @@
 // Pick tracker: capture every pick the site shows before games start, then grade it against final results.
 // Runs after scripts/live.mjs in the hourly workflow. Reads site/data, writes site/data/tracker/.
 //
-// Prop picks are collected by rendering each tool with the dashboard's own code and reading the plays it
-// offers (the same objects My Plays saves), so a tool is tracked exactly as it appears on the site.
+// Prop picks come from the same rules the pages draw (site/nba-picks.mjs, nfl-picks.mjs, nhl-picks.mjs), as plain data. Nothing here
+// may load a page, its HTML or its filters: docs/pick-generation.md. scripts/pick-capture.mjs decides what a run may drop.
 // Model picks come from the published ensemble feeds. Grading reuses each sport's result function.
 import {gradeLeg,lateVoid} from '../site/nfl-parlay-tracking.mjs';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { current as S } from '../site/ui.mjs';
-import { routes, viewSetup } from '../site/config.mjs';
 import { nflResult, nflSlate } from '../site/nfl-picks.mjs';
 import { captureKey } from '../site/pick-core.mjs';
 import { nbaCaptures, nbaResult } from '../site/nba-picks.mjs';
 import { captureSummary, feedGaps, judgeCaptures, priceLost, runCapture, unchecked, withdrawn } from './pick-capture.mjs';
-import { nhlPage, nhlResult, nhlPromoSnapshot, nhlEnsembleRows } from '../site/nhl.mjs';
+import { nhlResult, nhlSlate } from '../site/nhl-picks.mjs';
 import { outcome, leanOf, impliedProb, mlbStat } from '../site/track-core.mjs';
 import { collegeSports, isCollege, collegePicks, collegeCaptureKey, collegeScheduleChange, collegeSettlement, isRetiredCollegePick } from '../site/college-core.mjs';
 import { collegeResultRow, fetchCollegeResults } from './college-feeds.mjs';
@@ -121,31 +119,19 @@ async function openDay(s,d){
   const games=new Map(slate.filter(g=>['FUT','PRE'].includes(g.status)&&Date.parse(g.iso)>now).map(g=>[String(g.id),{...g,start:g.iso}]));
   return {slate:{day:d,today,now,ice:year,data:arch,odds:odds||[],injuries:injuries||{},lineups:lineups||{},games:slate},games,quotes:odds||[],gaps};
 }
-// NHL still reads its page here; it moves to its own picks file next.
-const unescape=s=>s.replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
-const pages={nhl:nhlPage};
-function render(sport,id,title,f={},hash=''){
-  const r=routes.find(x=>x.sport===sport&&x.id===id&&(!title||x.title===title));
-  S.route=r;S.f={...viewSetup(r,hash),...f};S.sort=null;
-  return [...pages[sport]().matchAll(/data-play="([^"]*)"/g)].map(m=>JSON.parse(unescape(m[1])));
-}
 const promos=await read('tracker/goal-promos.json')||{days:{}};let promosChanged=false;
 const ensemble=await read('tracker/nhl-ensemble.json')||{games:{}};let ensembleChanged=false;
 for(const d of [today,add(today,1)]){
   const nba=await openDay('nba',d);
   if(nba)capture('nba','nba '+d,nba,nbaCaptures(nba.slate));
-  const nhl=await openDay('nhl',d), games=nhl?.games;
-  if(nhl){
-    Object.assign(S,nhl.slate,{game:nhl.slate.games[0]});
-    capture('nhl','nhl '+d,nhl,[['Best Plays','nhl-best'],['Shots','nhl-shots'],['Goals','nhl-goals'],['Points','nhl-points'],['Saves','nhl-saves']]
-      .map(([title,tool])=>({tool,markets:[title],run:()=>render('nhl','nhl-props',title)})));
-  }
+  const nhl=await openDay('nhl',d), games=nhl?.games, goal=nhl&&nhlSlate(nhl.slate);
+  if(nhl)capture('nhl','nhl '+d,nhl,goal.captures());
   // GOING GOAL promos: the day's Icebreaker, Hat Trick and Crease numbers, kept from the last run before the
   // first puck drop of the day, for the promo forward tests.
   // NHL Ensemble Forecasts: every pregame game, keeping the first and the latest pregame moneyline and chances.
-  if(games?.size&&S.data?.model){
+  if(games?.size&&nhl.slate.data.model){
     try{
-      for(const r of nhlEnsembleRows()){
+      for(const r of goal.ensembleRows()){
         const g=r.g,id=String(g.id);if(!games.has(id))continue;
         const now_={at:nowIso,market:r.market,am:g.odds?.am??null,hm:g.odds?.hm??null,ensemble:+r.ensemble.toFixed(4),elo:+r.elo.toFixed(4),goal:+r.goal.toFixed(4)};
         const old=ensemble.games[id];
@@ -153,8 +139,8 @@ for(const d of [today,add(today,1)]){
       }
     }catch(e){console.warn('Could not log NHL ensemble: '+e.message);}
   }
-  if(d===today&&games?.size&&S.data?.model&&S.games.every(g=>Date.parse(g.iso)>now)){
-    try{promos.days[d]={at:nowIso,...nhlPromoSnapshot()};promosChanged=true;}catch(e){console.warn('Could not log NHL promos: '+e.message);}
+  if(d===today&&games?.size&&nhl.slate.data.model&&nhl.slate.games.every(g=>Date.parse(g.iso)>now)){
+    try{promos.days[d]={at:nowIso,...goal.promoSnapshot()};promosChanged=true;}catch(e){console.warn('Could not log NHL promos: '+e.message);}
   }
 }
 if(promosChanged)await writeFile(join(out,'goal-promos.json'),JSON.stringify(promos));
@@ -336,8 +322,7 @@ const pendingNhl=[...store.values()].filter(p=>p.sport==='nhl'&&p.kind==='prop'&
 const [nbaBoxes,nhlBoxes,tdDone,collegeFallback]=await Promise.all([loadNbaFinals(new Set(pendingNba.map(p=>p.game))),
   loadNhlFinals(new Set(pendingNhl.map(p=>p.game))),loadTdContracts(nflSchedule,neededTdContracts(store.values(),now)),officialCollege]);
 for(const [key,result] of collegeFallback)collegeResults.set(key,result);
-const onPage=(arch,sport,result,p)=>{S.data=arch;S.route={sport};return result(p);};
-const results={nfl:nflResult,nba:nbaResult,nhl:(arch,p)=>onPage(arch,'nhl',nhlResult,p)};
+const results={nfl:nflResult,nba:nbaResult,nhl:nhlResult};
 // MLB results come straight from the official box score.
 const boxes=new Map();
 function boxscore(pk){

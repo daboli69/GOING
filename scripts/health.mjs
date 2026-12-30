@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { nbaGaps, nflGaps } from '../site/forecast-gaps.mjs';
-import { dateKey } from '../site/ui.mjs';
+import { dayOf as dateKey } from '../site/pick-core.mjs';
 import { teamKey } from '../site/bet-links.mjs';
 import { kickoff } from '../site/nfl-availability.mjs';
 import { activeStates, lineupLead } from './freshness-policy.mjs';
