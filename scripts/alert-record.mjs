@@ -8,6 +8,7 @@ import {stats} from './propline-quotes.mjs';
 import {alertBooks,alertPrefix,gradeLetters,GRADES} from './book-lag-alerts.mjs';
 import {slateDay} from './book-lag.mjs';
 import {evRecord,mergeEv,readTracked} from './ev-record.mjs';
+import {mergePrices,readPrices} from './price-record.mjs';
 import {isMore,more} from '../site/book-lag-names.mjs';
 
 // The bet types added on December 28 are counted apart, so the older record keeps meaning the same thing.
@@ -106,7 +107,8 @@ async function main(){
   const next=mergeLog(mergeBets(rows,bets),state?._log), handle=process.env.PROPLINE_RECORD_HANDLE?.trim()||null;
   await addGames(next,read);
   const now=Date.now(), today={nba:todayAlerts(next,'nba',now),nfl:todayAlerts(next,'nfl',now)};
-  const ev=mergeEv(evRows,tracked,bets);
+  let ev=mergeEv(evRows,tracked,bets);
+  try{ev=mergePrices(ev,await readPrices(),now);}catch(e){console.log('::warning::Closing prices of the +EV bets: '+e.message);}
   await mkdir(join(data,'tracker'),{recursive:true});
   for(const [path,value] of [[evFile,ev],[join(data,'ev-record.json'),evRecord(ev,now)],[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),judged:judged(next),labels:{nba:labelRecord(next,'nba'),nfl:labelRecord(next,'nfl')},today,handle}]]){
     await writeFile(path+'.tmp',JSON.stringify(value));await rename(path+'.tmp',path);

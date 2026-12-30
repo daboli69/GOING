@@ -407,9 +407,22 @@ jobs:
       - name: Update NBA optical tracking stats
         run: node scripts/nba-tracking-stats.mjs || echo "::warning::NBA optical tracking is unavailable; retaining the last snapshot."
 
+      # Data collection only: what each new NBA and NFL pick cost at the sportsbooks and sharp markets (docs/price-record.md).
+      - name: Read prices for the pick record
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/price-record.mjs before || echo "::warning::Prices for the pick record could not be read."
+
       - name: Capture and grade picks
         id: track
         run: node scripts/track.mjs || echo "::warning::Pick tracker failed; the previous record is still published."
+
+      - name: Save the prices of new picks
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node scripts/price-record.mjs after || echo "::warning::The prices of new picks were not saved."
 
       - name: Grade GOING GOAL forward tests
         run: node scripts/goal-record.mjs || echo "::warning::GOING GOAL record failed; the previous record is still published."

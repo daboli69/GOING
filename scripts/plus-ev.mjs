@@ -62,14 +62,14 @@ const keepMs=10*864e5, sameOffer=r=>[ideaOf(r),r.line,r.book].join('|');
 // Strong bets that were also there in the last check, on the same line at the same book, and are not tracked yet.
 export const newStrong=(sport,rows,before,tracked)=>{const have=new Set(tracked.map(t=>t.ref));return rows.filter(r=>r.agree&&before?.has(sameOffer(r))&&!have.has(evRef(sport,r)));};
 // Returns send(sport, events, injuries). A failure is logged and never stops the alerts.
-export function evSender({read=null,token=process.env.CLOUDFLARE_API_TOKEN,url=process.env.EV_URL?.trim()||'https://live.goingplaybook.com/ev/',post=fetch,now=()=>Date.now(),log=console.log}={}){
+export function evSender({read=null,token=process.env.CLOUDFLARE_API_TOKEN,url=process.env.EV_URL?.trim()||'https://live.goingplaybook.com/ev/',post=fetch,now=()=>Date.now(),log=console.log,prices=null}={}){
   const key=liveKey(token), busy=new Set(), before=new Map(), kept=new Map();
   if(!key)return async()=>null;
   return async(sport,events,injuries)=>{
     if(busy.has(sport))return null;
     busy.add(sport);
     try{
-      const rows=plusEv(sport,events,{now:now(),injuries}), at=new Date(now()).toISOString();
+      const seen=now(), rows=plusEv(sport,events,{now:seen,injuries}), at=new Date(seen).toISOString();
       // A new run picks up the bets the last one tracked. If they cannot be read, nothing is sent, so they are never overwritten.
       if(!kept.has(sport)){
         const old=await post(url+sport,{signal:AbortSignal.timeout(15000)});
@@ -84,6 +84,7 @@ export function evSender({read=null,token=process.env.CLOUDFLARE_API_TOKEN,url=p
         for(const r of fresh)tracked.push({ref:evRef(sport,r),at,...(no.has(evRef(sport,r))?{refused:true}:{}),...shown(r)});
       }catch(e){log('::warning::+EV bets were not tracked ('+sport+'): '+e.message);}
       kept.set(sport,tracked);
+      void prices?.(sport,events,tracked,fairOver,seen);   // for the record only (scripts/price-record.mjs); not waited for
       const r=await post(url+sport,{method:'PUT',redirect:'error',signal:AbortSignal.timeout(15000),headers:{authorization:'Bearer '+key,'content-type':'application/json'},
         body:JSON.stringify({updated:at,rows:rows.map(shown),tracked})});
       if(!r.ok)throw new Error('the live Worker answered HTTP '+r.status);
