@@ -776,3 +776,6 @@ Four separate methods against the Jackpot picker, tested once on 21 held-back ni
 
 ## 2026-12-30: Discord alerts for the NBA Jackpot
 `scripts/jackpot-alert.mjs`, called from the Book Lag loop with the events it already read (Wednesdays and Fridays). State in `.alerts/jackpot.json`, graded each deploy into `tracker/jackpot-strong.json`. Docs: `docs/book-lag-alerts.md`.
+
+## 2026-12-30: Jackpot tickets on Discord
+The Jackpot messages now have their own sender name and color, a morning plan, and the remaining tickets an hour before the first game (`kind: 'rest'` in the record, left out of the strong summary). Optional secret `DISCORD_JACKPOT_WEBHOOK_URL` gives them their own channel.

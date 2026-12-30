@@ -38,10 +38,13 @@ A play must pass every check in `site/quote-core.mjs`, be 2 to 10 points below K
 NBA points+rebounds+assists, steals, blocks, double-doubles and triple-doubles, NFL 2+ touchdowns and first touchdown, and both sports' moneylines, spreads, totals, team totals and early-game lines are compared the same way. They come in the same request, so they cost nothing extra. They are marked 🆕 NEW TYPE, STILL TESTING, need 3 extra wins per 100 bets instead of 2, and are sent once two checks in a row have seen them. They have no matchup rank. Points+rebounds+assists and double-doubles show the season record. Test and rules: `research/book-lag-more`.
 
 ## Fanatics NBA Jackpot (Wednesdays and Fridays)
-A gold 🎯 card, from `scripts/jackpot-alert.mjs`. It uses the prices the loop already reads, so it costs no requests.
+Purple 🎰 cards from a sender named Fanatics Jackpot, made by `scripts/jackpot-alert.mjs`. They use the prices the loop already reads, so they cost no requests. Every ticket pays +2000 or longer, says when to bet it and opens at Fanatics.
 
-- **Strong entry:** sent when a parlay paying +2000 or longer at Fanatics has at least a 5.5% chance to win (a usual one is near 4.5%). Built the way the Jackpot page builds them, with players projected for 28+ minutes tried first. Every price must be there two checks in a row. At most five a day, and no player is used twice. 🟢 marks a leg whose chance beats its price by 2 or more wins per 100. Many days will have none.
-- **Reminder:** once, about an hour before the first game: how many entries were sent and that it is time to bet the rest.
+- **Morning plan:** once, from 9 AM: tonight's games and when to bet.
+- **BET NOW ticket:** at least a 5.5% chance to win (a usual one is near 4.5%). Players projected for 28+ minutes are tried first. Every price must be there two checks in a row. 🟢 marks a leg whose chance beats its price by 2 or more wins per 100. Many days have none.
+- **BET BEFORE tickets:** the rest, about an hour before the first game, built like the page's Stars view. One sound, then the tickets arrive silently.
+
+At most five tickets a day, and no player is used twice. To give them their own channel, make a webhook there and save it as the secret `DISCORD_JACKPOT_WEBHOOK_URL`.
 
 What was sent is kept in `.alerts/jackpot.json`; each deploy grades it into `tracker/jackpot-strong.json`, and the Jackpot page shows the record. Why 5.5%: end of `research/jackpot-v4/PREREG.md`.
 
