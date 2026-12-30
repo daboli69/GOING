@@ -6,7 +6,7 @@ import {legEvidenceButton} from './nba-evidence-view.mjs';
 import {jackpotRecordBox} from './jackpot-record-view.mjs';
 import {accuracyNote,studIds} from './nba-jackpot-players.mjs';
 import {fanaticsQuoteRecent,jackpotProps,jackpotRules,matchupReads} from './nba-jackpot-engine.mjs';
-import {anyHits,applyLive,checkPrices,checked,follow,groups,live,planFor,planNight,readLegs,regularMinutes} from './nba-jackpot-picks.mjs';
+import {anyHits,applyLive,checkPrices,checked,follow,groups,isStrong,live,planFor,planNight,readLegs,regularMinutes} from './nba-jackpot-picks.mjs';
 import {leanNote} from './nba-prop-leans.mjs';
 import {evURL} from './plus-ev-page.mjs';
 import {spotText} from './nba-schedule-spots.mjs';
@@ -195,7 +195,7 @@ export function forwardBox(f){
   return box('Running Test',intro+grid(4,[metric('Nights',f.nights,f.verdict),
     metric('Nights With a Winning Entry',f.nightsWithHit,'expected '+f.expectedNightsWithHit.toFixed(1)),
     metric('Entries Won',f.entriesWon,'price-only entries: '+f.baselineEntriesWon+(f.starsEntriesWon==null?'':', star entries: '+f.starsEntriesWon)),
-    metric('Closing Value',cv,f.closingValueCi?'95% range '+(100*f.closingValueCi[0]).toFixed(1)+'% to '+(100*f.closingValueCi[1]).toFixed(1)+'%':'legs hit '+f.legsHit+' of '+f.legsGraded)]));
+    metric('Closing Value',cv,f.closingValueCi?'95% range '+(100*f.closingValueCi[0]).toFixed(1)+'% to '+(100*f.closingValueCi[1]).toFixed(1)+'%':'legs hit '+f.legsHit+' of '+f.legsGraded)])+(f.strong?.sent?`<p>Strong Entries sent to Discord since ${esc(dateLabel(f.strong.since).replace(/^\w+, /,''))}: ${f.strong.sent}, ${f.strong.won} won of ${f.strong.graded} graded (${f.strong.expected.toFixed(1)} expected).</p>`:''));
 }
 
 const timeOf=ms=>new Date(ms).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})+' ET';
@@ -216,7 +216,8 @@ const legRow=l=>`<li class="${l.side==='Under'?'down':'up'}"><span><strong>${esc
   ${btn('Remove Leg','nbaJackpotBlockLeg',JSON.stringify([l.key,legName(l)]),'outline jack-swap')}</li>`;
 // A usual entry has a chance near 4.5%. Now and then a Fanatics price lags and one reaches 5.5%. Betting those when they show up and the rest
 // about an hour before the first game beat betting all five at one time (research/jackpot-v4, Dec 30).
-export const strongAt=.055, isStrong=t=>t.chance>=strongAt;
+// The cutoff is isStrong in nba-jackpot-picks.mjs; scripts/jackpot-alert.mjs sends the same entries to Discord.
+export {isStrong};
 export const waits=t=>t.legs.filter(l=>l.b2b||l.missed||l.noMarket);
 const whenToBet=(t,now,start)=>{
   const first=firstTip(t.legs), late=[...new Set(waits(t).map(l=>l.name))], last=Math.min(first,start??first)-36e5;

@@ -773,3 +773,6 @@ Four separate methods against the Jackpot picker, tested once on 21 held-back ni
 
 ## 2026-12-30: Jackpot Strong Entry and +EV marks
 `isStrong` (5.5%) and `strongEv` in `site/nba-jackpot-page.mjs`. Why the +EV data is a mark and not part of the chance, and the timing test: end of `research/jackpot-v4/PREREG.md`.
+
+## 2026-12-30: Discord alerts for the NBA Jackpot
+`scripts/jackpot-alert.mjs`, called from the Book Lag loop with the events it already read (Wednesdays and Fridays). State in `.alerts/jackpot.json`, graded each deploy into `tracker/jackpot-strong.json`. Docs: `docs/book-lag-alerts.md`.

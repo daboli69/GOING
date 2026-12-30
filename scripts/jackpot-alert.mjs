@@ -1,0 +1,149 @@
+// Discord alerts for the Fanatics NBA Jackpot, on Wednesdays and Fridays. The Book Lag loop reads every price once a minute anyway and
+// passes its answer on, so this costs no extra requests. It builds the likeliest +2000 entry the way the Jackpot page does and sends it
+// when a slow Fanatics price lifts its chance to 5.5% (a usual one is near 4.5%). An hour before the first game it says to bet the rest.
+// Test: end of research/jackpot-v4/PREREG.md.
+//   node scripts/jackpot-alert.mjs --record     copies the entries that were sent to the tracker and grades them (each deploy)
+import {mkdir,readFile,readdir,rename,writeFile} from 'node:fs/promises';
+import {dirname,join} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {slipLink} from '../site/bet-links.mjs';
+import {bookChance} from '../site/market-chance.mjs';
+import {jackpotRules} from '../site/nba-jackpot-engine.mjs';
+import {isStrong,planFor,readLegs} from '../site/nba-jackpot-picks.mjs';
+import {modeledLeg,sitChance,studIds,teamGameDates} from '../site/nba-jackpot-players.mjs';
+import {teamSchedules} from '../site/nba-schedule-spots.mjs';
+import {injuryLevels,normName} from '../site/quote-core.mjs';
+import {teamCode} from '../site/market-watch-data.mjs';
+import {dayET,propOffers,teamOf} from './propline.mjs';
+import {actuals,gradeSet,tracked} from './nba-jackpot-freeze.mjs';
+
+export const jackpotDays=[3,5];   // Wednesday and Friday
+const minute=60000, code=t=>teamCode('nba',t), site='https://goingplaybook.com';
+const statName={player_points:'Points',player_rebounds:'Rebounds',player_assists:'Assists',player_threes:'Threes'};
+export const isJackpotDay=now=>jackpotDays.includes(new Date(dayET(now)+'T12:00Z').getUTCDay());
+const overnight=now=>Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(now))<6;
+const dec=a=>a>0?1+a/100:1-100/a, signed=a=>a>0?'+'+a:String(a);
+
+// GOING's own data for tonight: projections, who played when, the schedule and the prop leans.
+export async function readData(get){
+  const [opportunity,situations,games,leans]=await Promise.all(['models/nba-opportunity','models/nba-situations','nba-trends-games','tracker/nba-stat-leans'].map(f=>get(site+'/data/'+f+'.json',20000)));
+  if(!opportunity?.players||!Array.isArray(games))throw new Error('projections or schedule are missing');
+  const logs={}, ids=new Map();
+  for(const [id,p] of Object.entries(opportunity.players)){
+    logs[id]=(situations?.players?.[id]||[]).map(r=>[null,r[0],p.team]);
+    ids.set(normName(p.name)+'|'+code(p.team),id);
+  }
+  // The box scores behind `logs` can run a day late, so rest comes from the schedule and "missed the last game" from the box scores alone.
+  const played={...logs};for(const g of games)for(const t of [g[3],g[4]])(played['team:'+t]??=[]).push([null,g[2],t]);
+  return {opportunity,leans,logs,ids,studs:studIds(opportunity),teamDates:teamGameDates(played),schedules:teamSchedules({},games)};
+}
+export const sampleEntry=now=>{
+  const legs=[['Player One',23,'Points',-110,.57,34],['Player Two',6,'Rebounds',150,.45,31],['Player Three',3,'Threes',340,.25,29]].map(([name,milestone,stat,price,hit,minutes])=>({name:'SAMPLE '+name,team:'AAA',opp:'BBB',stat,side:'Over',line:milestone-.5,milestone,price,hit,minutes,sit:.02,tip:new Date(now+4*36e5).toISOString()}));
+  return {legs,decimal:legs.reduce((a,l)=>a*dec(l.price),1),chance:legs.reduce((a,l)=>a*l.hit*(1-l.sit),1)};
+};
+// Every Fanatics leg up now, with the chance the Jackpot page gives it. `matched`: provider game -> GOING's game. `before`: the prices of the
+// last check; the worse of the two is used, so a price must be there twice in a row to count.
+export function readBoard(events,matched,data,{now=Date.now(),injuries,before=null}={}){
+  const hurt=injuryLevels(injuries,name=>teamOf('nba',name)), outs=new Map(), date=dayET(now), legs=new Map(), kalshi=new Map(), draft=new Map(), seen=new Map();
+  for(const [report,list] of Object.entries(injuries||{}))outs.set(code(teamOf('nba',report)??''),(list||[]).filter(p=>/\bout\b|doubtful|suspend/i.test(p.status??'')).map(p=>({name:p.name})));
+  for(const o of propOffers('nba',events,now)){
+    const game=matched.get(o.game.id), stat=statName[o.market];
+    if(!game||!stat||o.line%1!==.5||dayET(Date.parse(game.iso))!==date)continue;
+    const teams=(o.team?[o.team]:[o.game.a,o.game.h]).map(code), id=teams.map(t=>data.ids.get(normName(o.player)+'|'+t)).find(Boolean);
+    if(!id)continue;
+    const team=data.opportunity.players[id].team;
+    const age=(now-Date.parse(o.checked))/minute, k=[id,stat,o.line,o.side].join('|');
+    if(o.book==='kalshi'&&age<=10&&o.kind!=='milestone'){const key=[id,stat,o.line].join('|');(kalshi.get(key)??kalshi.set(key,{player:{id},quote:{provider:'Kalshi',market:stat,line:o.line}}).get(key)).quote[o.side.toLowerCase()]=o.american;}
+    if(o.book==='draftkings'&&age<=10)draft.set(k,bookChance(o.american,'DraftKings'));
+    if(o.book!=='fanatics'||age>5||hurt(o.player,[o.game.a,o.game.h]))continue;
+    const old=legs.get(k);
+    if(!old||dec(o.american)>dec(old.price))legs.set(k,{key:k,provider:'Fanatics',game:String(game.id),player:id,name:o.player,team,opp:code(team)===code(game.h)?game.a:game.h,home:code(team)===code(game.h)?team:game.h,stat,side:o.side,line:o.line,
+      ...(o.kind==='milestone'?{milestone:o.line+.5}:{}),price:o.american,date,tip:game.iso,ids:o.ids??null});
+  }
+  const props=[];
+  for(const [k,l] of legs){
+    seen.set(k,l.price);
+    const last=before?.get(k);
+    if(before&&last==null)continue;
+    const leg={...l,price:last!=null&&dec(last)<dec(l.price)?last:l.price}, modeled=modeledLeg({...leg,context:{absences:outs.get(code(l.team))||[]}},data.opportunity,{teamDates:data.teamDates,homeTeam:l.home,schedules:data.schedules});
+    const b2b=modeled?.sched?.b2b===true, dk=draft.get(k);
+    props.push({...leg,modeled,b2b,stud:data.studs.has(l.player),minutes:data.opportunity.players[l.player]?.minutes??null,sit:sitChance((Date.parse(l.tip)-now)/36e5,b2b),priceChance:dk??bookChance(leg.price,'Fanatics'),outside:dk!=null});
+  }
+  return {legs:readLegs(props,{rows:[...kalshi.values()],logs:data.logs,leans:data.leans,date}),seen};
+}
+// The likeliest entry right now, if it is a strong one. Players projected for 28+ minutes are tried first.
+export function strongEntry(legs,used=[]){
+  const by=new Map(legs.map(l=>[l.player,l.minutes])), minutes=id=>by.get(id);
+  for(const who of ['Regulars','Everyone']){const [t]=planFor(who,legs,{minutes,entries:1,used});if(t&&isStrong(t))return {...t,who};}
+  return null;
+}
+
+const pct=x=>(100*x).toFixed(1)+'%', whole=x=>Math.round(100*x)+'%';
+const et=iso=>new Date(iso).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})+' ET';
+const need=l=>1/dec(l.price), what=l=>l.milestone!=null?`${l.milestone}+ ${l.stat}`:`${l.side} ${l.line} ${l.stat}`;
+const page=site+'/up/fanatics-nba-jackpot.html';
+export function entryMessage(t,n,{sample=false}={}){
+  const total='+'+Math.floor((t.decimal-1)*100), link=t.legs.every(l=>l.ids)?slipLink('f',t.legs.map(l=>l.ids)):null, title=`${sample?'SAMPLE, not a bet. ':''}Jackpot Entry ${n} of ${jackpotRules.entries}: ${total}`;
+  const rows=t.legs.map(l=>({bet:`${l.name} ${what(l)}`,price:signed(l.price),edge:l.hit-need(l),text:`GOING’s chance ${whole(l.hit)} · price needs ${whole(need(l))}`,more:[`${l.team} vs ${l.opp}`,et(l.tip),l.minutes&&`about ${Math.round(l.minutes)} minutes`,l.sit>=.05&&`${whole(l.sit)} chance he sits`].filter(Boolean).join(' · ')}));
+  const chance=`${pct(t.chance)} to win, about 1 in ${Math.round(1/t.chance)}. A usual +2000 entry is about 4.5%.`;
+  const footer=`Bet $${jackpotRules.minStake} or more in cash, opt in, and place it only if the slip says +2000 or longer. The price can be gone in minutes. A player who sits puts the entry out of the Jackpot.`;
+  return {tag:'dart',whole:true,content:`🎯 Strong Jackpot entry · ${total} · ${pct(t.chance)} to win`,text:`${title}\n${chance}\n${rows.map(r=>`${r.bet} ${r.price}. ${r.text}. ${r.more}`).join('\n')}\n${footer}`,
+    embeds:[{title:'🎯 '+title,url:page,color:0xffc247,description:`**${chance}**${link?`\n🎟️ [Open this parlay at Fanatics](${link})`:''}`,
+      fields:rows.map(r=>({name:`${r.edge>=.02?'🟢 +EV · ':r.edge>=0?'⚪ ':'🔸 '}${r.bet} · ${r.price}`.slice(0,256),value:`${r.text}\n${r.more}`})),footer:{text:footer}}]};
+}
+export function restMessage(sent,first){
+  const left=Math.max(0,jackpotRules.entries-sent), text=`Jackpot night: the first game is at ${et(first)}. ${sent?`${sent} strong ${sent===1?'entry was':'entries were'} sent today. If you bet ${sent===1?'it':'them'}, you have ${left} left.`:'No strong entry showed up today.'} Now is the time to bet the usual ones.`;
+  return {tag:'dart',text:text+' '+page,content:`🎯 Time to place ${left} Jackpot ${left===1?'entry':'entries'}`,embeds:[{title:'🎯 Fanatics NBA Jackpot',url:page,color:0xffc247,description:`${text}\n[Open tonight’s entries](${page})`}]};
+}
+
+// Returns check(events, matched, injuries, slate) for the alert loop. A failure is logged and never stops the other alerts.
+export function jackpotWatcher({send,get,load=async()=>null,save=async()=>{},now=()=>Date.now(),log=console.log}){
+  let data=null,dataAt=0,before=null,beforeAt=0,state=null,busy=false;
+  return async(events,matched,injuries,slate)=>{
+    const at=now();
+    if(busy||!isJackpotDay(at))return null;
+    busy=true;
+    try{
+      const day=dayET(at);
+      state??=await load()??{};
+      if(state.day!==day)state={day,used:[],reminded:false,sent:(state.sent??[]).filter(s=>at-Date.parse(s.at)<14*864e5)};
+      if(!data||at-dataAt>15*minute){data=await readData(get);dataAt=at;}
+      const mine=state.sent.filter(s=>s.date===day), {legs,seen}=readBoard(events,matched,data,{now:at,injuries,before:before&&at-beforeAt<7*minute?before:null}), again=!!before&&at-beforeAt<7*minute;
+      before=seen;beforeAt=at;
+      const t=again&&mine.length<jackpotRules.entries?strongEntry(legs,state.used):null;
+      if(t&&await send({...entryMessage(t,mine.length+1),silent:overnight(at)})){
+        state.used.push(...t.legs.map(l=>l.player));
+        state.sent.push({date:day,at:new Date(at).toISOString(),who:t.who,decimal:+t.decimal.toFixed(3),bookChance:+t.plain.toFixed(4),goingChance:+t.chance.toFixed(4),
+          legs:t.legs.map(l=>({game:l.game,player:l.player,name:l.name,team:l.team,opp:l.opp,stat:l.stat,side:l.side,line:l.line,price:l.price,bookChance:+l.plain.toFixed(4),goingChance:+l.hit.toFixed(4)}))});
+        await save(state);
+      }
+      const first=Math.min(...slate.filter(g=>dayET(Date.parse(g.iso))===day).map(g=>Date.parse(g.iso)));
+      if(!state.reminded&&first-at<=75*minute&&first-at>=20*minute&&await send(restMessage(state.sent.filter(s=>s.date===day).length,first))){state.reminded=true;await save(state);}
+      const [best]=planFor('Everyone',legs,{minutes:()=>null,entries:1,used:state.used});
+      if(Math.floor(at/minute)%10===0||t)log(`Jackpot: ${legs.length} legs, best entry ${best?pct(best.chance):'none'}${t?', sent':''}`);
+      return t;
+    }catch(e){log('::warning::Jackpot alerts: '+e.message);return null;}
+    finally{busy=false;}
+  };
+}
+export const jackpotFile='.alerts/jackpot.json';
+export const fileState=(file=jackpotFile)=>({load:()=>readFile(file,'utf8').then(JSON.parse).catch(()=>null),
+  save:async s=>{await mkdir(dirname(file),{recursive:true});await writeFile(file+'.tmp',JSON.stringify(s));await rename(file+'.tmp',file);}});
+
+// The record of the entries that were sent.
+export function mergeSent(rows,sent){const by=new Map(rows.map(r=>[r.at,r]));for(const s of sent||[])if(!by.has(s.at))by.set(s.at,s);return [...by.values()].sort((a,b)=>a.at.localeCompare(b.at));}
+export function strongSummary(rows){const done=rows.filter(r=>r.won!=null);return {sent:rows.length,graded:done.length,won:done.filter(r=>r.won).length,expected:+done.reduce((s,r)=>s+r.goingChance,0).toFixed(2),since:rows[0]?.date??null};}
+async function record(){
+  const tracker=join(process.env.GOING_DATA||fileURLToPath(new URL('../site/data/',import.meta.url)),'tracker'), file=join(tracker,'jackpot-strong.json'), read=p=>readFile(p,'utf8').then(JSON.parse).catch(()=>null);
+  const rows=mergeSent((await read(file))?.rows??[],(await read(jackpotFile))?.sent), names=await readdir(tracker).catch(()=>[]);
+  for(const date of new Set(rows.filter(r=>r.won==null).map(r=>r.date))){
+    const legs=(await Promise.all(names.filter(n=>n.startsWith('parlay-legs-'+date)).map(n=>read(join(tracker,n))))).flat().filter(Boolean);
+    if(!legs.length)continue;
+    const known=tracked(legs), numbers=actuals(legs);
+    for(const r of rows)if(r.date===date&&r.won==null)r.won=gradeSet({entries:[r]},known,numbers).entries[0].won;
+  }
+  const out={updated:new Date().toISOString(),...strongSummary(rows),rows};
+  await writeFile(file+'.tmp',JSON.stringify(out));await rename(file+'.tmp',file);
+  console.log('Strong Jackpot entries:',JSON.stringify(strongSummary(rows)));
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url&&process.argv.includes('--record'))await record();

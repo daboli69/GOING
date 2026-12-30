@@ -24,6 +24,7 @@ import {bookQuotes,booksRead,marketsOf,providerBet,stats} from './propline-quote
 import {betName,GRADES,more} from '../site/book-lag-names.mjs';
 import {bookLetter,slipLink} from '../site/bet-links.mjs';
 import {slipSender} from './bet-slips.mjs';
+import {entryMessage,fileState,jackpotWatcher,sampleEntry} from './jackpot-alert.mjs';
 import {evSender,sharpBooks} from './plus-ev.mjs';
 import {teamCode} from '../site/market-watch-data.mjs';
 export {GRADES};
@@ -204,7 +205,7 @@ export function sender(env=process.env,post=fetch){
   };
   return async message=>{
     const ok=await deliver(message), fields=message.embeds?.[0]?.fields;
-    if(ok!==null||!(fields?.length>1))return !!ok;
+    if(ok!==null||message.whole||!(fields?.length>1))return !!ok;
     let sent=0;
     for(const [i,f] of fields.entries())if(await deliver({...message,text:message.plays?.[i]?prop(message.plays[i]):message.text,content:f.name,embeds:[{...message.embeds[0],title:'Book Lag: 1 new play',fields:[f]}]}))sent++;
     return sent>0;
@@ -214,7 +215,7 @@ export function sender(env=process.env,post=fetch){
 const json=async(url,ms=10000)=>{const r=await fetch(url,{signal:AbortSignal.timeout(ms)});if(!r.ok)throw new Error(new URL(url).host+' HTTP '+r.status);return r.json();};
 
 // Live prices of one sport. The schedule, injuries and the site's data checks change slowly and are re-read every ten minutes.
-export function sportSource(sport,read,{rules=RULES,get=json,slips=null,ev=null}={}){
+export function sportSource(sport,read,{rules=RULES,get=json,slips=null,ev=null,jackpot=null}={}){
   let slow=null;
   const refresh=async now=>{
     const date=dayET(now), [board,injuries,published]=await Promise.all([
@@ -243,6 +244,7 @@ export function sportSource(sport,read,{rules=RULES,get=json,slips=null,ev=null}
       const own=new Set(booksRead.split(',')), events=all.map(e=>({...e,bookmakers:(e.bookmakers||[]).filter(b=>own.has(b.key))}));
       slips?.(sport,events,asked);   // not waited for: the bet slip links never hold back an alert
       const matched=sport==='nba'?joinNba(wanted,events,now):new Map(wanted.map(g=>[g.id,g]));
+      if(sport==='nba'&&matched.size)void jackpot?.(events,matched,slow.injuries,slow.slate);   // Jackpot nights only; not waited for
       // Overnight the next day's lines may not be up yet. That is not a failure while every game is half a day away.
       const today=wanted.some(g=>Date.parse(g.iso)-now<12*36e5);
       if(!matched.size&&!today)return {quotes:[],unread:[]};
@@ -362,7 +364,7 @@ export const samples=now=>{
       return q;}));
   return messages(plays,checks);
 };
-async function sendSamples(send){for(const m of samples(Date.now()))if(!await send(m))return false;return true;}
+async function sendSamples(send){for(const m of [...samples(Date.now()),entryMessage(sampleEntry(Date.now()),1,{sample:true})])if(!await send(m))return false;return true;}
 
 async function main(){
   const dry=process.argv.includes('--dry'), send=dry?async m=>{console.log(m.text??m);return true;}:sender();
@@ -372,11 +374,11 @@ async function main(){
     console.log('Test message sent.');return;
   }
   const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:0}), file=process.env.STATE_FILE||'.alerts/state.json';
-  const slips=dry?null:slipSender(), ev=dry?null:evSender({read});
+  const slips=dry?null:slipSender(), ev=dry?null:evSender({read}), jackpot=jackpotWatcher({send,get:json,...(dry?{}:fileState())});
   const sports=['nba',...(process.env.NFL_ALERTS?.trim().toLowerCase()==='off'?[]:['nfl'])];
   // A run that ends with alerts failing and no warning delivered is marked failed, because Discord cannot report its own outage.
   let health=null;
-  await watch({source:combine(sports.map(s=>sportSource(s,read,{slips,ev}))),send,minutes:dry?Number(process.env.LOOP_MINUTES)||.01:Number(process.env.LOOP_MINUTES)||60,
+  await watch({source:combine(sports.map(s=>sportSource(s,read,{slips,ev,jackpot}))),send,minutes:dry?Number(process.env.LOOP_MINUTES)||.01:Number(process.env.LOOP_MINUTES)||60,
     track:dry?undefined:tracker(read),usage:()=>read.usage,
     load:()=>readFile(file,'utf8').then(JSON.parse).catch(()=>({})),
     save:async state=>{health=state._health;if(dry)return;await mkdir(dirname(file),{recursive:true});await writeFile(file+'.tmp',JSON.stringify(state));await rename(file+'.tmp',file);}});

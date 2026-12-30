@@ -162,8 +162,8 @@ async function main(){
     }
     files.push(f);
   }
-  const record={...summary(files),since:RESTART};
-  await save(join(tracker,'jackpot-forward.json'),{updated:new Date(now).toISOString(),...record,
+  const record={...summary(files),since:RESTART}, strong=await readJson(join(tracker,'jackpot-strong.json'));
+  await save(join(tracker,'jackpot-forward.json'),{updated:new Date(now).toISOString(),...record,strong:strong?.sent?{sent:strong.sent,graded:strong.graded,won:strong.won,expected:strong.expected,since:strong.since}:null,
     nightsList:files.filter(f=>f.date>=RESTART).map(f=>({date:f.date,frozenAt:f.frozenAt,anyHit:f.graded?.page?.anyHit??null,anyBook:f.frozen.entries?.anyBook??null,
       baselineAnyHit:f.graded?.baseline?.anyHit??null,starsAnyHit:f.graded?.stars?.anyHit??null}))});
   console.log('Jackpot forward:',JSON.stringify(record));
