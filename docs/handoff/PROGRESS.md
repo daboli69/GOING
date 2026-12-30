@@ -761,3 +761,6 @@ Three agents, judged on Dec 21 to 29 (`research/jackpot-v4/PREREG.md`). Picking 
 
 ## 2026-12-30: second Jackpot audit
 Four separate methods against the Jackpot picker, tested once on 21 held-back nights: no change to the picks (`research/jackpot-v4/PREREG.md`). Open lead: same-player points and threes, which needs Fanatics' same-game slip price.
+
+## 2026-12-30: NFL Incentives & Milestones
+`long/milestones.html`. `scripts/nfl-milestones.mjs` (each deploy) reads nflverse weekly stats, `scripts/data/nfl-career-2025.json` and Kalshi's lines, and finds season and career marks in reach by itself. Bonuses and records are listed by hand in `site/nfl-milestones-list.mjs` with totals through Week 16; the script adds later weeks and warns when a listed total does not match the stats. Next season: new list, new `THROUGH`, new career file. Test of round numbers: `research/nfl-milestones`.
