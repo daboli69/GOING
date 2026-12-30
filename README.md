@@ -57,6 +57,8 @@ Every change a visitor can see also needs an entry in `site/updates.mjs`. See [A
 
 - `site/`: the app, plain ES modules with no build step in development. `app.mjs` routes and handles clicks. `views.mjs` is
   the table of what each page loads and which function draws it. `nfl.mjs`, `nba.mjs` and `nhl.mjs` are the dashboards.
+  Their pick rules are in `nfl-picks.mjs`, `nba-picks.mjs` and `nhl-picks.mjs`, which the tracker also uses
+  ([how picks are made and recorded](docs/pick-generation.md)).
 - `scripts/`: data refresh, tracker, health check and build.
 - `workers/freshness-watch`: the Cloudflare timer that starts a refresh when the site goes stale.
 - `publishers/`: exports the lab forecasts to `model-feeds`. The lab server runs it. Don't run it from a PC with older lab folders.

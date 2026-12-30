@@ -1,3 +1,4 @@
+import {nhlBestEdge} from './pick-core.mjs';
 // Site root, derived from where this module is served (works at / locally and /GOING/ on GitHub Pages).
 export const BASE=new URL('./',import.meta.url).pathname;
 export const NBA_MAIN_LINES_FEED='https://raw.githubusercontent.com/daboli69/GOING/refs/heads/nba-live-lines/';
@@ -150,7 +151,7 @@ export const routes=[
   {group:'',title:'Source Tracker',path:'sources.html',id:'sources',sport:'going'},
   {group:'',title:'Site Updates',path:'updates.html',id:'updates',sport:'going'}
 ];
-// Filters each view opens with. The tracker (scripts/track.mjs) renders views with these same settings.
+// Filters each view opens with. They only change what a page shows; what the tracker records is decided in the *-picks.mjs files.
 export const viewDefaults={
   td:{view:'Season TDs'},'nfl-preview':{view:'Full Preview',scheme:'Raw Stats',nflDefenseGroup:'top'},drives:{view:'Opening Drive',window:'Season'},'nfl-best':{view:'Receiving',gameFilter:'All games'},
   keys:{view:'Summary',window:'Season'},standouts:{cat:'All',window:'Season'},league:{window:'Season'},
@@ -191,7 +192,7 @@ export function viewSetup(r,hash=''){
   const f={...viewDefaults[r.id]};
   if(r.id==='nfl-props')f.view=({'#rushing':'Rushing','#passing':'Passing'})[hash]||'Receiving';
   if(r.id==='nhl-props'&&r.title==='Saves')f.confirm='All goalies';
-  if(r.id==='nhl-props'&&r.title==='Best Plays')f.edge='3';
+  if(r.id==='nhl-props'&&r.title==='Best Plays')f.edge=String(nhlBestEdge);
   return f;
 }
 export const href=p=>BASE+p;

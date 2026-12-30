@@ -16,3 +16,9 @@ item to `UPDATES` in `site/updates.mjs` in the same commit:
 - Leave out internal work (infrastructure, research scripts, data capture) and never name outside pick sources.
 
 The handoff log for maintainers stays in `docs/handoff/PROGRESS.md`.
+
+## Picks and tracking
+
+Tracking must never depend on rendered HTML or on how a page behaves: no markup, attributes, filters, sorting, paging or row
+limits. Pick rules live in `site/*-picks.mjs` and `site/pick-core.mjs`; pages draw what they return and `scripts/track.mjs`
+records it. A failed capture is never a withdrawn line. How to add a market or a sport: `docs/pick-generation.md`.

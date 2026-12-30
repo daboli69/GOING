@@ -14,6 +14,13 @@ export function eventSuffixes(s,g){
   const [y,m,d]=g.date.split('-'),codes=t=>aliases[s]?.[t]||[t];
   return codes(g.a).flatMap(a=>codes(g.h).map(h=>y.slice(2)+months[+m-1]+d+a+h));
 }
+// An open, priced listing without a player name or a line. Every real one has both, so this is a change or a fault at the source,
+// not a line that was taken down: the market counts as not read, and the last prices are kept like after a failed request.
+export function unreadable(m,market,g){
+  if(!['active','open'].includes(m?.status)||g.iso&&Date.parse(g.iso)<=Date.now()||![m.yes_ask_dollars,m.no_ask_dollars].some(x=>Number(x)>0&&Number(x)<1))return false;
+  const player=m.title?.split(':')[0]?.trim();
+  return !player||player===m.title||!market.startsWith('First ')&&!Number.isFinite(m.floor_strike);
+}
 export function quote(m,market,g){
   if(!['active','open'].includes(m.status)||g.iso&&Date.parse(g.iso)<=Date.now())return null;
   const player=m.title?.split(':')[0]?.trim();
@@ -82,10 +89,12 @@ export async function publicQuotes(s,games,{onAlternates,onFailure,read=fetch,on
   if(!series[s]||!games.length)return [];
   const by=new Map(games.flatMap(g=>eventSuffixes(s,g).map(k=>[k,g])));
   const capturedAt=new Date().toISOString(), rows=[], failed=[];
+  const unread=(market,game)=>{if(!failed.some(x=>x.market===market&&x.game===game))failed.push({market,game});};
   const markets=Object.entries(series[s]).filter(([name])=>!only||only.includes(name));
   if(s==='nfl'){
     const collect=(list,market,game,event)=>{
       for(const m of list){
+        if(m.event_ticker===event&&unreadable(m,market,game))unread(market,game);
         const x=m.event_ticker===event&&quote(m,market,game);
         if(x)rows.push(x);
       }
@@ -127,6 +136,7 @@ export async function publicQuotes(s,games,{onAlternates,onFailure,read=fetch,on
         if(!j){failed.push({market});return;}
         for(const m of j.markets){
           const g=by.get(m.event_ticker?.slice(ticker.length+1)),x=g&&quote(m,market,g);
+          if(g&&unreadable(m,market,g))unread(market,g);
           if(x)rows.push(x);
         }
         cursor=j.cursor;

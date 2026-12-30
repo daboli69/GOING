@@ -1,5 +1,5 @@
 import {bet as slipBet,bookMark} from './bet-slip.mjs';
-import {nbaName} from './nba-names.mjs';
+import {dayOf,dayOfGame,gameOf,isFinal,makePick,quoteFor,quotesFor} from './pick-core.mjs';
 import { footers,nflTeams,nhlColors,mlbTeams,sections,BASE } from './config.mjs';
 import {round,pct} from './math.mjs';
 import {unpackRows} from './columns.mjs';
@@ -25,24 +25,23 @@ export function sportWordmark(section,alt=section.name){
   return `<img class="going-wordmark sport-wordmark" src="${BASE}brand/going-${word}.svg" width="912" height="100" alt="${esc(alt)}">`;
 }
 // Building a formatter costs far more than using one, and long tables format hundreds of dates.
-const dayFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 const easternTime=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
 const plainTime=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',hour:'numeric',minute:'2-digit'});
 const labelFormat=[false,true].map(short=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:short?'short':'long',month:short?'short':'long',day:'numeric'}));
-export const dateKey=(d=new Date())=>dayFormat.format(d);
+export const dateKey=dayOf;
 export const today=dateKey();
 export const dateAdd=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
 export const dateLabel=(d,short=false)=>!d?'':labelFormat[+!!short].format(new Date(d+'T12:00:00Z'));
-export const gameDay=g=>g?.date|| (g?.iso?dateKey(new Date(g.iso)):today);
+export const gameDay=g=>dayOfGame(g,today);
 export const et=(g)=>g?.tbd?'Time TBD':g?.iso?easternTime.format(new Date(g.iso)):g?.time?plainTime.format(new Date('2000-01-01T'+g.time+':00Z')):'TBD';
-export const final=g=>g&&(['OFF','FINAL'].includes(g.status)||(!g.status&&g.sa!=null&&g.sh!=null));
+export const final=isFinal;
 export const liveGame=g=>['LIVE','CRIT'].includes(g?.status);
 export const current={
   day:today,week:null,year:seasonFor('nfl',today),
   hoops:seasonFor('nba',today),ice:seasonFor('nhl',today),
   data:{},games:[],odds:[],injuries:{},game:null,route:null,f:{},sort:null,loaded:false
 };
-export const gamesFor=t=>current.games.find(g=>g.a===t||g.h===t);
+export const gamesFor=t=>gameOf(current,t);
 export const teamName=(t,s=current.route.sport)=>s==='nfl'?nflTeams[t]?.[0]||t:s==='mlb'?mlbTeams[t]?.[0]||t:current.data?.teams?.[t]?.[0]||t;
 // ESPN palette from the 2026–27 NBA team archive for lightweight pages without a roster.
 const nbaPalette={ATL:'c8102e',BKN:'000000',BOS:'008348',CHA:'008ca8',CHI:'ce1141',CLE:'860038',DAL:'0064b1',DEN:'0e2240',DET:'1d428a',GS:'fdb927',HOU:'ce0e2d',IND:'0c2340',LAC:'12173f',LAL:'552583',MEM:'5d76a9',MIA:'98002e',MIL:'00471b',MIN:'266092',NO:'0a2240',NY:'1d428a',OKC:'007ac1',ORL:'0150b5',PHI:'1d428a',PHX:'29127a',POR:'e03a3e',SA:'000000',SAC:'5a2d81',TOR:'d91244',UTAH:'4e008e',WSH:'e31837'};
@@ -216,22 +215,11 @@ export function notes(){
 export const playKey=p=>[p.sport,p.date,p.game,p.id,p.market,p.side,p.line].join('|');
 export const playCheck=p=>`<input type="checkbox" aria-label="Save ${esc(p.title)}" title="Save to My Plays" data-play="${esc(JSON.stringify(p))}" ${local('plays',[]).some(x=>playKey(x)===playKey(p))?'checked':''}>`;
 export const market=(label,p)=>`<span class="market"><button class="line" ${action('line',JSON.stringify(p))}>${esc(label)}${p.provider&&p.odds!=null?` ${bookMark(p.provider)}`:''}</button>${playCheck(p)}${p.line!=null&&p.odds!=null?slipBet({sport:p.sport,player:String(p.title).split(' · ')[0],market:p.market,side:p.side||'Over',line:p.line,day:p.date}):''}</span>`;
-export const basePlay=(p,m,g=gamesFor(p.team),od={})=>({id:p.id,title:p.name+' · '+m,market:m,sport:current.route.sport,date:current.route.sport==='nfl'?gameDay(g):current.day,game:g?.id,team:p.team,provider:propOdds(p,m)?.provider,...od});
-// For matching a quote to a player. Each name is worked out once.
-const plainNames=new Map();
-function plainName(s){
-  let name=plainNames.get(s);
-  if(name===undefined)plainNames.set(s,name=nbaName(s));
-  return name;
-}
-function propMatches(p,m){
-  const alias={'Points':'points','Threes':'threes','Assists':'assists','Rebounds':'rebounds','Shots on Goal':'shots','Anytime Goals':'goals','Saves':'saves','Receiving':'receiving','Rushing':'rushing','Passing':'passing','Anytime TD':'td','First TD':'firsttd'};
-  const g=gamesFor(p.team),names=[m.toLowerCase(),alias[m]],id=String(p.id),name=plainName(p.name);
-  return o=>names.includes(o.market?.toLowerCase())&&(String(o.id)===id||plainName(o.player)===name)
-    &&(!o.team||o.team===p.team)&&(!o.date||o.date===(current.route.sport==='nfl'?gameDay(g):current.day))&&(!o.a||o.a===g?.a)&&(!o.h||o.h===g?.h);
-}
-export const propQuotes=(p,m,quotes)=>quotes.filter(propMatches(p,m));
-export const propOdds=(p,m)=>current.odds.find(propMatches(p,m));
+// The open page's slate, for the pick rules in pick-core.mjs.
+const slateNow=()=>({day:current.day,today,games:current.games,odds:current.odds});
+export const basePlay=(p,m,g=gamesFor(p.team),od={})=>makePick(current.route.sport,slateNow(),p,m,g,od);
+export const propQuotes=(p,m,quotes)=>quotesFor(current.route.sport,slateNow(),p,m,quotes);
+export const propOdds=(p,m)=>quoteFor(current.route.sport,slateNow(),p,m);
 export function footer(){
   const s=current.route.sport, f=footers[s];
   const lead=current.route.id==='myplays'?'Your saved plays, graded. Saved in this browser.':
