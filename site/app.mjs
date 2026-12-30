@@ -36,7 +36,7 @@ const nbaDraftPricing=id=>id==='nba-parlays'||id==='nba-jackpot'||id==='nba-sgp'
 // Pages that show the prop leans (site/nba-prop-leans.mjs).
 const leanViews=new Set(['nba-prop-leans','nba-props','nba-parlays','nba-jackpot']);
 const loadLeans=async id=>{
-  const [leans,totals,board]=await Promise.all([readSnapshot('tracker/nba-stat-leans.json',8000).catch(()=>null),id==='nba-prop-leans'?readSnapshot('tracker/nba-totals.json',8000).catch(()=>null):null,id==='nba-parlays'?null:readFanaticsBoard().catch(()=>null)]);
+  const [leans,totals,board]=await Promise.all([readSnapshot('tracker/nba-stat-leans.json',8000).catch(()=>null),id==='nba-prop-leans'?readSnapshot('tracker/nba-totals.json',8000).catch(()=>null):null,readFanaticsBoard().catch(()=>null)]);
   const changed=!!leans&&leans.updated!==S.propLeans?.updated;S.propLeans=leans||S.propLeans||null;S.nbaTotals=totals||S.nbaTotals||null;S.f.nbaLeanBoard=board??S.f.nbaLeanBoard;S.f.leansAt=Date.now();
   return changed;
 };
@@ -1048,8 +1048,8 @@ document.addEventListener('click',e=>{
   if(S.route.sport==='mlb'&&M.mlb){const r=M.mlb.action(act,v);if(r){if(typeof r==='string')toast(r);render();return;}}
   if(S.route.id==='nba-jackpot'&&act.startsWith('nbaJackpot')&&M.nba?.action(act,v,t)){render({keepPosition:true});return;}
   if(S.route.id==='nba-sgp'&&act.startsWith('sgp')&&M.nba?.action(act,v,t)){render({keepPosition:true});return;}
-  if(M[S.route.sport]?.action?.(act,v,t)&&(act.startsWith('parlay')||act.startsWith('fb')||act.startsWith('td')||act.startsWith('nbaProp')))
-    render({keepPosition:act.startsWith('parlayTarget')||act==='parlayNflBuilderRange'});
+  if(M[S.route.sport]?.action?.(act,v,t)&&(act.startsWith('parlay')||act.startsWith('fb')||act.startsWith('td')||act.startsWith('nbaProp')||act.startsWith('maker')))
+    render({keepPosition:act.startsWith('maker')||act.startsWith('parlayTarget')||act==='parlayNflBuilderRange'});
 });
 // Image events do not bubble, so one capturing listener replaces inline handlers, which the page's content policy blocks.
 document.addEventListener('error',e=>{
@@ -1498,7 +1498,7 @@ async function tickOpenView(s,token){
     await tickNbaInputs();
     if(token!==req||isEditing())return;
     // The leans follow the injury news; a new file comes about every 20 minutes.
-    if(S.route.id==='nba-prop-leans'&&S.day===dateKey()&&Date.now()-(S.f.leansAt??0)>5*60000&&await loadLeans(S.route.id)&&token===req&&!isEditing()&&!document.querySelector('#dialog')?.open)render({keepPosition:true});
+    if(['nba-prop-leans','nba-parlays'].includes(S.route.id)&&S.day===dateKey()&&Date.now()-(S.f.leansAt??0)>5*60000&&await loadLeans(S.route.id)&&token===req&&!isEditing()&&!document.querySelector('#dialog')?.open)render({keepPosition:true});
   }
   if(S.route.id==='home'){
     if(await tickHomeClocks()&&token===req)render();

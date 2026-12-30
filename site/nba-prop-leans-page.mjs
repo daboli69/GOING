@@ -1,6 +1,7 @@
 // The Prop Leans page: a heat map of tonight's players by stat, the strongest leans, the likeliest legs, and the running record.
 import {ticket} from './bet-slip.mjs';
 import {current as S,action,badge,box,btn,dateLabel,empty,esc,headshot,info,logo,person,search,select,slate,table,tile,toggles,tools} from './ui.mjs';
+import {makerBox} from './nba-parlay-maker.mjs';
 import {chanceOver,gameOf,leanBet,leanDay,leanStats,leanWord,mainLine,pct,read,signedPct,whyTags} from './nba-prop-leans.mjs';
 
 const shade={2:1,1:.72,'-1':.25,'-2':0}, keys=Object.keys(leanStats), listed=['pts','reb','ast','tpm','stl','blk','pra'];
@@ -88,7 +89,7 @@ export function propLeansPage({file,board,totals,players=[],games=[]}){
     tools(day?btn('Save image','export','Prop Leans','primary'):'')+slate({navOnly:true})+
     (day?`<p class="subtle">Which players should land above or below their usual numbers tonight, and why. Tap any number for the reason, alternate lines and bet buttons.${when?` Updated ${esc(when)} ET; it follows the injury news until tip.`:''}</p>`+
       box('Top Leans Tonight',`<div class="lean-two"><div><h3>Leaning Over</h3>${leanList(up,games)}</div><div><h3>Leaning Under</h3>${leanList(down,games)}</div></div>`,'The strongest leans on props Fanatics has a line for, where GOING gives the bet a better than even chance (the % shown). It does not count the price. One a player, two a team at most each way.')+
-      box('Every Player',heatMap(day,faces,games),'The big number is what GOING expects. The small one is how far the leans moved it. Tap a column name to sort by it.')+likeliest(day,file,games)+totalsPart(day,totals,games,file)+leanSheet(up,down,faces,games,when):
+      box('Every Player',heatMap(day,faces,games),'The big number is what GOING expects. The small one is how far the leans moved it. Tap a column name to sort by it.')+likeliest(day,file,games)+makerBox({file,board,games,date:S.day})+totalsPart(day,totals,games,file)+leanSheet(up,down,faces,games,when):
       saved?.tally?finished(saved):empty(file?'No leans for this day. They come out once the games have a spread and a total.':'The leans could not load. Try again in a moment.'))+
     pairs()+(file?recordTable(file):'');
 }

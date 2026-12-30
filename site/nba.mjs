@@ -23,6 +23,7 @@ import {typeLetters as letters,minimumTypeShots,shotMixLabels,eligibleShot,shotM
 import {currentStint,evidenceGroups,exactRecord,firstBasketHistory,pastDefenseRanks,propStats,propValue,roleTrend,sharedAvailability,teamStrength} from './nba-role-data.mjs';
 import {playerTracking} from './nba-tracking-stats.mjs';
 import {pageCode} from './page-code.mjs';
+import {makerAction} from './nba-parlay-maker.mjs';
 import {leanNote,openLean} from './nba-prop-leans.mjs';
 import {showRotations,verifyStarters} from './nba-rotation-view.mjs';
 import {evidenceBody,exactQuoteComparison,formatQuoteTime,legEvidenceButton} from './nba-evidence-view.mjs';
@@ -1187,6 +1188,7 @@ function showPropEvidence([id,stat,side,line]){
 
 export function nbaAction(act,v,target){
   if(act==='leanOpen'){openLean(v);return false;}
+  if(act.startsWith('maker'))return makerAction(act,v);
   if(act==='nbaPropEvidence'){showPropEvidence(JSON.parse(v));return false;}
   if(act==='nbaPRAEvidence'){
     const [id,side]=JSON.parse(v),input=document.querySelector('#nba-pra-line');
