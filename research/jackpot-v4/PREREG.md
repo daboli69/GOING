@@ -79,3 +79,18 @@ No gain over the rule in use passes two standard errors on the whole boards. Wit
 
 ## Dec 30, 8:30 AM ET: display change, same picking rules
 The user asked that every suggested entry pay +2000. The page now shows an entry only when each leg has a current Fanatics price and together they pay +2000 or longer, and rebuilds entries when a price moves. A leg Fanatics does not answer for is left out (before, its saved price was kept). Same-game fallback entries on tiny slates are no longer suggested, so such a night has no entries to grade. How a leg's chance is set and how an entry is chosen did not change, and no night had been graded yet.
+
+## Dec 30, later: Stars, Regulars, Everyone (a choice on the page)
+The user prefers star players at alternate lines, picked with King-style signals, over low-minute players. The page now opens on Stars. **The frozen test is unchanged: the saved entries always use Everyone.** Five Stars entries are saved beside them and graded for information only (no verdict rule).
+
+Stars: top two on a team by projected points + 1.5 x assists, or 24+ projected points; 28+ projected minutes; Overs only; legs whose prop lean points up first, then other stars, then regulars if five entries are not filled. Regulars: 28+ projected minutes.
+
+`stars.py`, 37 nights already used in the earlier audits (26 with estimated prices, 11 real), chance that one of five hits by closing prices:
+
+| | All 37 | 11 with real prices | Difference from Everyone |
+|---|---|---|---|
+| Everyone | 17.9% | 21.6% | |
+| Regulars | 15.5 to 18.2% | 18.6 to 19.1% | -2.4 to +0.4 |
+| Stars | 16.6 to 17.0% | 17.0 to 17.5% | -0.9 to -1.3 (0.6) |
+
+The ranges come from players who sat: their projected minutes are blank in the saved data, so the low end counts them as regulars. Eleven other versions were tried first: stars with no signal rule cost about 3, only lines at or below his main line cost 5.5.
