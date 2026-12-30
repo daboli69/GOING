@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.30',date:'2026-12-30',title:'NFL incentives and milestones, and a rebuilt NBA Jackpot page',items:[
+    ['GOING UP','Ensemble Forecasts has a new GOING pick for every NBA game. It averages three methods (teams, available players and earlier betting lines), follows the injury report until tip, and says how it got there. On 289 games this season it picked more winners than the six older models and nearly as many as the betting favorite.','up/'],
     ['Fix','King of the Court: the record of which colors the winners had now fills in the next morning instead of a day later.','up/promo-tools.html'],
     ['New','Fanatics NBA Jackpot messages on Discord, on Wednesdays and Fridays: the plan in the morning, a ticket marked Bet Now when a slow price makes it likelier to win, and the rest of the five tickets about an hour before the first game. Each opens at Fanatics.','up/fanatics-nba-jackpot.html'],
     ['New','Fanatics NBA Jackpot: a Strong Entry label tells you when a slow Fanatics price makes an entry likelier than usual, and legs that are Strong +EV bets are marked.','up/fanatics-nba-jackpot.html'],
