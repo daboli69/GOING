@@ -779,3 +779,6 @@ Four separate methods against the Jackpot picker, tested once on 21 held-back ni
 
 ## 2026-12-30: Jackpot tickets on Discord
 The Jackpot messages now have their own sender name and color, a morning plan, and the remaining tickets an hour before the first game (`kind: 'rest'` in the record, left out of the strong summary). Optional secret `DISCORD_JACKPOT_WEBHOOK_URL` gives them their own channel.
+
+## 2026-12-30: GOING pick for NBA winners
+`scripts/nba-winners/tonight.py` averages three frozen methods (research/nba-winner) into `tracker/nba-winners.json`; view in `site/nba-winners-view.mjs`, on Ensemble Forecasts. History to 2025-26 is stored beside the script; after this season add it and raise `LAST`. The six-model feed, its tracker picks and the shadow trial are unchanged.

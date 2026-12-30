@@ -1101,10 +1101,12 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 
 /* Table rows as cards on a phone: table(..., {cards}) in ui.mjs says where each column goes. */
 .board .card-details{display:none}
+.card-tag{display:none}
 @media(max-width:700px){
  .tablewrap:has(>.board.cards){overflow:visible;background:none;border:0;box-shadow:none;max-height:none}
  .board.cards,.board.cards tbody{display:block;width:100%;min-width:0}
  .board.cards thead{display:none}
+ .board.cards .card-tag{display:inline;margin-right:7px;color:var(--muted);font-size:12px;font-weight:600}
  .board.cards.sortable thead{display:block;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
  .board.cards.sortable thead tr{display:flex;gap:6px;width:max-content}
  .board.cards.sortable thead tr:not(:last-child),.board.cards.sortable thead tr th[data-card=none]{display:none}
