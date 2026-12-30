@@ -84,6 +84,8 @@ export function bestTicket(legs,{target=jackpotMinimum,group=l=>String(l.game),c
   return out;
 }
 const ticketOf=(legs,sameGame)=>({legs,sameGame,decimal:times(legs,l=>l.decimal),chance:times(legs,l=>l.chance),plain:times(legs,l=>l.plain*(1-l.sit)),sit:1-times(legs,l=>1-l.sit)});
+// Reached when a Fanatics price lags; a usual entry is near 4.5% (research/jackpot-v4, Dec 30).
+export const strongAt=.055, isStrong=t=>t.chance>=strongAt;
 export const anyHits=tickets=>1-times(tickets,t=>1-t.chance);
 // Up to five entries that share no player. With too few games for one leg a game, legs may share a game; the book pays less for those,
 // so they aim higher.
