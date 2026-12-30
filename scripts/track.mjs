@@ -87,8 +87,11 @@ function upsert(rec){
     {odds:rec.odds??null,line:rec.line??null,prob:Object.values(rec.tools||{})[0]?.prob??null,at:nowIso});
   store.set(rec.k,{...rec,at:nowIso,first});
 }
-// Prices with a name nobody recognised, by sport. Kept in the index, so the next run can tell a new one.
-const strangers={...(await read('tracker/index.json'))?.capture?.strangers};
+// When each name nobody recognised first appeared ('sport|game|market|name': time), kept in the index for the next run. An index
+// that is missing, damaged or older than the picks tells nothing: those names then count as new.
+const last=await read('tracker/index.json'), names=last?.capture?.strangers;
+const current=[...store.values()].every(p=>!(Date.parse(p.at)>Date.parse(last?.updated)));
+let strangers=current&&names&&typeof names==='object'&&!Array.isArray(names)?names:{};
 const kept=new Set();   // records left as they were, because their price could not be read
 function record(sport,tool,play,games,check){
   const g=games.get(String(play.game));
@@ -117,7 +120,7 @@ function capture(sport,label,{slate,games,quotes,gaps},jobs){
   const posted=readQuotes(sport,quotes,known);
   slate.odds=posted.usable;
   const captures=jobs().map(runCapture), pending=[...store.values()].filter(p=>p.sport===sport&&p.kind==='prop'&&!p.result&&games.has(p.game));
-  const judged=judgeCaptures(captures,{games}), judge=quoteJudge(sport,posted,captures,{games,pending,accepted:strangers[sport]&&new Set(strangers[sport])}), trusted=!gaps.length&&quotes.length>0;
+  const judged=judgeCaptures(captures,{games}), judge=quoteJudge(sport,posted,captures,{games,pending,since:strangers,now}), trusted=!gaps.length&&quotes.length>0;
   for(const x of judged.problems)problem(sport+' '+x.tool,label+': '+x.text);
   const missing=pending.filter(p=>!knows[sport](slate.data,p.id));
   for(const p of missing)lost.add(p.k);
@@ -131,9 +134,11 @@ function capture(sport,label,{slate,games,quotes,gaps},jobs){
     .flatMap(p=>{const why=judge.doubt(p);return why?[{p,why}]:[];});
   for(const {p} of inDoubt)lost.add(p.k);
   for(const x of quoteProblems(posted.damaged,inDoubt,games))problem(sport+' price '+x.why,label+': '+x.text);
-  // Names accepted this run, and earlier ones whose game is still to come: a price can be missing for an hour.
-  const ahead=new Set([...games.keys(),...[...store.values()].filter(p=>p.sport===sport&&Date.parse(p.start)>now).map(p=>p.game)]);
-  strangers[sport]=[...new Set([...judge.accepted(),...(strangers[sport]||[]).filter(key=>ahead.has(key.split('|')[1]))])].sort();
+  // A complete feed renews the list for its games: a name that is gone starts again if it returns. An incomplete one changes nothing.
+  if(trusted){
+    const others=Object.entries(strangers).filter(([key])=>!(key.startsWith(sport+'|')&&games.has(key.split('|')[1])));
+    strangers={...Object.fromEntries(others),...judge.firstSeen()};
+  }
   for(const x of captureSummary(captures,pending)){
     toolLog[label+' '+x.tool]={status:x.status,picks:x.picks};
     console.log(`Pick capture ${label} ${x.tool}: ${x.status}, ${x.picks} picks offered, ${x.before} recorded before.`);
@@ -445,12 +450,12 @@ for(const [m,list] of Object.entries(months)){
   list.sort((a,b)=>a.start.localeCompare(b.start)||a.k.localeCompare(b.k));
   files[`picks-${m}.json`]=JSON.stringify(list);
 }
-const all=[...store.values()];
+const all=[...store.values()], ahead=new Set(all.filter(p=>!p.result&&Date.parse(p.start)>now).map(p=>p.sport+'|'+p.game));
 if(promosChanged)files['goal-promos.json']=JSON.stringify(promos);
 if(ensembleChanged)files['nhl-ensemble.json']=JSON.stringify(ensemble);
 files['index.json']=JSON.stringify({updated:nowIso,months:Object.keys(months).filter(m=>months[m].length).sort(),
   picks:all.length,pending:all.filter(p=>!p.result).length,graded:all.filter(p=>p.result&&p.result!=='void').length,
   gradingBacklog:confirmedBacklog(all.filter(p=>!p.result),p=>finals.has(p.sport+'|'+p.game),now),
-  capture:{problems,held,tools:toolLog,strangers}});
+  capture:{problems,held,tools:toolLog,strangers:Object.fromEntries(Object.entries(strangers).filter(([key])=>ahead.has(key.split('|',2).join('|'))).sort())}});
 await saveRecord(out,files);
 console.log(`Tracker: ${store.size} picks (${store.size-before>=0?'+':''}${store.size-before}), ${seen.size} captured this run, ${dropped} pulled lines dropped, ${held?held+' kept because a tool, a price or other data failed, ':''}${graded} newly graded, ${corrected} corrected.`);

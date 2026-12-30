@@ -76,7 +76,7 @@ tools and feeds, `quote-check.mjs` the price rows, one pick at a time.
 | A price row has no name, an unknown market, a game that is not on the slate or no line | the row is not used | every pick the row may belong to kept, with its last price | yes |
 | A price is not a possible American price, or a row has none at all | recorded without that price | that pick kept, with its last price | yes, once a pick is kept |
 | A player's price is posted, but a tool that recorded him neither picks it nor says why not | others carry on | that pick kept | yes |
-| A name appears that matches no player, and a pick in that game and market goes missing | others carry on | the missing picks of that game and market kept | yes |
+| A pick goes missing while its game and market has a name that matches no player and was not there before | others carry on | the missing picks of that game and market kept | yes |
 | A tool leaves a player out by its own rule | | dropped, as always | no |
 | A player with recorded picks is missing from the season archive | others carry on | his picks kept | yes |
 | The season archive is missing while prices are posted | none | all of that sport kept | yes |
@@ -87,10 +87,18 @@ tools and feeds, `quote-check.mjs` the price rows, one pick at a time.
 Nothing is changed once a game has started or a pick is graded. The first price and line seen are kept when either moves. The
 line is not part of a pick's identity (`captureKey`), so a moved line updates the same record.
 
-**Unknown names.** Some names never match: team defenses, rookies, "Elias Pettersson (#25)". They are not faults. The tracker keeps
-the ones it has seen in `capture.strangers` of `tracker/index.json` and only doubts a name that was not there before. The first
-run without that list doubts them only where no name in a game and market matched. If a real new name appears in the same hour as a
-real withdrawal in that game and market, the withdrawn pick stays until its game and is graded at its last price.
+**Unknown names.** Some names never match: rookies, "Elias Pettersson (#25)". They are not faults, but one could also be a recorded
+player whose name was damaged. Two prices posted together belong to two people, so the tracker keeps when each unknown name first
+appeared (`capture.strangers` of `tracker/index.json`) and compares it with `at`, when the pick's own price was last seen:
+- The name was there then: it is someone else, and the missing pick was withdrawn.
+- The name is newer, or nothing is known about it: it may be the pick, so the pick stays.
+
+Only a complete feed adds or removes names. An index that is missing, damaged or older than the picks counts as knowing nothing, so
+the first run is the careful one. Team defenses and "No Touchdown" are never taken for a player.
+
+The price of this care: a line really taken down in the same hour a new name appears in its game and market, or in the first run without a
+list, cannot be told from a damaged name. That pick stays until the name leaves or the game starts, and is then graded at its last
+price. Picks seen beside that name are judged as usual from the next run on.
 
 **At the source.** `market-data.mjs` counts an open, priced listing without a player name or line as a market that was not read, so
 the live manifest reports it. On December 30 none of 2,680 open listings in seven markets was like that.

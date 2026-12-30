@@ -2,7 +2,7 @@
 // slate with the real tracker, damages the price file while the manifest still calls it complete, runs again, then heals it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {day,slate,track,write} from './fixtures/capture-slate.mjs';
@@ -224,13 +224,29 @@ test('a clean feed has nothing damaged, and tools get the very rows that were po
   assert.deepEqual([clean.usable.length,clean.usable[0]===row,clean.damaged],[1,true,[]]);
   assert.equal(readQuotes('nfl',[{...row,market:'Receptions'}],games).damaged.length,0,'markets the feed has and no tool uses');
 });
-test('without an earlier run to compare with, unknown names count only where no name was recognised',()=>{
-  const g=new Map([['1',{id:'1',a:'A',h:'B'}]]), row=(player,market)=>({player,market,line:1.5,a:'A',h:'B',over:'+100',under:'-120'}), p=market=>({sport:'nba',game:'1',id:'7',market,side:'Over',player:'Gone Guy',odds:'+100',tools:{x:{}}});
-  const posted=readQuotes('nba',[row('Al Bee','Points'),row('Who Dat','Points'),row('Who Dat','Assists')],[{id:1,a:'A',h:'B',day:'d'}]);
-  const captures=[{tool:'x',status:'ok',markets:['Points','Assists'],picks:[{game:'1',market:'Points',id:'3',title:'Al Bee · Points',line:1.5}],skipped:[]}];
-  const judge=quoteJudge('nba',posted,captures,{games:g});
-  assert.equal(judge.doubt(p('Points')),null);
-  assert.equal(judge.doubt(p('Assists')),'has a name that matches no player');
+test('an unknown name is someone else only if it was there when the pick was last seen',()=>{
+  const g=new Map([['1',{id:'1',a:'A',h:'B'}]]), row=player=>({player,market:'Points',line:1.5,a:'A',h:'B',over:'+100',under:'-120'}), key='nba|1|Points|whodat';
+  const p={sport:'nba',game:'1',id:'7',market:'Points',side:'Over',player:'Gone Guy',odds:'+100',tools:{x:{}},at:hour(15)}, now=Date.parse(hour(17));
+  const captures=[{tool:'x',status:'ok',markets:['Points'],picks:[{game:'1',market:'Points',id:'3',title:'Al Bee · Points',line:1.5}],skipped:[]}];
+  const judge=(rows,since)=>quoteJudge('nba',readQuotes('nba',rows,[{id:1,a:'A',h:'B',day:'d'}]),captures,{games:g,since,now});
+  const rows=[row('Al Bee'),row('Who Dat')], why='has a name that matches no player';
+  for(const [since,want] of [[{},why],[{[key]:hour(16)},why],[{[key]:hour(15)},null],[{[key]:hour(14)},null],[{[key]:hour(18)},why],[{[key]:'soon'},why],[{[key]:null},why]])
+    assert.equal(judge(rows,since).doubt(p),want,JSON.stringify(since));
+  assert.equal(judge(rows,{[key]:hour(14)}).doubt({...p,at:undefined}),why,'a pick without a time was never seen beside it');
+  assert.equal(judge([...rows,row('Who Dat')],{[key]:hour(14)}).doubt(p),why,'two prices under one name');
+  assert.equal(judge([row('Al Bee'),row('BUF Bills D/ST'),row('No Touchdown')],{}).doubt(p),null,'bets that are no player');
+  assert.deepEqual(judge(rows,{}).firstSeen(),{[key]:new Date(now).toISOString()});
+  assert.deepEqual(judge(rows,{[key]:hour(14)}).firstSeen(),{[key]:hour(14)});
+  assert.deepEqual(judge([...rows,{...row('x'),player:''}],{}).firstSeen(),{},'not beside a damaged row');
+});
+
+test('a damaged name still counts when only one of the tools of its market failed',()=>{
+  const g=new Map([['1',{id:'1',a:'A',h:'B'}]]), row=player=>({player,market:'Points',line:1.5,a:'A',h:'B',over:'+100',under:'-120'}), key='nhl|1|Points|whodat', now=Date.parse(hour(17));
+  const p={sport:'nhl',game:'1',id:'7',market:'Points',side:'Over',player:'Gone Guy',odds:'+100',tools:{best:{}},at:hour(15)};
+  const posted=readQuotes('nhl',[row('Al Bee'),row('Who Dat')],[{id:1,a:'A',h:'B',day:'d'}]), broke={tool:'points',status:'failed',markets:['Points'],picks:[],skipped:[]};
+  const best={tool:'best',status:'ok',markets:['Points'],picks:[{game:'1',market:'Points',id:'3',title:'Al Bee · Points',line:1.5}],skipped:[]};
+  assert.equal(quoteJudge('nhl',posted,[best,broke],{games:g,now}).doubt(p),'has a name that matches no player');
+  assert.deepEqual(quoteJudge('nhl',posted,[broke,{...broke,tool:'best'}],{games:g,now,since:{[key]:hour(14)}}).firstSeen(),{[key]:hour(14)},'a run without tools changes nothing');
 });
 
 /* ---------- at the source ---------- */
@@ -241,4 +257,110 @@ test('a listing the feed cannot read counts as a market that was not read, not a
   assert.deepEqual(await read([good,{...good,title:'15+ points'},{...good,title:undefined}]),{quotes:1,failed:[{market:'Points',game}]});
   assert.deepEqual((await read([{...good,floor_strike:undefined}])).failed.length,1);
   assert.deepEqual((await read([good,{...good,title:'15+ points',yes_ask_dollars:'1.0',no_ask_dollars:'0'}])).failed,[],'nothing to bet on, nothing lost');
+});
+
+/* ---------- no list of known names yet ---------- */
+// The record of a tracker that never kept such a list (the one before this change), or a list that was lost or cannot be trusted.
+const resets={
+  'a record from the tracker before this list':async f=>{const {capture,...index}=JSON.parse(await readFile(f,'utf8'));await writeFile(f,JSON.stringify(index));},
+  'no index':f=>rm(f),
+  'a damaged index':f=>writeFile(f,'{"updated":"2026-'),
+  'a list of another shape':async f=>{const index=JSON.parse(await readFile(f,'utf8'));index.capture.strangers=['nba|401910207|zz0qx'];await writeFile(f,JSON.stringify(index));},
+};
+const rowsOf={nba:q=>q.a==='NO'&&q.market==='Points'&&q.player!=='Nobody Known',nhl:q=>q.a==='BOS'&&q.market==='Points',nfl:q=>q.a==='KC'&&q.market==='Receiving'};
+const posted=(r,q)=>of(r,p=>p.player===q.player&&p.market===q.market).length>0;
+function garbled(files,s,count,r){const bad=copy(files);let i=0;for(const q of bad[odds[s]])if(rowsOf[s](q)&&i<count&&(!r||posted(r,q)))q.player='Zz'+i+++' Qx';return bad;}
+// The files as a stale or incomplete feed.
+async function poor(dir,files,h,manifest){
+  await write(dir,{...files,'live/manifest.json':manifest});
+  const r=await track(dir,{at:hour(h)});assert.equal(r.status,0,r.out);return r;
+}
+for(const s of ['nba','nhl','nfl'])for(const [name,reset] of Object.entries(resets))
+  test(s.toUpperCase()+', '+name+': names garbled in the first run cost no pick, then recovery and withdrawals work',async t=>{
+    for(const count of [16,1]){
+      const files=slate([s]),dir=await folder(t,files),before=await run(dir,files,15);
+      if(s==='nba')assert.equal(before.picks.size,150);
+      await reset(join(dir,'tracker/index.json'));
+      const bad=garbled(files,s,count,before),hit=bad[odds[s]].filter(q=>/^Zz/.test(q.player)).length;
+      assert.ok(count===1?hit===1:hit>=2,hit+' names');
+      for(const h of [16,17]){
+        const after=await run(dir,bad,h);
+        assert.deepEqual(gone(before,after),[],count+' names at '+h);
+        assert.deepEqual(problems(after),[s+' price has a name that matches no player']);
+        assert.ok(after.index.capture.held>=(count===1?1:2));
+      }
+      // Healthy again: every pick is found, and a line taken down after that is dropped.
+      const well0=await run(dir,files,19);
+      assert.deepEqual([gone(before,well0),problems(well0),well0.index.capture.held],[[],[],0]);
+      const line=files[odds[s]].find(q=>rowsOf[s](q)&&posted(before,q)),well=copy(files);
+      well[odds[s]]=well[odds[s]].filter(q=>!(q.player===line.player&&q.market===line.market));
+      const healed=await run(dir,well,20),left=gone(before,healed).map(k=>before.picks.get(k));
+      assert.ok(left.length&&left.every(p=>p.player===line.player&&p.market===line.market),'only the line that was taken down');
+      assert.deepEqual([problems(healed),healed.index.capture.held],[[],0]);
+      assert.ok(!JSON.stringify(healed.index.capture.strangers).includes('zz0qx'),'the garbled names are forgotten');
+      // The same names again are new again.
+      assert.deepEqual(gone(healed,await run(dir,bad,21)),[]);
+    }
+  });
+
+for(const s of ['nba','nhl','nfl'])for(const [name,manifest] of [['stale',{updated:day+'T09:00:00Z',missing:[]}],['incomplete',{updated:day+'T15:55:00Z',missing:['prices '+s+' (Points)']}],['missing',null]])
+  test(s.toUpperCase()+': names first seen in a feed that is '+name+' are not taken for known ones',async t=>{
+    const files=slate([s]),dir=await folder(t,files),before=await run(dir,files,15);
+    await resets['a record from the tracker before this list'](join(dir,'tracker/index.json'));
+    const bad=garbled(files,s,16),first=await poor(dir,bad,16,manifest);
+    assert.deepEqual([gone(before,first),first.index.capture.strangers],[[],{}]);
+    for(const h of [17,18])assert.deepEqual(gone(before,await run(dir,bad,h)),[],'at '+h);
+    assert.deepEqual(gone(before,await run(dir,files,19)),[]);
+  });
+
+test('an incomplete feed that holds a pick beside its own garbled price does not make that name a known one',async t=>{
+  const files=slate(['nba']),dir=await folder(t,files),before=await run(dir,files,15),bad=garbled(files,'nba',1);
+  // As live.mjs does after a failed request: the last good row stays in the file, next to the new one.
+  const both=copy(bad);both[odds.nba].push(files[odds.nba].find(rowsOf.nba));
+  const mixed=await poor(dir,both,16,{updated:day+'T15:55:00Z',missing:['prices nba (Points)']});
+  assert.ok(of(mixed,sport('nba')).every(p=>p.at===new Date(hour(16)).toISOString()),'every pick was seen again');
+  for(const h of [17,18])assert.deepEqual(gone(before,await run(dir,bad,h)),[],'at '+h);
+});
+
+test('an index older than the picks is not believed',async t=>{
+  const files=slate(['nba']),dir=await folder(t,files),index=join(dir,'tracker/index.json'),bad=garbled(files,'nba',1);
+  bad[odds.nba].push(files[odds.nba].find(rowsOf.nba));   // that odd name was once a separate bet
+  await run(dir,bad,15);const old=await readFile(index,'utf8');
+  assert.match(old,/zz0qx/);
+  const before=await run(dir,files,16);
+  await writeFile(index,old);
+  assert.deepEqual(gone(before,await run(dir,garbled(files,'nba',1),17)),[]);
+});
+
+test('without a list, withdrawals still go through where every name is known, and touchdown markets are not held by team defenses',async t=>{
+  const files=slate(),dir=await folder(t,files);
+  // The third and fifth player of each NFL team have no plays yet, so nobody knows them. They are left out here.
+  files[odds.nfl]=files[odds.nfl].filter(q=>!Object.entries(files['nfl-2026.json'].players).some(([id,p])=>/[35]$/.test(id)&&p[0]===q.player));
+  for(const g of [['BUF','MIA'],['KC','LAC']])for(const market of ['Anytime TD','First TD'])for(const player of [g[0]+' Club D/ST',g[1]+' Club D/ST','No Touchdown'])
+    files[odds.nfl].push({player,market,line:.5,a:g[0],h:g[1],date:files[odds.nfl].find(q=>q.a===g[0]).date,over:'+900',under:null,provider:'Kalshi'});
+  const before=await run(dir,files,15);
+  await rm(join(dir,'tracker/index.json'));
+  const take=(s,test)=>{const q=files[odds[s]].find(q=>test(q)&&posted(before,q));files[odds[s]]=files[odds[s]].filter(x=>x!==q);return q.player+q.market;};
+  const taken=[take('nba',q=>q.market==='Rebounds'),take('nhl',q=>q.market==='Saves'),take('nfl',q=>q.market==='First TD'),take('nfl',q=>q.a==='KC'&&q.market==='Rushing')];
+  const after=await run(dir,files,16);
+  assert.deepEqual([...new Set(gone(before,after).map(k=>before.picks.get(k)).map(p=>p.player+p.market))].sort(),taken.sort());
+  assert.deepEqual([problems(after),after.index.capture.held],[[],0]);
+});
+
+test('a pick held beside a real unknown name is let go when that name leaves, and is never kept past its game',async t=>{
+  const files=slate(['nba']),dir=await folder(t,files),before=await run(dir,files,15),gonePlayer=first(files);
+  await rm(join(dir,'tracker/index.json'));
+  // His line really goes in the very run that has no list, and "Nobody Known" is in the same market.
+  files[odds.nba]=files[odds.nba].filter(q=>!(q.player===gonePlayer&&q.market==='Points'));
+  const held=await run(dir,files,16);
+  assert.deepEqual([gone(before,held),held.index.capture.held],[[],2],'it cannot be told yet');
+  // Everyone else was seen beside that name now, so their withdrawals count from the next run on.
+  const next=files[odds.nba].find(q=>q.market==='Points'&&q.player!=='Nobody Known'),later=copy(files);
+  later[odds.nba]=later[odds.nba].filter(q=>q!==later[odds.nba].find(x=>x.player===next.player&&x.market==='Points'));
+  const second=await run(dir,later,17);
+  assert.deepEqual([...new Set(gone(held,second).map(k=>held.picks.get(k).player))],[next.player]);
+  later[odds.nba]=later[odds.nba].filter(q=>q.player!=='Nobody Known');
+  const third=await run(dir,later,18);
+  assert.deepEqual([...new Set(gone(second,third).map(k=>second.picks.get(k).player))],[gonePlayer]);
+  assert.deepEqual([problems(third),third.index.capture.held,third.index.capture.strangers],[[],0,{}]);
 });

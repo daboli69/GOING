@@ -5,14 +5,17 @@
 //     ones its own rule leaves out as `skip`. A row no tool accounts for was not matched, so the pick stays.
 //   - A damaged row (no name, an unknown market, a game that is not on the slate, no line) might be his if nothing readable in it
 //     says otherwise. Picks it might be stay; every other pick is judged as usual.
-//   - A name nobody recognises is normal: rookies, team defenses. It only counts when it was not there the last time every
-//     pick was accounted for, because then it may be his name, spelled in a way that does not match.
+//   - A name nobody recognises is normal for a rookie, but it may also be his, spelled in a way that does not match. What tells
+//     them apart is having been posted together: a name that was already there when his own price was last seen is someone else.
+//     So the tracker keeps when each such name first appeared. Without that, the name may be his.
 // No row that is or might be his: the line was withdrawn.
 import {nbaName} from '../site/nba-names.mjs';
 import {marketOf} from '../site/pick-core.mjs';
 import {series} from './market-data.mjs';
 
 const plain=x=>typeof x==='string'?nbaName(x):'';
+// Bets the feed lists like players: a team's defense, and nobody scoring.
+const noPlayer=x=>/ D\/ST$|^No Touchdown$/i.test(x);
 const isId=x=>typeof x==='number'||typeof x==='string'&&x.trim()!=='';
 const isLine=x=>(typeof x==='number'||typeof x==='string'&&x.trim()!=='')&&Number.isFinite(+x)&&+x>=0;
 const isPrice=x=>(typeof x==='number'||typeof x==='string'&&/^[+-]?\d+$/.test(x))&&Number.isFinite(+x)&&Math.abs(+x)>=100;
@@ -25,7 +28,7 @@ export function readQuotes(sport,quotes,games){
     const market=marketOf(q.market), name=plain(q.player), id=isId(q.id)?String(q.id):null;
     if(!market&&typeof q.market==='string'&&known.has(q.market.toLowerCase()))continue;   // a market no pick tool uses
     const places=games.filter(g=>(!q.a||q.a===g.a)&&(!q.h||q.h===g.h)&&(!q.date||q.date===g.day)&&(!q.team||q.team===g.a||q.team===g.h));
-    const row={name,id,market,games:places.length?new Set(places.map(g=>String(g.id))):null,bad:{}};
+    const row={name,id,market,games:places.length?new Set(places.map(g=>String(g.id))):null,noPlayer:typeof q.player==='string'&&noPlayer(q.player.trim()),bad:{}};
     const why=!name&&!id?'has no player name':!market?'has an unknown market':!places.length?'does not match a game on the slate':!isLine(q.line)?'has no usable line':null;
     // The feed itself leaves out a listing that has no line, so an empty one is only worth a report when a pick depends on it.
     if(why){damaged.push({...row,why,quiet:q.line==null&&why==='has no usable line'});continue;}
@@ -37,10 +40,10 @@ export function readQuotes(sport,quotes,games){
   return {usable,rows,damaged};
 }
 
-// `captures` come from runCapture, `games` (Map by id) are the ones still to start, `pending` are the recorded picks on these games. `accepted` holds the unrecognised names
-// ('sport|game|name') of the last run, null before the first.
-export function quoteJudge(sport,{rows,damaged},captures,{games,pending=[],accepted=null}){
-  const accounts=new Map(), recognised=new Set(), matched=new Set(), suspects=new Set();
+// `captures` come from runCapture, `games` (Map by id) are the ones still to start, `pending` the recorded picks on them. `since`
+// says when each unknown name ('sport|game|market|name') first appeared, in an unbroken run of complete feeds.
+export function quoteJudge(sport,{rows,damaged},captures,{games,pending=[],since={},now}){
+  const accounts=new Map(), recognised=new Set();
   for(const c of captures)for(const pick of [...c.picks,...c.skipped]){
     if(pick.line==null)continue;
     const key=[pick.game,pick.market,pick.id].join('|'), place=pick.game+'|'+pick.market;
@@ -49,13 +52,16 @@ export function quoteJudge(sport,{rows,damaged},captures,{games,pending=[],accep
     recognised.add(place+'|'+pick.id);recognised.add(place+'|'+plain(String(pick.title||'').split(' · ')[0]));
   }
   const ran=new Set(captures.map(c=>c.tool)), strangers=[], recorded=new Set(pending.map(p=>p.game+'|'+plain(p.player)));
-  // A tool that failed recognised nobody, so the names it left say nothing about who is new.
-  const failed=(game,market)=>captures.some(c=>c.status==='failed'&&c.markets.includes(market)&&(!c.games||c.games.map(String).includes(game)));
+  // Where every tool of a market failed nobody was recognised, so the names there say nothing about who is new.
+  const failed=(game,market)=>captures.filter(c=>c.markets.includes(market)&&(!c.games||c.games.map(String).includes(game))).every(c=>c.status==='failed');
   for(const row of rows)for(const game of row.games)if(games.has(game)){
     const place=game+'|'+row.market;
-    if(recognised.has(place+'|'+row.name)||recognised.has(place+'|'+row.id))matched.add(place);
-    else if(!recorded.has(game+'|'+row.name)&&!failed(game,row.market))strangers.push({game,market:row.market,place,key:[sport,game,row.name||row.id].join('|')});
+    if(!row.noPlayer&&!recognised.has(place+'|'+row.name)&&!recognised.has(place+'|'+row.id)&&!recorded.has(game+'|'+row.name)&&!failed(game,row.market))strangers.push({game,market:row.market,key:[sport,game,row.market,row.name||row.id].join('|')});
   }
+  // A name on two prices of one market belongs to nobody, so it is never taken for a known one.
+  const times=new Map();
+  for(const x of strangers)times.set(x.key,(times.get(x.key)||0)+1);
+  for(const x of strangers)x.since=times.get(x.key)===1&&Date.parse(since[x.key])<=now?since[x.key]:null;
   const names=(row,p)=>row.id===p.id||!!row.name&&row.name===plain(p.player);
   const at=(row,p)=>(!row.market||row.market===p.market)&&(!row.games||row.games.has(p.game));
   const accounted=p=>Object.keys(p.tools||{}).every(tool=>!ran.has(tool)||accounts.get([p.game,p.market,p.id].join('|'))?.has(tool));
@@ -66,12 +72,23 @@ export function quoteJudge(sport,{rows,damaged},captures,{games,pending=[],accep
     if(p.odds==null&&accounted(p))return null;
     const row=damaged.find(row=>(!row.name&&!row.id||names(row,p))&&at(row,p));
     if(row)return row.why;
-    // Without a last run to compare with, unknown names count only where no name at all was recognised.
-    const unknown=strangers.filter(x=>x.game===p.game&&x.market===p.market&&(accepted?!accepted.has(x.key):!matched.has(x.place)));
-    for(const x of unknown)suspects.add(x.key);
-    return unknown.length?'has a name that matches no player':null;
+    const together=x=>Date.parse(x.since)<=Date.parse(p.at);
+    return strangers.some(x=>x.game===p.game&&x.market===p.market&&!together(x))?'has a name that matches no player':null;
   }
-  return {doubt,accepted:()=>[...new Set(strangers.map(x=>x.key))].filter(key=>!suspects.has(key))};
+  // When each unknown name first appeared, for the next run. Only for a complete feed: an incomplete one can hold an old row next to
+  // the damaged one that replaced it. For the same reason a new name is not added while a damaged row may be from its market.
+  // A name that is gone is forgotten, unless prices of its market are damaged or new to us (then its own may be one of them) or no
+  // tool could read that market.
+  function firstSeen(){
+    const damage=x=>damaged.some(row=>at(row,x)), there=new Set(strangers.map(x=>x.key)), out={};
+    for(const x of strangers)if(x.since||times.get(x.key)===1&&!damage(x))out[x.key]=x.since||new Date(now).toISOString();
+    for(const [key,time] of Object.entries(since)){
+      const [of,game,market]=key.split('|'), x={game,market};
+      if(of===sport&&games.has(game)&&!there.has(key)&&(damage(x)||failed(game,market)||strangers.some(y=>y.game===game&&y.market===market&&!y.since)))out[key]=time;
+    }
+    return out;
+  }
+  return {doubt,firstSeen};
 }
 
 // One problem per kind of fault: how many rows, how many recorded picks were kept, and where.
