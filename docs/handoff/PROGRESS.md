@@ -791,3 +791,7 @@ An outside audit found that price rows without a player name still looked like l
 
 ## 2026-12-30: Kalshi fee per order, and one table for the pricing math
 Records and fair-price edges now take Kalshi's fee on an order of 100 contracts, rounded once (`kalshiOrderFee`), instead of a whole cent per contract. Kalshi picks: -6.92% to -5.62% after fees, -1.90% before. Saved picks are untouched. The GOAL forward tests, the NFL prop pattern and the plays gate (`edge-test.mjs`) keep the older rule because it decides what qualifies. Method, sources, both sets of numbers and the script: `docs/kalshi-fees.md`. `americanNumber` now refuses damaged odds and reads "1,100", "EVEN" and any dash as a minus. `test/pricing-reference.test.mjs` checks every copy of the odds, margin, value and fee math against fractions worked out by hand; add a new copy there. Undo: revert the merge.
+
+## 2026-12-30: prices behind the picks
+
+Each new NBA and NFL pick now keeps the DraftKings and Fanatics price and the fair chances at Kalshi, Novig and Pinnacle from when it was made (`tracker/pick-prices-YYYY-MM.json`), and each Strong +EV bet keeps its first and last prices before the start (`prices` in `tracker/ev-record.json`). `scripts/price-record.mjs` uses the answer the alert loop already reads; no extra odds requests. Format and gaps: `docs/price-record.md`. Nothing reads these files yet.

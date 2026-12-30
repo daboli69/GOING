@@ -26,6 +26,7 @@ import {bookLetter,slipLink} from '../site/bet-links.mjs';
 import {slipSender} from './bet-slips.mjs';
 import {fileState,jackpotSamples,jackpotWatcher} from './jackpot-alert.mjs';
 import {evSender,sharpBooks} from './plus-ev.mjs';
+import {priceSender} from './price-record.mjs';
 import {teamCode} from '../site/market-watch-data.mjs';
 export {GRADES};
 
@@ -376,7 +377,7 @@ async function main(){
     console.log('Test message sent.');return;
   }
   const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:0}), file=process.env.STATE_FILE||'.alerts/state.json';
-  const slips=dry?null:slipSender(), ev=dry?null:evSender({read}), jackpot=jackpotWatcher({send:jackpotSender,get:json,...(dry?{}:fileState())});
+  const slips=dry?null:slipSender(), ev=dry?null:evSender({read,prices:priceSender()}), jackpot=jackpotWatcher({send:jackpotSender,get:json,...(dry?{}:fileState())});
   const sports=['nba',...(process.env.NFL_ALERTS?.trim().toLowerCase()==='off'?[]:['nfl'])];
   // A run that ends with alerts failing and no warning delivered is marked failed, because Discord cannot report its own outage.
   let health=null;
