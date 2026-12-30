@@ -1,0 +1,43 @@
+fitted weights (older games, partly in-sample) [-0.    -0.201  0.649  0.588]
+
+HELD BACK: 2940 games. Favorite 68.8% log loss 0.5820
+  A     picked 67.2%  LL 0.6006 Brier 0.2072 slope 1.03 | vs fav: LL +0.0185 (0.0035) p1 1.0000, winners -1.7 (0.6) per 100
+  B     picked 69.8%  LL 0.5848 Brier 0.2003 slope 1.03 | vs fav: LL +0.0026 (0.0024) p1 0.8618, winners +0.9 (0.5) per 100
+  C     picked 68.1%  LL 0.5930 Brier 0.2038 slope 1.03 | vs fav: LL +0.0108 (0.0028) p1 1.0000, winners -0.8 (0.5) per 100
+  BM    picked 68.5%  LL 0.5948 Brier 0.2047 slope 1.04 | vs fav: LL +0.0125 (0.0032) p1 1.0000, winners -0.3 (0.6) per 100
+  AVG   picked 68.7%  LL 0.5875 Brier 0.2015 slope 1.10 | vs fav: LL +0.0053 (0.0022) p1 0.9912, winners -0.1 (0.5) per 100
+  FIT   picked 69.1%  LL 0.5837 Brier 0.1999 slope 1.02 | vs fav: LL +0.0014 (0.0020) p1 0.7655, winners +0.3 (0.4) per 100
+
+2025: 1231 games. Favorite 69.5% log loss 0.5809
+  A     picked 66.5%  LL 0.5982 Brier 0.2066 slope 1.06 | vs fav: LL +0.0168 (0.0054) p1 0.9992, winners -3.0 (0.9) per 100
+  B     picked 69.1%  LL 0.5859 Brier 0.2010 slope 0.99 | vs fav: LL +0.0043 (0.0038) p1 0.8683, winners -0.3 (0.8) per 100
+  C     picked 68.5%  LL 0.5922 Brier 0.2038 slope 1.04 | vs fav: LL +0.0108 (0.0040) p1 0.9965, winners -1.0 (0.9) per 100
+  BM    picked 68.2%  LL 0.5959 Brier 0.2051 slope 1.00 | vs fav: LL +0.0143 (0.0049) p1 0.9984, winners -1.3 (1.0) per 100
+  AVG   picked 68.2%  LL 0.5864 Brier 0.2013 slope 1.10 | vs fav: LL +0.0050 (0.0033) p1 0.9350, winners -1.3 (0.7) per 100
+  FIT   picked 69.1%  LL 0.5842 Brier 0.2003 slope 1.00 | vs fav: LL +0.0026 (0.0030) p1 0.8103, winners -0.3 (0.7) per 100
+
+2026: 1231 games. Favorite 69.1% log loss 0.5729
+  A     picked 68.4%  LL 0.5930 Brier 0.2033 slope 1.07 | vs fav: LL +0.0201 (0.0055) p1 0.9999, winners -0.7 (0.9) per 100
+  B     picked 70.7%  LL 0.5765 Brier 0.1966 slope 1.06 | vs fav: LL +0.0036 (0.0036) p1 0.8427, winners +1.5 (0.7) per 100
+  C     picked 68.5%  LL 0.5860 Brier 0.2005 slope 1.04 | vs fav: LL +0.0131 (0.0042) p1 0.9990, winners -0.6 (0.9) per 100
+  BM    picked 69.5%  LL 0.5896 Brier 0.2024 slope 1.04 | vs fav: LL +0.0167 (0.0046) p1 0.9998, winners +0.3 (0.9) per 100
+  AVG   picked 70.3%  LL 0.5798 Brier 0.1978 slope 1.12 | vs fav: LL +0.0069 (0.0035) p1 0.9745, winners +1.2 (0.7) per 100
+  FIT   picked 69.9%  LL 0.5759 Brier 0.1962 slope 1.04 | vs fav: LL +0.0030 (0.0030) p1 0.8427, winners +0.7 (0.7) per 100
+
+2027: 478 games. Favorite 66.5% log loss 0.6081
+  A     picked 65.9%  LL 0.6266 Brier 0.2185 slope 0.90 | vs fav: LL +0.0185 (0.0083) p1 0.9875, winners -0.6 (1.2) per 100
+  B     picked 69.0%  LL 0.6035 Brier 0.2083 slope 1.08 | vs fav: LL -0.0046 (0.0050) p1 0.1814, winners +2.5 (1.0) per 100
+  C     picked 65.9%  LL 0.6129 Brier 0.2125 slope 0.99 | vs fav: LL +0.0048 (0.0078) p1 0.7289, winners -0.6 (1.3) per 100
+  BM    picked 66.9%  LL 0.6054 Brier 0.2096 slope 1.15 | vs fav: LL -0.0027 (0.0088) p1 0.3809, winners +0.4 (1.7) per 100
+  AVG   picked 66.1%  LL 0.6098 Brier 0.2114 slope 1.05 | vs fav: LL +0.0017 (0.0055) p1 0.6220, winners -0.4 (1.2) per 100
+  FIT   picked 67.2%  LL 0.6022 Brier 0.2080 slope 1.05 | vs fav: LL -0.0059 (0.0050) p1 0.1175, winners +0.6 (1.3) per 100
+
+SIX-MODEL GAMES: 289 games. Favorite 64.0% log loss 0.6428
+  fav   picked 64.0%  LL 0.6428 Brier 0.2250 slope 0.77 | vs SIX: LL -0.0404 (0.0135) p1 0.0014, winners +2.1 (1.9) per 100
+  A     picked 63.7%  LL 0.6598 Brier 0.2326 slope 0.68 | vs SIX: LL -0.0234 (0.0112) p1 0.0186, winners +1.7 (1.3) per 100
+  B     picked 66.1%  LL 0.6382 Brier 0.2233 slope 0.85 | vs SIX: LL -0.0450 (0.0157) p1 0.0021, winners +4.2 (2.0) per 100
+  C     picked 63.3%  LL 0.6435 Brier 0.2257 slope 0.80 | vs SIX: LL -0.0397 (0.0138) p1 0.0020, winners +1.4 (1.4) per 100
+  BM    picked 65.4%  LL 0.6354 Brier 0.2225 slope 0.92 | vs SIX: LL -0.0478 (0.0161) p1 0.0015, winners +3.5 (2.2) per 100
+  AVG   picked 63.3%  LL 0.6430 Brier 0.2257 slope 0.81 | vs SIX: LL -0.0402 (0.0127) p1 0.0008, winners +1.4 (1.5) per 100
+  FIT   picked 64.0%  LL 0.6364 Brier 0.2228 slope 0.84 | vs SIX: LL -0.0468 (0.0149) p1 0.0008, winners +2.1 (2.0) per 100
+  SIX   picked 61.9%  LL 0.6832 Brier 0.2403 slope 0.53 | vs SIX: LL +0.0000 (0.0000) p1 nan, winners +0.0 (0.0) per 100

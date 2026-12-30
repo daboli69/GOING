@@ -338,11 +338,12 @@ jobs:
           at=$(jq -r '.updated//empty' "$f" 2>/dev/null || true)
           if [ -n "$at" ] && [ -s site/data/tracker/nba-stat-leans.json ] && [ $(( $(date +%s) - $(date -d "$at" +%s) )) -lt 1200 ]; then echo "NBA leans are fresh"; exit 0; fi
           y=$(TZ=America/New_York date +%Y); [ "$m" -ge 10 ] && y=$((y+1)); raw="$RUNNER_TEMP/nba-box"; mkdir -p "$raw"
-          pip install -q --disable-pip-version-check pandas==3.1.2 numpy==2.5.5
+          pip install -q --disable-pip-version-check pandas==3.1.2 numpy==2.5.5 scikit-learn==1.10.0
           for s in $((y-1)) $y; do curl -sfL --retry 2 -m 60 -o "$raw/box-$s.csv" "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_$s.csv"; done
           python3 -I scripts/nba-totals/tonight.py site/data "$raw" || echo "::warning::NBA over/under leans could not refresh; keeping the last ones."
           python3 -I scripts/king-leans/tonight.py site/data "$raw" || echo "::warning::King of the Court leans could not refresh; keeping the last ones."
           python3 -I scripts/stat-leans/tonight.py site/data "$raw" || echo "::warning::Prop leans could not refresh; keeping the last ones."
+          timeout 150 python3 -I scripts/nba-winners/tonight.py site/data "$raw" || echo "::warning::NBA winner forecasts could not refresh; keeping the last ones."
 
       # The color of each King of the Court player before the first tip, and which colors the winners had.
       - name: Save and grade King of the Court calls
