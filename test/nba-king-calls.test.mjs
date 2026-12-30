@@ -34,6 +34,10 @@ test('a saved night is graded only when every game is in the archive',async()=>{
   const run=async pg=>{await put('nba-2027.json',{players:{1:['A'],2:['B']},pg});await put('tracker/nba-king-calls.json',{nights:[night]});execFileSync('node',['scripts/track-king-calls.mjs'],{env:{...process.env,KING_DATA:dir,TRACK_NOW:'2026-12-22T18:00:00Z'}});return JSON.parse(await readFile(join(dir,'tracker','nba-king-calls.json'),'utf8')).nights[0];};
   assert.equal((await run({1:[log('g1',40)]})).kings,undefined);
   const done=await run({1:[log('g1',30)],2:[log('g2',35)]});assert.equal(done.pra,45);assert.deepEqual(done.kings,[{id:'2',name:'B'}]);
+  // The archive runs a day late: a finished review that was read twice grades the night sooner.
+  const review=checked=>put('tracker/nba-night-review.json',{nights:[{date:'2026-12-20',done:2,games:2,checked,best:[{id:'2',name:'B',pra:45},{id:'1',name:'A',pra:40}]}]});
+  await review(false);assert.equal((await run({})).kings,undefined);
+  await review(true);const early=await run({});assert.equal(early.pra,45);assert.deepEqual(early.kings,[{id:'2',name:'B'}]);
 });
 test('the winning number shows tonight\'s slate size and its tables agree',()=>{
   assert.match(numberBox(9),/<b>9 games<\/b>.*averaged <b>58\.5 PRA<\/b>.*between 54 and 63.*on 10% of those nights, and one with 60 on 65%/);
