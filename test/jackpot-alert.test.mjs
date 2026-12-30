@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {entryMessage,isJackpotDay,jackpotWatcher,mergeSent,readBoard,readData,sampleEntry,strongEntry,strongSummary} from '../scripts/jackpot-alert.mjs';
+import {entryMessage,jackpotSamples,isJackpotDay,jackpotWatcher,mergeSent,readBoard,readData,sampleEntry,strongEntry,strongSummary} from '../scripts/jackpot-alert.mjs';
 
 const wed=Date.parse('2026-12-30T17:00:00Z'), tip='2026-12-31T00:00:00Z', teams=[['Boston Celtics','BOS','New York Knicks','NY'],['Miami Heat','MIA','Orlando Magic','ORL'],['Denver Nuggets','DEN','Utah Jazz','UTAH']];
 const person=(id,name,team,minutes=33)=>[id,{name,team,group:'G',minutes,gamesThisSeason:20,lastGame:'2026-12-28',perMinute:{p2a:.3,p3a:.2,fta:.1,oreb:.02,dreb:.1,ast:.1},makes:{p2:.5,p3:.36,ft:.8},recent:[]}];
@@ -15,7 +15,7 @@ const board=(price,now=wed)=>teams.map(([a,,h],i)=>{
   return {id:'e'+i,sport_key:'basketball_nba',away_team:a,home_team:h,commence_time:tip,bookmakers:[one('fanatics',price,-300),one('kalshi',-102,-102)]};
 });
 const matched=new Map(teams.map(([,a,,h],i)=>['e'+i,{id:'g'+i,a,h,iso:tip,status:'FUT'}])), slate=[...matched.values()];
-const watcher=(extra={})=>{const out={sent:[],saved:null,at:wed};out.check=jackpotWatcher({send:async m=>{out.sent.push(m);return true;},get,save:async s=>{out.saved=structuredClone(s);},now:()=>out.at,log:()=>{},...extra});return out;};
+const watcher=(extra={})=>{const out={sent:[],plans:[],saved:null,at:wed};out.check=jackpotWatcher({send:async m=>{(/Jackpot day/.test(m.content)?out.plans:out.sent).push(m);return true;},get,save:async s=>{out.saved=structuredClone(s);},now:()=>out.at,log:()=>{},...extra});return out;};
 
 test('Jackpot alerts run on Wednesdays and Fridays, Eastern time',()=>{
   assert.equal(isJackpotDay(wed),true);
@@ -43,7 +43,7 @@ test('an entry is sent once, on the second check, and never on other days',async
   w.at+=60000;await w.check(board(180,w.at),matched,{},slate);assert.equal(w.sent.length,1);
   w.at+=60000;await w.check(board(180,w.at),matched,{},slate);assert.equal(w.sent.length,1);
   assert.equal(w.saved.sent.length,1);assert.equal(w.saved.used.length,3);assert.equal(w.saved.sent[0].legs[0].side,'Over');
-  assert.match(w.sent[0].embeds[0].description,/Open this parlay at Fanatics/);
+  assert.match(w.sent[0].embeds[0].description,/When to bet: now[^]*Open this ticket at Fanatics/);
   assert.match(w.sent[0].embeds[0].fields[0].name,/🟢 \+EV · Player/);
   const later=watcher({load:async()=>w.saved});later.at=w.at+60000;
   await later.check(board(180,later.at),matched,{},slate);later.at+=60000;await later.check(board(180,later.at),matched,{},slate);
@@ -51,14 +51,23 @@ test('an entry is sent once, on the second check, and never on other days',async
   const off=watcher();off.at=Date.parse('2026-12-31T17:00:00Z');assert.equal(await off.check(board(180),matched,{},slate),null);
 });
 test('an entry that Discord did not take is tried again',async()=>{
-  let n=0;const w=watcher({send:async()=>++n>1});
+  let n=0;const w=watcher({send:async m=>/BET NOW/.test(m.content)?++n>1:true});
   for(let i=0;i<3;i++){await w.check(board(180,w.at),matched,{},slate);w.at+=60000;}
   assert.equal(n,2);assert.equal(w.saved.sent.length,1);
 });
-test('one reminder comes about an hour before the first game',async()=>{
+test('the morning plan comes once, from 9 AM',async()=>{
+  const w=watcher();w.at=Date.parse('2026-12-30T13:30:00Z');
+  await w.check(board(105,w.at),matched,{},slate);assert.equal(w.plans.length,0);
+  for(let i=0;i<3;i++){w.at+=31*60000;await w.check(board(105,w.at),matched,{},slate);}
+  assert.equal(w.plans.length,1);assert.match(w.plans[0].text,/3 games tonight, the first at 7:00 PM ET/);
+});
+test('the remaining tickets come about an hour before the first game, once',async()=>{
   const w=watcher();w.at=Date.parse(tip)-70*60000;
-  await w.check(board(105,w.at),matched,{},slate);w.at+=60000;await w.check(board(105,w.at),matched,{},slate);
-  assert.equal(w.sent.length,1);assert.match(w.sent[0].text,/first game is at 7:00 PM ET\. No strong entry/);
+  for(let i=0;i<4;i++){await w.check(board(180,w.at),matched,{},slate);w.at+=60000;}
+  assert.equal(w.sent.length,2);assert.match(w.sent[0].text,/No BET NOW ticket came up today/);
+  assert.match(w.sent[1].content,/BET BEFORE 7:00 PM ET/);assert.equal(w.sent[1].silent,true);
+  assert.equal(w.saved.sent[0].kind,'rest');assert.equal(strongSummary(w.saved.sent).sent,0);
+  assert.ok(w.sent.every(m=>m.username==='Fanatics Jackpot'));
 });
 test('missing site data never stops the other alerts',async()=>{
   const w=watcher({get:async()=>{throw new Error('down');}});
@@ -68,4 +77,8 @@ test('the sample says it is not a bet, and the record adds up',()=>{
   assert.match(entryMessage(sampleEntry(wed),1,{sample:true}).text,/^SAMPLE, not a bet/);
   const rows=mergeSent([{at:'1',date:'2026-12-30',won:true,goingChance:.06}],[{at:'1',date:'2026-12-30'},{at:'2',date:'2026-12-30',goingChance:.07}]);
   assert.deepEqual(strongSummary(rows),{sent:2,graded:1,won:1,expected:.06,since:'2026-12-30'});
+});
+test('every sample is marked, fits Discord and says when to bet',()=>{
+  const list=jackpotSamples(wed);assert.equal(list.length,3);
+  for(const m of list){assert.match(m.content,/SAMPLE/);assert.match(m.text,/^SAMPLE/);assert.ok(JSON.stringify(m.embeds).length<6000);assert.doesNotMatch(JSON.stringify(m),/undefined|NaN/);}
 });

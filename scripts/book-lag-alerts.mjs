@@ -24,7 +24,7 @@ import {bookQuotes,booksRead,marketsOf,providerBet,stats} from './propline-quote
 import {betName,GRADES,more} from '../site/book-lag-names.mjs';
 import {bookLetter,slipLink} from '../site/bet-links.mjs';
 import {slipSender} from './bet-slips.mjs';
-import {entryMessage,fileState,jackpotWatcher,sampleEntry} from './jackpot-alert.mjs';
+import {fileState,jackpotSamples,jackpotWatcher} from './jackpot-alert.mjs';
 import {evSender,sharpBooks} from './plus-ev.mjs';
 import {teamCode} from '../site/market-watch-data.mjs';
 export {GRADES};
@@ -197,10 +197,10 @@ export function sender(env=process.env,post=fetch){
   if(!webhook&&!topic)return null;
   // Discord refuses a whole card over one bad play, so a refused card (null) is sent again play by play. The good ones still arrive.
   const deliver=async message=>{
-    const {text,content=text,embeds,tag,silent}=typeof message==='string'?{text:message}:message;
+    const {text,content=text,embeds,tag,silent,username}=typeof message==='string'?{text:message}:message;
     const done=await Promise.all([
-      webhook&&to('Discord',webhook,{headers:{'content-type':'application/json'},body:JSON.stringify({content,...(embeds?{embeds}:{}),...(silent?{flags:4096}:{}),allowed_mentions:{parse:[]}})}),
-      topic&&to('ntfy','https://ntfy.sh/'+encodeURIComponent(topic),{headers:{Title:'GOING Book Lag',...(tag?{Tags:tag}:{}),...(silent?{Priority:'low'}:{})},body:text})]);
+      webhook&&to('Discord',webhook,{headers:{'content-type':'application/json'},body:JSON.stringify({content,...(username?{username}:{}),...(embeds?{embeds}:{}),...(silent?{flags:4096}:{}),allowed_mentions:{parse:[]}})}),
+      topic&&to('ntfy','https://ntfy.sh/'+encodeURIComponent(topic),{headers:{Title:username??'GOING Book Lag',...(tag?{Tags:tag}:{}),...(silent?{Priority:'low'}:{})},body:text})]);
     return webhook?done[0]:done[1];
   };
   return async message=>{
@@ -364,17 +364,19 @@ export const samples=now=>{
       return q;}));
   return messages(plays,checks);
 };
-async function sendSamples(send){for(const m of [...samples(Date.now()),entryMessage(sampleEntry(Date.now()),1,{sample:true})])if(!await send(m))return false;return true;}
+async function sendSamples(send,jackpotSend){for(const [to,m] of [...samples(Date.now()).map(m=>[send,m]),...jackpotSamples(Date.now()).map(m=>[jackpotSend??send,m])])if(!await to(m))return false;return true;}
 
 async function main(){
   const dry=process.argv.includes('--dry'), send=dry?async m=>{console.log(m.text??m);return true;}:sender();
   if(!send){console.log('Alerts are off: add the DISCORD_WEBHOOK_URL (or NTFY_TOPIC) repository secret. See docs/book-lag-alerts.md.');return;}
+  // The Jackpot messages can have a channel of their own.
+  const own=process.env.DISCORD_JACKPOT_WEBHOOK_URL?.trim(), jackpotSender=dry||!own?send:sender({...process.env,DISCORD_WEBHOOK_URL:own});
   if(process.argv.includes('--test')){
-    if(!await sendSamples(send))throw new Error('The test message was not accepted.');
+    if(!await sendSamples(send,jackpotSender))throw new Error('The test message was not accepted.');
     console.log('Test message sent.');return;
   }
   const read=proplineReader(process.env.PROPLINE_API_KEY,{reserve:0}), file=process.env.STATE_FILE||'.alerts/state.json';
-  const slips=dry?null:slipSender(), ev=dry?null:evSender({read}), jackpot=jackpotWatcher({send,get:json,...(dry?{}:fileState())});
+  const slips=dry?null:slipSender(), ev=dry?null:evSender({read}), jackpot=jackpotWatcher({send:jackpotSender,get:json,...(dry?{}:fileState())});
   const sports=['nba',...(process.env.NFL_ALERTS?.trim().toLowerCase()==='off'?[]:['nfl'])];
   // A run that ends with alerts failing and no warning delivered is marked failed, because Discord cannot report its own outage.
   let health=null;
