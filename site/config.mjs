@@ -38,7 +38,7 @@ export const menus={
     Matchups:[['Game Previews','fbs/','college-slate'],['Game Lines','fbs/game-lines.html','college-lines'],['Playoff Bracket','fbs/playoff.html','fbs-playoff'],['Team Stats','fbs/team-stats.html','college-teams'],['Trends','fbs/trends.html','fbs-trends']]
   },
   nfl:{
-    'This Week':[['Ensemble Forecasts','long/','nfl-models'],['Game Previews','long/game-previews.html','nfl-preview'],['Injury News','long/injury-news.html','nfl-injury-news'],['Market Watch','long/market-watch.html','market-watch']],
+    'This Week':[['Ensemble Forecasts','long/','nfl-models'],['Game Previews','long/game-previews.html','nfl-preview'],['Injury News','long/injury-news.html','nfl-injury-news'],['Incentives & Milestones','long/milestones.html','nfl-milestones'],['Market Watch','long/market-watch.html','market-watch']],
     Bets:[['Book Lag','long/book-lag.html','nfl-book-lag'],['Price Finder','long/price-finder.html','nfl-price-finder'],['Receiving','long/player-props.html#receiving','nfl-props'],['Rushing','long/player-props.html#rushing','nfl-props'],['Passing','long/player-props.html#passing','nfl-props'],['TD Board','long/td-board.html','nfl-tdboard'],['Best Plays','long/best-plays.html','nfl-best'],['Teaser Finder','long/teasers.html','nfl-teasers']],
     Parlays:[['Suggested Parlays','long/suggested-parlays.html','nfl-parlays'],['Target Odds Parlay','long/target-odds.html','nfl-target-odds'],['Same-Game Parlays','long/same-game-parlays.html','nfl-sgp'],['Fanatics TD Jackpot','long/fanatics-td-jackpot.html','nfl-td-jackpot'],['King of the Endzone','long/promo-tools.html','endzone']],
     Research:[['Trends','long/trends.html','nfl-trends'],['Weather Plays','long/weather.html','nfl-weather'],['Weather Research','long/weather-research.html','nfl-weather-research'],['TD Data','long/td-data.html','td'],['Opening Drive Tool','long/opening-drives.html','drives'],['Prop Pattern','long/prop-pattern.html','nfl-prop-pattern']],
@@ -106,6 +106,7 @@ export const relatedPages=[
   ['long/book-lag.html','long/price-finder.html','long/injury-news.html','payout-builder.html'],
   ['long/td-board.html','long/td-data.html','long/fanatics-td-jackpot.html','long/promo-tools.html','calculators.html'],
   ['up/injury-news.html','up/role-changes.html','up/all-props.html','up/prop-leans.html'],
+  ['long/milestones.html','long/td-board.html','long/player-props.html#receiving','long/injury-news.html'],
   ['long/injury-news.html','long/game-previews.html','long/player-props.html#receiving'],
   ['up/fanatics-nba-jackpot.html','up/promo-tools.html','up/first-basket.html','calculators.html'],
   ['up/prop-leans.html','up/all-props.html','up/suggested-parlays.html','up/fanatics-nba-jackpot.html','up/promo-tools.html'],
@@ -155,6 +156,7 @@ export const viewDefaults={
   keys:{view:'Summary',window:'Season'},standouts:{cat:'All',window:'Season'},league:{window:'Season'},
   'nba-models':{nbaAccuracyWindow:'all',nbaMarketView:'All games'},
   'nfl-models':{nflAccuracyWindow:'all'},
+  'nfl-milestones':{msKind:'Bonuses',msSide:'Both',msGame:'All games'},
   'nba-parlays':{nbaMilestoneStat:'Points',nbaFullContext:'All eligible',nbaFullSample:'3'},
   'court':{kingBoard:'PRA'},
   'plus-ev':{evSport:'All',evBook:'Both',evType:'All',evSupport:'All',evAll:''},
