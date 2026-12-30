@@ -1,7 +1,7 @@
 import {bet as slipBet,gameBets} from './bet-slip.mjs';
 import {nflWeekName,restWarning} from './season.mjs';
 import {href,nflTeams} from './config.mjs';
-import {total,mean,round,pct,div,rate,heat,american,implied,signed,seasonLimit,poissonTail} from './math.mjs';
+import {total,mean,round,pct,div,rate,heat,american,implied,signed,poissonTail} from './math.mjs';
 import {current as S,dateKey,esc,box,grid,card,metric,logo,color,team,teamName,teamBanner,table,cell,group,tools,btn,toggle,toggles,select,search,info,empty,slate,hero,versus,injuryList,oddsNote,notes,person,market,basePlay,gamesFor,propOdds,gameDay,final,local,dialog,badge,playCheck,propQuotes,store,matchupTable,matchupNote} from './ui.mjs';
 import {allowedRanks,clamp,format as fmt} from './parlay-core.mjs';
 import {markets as parlayMarkets,tdMarkets,badWeather} from './nfl-parlay-engine.mjs';
@@ -11,33 +11,23 @@ import {defenseProfiles,similarDefenseGames} from './nfl-sgp-engine.mjs';
 import {playerRole} from './nfl-defense-targets.mjs';
 import {previewDefense,defenseTargetsPanel} from './nfl-defense-targets-ui.mjs';
 import {kickoff,nflInjuryContext,nflName} from './nfl-availability.mjs';
-import {isPass,isRush as isCarry,isTarget} from './nfl-official.mjs';
 import {nflOut as outNow,nflReplacementGames,nflTeammateGames,nflTeammateSplit,nflWorkload} from './nfl-workload.mjs';
 import {expectedQuarterback,qbReceiving,quarterbackHistory,quarterbackProjection,receiverWithQuarterback,starterRushing} from './nfl-quarterbacks.mjs';
 import {neutralEarlyDowns,rainCarryBudget,rainRushingProjection,rushingProp} from './nfl-rushing.mjs';
 import {weatherEffect,teamTotalShift} from './nfl-weather.mjs';
-import {edgeTest,edgeText} from './edge-test.mjs';
+import {edgeText} from './edge-test.mjs';
 import {whoGetsWork,targetMix} from './nfl-usage.mjs';
 import {nflForecast} from './nfl-forecast.mjs';
 import {pageCode} from './page-code.mjs';
+import {nflResult as gradeNfl,nflSlate,tdDist,tdKind,volumeProjection,yardage} from './nfl-picks.mjs';
 export {kickoff} from './nfl-availability.mjs';
 export {playerRole} from './nfl-defense-targets.mjs';
 
 const names=Object.keys(nflTeams).sort((a,b)=>nflTeams[a][0].localeCompare(nflTeams[b][0]));
 let statsMemo={archive:null,week:null,value:new Map()};
 const matchup=()=>[S.f.away||S.game?.a||'WAS',S.f.home||S.game?.h||'NYG'];
-const allGames=()=>S.data.schedule||[];
-const gameInjuries=(g,t)=>nflInjuryContext(S.nflAvailability,S.injuries,g,t,g.a===t?g.h:g.a,teamName).report;
-const position=p=>p==='FB'?'RB':p;
+const {allGames,getPlayer,pool,logs,gameInjuries,footballPlayers,propRows,tdRows,bestRows}=nflSlate(S);
 const skills=['QB','RB','WR','TE'];
-const pool=(t,lim='Season')=>seasonLimit(allGames().filter(g=>+g.id.slice(0,4)===S.year&&g.week<S.week&&(g.a===t||g.h===t)&&S.data.events?.[g.id]).sort((a,b)=>a.week-b.week),lim);
-const logs=(t,lim)=>pool(t,lim).map(g=>{
-  const all=S.data.events[g.id],o=g.a===t?g.h:g.a;
-  return {g,o,all,off:all.filter(p=>p[0]===t),def:all.filter(p=>p[0]===o),first:all.find(p=>p[8])};
-});
-const getPlayer=(id,t)=>{const p=S.data.players?.[id]||[];return {id,name:p[0]||'Unknown player',pos:position(p[1]),img:p[2],team:t};};
-const tdKind=p=>p[22]||!['run','pass'].includes(p[1])||p[8]!==p[0]?'DST':p[1];
-const tdDist=p=>Math.max(0,tdKind(p)==='DST'?Number(p[23]?.match(/(\d+)[ -]yard/)?.[1]||p[2]):p[2]);
 function stats(t,against=false){
   if(statsMemo.archive!==S.data||statsMemo.week!==S.week)statsMemo={archive:S.data,week:S.week,value:new Map()};
   const key=t+':'+against;
@@ -81,46 +71,13 @@ function tdCompare(t,o,m){
   };
   return matchupTable(t,o,a.map((x,k)=>({name:esc(x[0]),off:side(x,k,false),def:side(b[k],k,true)})),names.length)+`<p class="tiny">${m==='type'?'Per game':'Share of touchdowns'}, then place in the league and the count.</p>`;
 }
-function footballPlayers(t){
-  const set={};
-  for(const q of logs(t)){
-    const game={};
-    const rec=(id)=>id?(game[id]??={id,targets:0,mid:0,rec:0,recY:0,yac:0,air:0,rush:0,rushY:0,pass:0,passY:0,comp:0,td:0,first:0,rz:0,rzFirst:0,rzRush:0,rzTgt:0,l20:0,l40:0,long:0,depth:[0,0,0,0],lanes:{},passZones:{}}):null;
-    let beforeFirst=true;
-    for(const p of q.all){
-      if(p[0]===t&&(isPass(p)||isTarget(p))){
-        const passer=isPass(p)?rec(p[10]):null;if(passer){passer.pass++;passer.comp+=p[15];passer.passY+=p[15]?p[2]:0;passer.passZones[p[18]||'middle']=(passer.passZones[p[18]||'middle']||0)+1;}
-        const r=isTarget(p)?rec(p[11]):null;if(r){r.targets++;r.rec+=p[15];if(p[18]==='middle')r.mid++;r.recY+=p[15]?p[2]:0;r.yac+=p[14]||0;r.air+=p[13]||0;
-          const dep=p[13]??0;r.depth[dep>=20?0:dep>=10?1:dep>=0?2:3]++;
-          if(p[3]!=null&&p[3]<=20){r.rz++;r.rzTgt++;if(beforeFirst)r.rzFirst++;}
-          if(p[15]&&p[2]>=20)r.l20++;if(p[15]&&p[2]>=40)r.l40++;
-        }
-      }
-      if(p[0]===t&&p[1]==='qb_kneel'&&isCarry(p)){const r=rec(p[12]);r.rush++;r.rushY+=p[2];}
-      if(p[0]===t&&p[1]==='run'&&isCarry(p)){
-        const r=rec(p[12]);if(r){r.rush++;r.rushY+=p[2];r.lanes[p[19]||'middle']=(r.lanes[p[19]||'middle']||0)+1;
-          if(p[3]!=null&&p[3]<=20){r.rz++;r.rzRush++;if(beforeFirst)r.rzFirst++;}
-          if(p[2]>=20)r.l20++;if(p[2]>=40)r.l40++;
-        }
-      }
-      if(p[8]===t){
-        const r=rec(p[9]);if(r){r.td++;if(beforeFirst)r.first++;r.long=Math.max(r.long,tdDist(p));}
-      }
-      if(p[8])beforeFirst=false;
-    }
-    for(const [id,r] of Object.entries(game))(set[id]??=[]).push({...r,game:q.g.id,date:q.g.date,opponent:q.o});
-  }
-  return Object.entries(set).map(([id,l])=>({...getPlayer(id,t),logs:l,gp:l.length}));
-}
-const rowsFor=t=>footballPlayers(t).filter(p=>total(p.logs,g=>g.td)>0).sort((a,b)=>total(b.logs,g=>g.td)-total(a.logs,g=>g.td)||a.name.localeCompare(b.name));
 const chooseTeams=(short=false)=>`<div class="selectrow">${select('Away','away',names.map(t=>[t,short?t:teamName(t)]))}${select('Home','home',names.map(t=>[t,short?t:teamName(t)]))}</div>`;
 const matchupWait=()=>!S.game&&!S.f.away;
 const tdPlayers=(t,first=false)=>teamBanner(t)+table(first?['Player','Pos','First TD','RZ Tgt','RZ Rush','Before First TD']:['Player','Pos','TDs','1st TDs'],
-  (first?footballPlayers(t).filter(p=>total(p.logs,x=>x.rzFirst||x.first)).sort((a,b)=>total(b.logs,x=>x.rzFirst)-total(a.logs,x=>x.rzFirst)):rowsFor(t)).slice(0,15).map(p=>{
-    const g=first?'First TD':'Anytime TD',o=propOdds(p,g),pl=basePlay(p,g,undefined,{line:o?.line,odds:o?.over,side:'Over'});
-    return first?[person(p,false),esc(p.pos),cell(market(total(p.logs,r=>r.first),pl)),total(p.logs,r=>r.rzTgt),total(p.logs,r=>r.rzRush),total(p.logs,r=>r.rzFirst)]:
-      [person(p,false),esc(p.pos),cell(market(total(p.logs,r=>r.td),pl)),total(p.logs,r=>r.first)];
-  }),{sort:'nfltd-'+t});
+  tdRows(t,first).map(({p,pick})=>
+    first?[person(p,false),esc(p.pos),cell(market(total(p.logs,r=>r.first),pick)),total(p.logs,r=>r.rzTgt),total(p.logs,r=>r.rzRush),total(p.logs,r=>r.rzFirst)]:
+      [person(p,false),esc(p.pos),cell(market(total(p.logs,r=>r.td),pick)),total(p.logs,r=>r.first)]
+  ),{sort:'nfltd-'+t});
 function targets(t,o){
   const vals=['type','pos','dist'].map(m=>{
     const a=tdValues(t,false,m),b=tdValues(o,true,m);return a.filter((x,i)=>x[2]!=null&&b[i][2]!=null&&x[1]>0&&b[i][1]>0).sort((x,y)=>y[2]-x[2]).slice(0,2).map(x=>x[0]);
@@ -264,35 +221,23 @@ function pickTracker(g,o){
     tools(['Good Play','Lean','No Confidence'].map(x=>btn(x,'confidence',k+':'+x,p[k]?.confidence===x?'on':'')).join('')))))+
     `<div class="flat">${grid(2,[metric('Your Record',record,hist.filter(x=>x[3]==='Pending').length+' pending'),card('Recent Picks',hist.slice(-5).reverse().map(([k,m,v,r])=>`<div class="tiny">${esc(k)} · ${esc(v)} · ${esc(r)}</div>`).join('')||'<p class="subtle">No picks yet.</p>')])}</div>`);
 }
-const props={Receiving:{value:'recY',usage:'targets',columns:['Player','Pos','Tgt/g','Rec/g','Yds/g','ADOT','YAC','Tgt%','20+','10–19','0–9','SCN','Line']},Rushing:{value:'rushY',usage:'rush',columns:['Player','Pos','Att/g','Yds/g','Y/A','20+','RZ Att','Left','Middle','Right','Line']},Passing:{value:'passY',usage:'pass',columns:['Player','Pos','Att/g','Comp/g','Comp%','Yds/g','Y/A','Left','Middle','Right','Line']}};
-const property=(p,m)=>m==='Anytime TD'?'td':m==='First TD'?'first':props[m]?.value;
-function volumeProjection(logs,market){
-  const {value,usage}=props[market],last=logs.slice(-5);
-  const opportunity=total(logs,l=>l[usage]);
-  return opportunity?mean(last,l=>l[usage])*total(logs,l=>l[value])/opportunity:null;
-}
+const props={Receiving:{...yardage.Receiving,columns:['Player','Pos','Tgt/g','Rec/g','Yds/g','ADOT','YAC','Tgt%','20+','10–19','0–9','SCN','Line']},Rushing:{...yardage.Rushing,columns:['Player','Pos','Att/g','Yds/g','Y/A','20+','RZ Att','Left','Middle','Right','Line']},Passing:{...yardage.Passing,columns:['Player','Pos','Att/g','Comp/g','Comp%','Yds/g','Y/A','Left','Middle','Right','Line']}};
 function nflProps(){
   const [a,h]=matchup(),v=S.f.view||'Receiving',m=v==='Summary'?'Receiving':v,def=props[m];
   const top=slate()+chooseTeams()+tools(toggles(['Receiving','Rushing','Passing','Summary'],'view'));
   const tableOf=t=>{
-    const players=footballPlayers(t),game=S.games.find(g=>g.a===t||g.h===t);
-    const context=game?nflWorkload(game,t,players,pool(t).map(g=>g.id),gameInjuries(game,t),S.nflProjections):null;
-    const rows=players.filter(p=>total(p.logs,g=>g[def.usage])>0&&(m!=='Passing'||p.pos==='QB')).sort((a,b)=>total(b.logs,g=>g[def.value])-total(a.logs,g=>g[def.value]));
-    const teamTargets=total(rows,p=>total(p.logs,r=>r.targets));
-    return teamBanner(t)+table([...def.columns.slice(0,-1),'Projection',def.columns.at(-1)],rows.map(p=>{
+    const rows=propRows(t,m);
+    const teamTargets=total(rows,({p})=>total(p.logs,r=>r.targets));
+    return teamBanner(t)+table([...def.columns.slice(0,-1),'Projection',def.columns.at(-1)],rows.map(({p,o,estimate,status,pick})=>{
       const l=p.logs,av=k=>round(mean(l,x=>x[k]),1), sum=k=>total(l,x=>x[k]),zone=(field,k)=>total(l,x=>x[field][k]);
       let vals=[];
       if(m==='Receiving')vals=[av('targets'),av('rec'),av('recY'),round(div(sum('air'),sum('targets')),1),av('yac'),pct(div(sum('targets'),teamTargets)),...l.reduce((a,x)=>a.map((z,k)=>z+x.depth[k]),[0,0,0,0])];
       else if(m==='Rushing')vals=[av('rush'),av('rushY'),round(div(sum('rushY'),sum('rush')),1),sum('l20'),sum('rzRush'),...['left','middle','right'].map(k=>zone('lanes',k))];
       else vals=[av('pass'),av('comp'),pct(div(sum('comp'),sum('pass'))),av('passY'),round(div(sum('passY'),sum('pass')),1),...['left','middle','right'].map(k=>zone('passZones',k))];
-      const o=propOdds(p,m),recent=mean(l.slice(-5),x=>x[def.value]),volume=volumeProjection(l,m);
-      const baseline=recent==null?null:volume==null?recent:(recent+volume)/2;
-      const estimate=context?.projection(p,m,baseline);
-      const label=estimate?.out?esc(context.status(p)?.status||'Out'):
+      const label=estimate?.out?esc(status||'Out'):
         estimate?.value==null?'—':cell(round(estimate.value,1),estimate.usageShift?'good heat':'',
           [estimate.absences?.length?'Teammates out: '+estimate.absences.join(', '):'',estimate.sleeper!=null?'RotoWire via Sleeper: '+round(estimate.sleeper,1):''].filter(Boolean).join(' · '));
-      return [person(p),esc(p.pos),...vals,label,estimate?.out?'—':market(o?.line==null?'—':o.line,
-        basePlay(p,m,undefined,{line:o?.line,odds:o?.over,side:'Over',average:mean(l,x=>x[def.value]),projection:estimate?.value}))];
+      return [person(p),esc(p.pos),...vals,label,estimate?.out?'—':market(o?.line==null?'—':o.line,pick)];
     }),{sort:'nflprops-'+t,wrap:'box',cards:m==='Receiving'?'TsmmmxxmxxxxSP':m==='Rushing'?'TsmmmxxxxxSP':'TsmmmmmxxxSP'});
   };
   if(v==='Summary')return top+box('Player Props Summary',tools(btn('Save image','export','Player Props Summary','primary'))+grid(2,[tableOf(a),tableOf(h)]))+notes();
@@ -301,30 +246,11 @@ function nflProps(){
   })))))):'')+notes();
 }
 function bestNfl(){
-  const m=S.f.view||'Receiving',pkey=property(null,m);
-  const prices=[];
-  for(const g of S.games.filter(g=>!S.f.gameFilter||S.f.gameFilter==='All games'||g.id===S.f.gameFilter)){
-    if(!(Date.parse(kickoff(g.date,g.time))>Date.now())||final(g))continue;
-    for(const t of [g.a,g.h]){
-      const unavailable=new Set(gameInjuries(g,t).filter(r=>outNow(r.status)).map(r=>nflName(r.name)));
-      for(const p of footballPlayers(t)){
-        if(unavailable.has(nflName(p.name)))continue;
-        const o=propOdds(p,m);if(!o||o.line==null)continue;
-        const marketChance=implied(o.over);
-        if(marketChance==null||!p.logs.length)continue;
-        const raw=rate(p.logs,x=>x[pkey]>o.line),weight=p.logs.length/(p.logs.length+6),over=marketChance+(raw-marketChance)*weight;
-        // The rating is kept for the tracker's record and not shown. Rated only past the fee, half the spread and the model's error. These hit rates have no graded record yet,
-        // so the error is the wide default until they do.
-        const edge=over-marketChance, test=edgeTest(over,o.over,{provider:o.provider,paired:o.under});
-        const rating=!test?.clears?'Check':'Lean';
-        if(edge<.025)continue;
-        prices.push({p,o,g,over,edge,rating,raw,test});
-      }
-    }
-  }
+  const m=S.f.view||'Receiving';
+  const prices=bestRows(m,S.games.filter(g=>!S.f.gameFilter||S.f.gameFilter==='All games'||g.id===S.f.gameFilter));
   return `<h1>Best Plays · ${nflWeekName(S.week||null)} ${info('These are empirical hit rates, compared with any imported market prices.')}</h1>`+tools(btn('YTD Model Performance','performance','NFL'))+restWarning(S.week)+
     '<p class="callout">These are hit rates from each player’s own games, compared with the market price. <strong>This tool has not beaten the price:</strong> its graded picks have not won more often than their prices needed. The current record is under the title. A large “edge” here usually means a small sample, not a mispriced line, so plays carry no rating. This is research, not a list of bets.</p>'+slate({navOnly:true})+tools(toggles(['Receiving','Rushing','Passing','Anytime TD','First TD'],'view')+select('Game','gameFilter',['All games',...S.games.map(g=>[g.id,g.a+' @ '+g.h])]))+
-    table(['Player','Bet','Chance','Fair','Best Price','Raw edge (unproven)','Hit','Why'],prices.sort((a,b)=>b.edge-a.edge).map(({p,o,g,over,edge,rating,raw})=>[person(p),market('o'+o.line,basePlay(p,m,g,{line:o.line,odds:o.over,side:'Over',prob:over,edge,rating})),pct(over),american(over),esc(o.over),cell(signed(Math.min(edge,.12)*100)+(edge>.12?'+':''),heat(Math.min(edge,.12),0,.05)),pct(raw),p.logs.length+' games']),{sort:'nflbest',wrap:'box',empty:'No priced props meet these filters. Use the Receiving, Rushing, Passing, and TD Data tabs to research the full slate.'});
+    table(['Player','Bet','Chance','Fair','Best Price','Raw edge (unproven)','Hit','Why'],prices.map(({p,o,over,edge,raw,pick})=>[person(p),market('o'+o.line,pick),pct(over),american(over),esc(o.over),cell(signed(Math.min(edge,.12)*100)+(edge>.12?'+':''),heat(Math.min(edge,.12),0,.05)),pct(raw),p.logs.length+' games']),{sort:'nflbest',wrap:'box',empty:'No priced props meet these filters. Use the Receiving, Rushing, Passing, and TD Data tabs to research the full slate.'});
 }
 const started=g=>final(g)||Date.parse(kickoff(g.date,g.time))<=Date.now();
 function endzone(){
@@ -861,28 +787,4 @@ export function nflAction(act,v,target){
 export function nflPage(){return ({'nfl-tdboard':()=>pageCode['nfl-tdboard'].tdBoardPage(tdBoardData()),'nfl-td-jackpot':()=>pageCode['nfl-td-jackpot'].tdJackpotPage(tdBoardData()),
   'nfl-parlays':()=>pageCode['nfl-parlays'].nflParlayPage(nflSuggestedData()),
   'nfl-target-odds':()=>pageCode['nfl-target-odds'].nflTargetPage(targetParlayData()),'nfl-sgp':()=>pageCode['nfl-sgp'].nflSgpPage(nflSameGameData()),td:tdPage,drives:drivesPage,'nfl-preview':nflPreview,'nfl-props':nflProps,'nfl-best':bestNfl,endzone})[S.route.id]();}
-export function nflResult(p){
-  if(p.slip){
-    const {player,a,h}=p.slip, plain=nflName(player), id=a?null:Object.keys(S.data.players||{}).find(k=>nflName(S.data.players[k][0])===plain);
-    const game=allGames().find(x=>x.date===p.date&&(a?x.a===a&&x.h===h:(S.data.events?.[x.id]||[]).some(r=>r.slice(9,13).includes(id))));
-    const market=p.market==='2+ TDs'?'Anytime TD':p.market;
-    if(!['Total','Moneyline','Spread','Anytime TD','First TD','Receiving','Rushing','Passing','Receptions','Rush Attempts','Pass Attempts','Completions','Passing TDs'].includes(market))return undefined;
-    return game?nflResult({...p,slip:null,market,id,game:game.id}):null;
-  }
-  const g=allGames().find(x=>x.id===p.game);
-  if(!g||!final(g))return null;
-  if(p.market==='Total')return g.sa+g.sh;
-  if(p.market==='Moneyline'||p.market==='Spread')return p.side===g.a?g.sa-g.sh:g.sh-g.sa;
-  if(!S.data.events?.[g.id])return null;
-  const rows=S.data.events[g.id],m=p.market,id=p.id;
-  // No play credited to him all game: the play-by-play cannot tell a zero from a player who sat out, so it is not a loss.
-  if(!rows.some(r=>r.slice(9,13).includes(id)))return null;
-  if(m==='Anytime TD'||m==='First TD')return (m==='First TD'?rows.filter(r=>r[8]).slice(0,1):rows.filter(r=>r[8])).filter(r=>r[9]===id).length;
-  if(m==='Receiving')return total(rows,r=>r[11]===id&&isTarget(r)&&r[15]?r[2]:0);
-  if(m==='Rushing')return total(rows,r=>r[12]===id&&isCarry(r)?r[2]:0);
-  if(m==='Passing')return total(rows,r=>r[10]===id&&isPass(r)&&r[15]?r[2]:0);
-  const count={Receptions:r=>r[11]===id&&isTarget(r)&&r[15],Targets:r=>r[11]===id&&isTarget(r),'Rush Attempts':r=>r[12]===id&&isCarry(r),
-    'Pass Attempts':r=>r[10]===id&&isPass(r),Completions:r=>r[10]===id&&isPass(r)&&r[15],'Passing TDs':r=>r[10]===id&&isPass(r)&&r[15]&&r[8]}[m];
-  if(count)return rows.filter(count).length;
-  return null;
-}
+export const nflResult=p=>gradeNfl(S.data,p);

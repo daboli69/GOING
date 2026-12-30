@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { current as S } from '../site/ui.mjs';
 import { routes, viewSetup } from '../site/config.mjs';
-import { nflPage, nflResult } from '../site/nfl.mjs';
+import { nflResult, nflSlate } from '../site/nfl-picks.mjs';
 import { captureKey } from '../site/pick-core.mjs';
 import { nbaCaptures, nbaResult } from '../site/nba-picks.mjs';
 import { captureSummary, feedGaps, judgeCaptures, priceLost, runCapture, unchecked, withdrawn } from './pick-capture.mjs';
@@ -121,9 +121,9 @@ async function openDay(s,d){
   const games=new Map(slate.filter(g=>['FUT','PRE'].includes(g.status)&&Date.parse(g.iso)>now).map(g=>[String(g.id),{...g,start:g.iso}]));
   return {slate:{day:d,today,now,ice:year,data:arch,odds:odds||[],injuries:injuries||{},lineups:lineups||{},games:slate},games,quotes:odds||[],gaps};
 }
-// NFL and NHL still read their pages here; each moves to its own picks file next.
+// NHL still reads its page here; it moves to its own picks file next.
 const unescape=s=>s.replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
-const pages={nfl:nflPage,nhl:nhlPage};
+const pages={nhl:nhlPage};
 function render(sport,id,title,f={},hash=''){
   const r=routes.find(x=>x.sport===sport&&x.id===id&&(!title||x.title===title));
   S.route=r;S.f={...viewSetup(r,hash),...f};S.sort=null;
@@ -167,18 +167,12 @@ if(ensembleChanged)await writeFile(join(out,'nhl-ensemble.json'),JSON.stringify(
     const week=schedule.filter(g=>+g.id.slice(0,4)===year&&g.week===next.week).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
     const [odds,report,injuries,projections]=await Promise.all(['live/odds-nfl.json','live/nfl-availability.json',
       'live/injuries-nfl.json','live/nfl-projections.json'].map(read));
-    Object.assign(S,{year,week:next.week,day:today,today,data:arch,odds:odds||[],injuries:report?.teams||injuries||{},games:week,
-      nflAvailability:report,nflProjections:projections});
+    const slate={year,week:next.week,day:today,today,data:arch,odds:odds||[],injuries:report?.teams||injuries||{},games:week,
+      nflAvailability:report,nflProjections:projections};
     const games=new Map(week.map(g=>[String(g.id),{...g,start:kickoff(g.date,g.time)}]).filter(([,g])=>Date.parse(g.start)>now));
     const gaps=feedGaps('nfl',{manifest,needed:{'the price file':odds,'the injury report':report?.teams||injuries},now});
-    S.game=week[0];
-    capture('nfl','nfl week '+next.week,{games,quotes:odds||[],gaps},[
-      ...['Receiving','Rushing','Passing','Anytime TD','First TD'].map(view=>({tool:'nfl-best',view,markets:[view],run:()=>render('nfl','nfl-best',null,{view})})),
-      ...week.filter(g=>games.has(String(g.id))).flatMap(g=>[
-        ...[['Receiving','#receiving'],['Rushing','#rushing'],['Passing','#passing']].map(([view,hash])=>({tool:'nfl-props',view,games:[g.id],markets:[view],
-          run:()=>{S.game=g;return render('nfl','nfl-props',view,{away:g.a,home:g.h},hash);}})),
-        {tool:'nfl-td',games:[g.id],markets:['Anytime TD'],run:()=>{S.game=g;return render('nfl','td',null,{away:g.a,home:g.h});}}])]);
-  }
+    capture('nfl','nfl week '+next.week,{games,quotes:odds||[],gaps},nflSlate(slate).captures(week.filter(g=>games.has(String(g.id))),now));
+  }else if(year&&(await read('live/odds-nfl.json'))?.length)problem('nfl archive',`nfl week ${next.week}: the season archive is missing or unreadable, so no props were captured`);
 }
 
 /* ---------- model picks ---------- */
@@ -343,7 +337,7 @@ const [nbaBoxes,nhlBoxes,tdDone,collegeFallback]=await Promise.all([loadNbaFinal
   loadNhlFinals(new Set(pendingNhl.map(p=>p.game))),loadTdContracts(nflSchedule,neededTdContracts(store.values(),now)),officialCollege]);
 for(const [key,result] of collegeFallback)collegeResults.set(key,result);
 const onPage=(arch,sport,result,p)=>{S.data=arch;S.route={sport};return result(p);};
-const results={nfl:(arch,p)=>onPage(arch,'nfl',nflResult,p),nba:nbaResult,nhl:(arch,p)=>onPage(arch,'nhl',nhlResult,p)};
+const results={nfl:nflResult,nba:nbaResult,nhl:(arch,p)=>onPage(arch,'nhl',nhlResult,p)};
 // MLB results come straight from the official box score.
 const boxes=new Map();
 function boxscore(pk){
