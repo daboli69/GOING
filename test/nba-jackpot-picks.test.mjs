@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {anyHits,applyLive,bestTicket,checkPrices,kalshiMiddle,live,missedLast,planNight,readLegs} from '../site/nba-jackpot-picks.mjs';
-import {nbaJackpotAction,nbaJackpotPage} from '../site/nba-jackpot-page.mjs';
+import {nbaJackpotAction,nbaJackpotPage,waits} from '../site/nba-jackpot-page.mjs';
 import {nbaJackpotQuotes} from '../site/nba-jackpot-engine.mjs';
 import {gradeSet} from '../scripts/nba-jackpot-freeze.mjs';
 import {current as S} from '../site/ui.mjs';
@@ -75,6 +75,7 @@ test('the page shows the entries first, lets a leg or player be removed, and kee
   const html=page(), data=JSON.parse(/id="jackpot-entries">(.*?)<\/script>/.exec(html)[1]);
   assert.equal(data.version,4);assert.equal(data.entries.entries.length,5);assert.ok(data.entries.entries.every(e=>e.decimal>=21));
   assert.ok(html.indexOf('Entry 1')<html.indexOf('How GOING Picks These'));
+  assert.match(html,/Fine to Bet Early/);assert.match(page(now+30*60000),/Now is fine/);
   const target=data.entries.entries[0].legs[0];
   nbaJackpotAction('nbaJackpotBlockPlayer',JSON.stringify([target.player,target.name]));
   const entriesOf=h=>JSON.parse(/id="jackpot-entries">(.*?)<\/script>/.exec(h)[1]).entries.entries.flatMap(e=>e.legs.map(l=>l.player));
@@ -87,6 +88,10 @@ test('the page shows the entries first, lets a leg or player be removed, and kee
   nbaJackpotAction('nbaJackpotUnplace','0');assert.doesNotMatch(page(),/Not Placed/);
   assert.match(page(now+91*60000),/No current Fanatics prices/);
   assert.deepEqual(nbaJackpotQuotes(null,[],date),[]);
+});
+
+test('an entry waits when somebody on it is likelier to sit',()=>{
+  assert.equal(waits({legs:[{},{}]}).length,0);assert.equal(waits({legs:[{b2b:true},{missed:true},{noMarket:true},{}]}).length,3);
 });
 
 test('a night still being played is neither hit nor missed',()=>{
