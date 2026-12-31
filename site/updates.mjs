@@ -10,6 +10,7 @@ export const UPDATES=[
     ['Fix','+EV Bets: Strong bets that already had a result could still be listed as not graded yet. The record itself was right.','plus-ev.html'],
     ['GOING FBS','Ensemble Forecasts now looks like the NBA and NFL pages: how the GOING pick has done at the top, a row of games, one board with colored win chances, and the full forecast of the game you choose. The college section now opens there.','fbs/models.html'],
     ['GOING UP','NBA Live: Fanatics targets that Kalshi strongly agrees with now have a green mark and come first in the list. They are marked only before the fourth quarter and keep their own record from December 31. Still not proven.','up/live.html'],
+    ['GOING UP','The Parlays pages load faster, above all the Fanatics NBA Jackpot and Suggested Parlays, and respond quicker when you change something. A list you open on those two pages now stays open when prices update.','up/suggested-parlays.html'],
   ]},
   {version:'2026.12.30',date:'2026-12-30',title:'NFL incentives and milestones, and a rebuilt NBA Jackpot page',items:[
     ['Fix','Pick Tracker: Kalshi’s fee was rounded up to a full cent on every contract, which made returns look worse than they were. It is now worked out on an order of 100 contracts, rounded up once, the way Kalshi charges it. Returns after fees read about one point better and are still a loss. No pick, price or result changed.','tracker.html'],

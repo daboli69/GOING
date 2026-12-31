@@ -51,13 +51,18 @@ export function solve(pool,{n,need,apart=true,kept=[]}){
   const list=[], best={};for(const x of all.sort((a,b)=>b.d-a.d||b.q-a.q))if(!(x.q<=(best[x.g]??-Infinity))){best[x.g]=x.q;list.push(x);}
   if(!m)return goal<=0?kept:null;
   const pick=w=>{const best=new Map();for(const x of list){const v=x.q+w*x.d, b=best.get(x.g);if(!b||v>b.v)best.set(x.g,{...x,v});}return [...best.values()].sort((a,b)=>b.v-a.v).slice(0,m);};
+  // `near`: one number a group, so a swap is checked against the ticket without walking it.
+  const near=new Map();for(const x of list){if(!near.has(x.g))near.set(x.g,near.size);x.n=near.get(x.g);}
+  const spot=new Int32Array(near.size), tried=new Set();
   let top=null;
   for(const w of [0,.1,.2,.3,.4,.5,.6,.65,.7,.75,.8,.84,.88,.91,.94,.97,1,1.03,1.06,1.1,1.15,1.2,1.3,1.5,2,4,50]){
     let t=pick(w);
+    const start=t.map(x=>x.l.key).join('~');if(tried.has(start))continue;tried.add(start);   // the same start ends the same way
     for(let round=0;round<60;round++){
       const paid=pays(t), short=goal-paid;let move=null;
+      spot.fill(-1);t.forEach((y,i)=>{spot[y.n]=i;});
       for(let i=0;i<t.length;i++)for(const x of list){
-        if(t.some((y,j)=>j!==i&&y.g===x.g))continue;
+        const j=spot[x.n];if(j>=0&&j!==i)continue;
         const d=x.d-t[i].d, q=x.q-t[i].q;
         if(short>0){if(d<=1e-9)continue;const v=q/Math.min(d,short);if(!move||v>move.v)move={i,x,v};}
         else if(q>1e-9&&paid+d>=goal&&(!move||q>move.v))move={i,x,v:q};
@@ -95,6 +100,13 @@ function recheck(all,c,opts){
   if(now.busy)return;now.busy=true;
   checkNow(all,c,opts).catch(()=>false).then(changed=>{now.busy=false;if(changed)document.dispatchEvent(new Event('going:render'));});
 }
+// The page redraws often and asks for the same ticket each time. The last answers are kept while the bets, prices and settings are the same.
+const answers=new Map();
+function ticketFor(pool,c,opts){
+  const legs=applyNow(pool), key=JSON.stringify([c,opts,legs.map(l=>[l.key,l.g.iso,l.price,l.fair,l.chance,l.lean])]);
+  if(!answers.has(key)){if(answers.size>11)answers.delete(answers.keys().next().value);answers.set(key,makeTicket(legs,c,opts));}
+  return answers.get(key);
+}
 export function makerBox({file,board,games,date}){
   const c=settings(), help='Pays is everything you get back on a cash bet. On a bonus bet it is the winnings, because the stake is not returned.', f=S.f;
   if(['Stake','Pays','Legs','Side','Games','Money','Lean','Stats'].some(k=>f['maker'+k]!=null))store('nba-parlay-maker',c);
@@ -107,7 +119,7 @@ export function makerBox({file,board,games,date}){
   const all=makerPool({file,board,games,date});
   if(!all.length)return wrap(empty(games.length&&games.every(g=>Date.parse(g.iso)<=Date.now())?'Every game has started.':'No fresh Fanatics prices for this day yet. They usually come out the day of the games.'));
   if(!c.stats.length)return wrap(empty('Choose at least one stat.'));
-  const kept=(f.makerKeep??[]).filter(k=>all.some(l=>l.key===k)), skip=f.makerSkip??[], {pool,ticket:t}=makeTicket(applyNow(all),c,{kept,skip}), left=new Set(pool.map(l=>l.game)).size;
+  const kept=(f.makerKeep??[]).filter(k=>all.some(l=>l.key===k)), skip=f.makerSkip??[], {pool,ticket:t}=ticketFor(all,c,{kept,skip}), left=new Set(pool.map(l=>l.game)).size;
   const again=btn('Start Over','makerReset','','outline');
   if(!t){
     const n=c.legs==='Any'?2:Number(c.legs), few=c.games==='One Per Game'&&left<n;

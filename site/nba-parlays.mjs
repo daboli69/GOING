@@ -1,5 +1,5 @@
 // GOING UP Suggested Parlays: the shared parlay page (parlay-ui.mjs) with the NBA engine and filters.
-import {current as S,box,btn,esc,local,playCheck,select,slate,tools,store} from './ui.mjs';
+import {current as S,box,btn,esc,later,local,playCheck,select,slate,tools,store} from './ui.mjs';
 import {legKey} from './parlay-core.mjs';
 import {href} from './config.mjs';
 import {builderLegs,buildNbaTicket,defaults,evaluate,markets,nbaLegEstimate,weights} from './nba-parlay-engine.mjs';
@@ -47,7 +47,7 @@ function builderPool(data,cfg,taken){
       esc(Math.max(cfg.hit,70))+'% in both season and last-10 results at the alternate line. Kalshi prices are exchange quotes.</p>'+
       tools(Object.entries(builderRanges).map(([key,[min,max]])=>btn(min+' to '+max,'parlayBuilderRange',key,key===range?'on':'')).join(''))+
       '<details data-parlay-ticket="milestones"><summary>Milestone hit rates</summary>'+tools(select('Milestone stat','nbaMilestoneStat',markets))+
-      milestoneGrid(data.rows.filter(row=>row.stat===(S.f.nbaMilestoneStat||'Points')),data.alternates??[])+
+      later('milestones',()=>milestoneGrid(data.rows.filter(row=>row.stat===(S.f.nbaMilestoneStat||'Points')),data.alternates??[]))+
       '<p class="subtle">Historical hits at each milestone. A price appears when a matching recent quote was captured.</p></details>',
     emptyText:report.priced?'No alternate overs in this range pass the current matchup and form filters.':
       'No recent alternate over prices in this range match a current main line on this slate.',
@@ -107,7 +107,7 @@ const nba=createParlays({
       ['partial','unavailable'].includes(S.f.nbaPriceBoard?.source)&&S.odds.length?
         '<p class="subtle">Some DraftKings markets could not refresh. Recent verified main lines are shown where available.</p>':''),
   afterTicket:(data,report,ticket,cfg,taken)=>fullList(data,report,ticket)+builderPool(data,cfg,taken)+box('Same-Line Price Comparison',
-    '<details data-parlay-ticket="same-line-prices"><summary>Compare available sources</summary>'+discrepancyTable(data.rows,data.compareQuotes)+'</details>')+
+    '<details data-parlay-ticket="same-line-prices"><summary>Compare available sources</summary>'+later('same-line prices',()=>discrepancyTable(data.rows,data.compareQuotes))+'</details>')+
     poolRecordBox(S.jackpotRecord),
   poolSummary:(report,cfg)=>parlayPoolSummary(report,cfg,'Tip time'),
   chance:nbaLegEstimate,

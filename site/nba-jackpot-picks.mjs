@@ -14,7 +14,9 @@ const logit=p=>{const x=Math.min(.995,Math.max(.005,p));return Math.log(x/(1-x))
 const times=(list,f)=>list.reduce((a,x)=>a*f(x),1);
 
 // Kalshi's own chance for one side: the middle of its two prices, when they are close together.
+const middles=new WeakMap();   // the entries are built several times from the same rows
 export function kalshiMiddle(rows){
+  if(middles.has(rows))return middles.get(rows);
   const mid=new Map();
   for(const {quote:q,player} of rows){
     if(q?.provider!=='Kalshi'||!player?.id)continue;
@@ -23,10 +25,13 @@ export function kalshiMiddle(rows){
     const p=(over+1-under)/2;
     mid.set([player.id,q.market??q.stat,q.line,'Over'].join('|'),p);mid.set([player.id,q.market??q.stat,q.line,'Under'].join('|'),1-p);
   }
+  middles.set(rows,mid);
   return mid;
 }
 // Did he miss his team's last game? Such players sat four times as often.
+const absent=new WeakMap();
 export function missedLast(logs,date){
+  const known=logs&&absent.get(logs);if(known?.date===date)return known.out;
   const teams=teamGameDates(logs), out=new Set();
   for(const [id,rows] of Object.entries(logs||{})){
     const days=(rows||[]).filter(r=>r?.[1]&&r[2]&&String(r[1]).slice(0,10)<date).sort((a,b)=>a[1]<b[1]?1:-1);
@@ -34,6 +39,7 @@ export function missedLast(logs,date){
     const last=(teams.get(days[0][2])||[]).filter(d=>d<date).at(-1);
     if(last&&String(days[0][1]).slice(0,10)<last)out.add(String(id));
   }
+  if(logs)absent.set(logs,{date,out});
   return out;
 }
 // Fanatics' legs with the chance that each one wins. `hit` is the chance if he plays, `chance` counts sitting, `plain` is the price alone.
@@ -66,21 +72,23 @@ export function bestTicket(legs,{target=jackpotMinimum,group=l=>String(l.game),c
     if(!by.has(g))by.set(g,[]);by.get(g).push(row);
   }
   const at=(n,w)=>n*(need+1)+w, size=(RULES.maxLegs+1)*(need+1);
-  let best=new Array(size).fill(null);best[0]={v:0};
+  // For every count of legs and payout: the best chance so far, and the leg that got there (`added` and `from` hold the trail).
+  const added=[null], from=[0];
+  let best=new Float64Array(size).fill(-Infinity), trail=new Int32Array(size);best[0]=0;
   for(const list of by.values()){
     let top=-Infinity;const keep=[];
     for(const x of list.sort((a,b)=>b.w-a.w||b.v-a.v))if(x.v>top){keep.push(x);top=x.v;}
-    const next=best.slice();
+    const next=best.slice(), path=trail.slice();
     for(let n=0;n<RULES.maxLegs;n++)for(let w=0;w<=need;w++){
-      const from=best[at(n,w)];if(!from)continue;
-      for(const x of keep){const i=at(n+1,Math.min(need,w+x.w)), v=from.v+x.v;if(!next[i]||v>next[i].v)next[i]={v,leg:x.l,from};}
+      const have=best[at(n,w)];if(have===-Infinity)continue;
+      for(const x of keep){const i=at(n+1,Math.min(need,w+x.w)), v=have+x.v;if(v>next[i]){next[i]=v;path[i]=added.push(x.l)-1;from.push(trail[at(n,w)]);}}
     }
-    best=next;
+    best=next;trail=path;
   }
-  let win=null;
-  for(let n=jackpotMinLegs;n<=RULES.maxLegs;n++){const x=best[at(n,need)];if(x&&(!win||x.v>win.v))win=x;}
-  if(!win)return null;
-  const out=[];for(let x=win;x.leg;x=x.from)out.push(x.leg);
+  let win=-1;
+  for(let n=jackpotMinLegs;n<=RULES.maxLegs;n++){const i=at(n,need);if(best[i]>-Infinity&&(win<0||best[i]>best[win]))win=i;}
+  if(win<0)return null;
+  const out=[];for(let x=trail[win];x;x=from[x])out.push(added[x]);
   return out;
 }
 const ticketOf=(legs,sameGame)=>({legs,sameGame,decimal:times(legs,l=>l.decimal),chance:times(legs,l=>l.chance),plain:times(legs,l=>l.plain*(1-l.sit)),sit:1-times(legs,l=>1-l.sit)});

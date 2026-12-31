@@ -1,5 +1,5 @@
 import {bet,ticket as slipTicket} from './bet-slip.mjs';
-import {current as S,copyTicket,box,dateLabel,empty,esc,grid,metric,slate,tools,btn,local,keep,logo,store,toast,table} from './ui.mjs';
+import {current as S,copyTicket,box,dateLabel,empty,esc,grid,metric,slate,tools,btn,later,local,keep,logo,store,toast,table} from './ui.mjs';
 import {american,pct} from './math.mjs';
 import {timeLabel} from './parlay-ui.mjs';
 import {legEvidenceButton} from './nba-evidence-view.mjs';
@@ -235,7 +235,7 @@ const entryCard=(t,n,now,start)=>{
     <div class="jack-foot">${btn('I Placed This','nbaJackpotPlaced',JSON.stringify(save),'primary')}${copyTicket('GOING NBA Jackpot Entry '+n,t.legs.map(l=>label(l)+', '+l.team+' vs '+l.opp+', '+oddsText(l.price)))}</div></section>`;
 };
 const placedCard=(e,i)=>`<section class="jack-entry placed"><div class="jack-head"><h3>Entry ${e.n}</h3><b>${american(1/e.decimal)}</b><span>Placed<small>${pct(e.chance,1)} to win</small></span></div><ol>${e.legs.map(l=>'<li>'+esc(l.name)+'</li>').join('')}</ol>${tools(btn('Not Placed','nbaJackpotUnplace',i,'outline'))}</section>`;
-const more=(name,html)=>html?`<details class="jack-fold"><summary>${esc(name)}</summary>${html}</details>`:'';
+const more=(name,html)=>html?`<details class="jack-fold"><summary>${esc(name)}</summary>${typeof html==='function'?later(name,html):html}</details>`:'';
 const entryNumbers=mine=>[1,2,3,4,5].filter(n=>!mine.some(e=>e.n===n));
 
 // An entry is shown only when every leg has a current Fanatics price and together they pay +2000 or longer.
@@ -288,11 +288,22 @@ if(typeof document!=='undefined'&&typeof window!=='undefined'){
     else if(open.legs.some(l=>!checked(l,Date.now()+60000)))checkAgain(open.plan,{look:l=>checked(l,Date.now()+60000),also:open.also},true);};
   setInterval(again,15000);document.addEventListener('visibilitychange',again);
 }
+// Every leg's chance, kept for a minute while the prices and games behind it are the same, so a redraw does not work them all out again.
+let known=null;
+function candidatesFor(from,now){
+  const same=known&&Object.keys(from).every(k=>known.from[k]===from[k]);
+  if(!same||now<known.at||now-known.at>60000||known.tips.some(t=>t>known.at&&t<=now)){
+    const legs=jackpotProps(from.rows,from.alternates,from.logs,now,from.referenceRows,{relaxed:true,opportunity:from.opportunity,situations:from.situations,games:from.games});
+    known={from,at:now,legs,rows:[...from.alternates,...(from.referenceRows||[])],tips:[...new Set(S.games.map(g=>Date.parse(g.iso)))]};
+  }
+  return known;
+}
+const noGames=[];
 export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now()){
   const legs=blocks(legBlocksKey()), players=blocks(playerBlocksKey), mine=placed();
-  const candidates=jackpotProps(rows,alternates,logs,now,referenceRows,{relaxed:true,opportunity:S.opportunity,situations:S.nbaSituations,games:S.nbaGames||[]});
+  const {legs:candidates,rows:priced}=candidatesFor({rows,alternates,logs,referenceRows,opportunity:S.opportunity,situations:S.nbaSituations,games:S.nbaGames||noGames},now);
   const usable=candidates.filter(l=>l.provider==='Fanatics'&&!legs.has(l.key)&&!players.has(String(l.player)));
-  const input={rows:[...alternates,...(referenceRows||[])],logs,leans:S.propLeans,date:S.day}, used=mine.flatMap(e=>e.legs.map(l=>l.player)), entries=jackpotRules.entries-mine.length;
+  const input={rows:priced,logs,leans:S.propLeans,date:S.day}, used=mine.flatMap(e=>e.legs.map(l=>l.player)), entries=jackpotRules.entries-mine.length;
   const readNow=()=>readLegs(applyLive(usable),input), freezing=typeof location!=='undefined'&&/[?&]freeze=1/.test(location.search), choice=freezing?'Everyone':who();
   const minutes=id=>S.opportunity?.players?.[id]?.minutes, build=w=>planFor(w,readNow(),{minutes,entries,used}), plan=()=>build(choice);
   const read=readNow(), tickets=plan(), stars=freezing?build('Stars'):[], other=choice!=='Everyone'&&!freezing&&entries?planFor('Everyone',read,{minutes,entries:1,used}).filter(isStrong):[], shared=!tickets.length&&planNight(read,{entries,used}).length>0;
@@ -309,6 +320,6 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
   return header+whoBox(choice,choice==='Stars'&&tickets.some(t=>t.legs.some(l=>!l.stud||l.side==='Under')))+(other.some(t=>confirmed(t))?`<p class="jack-when strong"><b>Strong Entry in Everyone</b> One at ${pct(other[0].chance,1)} is open right now, using every player. ${btn('Show It','nbaJackpotWho','Everyone','outline')}</p>`:'')+(tickets.length||mine.length?entriesBox(tickets,mine,now):box('Tonight’s Entries',empty(none)))+blockControls(legs,players)+
     entryPlanData(tickets,freezing?planNight(read,{plain:true}):[],now,stars)+
     more('How GOING Picks These',howItWorks())+more('Jackpot Rules',rulesNote())+
-    (candidates.length?more('Studs on the Slate',studsBox(read,rows,tickets,S.opportunity))+more('Matchup Board',matchupBoard(read,onTicket)):'')+
+    (candidates.length?more('Studs on the Slate',()=>studsBox(read,rows,tickets,S.opportunity))+more('Matchup Board',()=>matchupBoard(read,onTicket)):'')+
     more('Running Test',forwardBox(S.jackpotRecord?.nbaForward))+more('Past Slates',jackpotRecordBox(S.jackpotRecord,{sport:'nba'}));
 }

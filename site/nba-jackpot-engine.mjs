@@ -131,6 +131,14 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
     const key=legKey(leg), old=eligible.get(key);
     if(!old||leg.provider===old.provider&&implied(leg.price)<=implied(old.price)||leg.provider===fanatics&&old.provider!==fanatics)eligible.set(key,leg);
   }
+  // The team's schedule (ESPN, refreshed every deploy) fills in last night if the player's logs are a day behind. One list a player.
+  const teamDays=new Map(), played=new Map();
+  const gamesOf=leg=>{
+    const key=leg.player+'|'+leg.team;
+    if(!teamDays.has(leg.team))teamDays.set(leg.team,(schedules?.get(leg.team)||[]).map(g=>[null,g.date]));
+    if(!played.has(key))played.set(key,[...(logs[leg.player]||[]),...teamDays.get(leg.team)]);
+    return played.get(key);
+  };
   return [...eligible].map(([key,leg])=>{
     const history=currentStint(logs[leg.player]||[],leg.team,leg.date), trend=roleTrend(history);
     const minutes=trend.recent.minutes;
@@ -147,9 +155,7 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
     const modeled=opportunity?modeledLeg(leg,opportunity,{teamDates,homeTeam:homeTeam.get(String(leg.game)),schedules}):null;
     // A leg priced away from Fanatics counts at its estimated Fanatics price, so the ticket still reaches +2000 there.
     const fanaticsDecimal=leg.provider===fanatics?1/impliedChance:estimatedFanaticsDecimal(priceChance);
-    // The team's schedule (ESPN, refreshed every deploy) fills in last night if the player's logs are a day behind.
-    const teamDays=(schedules?.get(leg.team)||[]).map(g=>[null,g.date]);
-    const spot=situations?situation(leg,situations,[...(logs[leg.player]||[]),...teamDays]):null;
+    const spot=situations?situation(leg,situations,gamesOf(leg)):null;
     if(spot?.text)leg={...leg,reasons:[spot.text,...leg.reasons]};
     const b2b=spot?.kind==='b2b'||playedYesterday(leg,situations,logs[leg.player]||[])||modeled?.spot?.rest===1||modeled?.sched?.b2b===true;
     // An entry needs every leg to hit and every player to play, so tickets rank on both.

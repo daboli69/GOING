@@ -1,8 +1,20 @@
 import {dataURL} from './ui.mjs';
 import {kickoff} from './nfl-availability.mjs';
 
-export const readJson=(url,timeout=7000,headers)=>fetch(url,{headers,cache:'no-cache',signal:AbortSignal.timeout(timeout)})
-  .then(r=>r.ok?r.json():null).catch(()=>null);
+const ask=(url,timeout,headers)=>fetch(url,{headers,cache:'no-cache',signal:AbortSignal.timeout(timeout)});
+// A file that early.mjs already asked for is taken from there, once, within the same time limit.
+const early=(url,timeout)=>{
+  const files=globalThis.goingEarly??=new Map(), found=files.get(url);   // once a page asks for itself, early.mjs has nothing left to add
+  if(!found)return null;
+  files.delete(url);
+  if(Date.now()-found.at>30000)return null;
+  let stop;const limit=new Promise((_,no)=>{stop=setTimeout(()=>no(new Error('Too slow')),timeout);});
+  return Promise.race([found.answer.then(r=>r.ok?r.json():Promise.reject(new Error(r.status))),limit]).finally(()=>clearTimeout(stop));
+};
+export const readJson=(url,timeout=7000,headers)=>{
+  const again=()=>ask(url,timeout,headers).then(r=>r.ok?r.json():null).catch(()=>null);
+  return early(url,timeout)?.catch(again)??again();
+};
 export const readSnapshot=(file,timeout)=>readJson(dataURL(file),timeout);
 export const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 export const different=(a,b)=>a!==b&&JSON.stringify(a)!==JSON.stringify(b);

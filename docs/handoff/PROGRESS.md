@@ -808,3 +808,10 @@ Later: the usual Discord Jackpot tickets use the Regulars view instead of Stars 
 - `scripts/college-ev.mjs` reads NCAAF moneylines, spreads and totals (one request every five minutes from 9 AM ET, ten before, on its own clock inside the alert loop) and sends the list to `/ev/fbs`. Rules are those of `plusEv`. The frozen Strong test stays NBA and NFL only: `evRecord` counts college apart as `fbs`. The Worker must be deployed first (`workers/live-prices` changed, so the push does it).
 - College teams keep the provider's school name; `schoolIn` in `scripts/propline.mjs` matches the books' spellings.
 - `site/fbs-ensemble.mjs`: score tiles, game strip, one board and one game's detail instead of a card for every game. No forecast changed.
+
+## 2026-12-31: faster NBA parlay pages
+No pick or number changed: old and new builds were compared on the same frozen data and clock, with every list open, and the HTML was identical.
+- `site/early.mjs` starts a page's large downloads while the code loads. The list is `earlyFiles` in `scripts/build.mjs`; `readJson` takes each file once and asks again if it failed.
+- `later(name, build)` in `site/ui.mjs` builds the inside of a closed `<details>` when it opens; `render` refills the ones that were open. Outside a browser it builds at once, so tests see everything.
+- Jackpot: legs are kept for a minute while their inputs are the same objects (`candidatesFor`), dates and schedule spots are read once, `bestTicket` uses typed arrays. Maker: `solve` skips repeated starts, `ticketFor` keeps the last answers.
+- Main thread time on the build machine: Jackpot 4.3 s to 1.2 s, Suggested Parlays 1.1 s to 0.6 s.

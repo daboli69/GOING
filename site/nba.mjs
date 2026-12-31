@@ -678,6 +678,10 @@ export function parlayData(quotes=S.odds){
     list.push(quote);byPlayer.set(key,list);
   }
   const kalshi=[...(exchange||[]),...(S.f?.nbaPriceBoard?.exchangeAlternates||[])].filter(q=>q?.provider==='Kalshi');
+  // Kalshi lists thousands of lines; each player's are found once, not once a stat.
+  const kalshiBy=new Map();
+  kalshi.forEach((q,i)=>{for(const key of new Set(['id:'+q.id,'name:'+nbaName(q.player)])){const list=kalshiBy.get(key)||[];list.push(i);kalshiBy.set(key,list);}});
+  const kalshiFor=p=>[...new Set([...kalshiBy.get('id:'+p.id)||[],...kalshiBy.get('name:'+nbaName(p.name))||[]])].sort((a,b)=>a-b).map(i=>kalshi[i]);
   const roster=scheduled();
   const byTeam=new Map();
   for(const p of roster){
@@ -692,12 +696,13 @@ export function parlayData(quotes=S.odds){
     const spread=gameNumber(game.odds?.spread)??gameNumber(game.odds?.details?.match(/([+-]\d+(?:\.\d+)?)\s*$/)?.[1]);
     const report=nbaInjuryReport(player.team);
     const status=report.find(x=>nbaName(x.name)===nbaName(player.name))?.status;
+    const listed=kalshiFor(player);
     const isOut=x=>/^(out|injured reserve|suspension|suspended)$/i.test(x||'');
     return markets.flatMap(stat=>{
       const matches=propQuotes(player,stat,[...byPlayer.get('id:'+player.id)||[],...byPlayer.get('name:'+nbaName(player.name))||[]])
         .filter(quote=>quote.game==null||String(quote.game)===String(game.id));
       if(!matches.length)return [];
-      const kalshiQuotes=kalshi.length?propQuotes(player,stat,kalshi):[];
+      const kalshiQuotes=listed.length?propQuotes(player,stat,listed):[];
       const key=nbaKeys[stat], logs=player.logs.filter(r=>r[5]>0&&Number.isFinite(r[key]));
       const season=logs.map(r=>r[key]), home=logs.filter(r=>r[4]==='home').map(r=>r[key]),
         away=logs.filter(r=>r[4]==='away').map(r=>r[key]);

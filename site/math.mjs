@@ -41,3 +41,13 @@ export function leaderShares(players, key, spread, runs=1200){
   }
   return counts;
 }
+// Keeps the answers already worked out. For dates and times: hundreds of legs share a few, and the browser is slow to write them out.
+export const remember=(work,most=5000)=>{
+  const known=new Map();
+  return key=>{
+    if(known.has(key))return known.get(key);
+    if(known.size>=most)known.clear();
+    const value=work(key);known.set(key,value);return value;
+  };
+};
+export const timestamp=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'});

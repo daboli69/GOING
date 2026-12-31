@@ -27,7 +27,11 @@ export function km(a,b){
   return 6371*Math.acos(Math.min(1,Math.max(-1,Math.sin(p1)*Math.sin(p2)+Math.cos(p1)*Math.cos(p2)*Math.cos(dl))));
 }
 const day=d=>String(d).slice(0,10);
-const days=(a,b)=>Math.round((Date.parse(day(a)+'T12:00Z')-Date.parse(day(b)+'T12:00Z'))/86400000);
+// A page asks about the same few hundred dates for every leg, so each one is read once.
+const numbers=new Map();
+const number=d=>{const k=day(d);let n=numbers.get(k);if(n===undefined)numbers.set(k,n=Date.parse(k+'T12:00Z')/86400000);return n;};
+export const daysBetween=(a,b)=>Math.round(number(a)-number(b));
+const days=daysBetween;
 
 // Each team's games from player logs (rows [gameId, date, team, opp, 'home'|'away', ...]) and, because the box-score
 // release behind the logs can run a day late, from GOING UP's game list (data/nba-trends-games.json, refreshed from
@@ -47,7 +51,15 @@ export function teamSchedules(logs,games=[]){
 }
 
 // Tonight's spot for a team playing on `date`, at home or at `opp`.
+const spots=new WeakMap();
 export function scheduleSpot(team,date,home,opp,schedules){
+  if(!schedules)return readSpot(team,date,home,opp,schedules);
+  if(!spots.has(schedules))spots.set(schedules,new Map());
+  const seen=spots.get(schedules), key=[team,date,!!home,opp].join('|');
+  if(!seen.has(key))seen.set(key,readSpot(team,date,home,opp,schedules));
+  return seen.get(key);
+}
+function readSpot(team,date,home,opp,schedules){
   const past=(schedules?.get(team)||[]).filter(g=>g.date<date), prev=past.at(-1);
   const here=ARENAS[home?team:opp], spot={team,opp,home:!!home,date,rest:null,order:null,km:0,east:0,west:0,
     altitude:!home&&!!here?.[3],threeInFour:false,prev:prev||null};

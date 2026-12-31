@@ -4,8 +4,8 @@
 import {bet,bookPrice,ticket as slipTicket} from './bet-slip.mjs';
 import {propArt,historyChart,matchupRead,hitSplits} from './visuals.mjs';
 import {pin} from './pins.mjs';
-import {american,pct,round} from './math.mjs';
-import {current as S,copyTicket,logo,badge,box,btn,empty,esc,et,grid,keep,local,metric,store,table,toast,tools} from './ui.mjs';
+import {american,pct,remember,round,timestamp} from './math.mjs';
+import {current as S,copyTicket,later,logo,badge,box,btn,empty,esc,et,grid,keep,local,metric,store,table,toast,tools} from './ui.mjs';
 import {buildTicket,legKey,ticketMath} from './parlay-core.mjs';
 
 const outcomes=['Pending','Hit','Miss','Push','Void'];
@@ -49,8 +49,8 @@ export function parlayPool({eligible},ticket,{data,chance,legText,tag,form,note,
     ${why?why(leg):`<p><strong>Why it qualifies</strong> ${esc(leg.reasons.join(' · '))}</p>
     ${leg.flags.length?`<p class="subtle"><strong>Watch</strong> ${esc(leg.flags.join(' · '))}</p>`:''}`}
     ${source?`<details class="player-trace" data-trace="${esc(JSON.stringify([legKey(leg),leg.provider,title]))}"><summary>Game log & favorites</summary>
-      <div class="pin-pair">${pin(S.route.path,leg.name,'player',leg.name)}${esc(leg.name)} ${pin(S.route.path,leg.team,'team',leg.team)}${esc(leg.team)}</div>
-      ${hitSplits(leg)}${historyChart(leg,source)}<small>Recent appearances, oldest first. Each game is compared with the displayed line. Role filters may use fewer games.</small></details>`:''}
+      ${later('trace '+title+legKey(leg)+leg.provider,()=>`<div class="pin-pair">${pin(S.route.path,leg.name,'player',leg.name)}${esc(leg.name)} ${pin(S.route.path,leg.team,'team',leg.team)}${esc(leg.team)}</div>
+      ${hitSplits(leg)}${historyChart(leg,source)}<small>Recent appearances, oldest first. Each game is compared with the displayed line. Role filters may use fewer games.</small>`)}</details>`:''}
     ${actions?.(leg)||''}</li>`;});
   return box(title,intro+`<p class="subtle">${ranked.length} eligible ${ranked.length===1?'leg':'legs'}, ranked by estimated hit chance. ${esc(note)}</p>
     <ol class="parlay-pool">${rows.join('')}</ol>`);
@@ -70,9 +70,8 @@ export function parlayPoolSummary({eligible,screened},cfg,kickoff){
     (cfg.perGame&&!cfg.stacks&&games>0&&games<cfg.legs?`. One leg per game limits this ticket to at most ${games}.`:'');
 }
 
-export const timeLabel=value=>value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat('en-US',{
-  timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'
-}).format(new Date(value)):'Unknown';
+const clock=remember(value=>timestamp.format(new Date(value)));
+export const timeLabel=value=>value&&Number.isFinite(Date.parse(value))?clock(value):'Unknown';
 const gameName=g=>g.a+' @ '+g.h;
 const tagList=items=>items.map(item=>badge(esc(item))).join(' ');
 const toggle=(values,value)=>values.includes(value)?values.filter(x=>x!==value):[...values,value];

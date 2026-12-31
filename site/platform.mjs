@@ -299,6 +299,8 @@ function filterSheet(main){
   return {panel,button};
 }
 
+// Tables added after the page was drawn (a list opened later) get the same scroll hints.
+export const dressTables=root=>{if(tables)for(const wrap of root.querySelectorAll('.tablewrap:not([tabindex])')){tables.observe(wrap);if(wrap.firstElementChild)tables.observe(wrap.firstElementChild);}};
 export function dressPage(main,route){
   stopSectionNav?.();
   const changed=root.dataset.view!==route.id;
