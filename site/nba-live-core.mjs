@@ -55,6 +55,13 @@ export function targetOf(p,{lead,played,left},rule=TARGET){
   }
   return best;
 }
+// The stronger Fanatics targets: Kalshi's chance beats the price by 3 or more per 100, before the fourth quarter. A mark on the card, not a
+// change to the rule above. Written down before its record starts: end of research/live-targets/PREREG.md.
+export const BACKED={since:'2026-12-31',book:'Fanatics',kalshi:.03,quarters:3};
+export const isBacked=(t,quarter)=>t?.book===BACKED.book&&t.kalshi-t.need>=BACKED.kalshi-1e-9&&quarter>=1&&quarter<=BACKED.quarters;
+// "6:49 - 4th", "End of 1st", "Halftime", "Q3 5:00" and "OT" in the log.
+export const quarterOf=when=>/half/i.test(when??'')?2:/\d*OT\b/i.test(when??'')?5:Number(/\bQ(\d)|(\d)(?:st|nd|rd|th)\b/.exec(when??'')?.slice(1).find(Boolean))||null;
+export const backedPicks=picks=>picks.filter(p=>p.day>=BACKED.since&&isBacked(p,quarterOf(p.when)));
 // Won minus needed over the graded targets, with t by game.
 export function targetRecord(picks){
   const done=picks.filter(p=>p.won===0||p.won===1), games=new Map(), n=done.length, d=p=>p.won-p.need, mean=n?done.reduce((s,p)=>s+d(p),0)/n:null;

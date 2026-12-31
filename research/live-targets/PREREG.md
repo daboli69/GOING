@@ -52,3 +52,19 @@ after the final from 13 to 15). `gradeTargets` now reads every result once more,
   495 bets, won 52.5%, needed 47.5%, t 2.9. They beat Kalshi's own chance too (50.2%), so part of these two nights was luck. On the 81 locked
   games of `live-halftime` the closest rule fell short (38.2% against 41.2%).
 - Splits were picked after looking, out of about 40. They are leads, not rules.
+
+# The mark "Kalshi Strongly Agrees" (2026-12-31, before the first game it counts)
+
+A label on some targets. The rule and its test above do not change.
+
+- **Marked:** Fanatics, Kalshi's chance 3 or more per 100 above what the price needs, logged before the fourth quarter (`BACKED` in `site/nba-live-core.mjs`).
+- **Why:** the audit after two nights found it among about 40 splits. On the third night, not used to find it, it repeated.
+
+| Fanatics | Dec 28 and 29 | Dec 30 |
+|---|---|---|
+| 3 or more over Kalshi's bar, first three quarters | 27-16, needed 47.4% | 24-15, needed 49.9% |
+| 3 or more, all quarters | 28-20, needed 47.0% | 25-16, needed 49.8% |
+| Under 3 | 31-40, needed 51.0% | 23-22, needed 49.6% |
+
+- **Record:** from the games of December 31, first logged price. Same bar as the rule: 100 bets in 20 games, profit above zero, t of 3 or more by game.
+- For reference, all targets after three nights: 261-200 in 19 games, needed 50.7%, t 3.2.

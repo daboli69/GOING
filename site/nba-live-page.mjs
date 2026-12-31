@@ -5,7 +5,7 @@ import {bet,bookMark,bookPrice,teamBet} from './bet-slip.mjs';
 import {action,btn,current as S,badge,dataURL,get,local,dateKey,box,cell,empty,esc,et,select,table,team,toggles,tools} from './ui.mjs';
 import {readJson} from './pro-refresh.mjs';
 import {howToRead} from './plain-chance.mjs';
-import {edge,TARGET} from './nba-live-core.mjs';
+import {edge,isBacked,quarterOf,TARGET} from './nba-live-core.mjs';
 import {espnReader,freshen,gamePanel,racePanel,readGame,readScores} from './nba-live-game.mjs';
 import {betName} from './book-lag-names.mjs';
 import {todayPlays} from './book-lag-page.mjs';
@@ -113,7 +113,7 @@ const toGo=p=>p.pre==null||p.have>p.pre?Infinity:(p.pre-p.have)/p.pre;
 export function playerRows(d,f={}){
   return d.games.filter(g=>g.status!=='FINAL'&&(!f.liveGame||f.liveGame==='All games'||f.liveGame===nameOf(g))).flatMap(g=>g.players.map(p=>({...p,g})))
     .filter(p=>(!f.liveStat||f.liveStat==='All'||p.stat===f.liveStat)&&(f.liveShow==='At half their line or less'?p.pre!=null&&p.have<=p.pre/2:f.liveShow==='Already passed their line'?p.pre!=null&&p.have>p.pre:f.liveShow==='On the court now'?p.on:f.liveShow==='Targets'?!!p.target:true))
-    .sort((x,y)=>!!y.target-!!x.target||(f.liveSort==='Closest to his line'?toGo(x)-toGo(y):0)||(y.pre??y.now[0]?.line??0)-(x.pre??x.now[0]?.line??0)||x.name.localeCompare(y.name));
+    .sort((x,y)=>backed(y,y.g)-backed(x,x.g)||!!y.target-!!x.target||(f.liveSort==='Closest to his line'?toGo(x)-toGo(y):0)||(y.pre??y.now[0]?.line??0)-(x.pre??x.now[0]?.line??0)||x.name.localeCompare(y.name));
 }
 // Every live price above Kalshi's chance right now: player bets (both sides, pregame and new lines) and game lines.
 export function betterPrices(d){
@@ -131,7 +131,8 @@ const offerLine=(label,o,q)=>{
 };
 const say={hit:['Hit','g'],lost:['Lost','r'],ahead:['On pace','g'],behind:['Behind pace',''],open:['Open','']};
 const targetText=t=>`${t.side} ${t.line} at ${odds(t.american).replace('-','−')}`;
-const goldLine=p=>{const t=p.target;return `<div class="live-target"><b>★ Target</b> ${esc(targetText(t))} ${bookMark(t.book)}<span>GOING gives it ${pct(t.going)}, Kalshi ${pct(t.kalshi)}. The price needs ${pct(t.need)}.</span></div>`;};
+const backed=(p,g)=>isBacked(p.target,g?.period), backedTag='<span class="backed">Kalshi Strongly Agrees</span>';
+const goldLine=p=>{const t=p.target, strong=backed(p,p.g);return `<div class="live-target${strong?' strong':''}">${strong?backedTag:''}<b>★ Target</b> ${esc(targetText(t))} ${bookMark(t.book)}<span>GOING gives it ${pct(t.going)}, Kalshi ${pct(t.kalshi)}. The price needs ${pct(t.need)}.</span></div>`;};
 const card=(p,all,picks=[])=>{
   const passed=p.pre!=null&&p.have>p.pre, unit=all?' '+p.stat.toLowerCase():'';
   const tags=[p.on?badge('On court'):'',passed?badge('Hit','g'):'',p.idle?badge('Has not played in 10+ min','r'):'',p.pf>=4?badge(p.pf+' fouls','r'):''].filter(Boolean).join(' ');
@@ -159,9 +160,10 @@ function targetBox(d,shown){
   if(!d.record)return '';
   const now=shown.flatMap(g=>g.players.filter(p=>p.target).map(p=>({p,g}))), r=d.record, list=(d.targets||[]).filter(t=>!t.void), b=TARGET.bar;
   const settled=t=>t.won==null?badge('Waiting'):t.won?badge('Hit','g'):badge('Miss','r');
-  return box('★ Targets right now',(now.length?`<ul class="live-better gold">${now.sort((x,y)=>(y.p.target.going-y.p.target.need)-(x.p.target.going-x.p.target.need)).map(({p,g})=>`<li><span><strong>${esc(p.name)} ${esc(p.target.side)} ${p.target.line} ${esc(p.stat.toLowerCase())}</strong> <small class="muted">${esc(nameOf(g))} · has ${p.have}, projected ${p.heading}</small></span><span>${bet({...propBet(p,g,p.target.side,p.target.line),sport:'nba',book:p.target.book,price:p.target.american,live:true})} <small class="muted">GOING ${pct(p.target.going)} · needs ${pct(p.target.need)}</small></span></li>`).join('')}</ul>`:empty('No player qualifies right now.'))+
-    (list.length?`<details class="live-more" data-keep="targets"><summary>Tonight’s targets: ${list.length}</summary>${table(['Bet','Price','When','Result'],list.map(t=>[cell(esc(betName({player:t.name,market:t.stat,side:t.side,line:t.line,matchup:t.a+'@'+t.h})),'left'),bookPrice(t.book,t.american),esc(t.when),settled(t)]),{cls:'compact',wrap:'box'})}</details>`:'')+
-    `<p class="tiny"><strong>Not proven.</strong> ${r.n?`Record so far: ${r.won}-${r.n-r.won}, ${extra((r.won-r.needed)/r.n)} extra wins per 100. They won ${pct(r.won/r.n)}; the prices needed ${pct(r.needed/r.n)}${r.claimed?` and GOING expected ${pct(r.claimed/r.n)}`:''}.`:'The record starts tonight.'} On 196 past games, checked at halftime and twice in the third quarter, the rule made 122 bets and won 52%; the prices needed 50%, and in the newest 81 games it fell short. Live, it looks all game long and finds many more, so the two records are not the same test. It counts as proven after ${b.bets} bets in ${b.games} games if luck can be ruled out.</p>`,
+  return box('★ Targets right now',(now.length?`<ul class="live-better gold">${now.sort((x,y)=>backed(y.p,y.g)-backed(x.p,x.g)||(y.p.target.going-y.p.target.need)-(x.p.target.going-x.p.target.need)).map(({p,g})=>`<li><span><strong>${esc(p.name)} ${esc(p.target.side)} ${p.target.line} ${esc(p.stat.toLowerCase())}</strong> <small class="muted">${esc(nameOf(g))} · has ${p.have}, projected ${p.heading}</small>${backed(p,g)?backedTag:''}</span><span>${bet({...propBet(p,g,p.target.side,p.target.line),sport:'nba',book:p.target.book,price:p.target.american,live:true})} <small class="muted">GOING ${pct(p.target.going)} · needs ${pct(p.target.need)}</small></span></li>`).join('')}</ul>`:empty('No player qualifies right now.'))+
+    (list.length?`<details class="live-more" data-keep="targets"><summary>Tonight’s targets: ${list.length}</summary>${table(['Bet','Price','When','Result'],list.map(t=>[cell(esc(betName({player:t.name,market:t.stat,side:t.side,line:t.line,matchup:t.a+'@'+t.h}))+(isBacked(t,quarterOf(t.when))?' '+backedTag:''),'left'),bookPrice(t.book,t.american),esc(t.when),settled(t)]),{cls:'compact',wrap:'box'})}</details>`:'')+
+    `<p class="tiny"><strong>Not proven.</strong> ${r.n?`Record so far: ${r.won}-${r.n-r.won}, ${extra((r.won-r.needed)/r.n)} extra wins per 100. They won ${pct(r.won/r.n)}; the prices needed ${pct(r.needed/r.n)}${r.claimed?` and GOING expected ${pct(r.claimed/r.n)}`:''}.`:'The record starts tonight.'} On 196 past games, checked at halftime and twice in the third quarter, the rule made 122 bets and won 52%; the prices needed 50%, and in the newest 81 games it fell short. Live, it looks all game long and finds many more, so the two records are not the same test. It counts as proven after ${b.bets} bets in ${b.games} games if luck can be ruled out.</p>
+    <p class="tiny"><strong>Kalshi Strongly Agrees</strong> marks Fanatics targets where Kalshi’s chance beats the price by 3 or more per 100, before the fourth quarter. From December 28 to 30 they went 51-31, which is why they are marked, so those games prove nothing. ${r.backed?.n?`Since December 31: ${r.backed.won}-${r.backed.n-r.backed.won}, ${extra((r.backed.won-r.backed.needed)/r.backed.n)} extra wins per 100.`:'Their own record starts with the games of December 31.'} Live prices often change within a minute, so bet only if the slip still shows this price or better.</p>`,
     'A player turns gold when GOING’s live projection gives a bet at least 5 more wins per 100 than its price needs, Kalshi’s chance beats the price too, and the price was still there at the next check. He must play at least 18 minutes a night, have 3 fouls or fewer, and the game must be within 18 points and not in its last six minutes. Each player and stat is logged once a game, at the first price.');
 }
 function followBox(picks){

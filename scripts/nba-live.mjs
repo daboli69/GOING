@@ -14,7 +14,7 @@ import {teamCode} from '../site/market-watch-data.mjs';
 import {implied} from '../site/math.mjs';
 import {boxOf} from '../site/nba-live-game.mjs';
 import {opportunityMeans} from '../site/nba-opportunity.mjs';
-import {TARGET,edge,gameClock,kalshiChance,liveProjection,liveStats,statKey,targetOf,targetRecord} from '../site/nba-live-core.mjs';
+import {TARGET,backedPicks,edge,gameClock,kalshiChance,liveProjection,liveStats,statKey,targetOf,targetRecord} from '../site/nba-live-core.mjs';
 import {alertsPerHour,dayET,gameOf,legOf,needUntil,propOffers,proplineReader,readBoard} from './propline.mjs';
 import {liveKey} from './live-key.mjs';
 import {slipSender} from './bet-slips.mjs';
@@ -210,7 +210,7 @@ export async function pass({read,get=json,slips=null,memory,now=Date.now(),rules
   const next=Math.min(...slate.filter(g=>g.status==='FUT'&&Date.parse(g.iso)>now).map(g=>Date.parse(g.iso)));
   const day=dayET(now-6*36e5);
   if(memory.targets&&await gradeTargets(memory.targets,new Set(slate.filter(g=>g.status==='FINAL').map(g=>g.id)),get,now).catch(()=>false))memory.targetsNew=true;
-  const tested=()=>memory.targets?{targets:memory.targets.filter(p=>p.day===day),record:targetRecord(memory.targets)}:{};
+  const tested=()=>memory.targets?{targets:memory.targets.filter(p=>p.day===day),record:{...targetRecord(memory.targets),backed:targetRecord(backedPicks(memory.targets))}}:{};
   if(!live.length&&!soon.length)return {file:null,next,...tested()};
   memory.pre??={};memory.tried??={};memory.box??={};
   if(!Object.keys(memory.projections??{}).length)memory.projections=projectionMap(await get(site+'/data/models/nba-opportunity.json',30000).catch(()=>null));
