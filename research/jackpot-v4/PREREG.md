@@ -124,3 +124,5 @@ Night one, Dec 30: five Stars tickets sent at 6:06 PM ET, none won, 6 of 16 legs
 Two faults. No alert ran from 5:08 to 6:05 PM: GitHub does not start a follow-up run after a deploy made with the keeper's own token. And in the last hour strong entries were not looked for at all. In that gap Jamal Shead's 8+ assists stayed at +165 at Fanatics (about 38%) while Kalshi went from about 33% to 53% and then 62%; the page had an entry with him at 5.4% at 6:01. He had 10. That entry lost on another leg.
 
 Changed: the keeper starts the alerts when none is running. Strong entries are looked for until ten minutes before the later games. One of the usual tickets is held until 35 minutes before those games, so there is still one to use on late news. Holding one back is a judgment, not a tested gain. The 5.5% rule, how legs get their chance, how tickets are built and the frozen test are the same.
+
+Later on Dec 31, the user's choice: the usual Discord tickets are built from Regulars (28+ projected minutes, Overs and Unders) instead of Stars, from Jan 1. The page still opens on Stars, and the frozen test still uses Everyone.

@@ -798,3 +798,5 @@ Each new NBA and NFL pick now keeps the DraftKings and Fanatics price and the fa
 
 ## 2026-12-31: Jackpot alerts after their first night
 Dec 30 audit at the end of `research/jackpot-v4/PREREG.md`. `scripts/keeper.mjs` now starts the Book Lag and Jackpot alerts when no run is up (deploys it starts itself do not trigger them). `scripts/jackpot-alert.mjs` looks for strong tickets in the last hour too, holds one ticket for late news and logs each ticket it sends.
+
+Later: the usual Discord Jackpot tickets use the Regulars view instead of Stars (user's choice), from Jan 1.
