@@ -82,12 +82,13 @@ const timeLabel=value=>Number.isFinite(Date.parse(value))?new Intl.DateTimeForma
 // Fanatics' prices now, by game and player. The saved ones can be 15 minutes old or more, so a ticket built on them could fall under the
 // minimum, or hold a leg that is gone, by the time its button is tapped.
 export const live={by:new Map(),at:null,tried:0,busy:false,failed:false};
-const liveMs=5*60000, againMs=2*60000;
+const savedPrice=row=>row.fanatics?Number(row.fanatics.over):null;
+const liveMs=5*60000, mostAsked=240, againMs=2*60000;
 export function withLive(rows,now=Date.now()){
   return rows.map(row=>{
-    const x=row.fanatics&&!row.fanatics.entered?live.by.get(jackpotKey(row)):null;
-    if(!x||now-x.at>liveMs||x.price===Number(row.fanatics.over))return row;
-    return {...row,fanatics:x.price==null?null:{...row.fanatics,over:x.price}};
+    const x=row.fanatics?.entered?null:live.by.get(jackpotKey(row));
+    if(!x||now-x.at>liveMs||x.price===savedPrice(row))return row;
+    return {...row,fanatics:x.price==null?null:{provider:'Fanatics',...row.fanatics,over:x.price}};
   });
 }
 export async function checkPrices(rows,{read=pricesFor,now=Date.now}={}){
@@ -118,7 +119,7 @@ if(typeof document!=='undefined'&&typeof window!=='undefined'){
       const x=priceNow(slip(row)), key=jackpotKey(row), have=live.by.get(key);
       if(!x?.now||have&&have.at>=x.at)continue;
       const price=jackpotPrice(x.now.f);
-      moved||=price!==(have?have.price:Number(row.fanatics.over));
+      moved||=price!==(have?have.price:savedPrice(row));
       live.by.set(key,{price,at:x.at});
     }
     if(moved)redraw();
@@ -129,7 +130,8 @@ function inputs(data){
   const entered=slateDay()==='Sunday'?Object.fromEntries(Object.entries(S.f).filter(([key])=>key.startsWith('jackpotPrice:'))
     .map(([key,value])=>[key.slice(13),value])):{};
   const saved=jackpotCandidates(data.rows,[...(S.odds||[]),...(S.fanaticsTd||[])],entered,Date.now(),slateDay());
-  open=slateDay()==='Sunday'?saved.filter(row=>row.fanatics&&!row.fanatics.entered):[];
+  // The saved list can be missing (the day's requests for it run out), so players with only a Kalshi price are asked for too.
+  open=slateDay()==='Sunday'?saved.filter(row=>!row.fanatics?.entered&&(row.fanatics||row.reference)).map(row=>[tdChance(row).chance,row]).sort((a,b)=>b[0]-a[0]).slice(0,mostAsked).map(x=>x[1]):[];
   const rows=withLive(saved);
   const kept=S.f.jackpotBlocks??local(blockKey,[]);
   const blocks=new Map((Array.isArray(kept)?kept:[]).filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string'));

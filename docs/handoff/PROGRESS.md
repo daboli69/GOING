@@ -833,3 +833,4 @@ Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Sugge
 - The page built tickets from the prices saved at the last deploy while the slip buttons used live ones, so half the tickets were under +1000 or had a leg missing. It now asks the Worker for every priced scorer when it opens and every two minutes, and follows the buttons' own answers. The forward test and its rules are unchanged.
 - The Kalshi set is shown only when Fanatics prices fewer than three games.
 - Slip links were checked against the provider's own `/v1/bet-links/parlay` answer for the same three legs: identical. On a computer, Fanatics redirects the link to its website and drops the bets; every ticket now says so.
+- Near the end of the provider's day (reset 7 PM ET) the deploy cannot save `fanatics-nfl-td.json`, and the page lost every Fanatics price. It now asks the Worker for up to 240 likely scorers, saved price or not.

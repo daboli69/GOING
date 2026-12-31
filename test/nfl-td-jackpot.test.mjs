@@ -332,10 +332,13 @@ test('Sunday Kalshi suggestions count each leg at its expected Fanatics price so
 test('Fanatics tickets follow the prices Fanatics has now, and a price nobody could confirm stays as saved',async()=>{
   const game=i=>({id:'g'+i,a:'CHI',h:'DET',date:'2026-11-22'}), rows=[1,2,3,4].map(i=>({id:'p'+i,p:{name:'Player '+i},game:game(i),fanatics:{over:'+150'}}));
   rows[3].fanatics.entered=true;
+  const unsaved={...rows[0],id:'p9',fanatics:null};   // no saved list: the live price is enough
   try{
     await checkPrices(rows,{read:async()=>[{f:120,d:130},{f:null,d:100},null,{f:200,d:null}],now:()=>1000});
     assert.deepEqual(withLive(rows,2000).map(r=>r.fanatics&&Number(r.fanatics.over)),[120,null,150,150]);   // moved, gone, no answer, typed by the visitor
     assert.deepEqual(withLive(rows,1000+6*60000).map(r=>Number(r.fanatics.over)),[150,150,150,150]);   // old answers are not used
+    await checkPrices([unsaved],{read:async()=>[{f:-155,d:null}],now:()=>1000});
+    assert.equal(withLive([unsaved],2000)[0].fanatics.over,-155);
     await checkPrices(rows,{read:async()=>[null,null,null,null]});
     assert.equal(live.failed,true);
   }finally{live.by.clear();Object.assign(live,{at:null,tried:0,failed:false});}
