@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {entryMessage,jackpotSamples,isJackpotDay,jackpotWatcher,mergeSent,readBoard,readData,sampleEntry,strongEntry,strongSummary} from '../scripts/jackpot-alert.mjs';
+import {entryMessage,jackpotSamples,isJackpotDay,jackpotWatcher,lateTip,mergeSent,readBoard,readData,sampleEntry,strongEntry,strongSummary} from '../scripts/jackpot-alert.mjs';
 
 const wed=Date.parse('2026-12-30T17:00:00Z'), tip='2026-12-31T00:00:00Z', teams=[['Boston Celtics','BOS','New York Knicks','NY'],['Miami Heat','MIA','Orlando Magic','ORL'],['Denver Nuggets','DEN','Utah Jazz','UTAH']];
 const person=(id,name,team,minutes=33)=>[id,{name,team,group:'G',minutes,gamesThisSeason:20,lastGame:'2026-12-28',perMinute:{p2a:.3,p3a:.2,fta:.1,oreb:.02,dreb:.1,ast:.1},makes:{p2:.5,p3:.36,ft:.8},recent:[]}];
@@ -61,13 +61,29 @@ test('the morning plan comes once, from 9 AM',async()=>{
   for(let i=0;i<3;i++){w.at+=31*60000;await w.check(board(105,w.at),matched,{},slate);}
   assert.equal(w.plans.length,1);assert.match(w.plans[0].text,/3 games tonight, the first at 7:00 PM ET/);
 });
-test('the remaining tickets come about an hour before the first game, once',async()=>{
+test('a slow price in the last hour still makes a BET NOW ticket, before the usual ones',async()=>{
   const w=watcher();w.at=Date.parse(tip)-70*60000;
   for(let i=0;i<4;i++){await w.check(board(180,w.at),matched,{},slate);w.at+=60000;}
-  assert.equal(w.sent.length,2);assert.match(w.sent[0].text,/No BET NOW ticket came up today/);
+  assert.equal(w.sent.length,1);assert.match(w.sent[0].content,/BET NOW/);assert.equal(w.saved.sent[0].kind,'strong');
+});
+// Prices good enough for +2000 but not for a BET NOW ticket: Kalshi says 36% each at +176.
+const usualBoard=now=>{const b=board(176,now);for(const e of b)for(const o of e.bookmakers[1].markets[0].outcomes)o.price=o.name==='Over'?178:-182;return b;};
+test('the usual tickets come about an hour before, one is held, and all come later if that hour was missed',async()=>{
+  const w=watcher();w.at=Date.parse(tip)-70*60000;
+  for(let i=0;i<4;i++){await w.check(usualBoard(w.at),matched,{},slate);w.at+=60000;}
+  assert.equal(w.sent.length,2);assert.match(w.sent[0].text,/No BET NOW ticket came up today\. Here is one ticket[^]*One more is held for late injury news and comes about 6:25 PM ET/);
   assert.match(w.sent[1].content,/BET BEFORE 7:00 PM ET/);assert.equal(w.sent[1].silent,true);
   assert.equal(w.saved.sent[0].kind,'rest');assert.equal(strongSummary(w.saved.sent).sent,0);
   assert.ok(w.sent.every(m=>m.username==='Fanatics Jackpot'));
+  const missed=watcher();missed.at=Date.parse(tip)-30*60000;
+  for(let i=0;i<3;i++){await missed.check(usualBoard(missed.at),matched,{},slate);missed.at+=60000;}
+  assert.equal(missed.sent.length,2);assert.match(missed.sent[0].text,/Here is the last ticket/);assert.match(missed.sent[1].text,/This one waited for late injury news/);assert.equal(missed.sent[1].silent,false);
+});
+test('the held ticket goes with the last tip that leaves five games',()=>{
+  const at=s=>Date.parse('2027-01-01T'+s+':00Z'), clock=x=>new Date(x).toISOString().slice(11,16);
+  assert.equal(clock(lateTip(['22:00','23:30','23:30','23:40','23:45','23:50'].map(at))),'23:30');
+  assert.equal(clock(lateTip(['20:00','20:00','20:00'].map(at))),'20:00');
+  assert.equal(clock(lateTip(['17:00','22:00','22:00','22:00','22:00','22:00'].map(at))),'17:00');
 });
 test('missing site data never stops the other alerts',async()=>{
   const w=watcher({get:async()=>{throw new Error('down');}});

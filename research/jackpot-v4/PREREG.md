@@ -117,3 +117,10 @@ Actual wins did not differ (10 to 13 entries each), which 23 nights cannot settl
 `scripts/jackpot-alert.mjs`: Wednesdays and Fridays, stated chance 5.5% or more on two checks in a row, players at 28+ projected minutes tried first, then everyone. Kept apart from the frozen test and judged after 60 graded entries: wins against the stated chance.
 
 The 28-minute rule was checked with the timing plan on the same 23 nights (`plr`, one more version): entries taken at 5.2% closed at 5.5% (21 of them, 12 nights) and at 5.7% closed at 6.4% (15, 11 nights). Chance of a winner among five: 16.9% with all at one hour before, 18.4% and 18.1% with early entries (gains 1.5 and 1.2, se 0.7). Taking only such players costs about 3 to 5 against everyone, which is why everyone is tried when no such entry is strong.
+
+### Dec 31, 3 AM ET: when tickets are sent (before the first strong entry; none came up on Dec 30)
+Night one, Dec 30: five Stars tickets sent at 6:06 PM ET, none won, 6 of 16 legs hit where 6.1 were expected, two tickets one leg short, nobody sat. The best entry in the loop's log was 4.3 to 4.6% all day.
+
+Two faults. No alert ran from 5:08 to 6:05 PM: GitHub does not start a follow-up run after a deploy made with the keeper's own token. And in the last hour strong entries were not looked for at all. In that gap Jamal Shead's 8+ assists stayed at +165 at Fanatics (about 38%) while Kalshi went from about 33% to 53% and then 62%; the page had an entry with him at 5.4% at 6:01. He had 10. That entry lost on another leg.
+
+Changed: the keeper starts the alerts when none is running. Strong entries are looked for until ten minutes before the later games. One of the usual tickets is held until 35 minutes before those games, so there is still one to use on late news. Holding one back is a judgment, not a tested gain. The 5.5% rule, how legs get their chance, how tickets are built and the frozen test are the same.

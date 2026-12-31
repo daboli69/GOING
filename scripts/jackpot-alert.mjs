@@ -1,7 +1,7 @@
 // Discord alerts for the Fanatics NBA Jackpot, on Wednesdays and Fridays. The Book Lag loop reads every price once a minute anyway and
 // passes its answer on, so this costs no extra requests. It builds the likeliest +2000 entry the way the Jackpot page does and sends it
-// marked BET NOW when a slow Fanatics price lifts its chance to 5.5% (a usual one is near 4.5%). A morning card gives the plan, and the
-// remaining tickets come about an hour before the first game.
+// marked BET NOW when a slow Fanatics price lifts its chance to 5.5% (a usual one is near 4.5%). A morning card gives the plan. The
+// remaining tickets come about an hour before the first game, except one: it waits for late injury news, when slow prices are likeliest.
 // Test: end of research/jackpot-v4/PREREG.md.
 //   node scripts/jackpot-alert.mjs --record     copies the entries that were sent to the tracker and grades them (each deploy)
 import {mkdir,readFile,readdir,rename,writeFile} from 'node:fs/promises';
@@ -22,6 +22,9 @@ export const jackpotDays=[3,5];   // Wednesday and Friday
 const minute=60000, code=t=>teamCode('nba',t), site='https://goingplaybook.com';
 const statName={player_points:'Points',player_rebounds:'Rebounds',player_assists:'Assists',player_threes:'Threes'};
 export const isJackpotDay=now=>jackpotDays.includes(new Date(dayET(now)+'T12:00Z').getUTCDay());
+// The held ticket goes with the last tip that still leaves five games to pick from, at most three hours after the first.
+export const held=1;
+export const lateTip=tips=>{const t=[...tips].sort((a,b)=>a-b), most=t[0]+180*minute;return Math.max(...t.filter((x,i)=>!i||x<=most&&t.filter(y=>y>=x).length>=5));};
 const hourET=now=>Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(now)), overnight=now=>hourET(now)<6;
 const dec=a=>a>0?1+a/100:1-100/a, signed=a=>a>0?'+'+a:String(a);
 
@@ -86,10 +89,10 @@ const page=site+'/up/fanatics-nba-jackpot.html';
 // Its own sender name, icon and purple color, so a Jackpot message is never taken for a Book Lag one.
 const card=(line,embed,text)=>({tag:'slot_machine',whole:true,username:'Fanatics Jackpot',content:'🎰 '+line,text,embeds:[{url:page,color:0x9b59ff,...embed}]});
 // first: the first tip. With it, this is one of the usual tickets sent about an hour before; without it, a strong one to bet now.
-export function entryMessage(t,n,{sample=false,first=null}={}){
+export function entryMessage(t,n,{sample=false,first=null,late=false}={}){
   const total='+'+Math.floor((t.decimal-1)*100), link=t.legs.every(l=>l.ids)?slipLink('f',t.legs.map(l=>l.ids)):null, strong=first==null;
   const title=`${sample?'SAMPLE, not a bet. ':''}Jackpot Ticket ${n} of ${jackpotRules.entries}: ${total}`, when=strong?'BET NOW':`BET BEFORE ${et(first)}`;
-  const why=strong?'A slow Fanatics price makes this one likelier to win than usual, and it can be gone in minutes.':'The usual tickets are best bet about an hour before the first game, when more is known about who plays.';
+  const why=strong?'A slow Fanatics price makes this one likelier to win than usual, and it can be gone in minutes.':late?'This one waited for late injury news.':'The usual tickets are best bet about an hour before the first game, when more is known about who plays.';
   const rows=t.legs.map(l=>({bet:`${l.name} ${what(l)}`,price:signed(l.price),edge:l.hit-need(l),text:`GOING’s chance ${whole(l.hit)} · price needs ${whole(need(l))}`,more:[`${l.team} vs ${l.opp}`,et(l.tip),l.minutes&&`about ${Math.round(l.minutes)} minutes`,l.sit>=.05&&`${whole(l.sit)} chance he sits`].filter(Boolean).join(' · ')}));
   const chance=`${pct(t.chance)} to win, about 1 in ${Math.round(1/t.chance)}.${strong?' A usual ticket is about 4.5%.':''}`;
   const footer=`Bet $${jackpotRules.minStake} or more in cash, opt in, and place it only if the slip says +2000 or longer. A player who sits puts the ticket out of the Jackpot.`;
@@ -99,16 +102,16 @@ export function entryMessage(t,n,{sample=false,first=null}={}){
     `${title}\nWhen to bet: ${strong?'now':'before '+et(first)}. ${why}\n${chance}\n${rows.map(r=>`${r.bet} ${r.price}. ${r.text}. ${r.more}`).join('\n')}\n${footer}`);
 }
 // The morning plan, and the note above the tickets sent about an hour before the first game.
-export function planMessage(games,first,{sample=false}={}){
-  const text=`${sample?'SAMPLE. ':''}${games} games tonight, the first at ${et(first)}. You have ${jackpotRules.entries} tickets.\n1. If a slow Fanatics price makes a ticket unusually good, it comes here marked BET NOW. Many days have none.\n2. The rest come here about an hour before the first game. Hold them until then.\nOn 23 past nights, betting this way instead of all at the end lifted the chance of at least one winner from about 20% to 23%.`;
+export function planMessage(games,first,{sample=false,late=first}={}){
+  const text=`${sample?'SAMPLE. ':''}${games} games tonight, the first at ${et(first)}. You have ${jackpotRules.entries} tickets.\n1. If a slow Fanatics price makes a ticket unusually good, it comes here marked BET NOW. Many days have none.\n2. The rest come here about an hour before the first game. Hold them until then.\n3. One ticket waits for late injury news and comes about ${et(late-35*minute)}.\nOn 23 past nights, taking the good moments early instead of betting all five at the end lifted the chance of at least one winner from about 20% to 23%.`;
   return card(`${sample?'SAMPLE · ':''}Fanatics Jackpot day · first game ${et(first)}`,{title:'🎰 Fanatics Jackpot Day: When to Bet',description:text},text+' '+page);
 }
-export function restMessage(sent,count,first){
-  const text=`The first game is at ${et(first)}. ${sent?`${sent} BET NOW ${sent===1?'ticket was':'tickets were'} sent earlier.`:'No BET NOW ticket came up today.'} Here ${count===1?'is the last ticket':`are ${sent?'the other':'your'} ${count} tickets`}, star players first.${sent?' If you skipped an earlier one, the Jackpot page can build you another.':''}`;
+export function restMessage(sent,count,first,late=null){
+  const text=`The first game is at ${et(first)}. ${sent?`${sent} BET NOW ${sent===1?'ticket was':'tickets were'} sent earlier.`:'No BET NOW ticket came up today.'} Here ${count===1?(late?'is one ticket':'is the last ticket'):`are ${late||!sent?'':'the other '}${count} tickets`}, star players first.${late?` One more is held for late injury news and comes about ${et(late-35*minute)}.`:''}${sent?' If you skipped an earlier one, the Jackpot page can build you another.':''}`;
   return card(`Time to bet · ${count} Jackpot ${count===1?'ticket':'tickets'} before ${et(first)}`,{title:'🎰 Time to Bet the Rest',description:text},text+' '+page);
 }
 
-export const jackpotSamples=now=>{const t=sampleEntry(now), first=now+4*36e5;return [planMessage(9,first,{sample:true}),entryMessage(t,1,{sample:true}),entryMessage({...t,chance:.044},2,{sample:true,first})];};
+export const jackpotSamples=now=>{const t=sampleEntry(now), first=now+4*36e5;return [planMessage(9,first,{sample:true,late:first+90*minute}),entryMessage(t,1,{sample:true}),entryMessage({...t,chance:.044},2,{sample:true,first})];};
 // Returns check(events, matched, injuries, slate) for the alert loop. A failure is logged and never stops the other alerts.
 export function jackpotWatcher({send,get,load=async()=>null,save=async()=>{},now=()=>Date.now(),log=console.log}){
   let data=null,dataAt=0,before=null,beforeAt=0,state=null,busy=false;
@@ -123,22 +126,27 @@ export function jackpotWatcher({send,get,load=async()=>null,save=async()=>{},now
       if(!data||at-dataAt>15*minute){data=await readData(get);dataAt=at;}
       const mine=state.sent.filter(s=>s.date===day), {legs,seen}=readBoard(events,matched,data,{now:at,injuries,before:before&&at-beforeAt<7*minute?before:null}), again=!!before&&at-beforeAt<7*minute;
       before=seen;beforeAt=at;
-      const tips=slate.filter(g=>dayET(Date.parse(g.iso))===day).map(g=>Date.parse(g.iso)), first=Math.min(...tips), left=first-at, last=left<=75*minute&&left>=20*minute;
-      if(!state.planned&&!overnight(at)&&hourET(at)>=9&&left>2*60*minute&&tips.length>=jackpotRules.minLegs&&await send(planMessage(tips.length,first))){state.planned=true;await save(state);}
+      const tips=slate.filter(g=>dayET(Date.parse(g.iso))===day).map(g=>Date.parse(g.iso)), first=Math.min(...tips), left=first-at, late=lateTip(tips), lateLeft=late-at,
+        last=left<=75*minute&&left>=20*minute, end=lateLeft<=35*minute&&lateLeft>=10*minute;
+      if(!state.planned&&!overnight(at)&&hourET(at)>=9&&left>2*60*minute&&tips.length>=jackpotRules.minLegs&&await send(planMessage(tips.length,first,{late}))){state.planned=true;await save(state);}
       const deliver=async(t,n,options)=>{
-        if(!await send({...entryMessage(t,n,options),silent:overnight(at)||options?.first!=null}))return false;
+        if(!await send({...entryMessage(t,n,options),silent:overnight(at)||options?.first!=null&&!options.late})){log(`::warning::Jackpot ticket ${n} was not delivered`);return false;}
+        log(`Jackpot ticket ${n} sent: ${options?.first!=null?'bet before':'bet now'}, ${pct(t.chance)}`);
         state.used.push(...t.legs.map(l=>l.player));
         state.sent.push({date:day,at:new Date(at+n).toISOString(),kind:options?.first!=null?'rest':'strong',who:t.who??'Stars',decimal:+t.decimal.toFixed(3),bookChance:+t.plain.toFixed(4),goingChance:+t.chance.toFixed(4),
           legs:t.legs.map(l=>({game:l.game,player:l.player,name:l.name,team:l.team,opp:l.opp,stat:l.stat,side:l.side,line:l.line,price:l.price,bookChance:+l.plain.toFixed(4),goingChance:+l.hit.toFixed(4)}))});
         await save(state);return true;
       };
-      const t=again&&!last&&mine.length<jackpotRules.entries?strongEntry(legs,state.used):null;
+      const t=again&&lateLeft>=10*minute&&mine.length<jackpotRules.entries?strongEntry(legs,state.used):null;
       if(t)await deliver(t,mine.length+1);
-      // About an hour before the first game: the tickets that are left, built like the page's Stars view. One that did not arrive is tried again.
-      if(again&&last&&mine.length<jackpotRules.entries){
-        const by=new Map(legs.map(l=>[l.player,l.minutes])), rest=planFor('Stars',legs,{minutes:id=>by.get(id),entries:jackpotRules.entries-mine.length,used:state.used});
-        if(rest.length&&!state.reminded&&await send(restMessage(mine.length,rest.length,first))){state.reminded=true;await save(state);}
-        if(state.reminded)for(const [i,x] of rest.entries())if(!await deliver(x,mine.length+i+1,{first}))break;
+      // About an hour before the first game: the tickets that are left but one, built like the page's Stars view. The last comes half an hour
+      // before the later games, or all of them if none could be sent earlier. One that did not arrive is tried again.
+      const count=(end?jackpotRules.entries:jackpotRules.entries-held)-mine.length;
+      if(!t&&again&&(last||end)&&count>0){
+        const by=new Map(legs.map(l=>[l.player,l.minutes])), open=end?legs.filter(l=>Date.parse(l.tip)>=late):legs, before=end?late:first;
+        const rest=planFor('Stars',open,{minutes:id=>by.get(id),entries:count,used:state.used});
+        if(rest.length&&!state.reminded&&await send(restMessage(mine.length,rest.length,before,end?null:late))){state.reminded=true;await save(state);}
+        if(state.reminded)for(const [i,x] of rest.entries())if(!await deliver(x,mine.length+i+1,{first:before,late:end}))break;
       }
       const [best]=planFor('Everyone',legs,{minutes:()=>null,entries:1,used:state.used});
       if(Math.floor(at/minute)%10===0||t)log(`Jackpot: ${legs.length} legs, best entry ${best?pct(best.chance):'none'}${t?', sent':''}`);
