@@ -820,3 +820,10 @@ No pick or number changed: old and new builds were compared on the same frozen d
 - `safeLegs` in `scripts/plus-ev.mjs` picks a short list of likely legs from the board the alert loop already reads (no extra requests) and `evSender` sends it as `legs` in `/ev/{sport}`. Only tested bet types, a chance from Kalshi or two sharp markets, no injury tags, no whole-number lines. The +EV list, its Strong rule and its record are unchanged.
 - `site/home-parlay.mjs`: `bestLegs` is exact on a grid of payouts, one leg a game. `pickParlay` prefers legs that are likely on their own (`floors`) while the parlay keeps 93% of the best chance (`worth`). `confirm` reads every chosen price again at the book. Only part of a better-than-fair price is counted (`legChance`).
 - No forward record is kept, and the page says the difference from break-even is not proven.
+
+## 2026-12-31: smaller downloads for the NBA parlay pages
+Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Suggested Parlays, Same-Game Pricer, Schedule Spots).
+- `site/nba-pack.mjs` packs `nba-parlay-{year}.json` at build time (738 to 327 KB) and `app.mjs` unpacks it. Shots are sorted within a game; the team that shot first stays first, because the assist research reads the teams in that order.
+- The Jackpot reads `nba-season-games.json` and `models/nba-situations-packed.json`, both made by the build. `jackpot-alert.mjs` still reads the originals.
+- `extras` in `app.mjs`: live prices start when the day's games are in, not after the season file.
+- `bestTicket` skips starts that another one beats on both payout and chance, and the Jackpot reads each player's role once. Same tickets on frozen data.
