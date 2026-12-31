@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bestLegs,confirm,homeParlay,legChance,legName,legPool,needed,pickParlay,resultHTML,settings} from '../site/home-parlay.mjs';
-import {safeLegs} from '../scripts/safe-legs.mjs';
+import {collegeReserve,safeLegs} from '../scripts/safe-legs.mjs';
 
 const now=Date.parse('2026-12-29T20:00:00Z'), tip='2026-12-30T00:30:00Z';
 const raw=(game,player,american,fair,o={})=>({player,stat:'Points',side:'Over',line:9.5,game,tip,book:'Fanatics',american,fair,markets:1,...o});
@@ -63,4 +63,8 @@ test('safeLegs: a short list of tested bets with a fair chance, and nobody with 
   assert.equal(safeLegs('nba',ev({fanatics:m('player_steals',-210,165),kalshi:m('player_steals',-190,185)}),{now}).length,0,'steals are not tested');
   assert.equal(safeLegs('nba',ev({fanatics:m('player_points',-210,165),pinnacle:m('player_points',-210,175)}),{now}).length,0,'Pinnacle alone is not enough');
   assert.equal(safeLegs('nba',ev({fanatics:m('player_points',-210,165,10),kalshi:m('player_points',-190,185,10)}),{now}).length,0,'a whole number can push');
+});
+test('the college request leaves the alerts and NBA Live all they need',()=>{
+  const at=Date.parse('2026-12-31T20:42:00Z'), reset=Date.parse('2027-01-01T00:00:00Z');
+  const alerts=120*(reset-at)/36e5;assert.ok(collegeReserve(at,reset)>=alerts&&collegeReserve(at,reset)<531);
 });

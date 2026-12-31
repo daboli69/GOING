@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {dec,imp,injuryLevels,normName} from '../site/quote-core.mjs';
 import {more} from '../site/book-lag-names.mjs';
 import {RULES,fairOver,sharpBooks} from './plus-ev.mjs';
-import {gameLine,keyMissing,propOffers,proplineReader,readBoard,teamOf} from './propline.mjs';
+import {alertsPerHour,collegePerHour,gameLine,keyMissing,livePerHour,needUntil,propOffers,proplineReader,readBoard,teamOf} from './propline.mjs';
 import {stats} from './propline-quotes.mjs';
 
 const data=process.env.GOING_DATA||fileURLToPath(new URL('../site/data/',import.meta.url));
@@ -48,15 +48,18 @@ export function safeLegs(sport,events,{now=Date.now(),injuries,rules=RULES,legs=
   }
   return out.sort((a,b)=>a.tip.localeCompare(b.tip)).slice(0,legs.rows);
 }
+// The one college request comes out of college's own share of the day (scripts/college-ev.mjs), so it only stops when what is left is needed for
+// the alerts and NBA Live.
+export const collegeReserve=(now,reset)=>needUntil(now,reset,h=>alertsPerHour(h)-collegePerHour(h)+livePerHour(h))+20;
 async function main(){
   const key=process.env.PROPLINE_API_KEY, now=Date.now(), at=new Date(now).toISOString(), out={updated:at};
   if(!key){console.log('Parlay legs: '+keyMissing+'.');return;}
-  const read=proplineReader(key,{reserve:100,behind:true,timeout:60000}), books=[...Object.keys(mine),...sharpBooks];
+  const read=proplineReader(key,{reserve:100,behind:true,timeout:60000}), college=proplineReader(key,{reserve:collegeReserve,timeout:60000}), books=[...Object.keys(mine),...sharpBooks];
   const before=await fetch('https://goingplaybook.com/data/safe-legs.json',{signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():null).catch(()=>null);
   await Promise.all(sports.map(async sport=>{
     try{
       // Novig is left out for the NBA and NFL, because the board this deploy has already read does not have it.
-      const events=await readBoard(read,sport,Object.keys(typesOf(sport)),sport==='fbs'?books:books.filter(b=>b!=='novig'));
+      const events=await readBoard(sport==='fbs'?college:read,sport,Object.keys(typesOf(sport)),sport==='fbs'?books:books.filter(b=>b!=='novig'));
       const injuries=sport==='fbs'?{}:JSON.parse(await readFile(join(data,'live','injuries-'+sport+'.json'),'utf8'));
       if(sport!=='fbs'&&!Object.keys(injuries).length)throw new Error('the injury report is empty');
       out[sport]={updated:at,legs:safeLegs(sport,events,{now,injuries})};
