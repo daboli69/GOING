@@ -115,7 +115,9 @@ export function drawBet({own,book,price,bare,live,leg,q,fair},r,now=Date.now()){
 }
 const returns=(fair,a)=>{const r=100*(fair*decimal(a)-1);return (r<0?'−':'+')+Math.abs(r).toFixed(1)+'%';};
 const decimal=a=>a>0?1+a/100:1+100/-a, toAmerican=d=>d>=2?Math.round((d-1)*100):Math.round(-100/(d-1));
-export function drawTicket({legs,books,name,min},replies,now=Date.now()){
+// On a computer Fanatics sends its slip links to its own website, which leaves the bets out.
+const onComputer=()=>typeof navigator!=='undefined'&&!!navigator.userAgent&&!/iphone|ipad|ipod|android|mobile/i.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1)&&typeof document!=='undefined';
+export function drawTicket({legs,books,name,min},replies,now=Date.now(),computer=onComputer()){
   const parts=books.map(c=>{
     const found=[], missing=[];
     legs.forEach((l,i)=>{const over=begun(replies[i],now), x=over?null:replies[i]?.[c];if(Array.isArray(x))found.push({x,game:replies[i].g});else missing.push(l.label+(over?' (game started)':x?.line!=null?(x.near?' (closest line is ':' (line is now ')+x.line+')':''));});
@@ -125,6 +127,7 @@ export function drawTicket({legs,books,name,min},replies,now=Date.now()){
     const apart=all&&!one&&new Set(found.map(f=>f.game)).size===found.length, total=apart?' '+american(toAmerican(found.reduce((v,f)=>v*decimal(f.x[0]),1))):one&&all?' '+american(found[0].x[0]):'';
     const href=slipLink(c,found.map(({x})=>[x[1],x[2],x[3]])), low=min&&apart&&toAmerican(found.reduce((v,f)=>v*decimal(f.x[0]),1))<min;
     return `<div><a class="bet-button${all?low?' low':'':' part'}" href="${esc(href)}" target="_blank" rel="noopener">${bookMark(book)}<span>${all?'Open this '+esc(name)+' at '+esc(book)+`<b>${esc(total)}</b>`:`Open ${found.length} of ${legs.length} legs at `+esc(book)}</span></a>`+
+      (computer&&c==='f'?'<p class="tiny warn"><strong>On a computer, Fanatics opens its website without your bets.</strong> Open this page on your phone, with the Fanatics app installed, to get the filled-in slip.</p>':'')+
       (low?`<p class="tiny warn"><strong>Under ${esc(american(min))} at these prices, so it would not count for the Jackpot.</strong> Use another ticket.</p>`:'')+
       (apart?`<p class="tiny">Pays${esc(total)} there, so it breaks even if it hits ${(100/found.reduce((v,f)=>v*decimal(f.x[0]),1)).toFixed(1)}% of the time.</p>`:'')+
       (all?'':`<p class="tiny">Not up at ${esc(book)} now: ${missing.map(esc).join(', ')}.</p>`)+'</div>';

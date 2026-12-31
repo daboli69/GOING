@@ -827,3 +827,9 @@ Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Sugge
 - The Jackpot reads `nba-season-games.json` and `models/nba-situations-packed.json`, both made by the build. `jackpot-alert.mjs` still reads the originals.
 - `extras` in `app.mjs`: live prices start when the day's games are in, not after the season file.
 - `bestTicket` skips starts that another one beats on both payout and chance, and the Jackpot reads each player's role once. Same tickets on frozen data.
+
+## 2026-12-31 (evening): Fanatics TD Jackpot uses live Fanatics prices
+
+- The page built tickets from the prices saved at the last deploy while the slip buttons used live ones, so half the tickets were under +1000 or had a leg missing. It now asks the Worker for every priced scorer when it opens and every two minutes, and follows the buttons' own answers. The forward test and its rules are unchanged.
+- The Kalshi set is shown only when Fanatics prices fewer than three games.
+- Slip links were checked against the provider's own `/v1/bet-links/parlay` answer for the same three legs: identical. On a computer, Fanatics redirects the link to its website and drops the bets; every ticket now says so.
