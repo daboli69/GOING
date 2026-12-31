@@ -5,6 +5,9 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
+  {version:'2026.12.31',date:'2026-12-31',title:'Stronger targets marked on NBA Live',items:[
+    ['GOING UP','NBA Live: Fanatics targets that Kalshi strongly agrees with now have a green mark and come first in the list. They are marked only before the fourth quarter and keep their own record from December 31. Still not proven.','up/live.html'],
+  ]},
   {version:'2026.12.30',date:'2026-12-30',title:'NFL incentives and milestones, and a rebuilt NBA Jackpot page',items:[
     ['Fix','Pick Tracker: Kalshi’s fee was rounded up to a full cent on every contract, which made returns look worse than they were. It is now worked out on an order of 100 contracts, rounded up once, the way Kalshi charges it. Returns after fees read about one point better and are still a loss. No pick, price or result changed.','tracker.html'],
     ['Fix','The parlay leg records said their returns were before fees, but Kalshi’s fee was already taken out. They now say so and show the return before fees too.','up/parlay-tracker.html'],

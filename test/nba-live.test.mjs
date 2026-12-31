@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TARGET,chanceToPass,edge,gameClock,kalshiChance,liveProjection,targetOf,targetRecord} from '../site/nba-live-core.mjs';
+import {TARGET,backedPicks,chanceToPass,isBacked,quarterOf,edge,gameClock,kalshiChance,liveProjection,targetOf,targetRecord} from '../site/nba-live-core.mjs';
 import {delayNote,noteDelay,praRace,boxOf,closingLines,gradeTargets,idlePlayers,logTargets,pricesEvery,liveGame,pass,RULES,watch} from '../scripts/nba-live.mjs';
 import {liveKey} from '../scripts/live-key.mjs';
 import {handle} from '../workers/live-prices/index.mjs';
@@ -139,6 +139,14 @@ test('a target needs GOING, Kalshi and a confirmed price',()=>{
   for(const c of [{lead:-18},{left:300},{played:200}])assert.equal(targetOf(row(),{...clock,...c}),null);
   const no=row();no.at.over.held=undefined;assert.equal(targetOf(no,clock),null);const kalshi=row();kalshi.at.over.chance=.45;assert.equal(targetOf(kalshi,clock),null);
 });
+test('the mark for targets Kalshi strongly agrees with: Fanatics, 3 or more per 100, before the fourth quarter',()=>{
+  const t={book:'Fanatics',need:.476,kalshi:.506};
+  assert.equal(isBacked(t,3),true);assert.equal(isBacked(t,4),false);assert.equal(isBacked(t,null),false);assert.equal(isBacked(null,1),false);
+  assert.equal(isBacked({...t,book:'DraftKings'},1),false);assert.equal(isBacked({...t,kalshi:.505},1),false);
+  assert.deepEqual(['6:49 - 4th','43.5 - 2nd','End of 1st','Halftime','Q3 5:00','2:00 - OT','2:00 - 2OT','',null].map(quarterOf),[4,2,1,2,3,5,5,null,null]);
+  const p={...t,when:'5:00 - 1st',day:'2026-12-31'};
+  assert.equal(backedPicks([p,{...p,day:'2026-12-30'},{...p,when:'5:00 - 4th'}]).length,1);
+});
 test('each target is logged once, graded from the final box score, and never wiped by a failed read',async()=>{
   const g={id:'e1',a:'NO',h:'TOR',iso,detail:'Q3',players:[row({target:targetOf(row(),clock)})]}, picks=logTargets([],[g],now);
   assert.equal(picks.length,1);assert.equal(logTargets(picks,[g],now).length,0);
@@ -157,7 +165,9 @@ test('Tonight’s picks: where each bet stands',()=>{
   assert.deepEqual(rows.map(x=>[x.side,x.line,standing(x,x.p)]),[['Over',22.5,'behind'],['Over',15.5,'ahead'],['Under',9.5,'lost']]);assert.equal(standing({side:'Over',line:15.5},p,true),'lost');
   S.f={};S.route={sport:'nba',id:'nba-live'};
   const html=nbaLivePage({...d,record:targetRecord([]),targets:[],games:[{...d.games[0],iso,status:'LIVE',sa:1,sh:2,lines:[],players:[{...p,min:20,target:targetOf(p,clock)}]}],picks:[{name:'A Player',stat:'Points',side:'Over',line:15.5,american:127}]},now);
-  assert.match(html,/live-player gold/);assert.match(html,/★ Target/);assert.match(html,/Book Lag pick: Over 15\.5 at \+127/);assert.match(html,/Not proven/);assert.doesNotMatch(html,/undefined|NaN/);
+  assert.match(html,/live-player gold/);assert.match(html,/★ Target/);assert.match(html,/Book Lag pick: Over 15\.5 at \+127/);assert.match(html,/Not proven/);assert.doesNotMatch(html,/undefined|NaN/);assert.doesNotMatch(html,/live-target strong/);
+  const third=nbaLivePage({...d,record:{...targetRecord([]),backed:{...targetRecord([]),n:4,won:3,needed:2}},targets:[],games:[{...d.games[0],iso,status:'LIVE',period:3,sa:1,sh:2,lines:[],players:[{...p,min:20,target:targetOf(p,clock)}]}],picks:[]},now);
+  assert.match(third,/live-target strong/);assert.match(third,/Since December 31: 3-1/);assert.doesNotMatch(third,/undefined|NaN/);
 });
 test('the live socket is for GOING’s own pages, and the targets have their own record',async()=>{
   const files={};const env={WRITE_KEY:'k',BOARD:{idFromName:x=>x,get:()=>({read:async(w='nba')=>files[w]??null,write:async(b,w='nba')=>{files[w]=b;},fetch:async()=>new Response('open')})}}, base='https://live.goingplaybook.com';
