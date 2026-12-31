@@ -816,6 +816,11 @@ No pick or number changed: old and new builds were compared on the same frozen d
 - Jackpot: legs are kept for a minute while their inputs are the same objects (`candidatesFor`), dates and schedule spots are read once, `bestTicket` uses typed arrays. Maker: `solve` skips repeated starts, `ticketFor` keeps the last answers.
 - Main thread time on the build machine: Jackpot 4.3 s to 1.2 s, Suggested Parlays 1.1 s to 0.6 s.
 
+## 2026-12-31: Build My Parlay on the homepage
+- `scripts/safe-legs.mjs` runs in the deploy and writes `safe-legs.json`: a short list of likely legs for the NBA, the NFL and college game lines. It uses the boards the deploy has already read, plus one request for college. Nothing in the alert loop or Discord uses it. Only tested bet types, a chance from Kalshi or two sharp markets, no injury tags, no whole-number lines.
+- `site/home-parlay.mjs`: `bestLegs` is exact on a grid of payouts, one leg a game. `pickParlay` prefers legs that are likely on their own (`floors`) while the parlay keeps 93% of the best chance (`worth`). `confirm` reads every chosen price again at the book. Only part of a better-than-fair price is counted (`legChance`).
+- No forward record is kept, and the page says the difference from break-even is not proven.
+
 ## 2026-12-31: smaller downloads for the NBA parlay pages
 Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Suggested Parlays, Same-Game Pricer, Schedule Spots).
 - `site/nba-pack.mjs` packs `nba-parlay-{year}.json` at build time (738 to 327 KB) and `app.mjs` unpacks it. Shots are sorted within a game; the team that shot first stays first, because the assist research reads the teams in that order.

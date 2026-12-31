@@ -486,6 +486,7 @@ jobs:
           node scripts/jackpot-alert.mjs --record || echo "::warning::The Jackpot alert record could not refresh; the previous one stays published."
           node scripts/best-estimate.mjs || echo "::warning::The best estimate could not refresh; the previous one stays published."
           node scripts/price-finder.mjs || echo "::warning::Price Finder could not refresh; the previous board stays published."
+          node scripts/safe-legs.mjs || echo "::warning::The homepage parlay legs could not refresh."
 
       # Evidence boards (Best Bets, Teaser Finder, Prop Pattern, Payout Builder): built from the finished Book Lag, FBS, NFL
       # trends and live Kalshi files above, so they run after those steps.

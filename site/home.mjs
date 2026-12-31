@@ -2,6 +2,7 @@
 import {nflWeekName} from './season.mjs';
 import {whatsNew} from './updates.mjs';
 import {arena,tickArena} from './arena.mjs';
+import {homeParlay} from './home-parlay.mjs';
 import {sections,menus,href,christmasLadder,christmasOpen,inSeason} from './config.mjs';
 import {logo,color,esc,get,dataURL,pct,dateKey,dateLabel,today} from './ui.mjs';
 
@@ -167,8 +168,8 @@ export function homePage(){
   return `<section class="going-intro desk"><div class="board-intro"><div class="day-stamp" data-board-date>${boardDate(now)}</div>
       <div><h1 class="going-title">The <span>Playbook</span></h1>
       <p class="going-lede">Sports forecasts and prop research, graded in public, against the betting price when there is one.</p></div></div>${arena(summary,day)}<div class="desk-tools">
-      <div class="board-actions">${go('tonight.html','Tonight','primary')}${go('payout-builder.html','Build a parlay')}${go('up/injury-news.html','Injury news')}${go('tracker.html?f.window=Today','Today’s results')}</div><div class="going-update">${clock('Live snapshot',summary.live?.updated,now)}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></div></section>`+
-    lagStrip(summary.best,now)+
+      <div class="board-actions">${go('tonight.html','Tonight','primary')}<a class="pill" href="#build-parlay" data-act="safeGo">Build a parlay</a>${go('up/injury-news.html','Injury news')}${go('tracker.html?f.window=Today','Today’s results')}</div><div class="going-update">${clock('Live snapshot',summary.live?.updated,now)}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></div></section>`+
+    homeParlay()+lagStrip(summary.best,now)+
     `<div class="match-prints">${['nba','nfl'].map(s=>matchupCard(s,summary.models?.[s],now)).join('')}</div>`+
     `<div class="doors">${main.map(x=>card(...x)).join('')}</div>`+whatsNew(1)+
     `<div class="league-heading"><h2>More sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool →</button></div><div class="doors">${rest.map(x=>card(...x)).join('')}</div>`+

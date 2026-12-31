@@ -8,6 +8,7 @@ import {$,clearLater,fillLater,current as S,today,dateKey,dateAdd,get,dataURL,st
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {switchGame} from './arena.mjs';
 import {homeLoad,homePage,tickHomeClocks} from './home.mjs';
+import {homeParlayAction,homeParlayField} from './home-parlay.mjs';
 import {drawLiveNow,refreshLiveNow,tickLiveAge} from './live-now.mjs';
 import {tickArena} from './arena.mjs';
 import {updatesPage,showUpdatesOnce} from './updates.mjs';
@@ -924,6 +925,8 @@ document.addEventListener('click',e=>{
   }
   if(act==='menu'){menu=menu===v?null:v;header();focusNavMenu(v);return;}
   if(act==='arena'){switchGame(v);return;}
+  if(act==='safeGo'){e.preventDefault();$('#build-parlay')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+  if(act.startsWith('safe')){homeParlayAction(act,v);return;}
   if(act==='explore'){if(menu){menu=null;header();}directory(v==='props'?'props':'',S.route.sport);return;}
   if(act==='theme'){const theme=document.documentElement.dataset.theme==='light'?'dark':'light';store('theme',theme);document.documentElement.dataset.theme=theme;header();if(S.route.sport==='nhl'||S.route.id==='home')render({keepPosition:true});window.dispatchEvent(new Event('going:palette'));return;}
   if(act==='copyTicket'){navigator.clipboard?.writeText(v).then(()=>toast('Ticket copied'),()=>toast('This browser blocked copying.'))??toast('This browser blocked copying.');return;}
@@ -1150,6 +1153,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target,k=t.dataset.field;
   if(k==='nflTargetInput')return;
+  if(k?.startsWith('safe')&&homeParlayField(k,t.value))return;
   if(t.dataset.nbaPropBound&&M.nba?.action('nbaPropBound',t.dataset.nbaPropBound,t)){render();return;}
   if(t.dataset.restore!=null){const f=t.files?.[0];t.value='';if(f)restore(f);return;}
   if(t.dataset.tdPrice!=null&&M.nfl){M.nfl.tdPrice(t.dataset.tdPrice,t.value);render();return;}
