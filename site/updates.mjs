@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2026.12.31',date:'2026-12-31',title:'A parlay builder on the homepage and college football +EV bets',items:[
+      ['Fix','The Fanatics TD Jackpot now builds its tickets from the prices Fanatics has at that moment, so a suggested ticket no longer falls under +1000 or has a leg missing when you open it. On a computer, tickets now say that Fanatics only fills in the slip in its phone app.','long/fanatics-td-jackpot.html'],
     ['New','Build My Parlay on the homepage: enter your bet, what you want to win, and cash or bonus bet. GOING picks the legs most likely to all hit from NBA props, NFL props and game lines together, checks the prices again, and opens the slip at Fanatics or DraftKings. College football game lines are included.',''],
     ['New','+EV Bets now has college football: moneylines, spreads and totals at Fanatics and DraftKings against Kalshi, Novig and Pinnacle, checked every five minutes. Choose FBS above the list. Its Strong bets have a record of their own.','plus-ev.html'],
     ['GOING UP','Suggested Parlays, the Same-Game Pricer and the Fanatics NBA Jackpot show their legs sooner: the season stats they download are less than half the size, and prices load at the same time.','up/suggested-parlays.html'],

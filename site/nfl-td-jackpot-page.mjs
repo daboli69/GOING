@@ -1,4 +1,4 @@
-import {bet,ticket as slipTicket} from './bet-slip.mjs';
+import {bet,priceNow,pricesFor,ticket as slipTicket} from './bet-slip.mjs';
 import {per100} from './plain-chance.mjs';
 import {current as S,copyTicket,box,btn,cell,dateLabel,dialog,empty,esc,grid,keep,local,person,select,slate,table,team,toast,tools} from './ui.mjs';
 import {american,pct,round,signed} from './math.mjs';
@@ -79,12 +79,60 @@ const timeLabel=value=>Number.isFinite(Date.parse(value))?new Intl.DateTimeForma
   timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'
 }).format(new Date(value)):null;
 
+// Fanatics' prices now, by game and player. The saved ones can be 15 minutes old or more, so a ticket built on them could fall under the
+// minimum, or hold a leg that is gone, by the time its button is tapped.
+export const live={by:new Map(),at:null,tried:0,busy:false,failed:false};
+const liveMs=5*60000, againMs=2*60000;
+export function withLive(rows,now=Date.now()){
+  return rows.map(row=>{
+    const x=row.fanatics&&!row.fanatics.entered?live.by.get(jackpotKey(row)):null;
+    if(!x||now-x.at>liveMs||x.price===Number(row.fanatics.over))return row;
+    return {...row,fanatics:x.price==null?null:{...row.fanatics,over:x.price}};
+  });
+}
+export async function checkPrices(rows,{read=pricesFor,now=Date.now}={}){
+  live.busy=true;live.tried=now();
+  try{
+    const got=await read(rows.map(slip));
+    live.failed=!got.some(Boolean);
+    // No answer about a game says nothing about its prices, so the saved one stays.
+    rows.forEach((row,i)=>{if(got[i])live.by.set(jackpotKey(row),{price:jackpotPrice(got[i].f),at:now()});});
+    if(!live.failed)live.at=now();
+  }catch{live.failed=true;}
+  finally{live.busy=false;}
+}
+let open=[];
+const here=()=>S.route?.id==='nfl-td-jackpot'&&!document.hidden;
+const redraw=()=>{if(here()&&!document.activeElement?.matches?.('#main input,#main select'))document.dispatchEvent(new Event('going:render'));};
+function keepChecking(){
+  if(!here()||live.busy||!open.length||Date.now()-live.tried<(live.failed?30000:againMs))return;
+  checkPrices(open).then(redraw);
+}
+if(typeof document!=='undefined'&&typeof window!=='undefined'){
+  setInterval(keepChecking,15000);document.addEventListener('visibilitychange',keepChecking);
+  // The slip buttons ask on their own once a minute. A price they find changes the ticket too, so the two never disagree.
+  document.addEventListener('going:prices',()=>{
+    if(!here()||live.busy)return;
+    let moved=false;
+    for(const row of open){
+      const x=priceNow(slip(row)), key=jackpotKey(row), have=live.by.get(key);
+      if(!x?.now||have&&have.at>=x.at)continue;
+      const price=jackpotPrice(x.now.f);
+      moved||=price!==(have?have.price:Number(row.fanatics.over));
+      live.by.set(key,{price,at:x.at});
+    }
+    if(moved)redraw();
+  });
+}
+
 function inputs(data){
   const entered=slateDay()==='Sunday'?Object.fromEntries(Object.entries(S.f).filter(([key])=>key.startsWith('jackpotPrice:'))
     .map(([key,value])=>[key.slice(13),value])):{};
-  const rows=jackpotCandidates(data.rows,[...(S.odds||[]),...(S.fanaticsTd||[])],entered,Date.now(),slateDay());
-  const saved=S.f.jackpotBlocks??local(blockKey,[]);
-  const blocks=new Map((Array.isArray(saved)?saved:[]).filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string'));
+  const saved=jackpotCandidates(data.rows,[...(S.odds||[]),...(S.fanaticsTd||[])],entered,Date.now(),slateDay());
+  open=slateDay()==='Sunday'?saved.filter(row=>row.fanatics&&!row.fanatics.entered):[];
+  const rows=withLive(saved);
+  const kept=S.f.jackpotBlocks??local(blockKey,[]);
+  const blocks=new Map((Array.isArray(kept)?kept:[]).filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string'));
   return {rows,blocks,prefs:{blocked:new Set(blocks.keys()),minimum:Number(S.f.jackpotMinChance)/100||0,questionable:S.f.jackpotQuestionable==='Yes'}};
 }
 function state(){
@@ -211,7 +259,7 @@ function tickets(rows,source,profile,prefs){
   const note=thursday?'The hit estimate multiplies the three TD chances, then adjusts for how often players in the same game score together in graded games: teammates less often, opponents more often. Combined odds use Kalshi leg prices, with a conservative same-game adjustment. '+
     (Object.keys(fit.factors).length?'Same-game history covers '+fit.games+' graded games. ':'Only cross-game tickets have enough data right now. ')+
     'Fanatics sets the actual betslip price.':
-    (fanatics?'Confirm the combined odds in the Fanatics betslip.':
+    (fanatics?(live.at&&!live.failed?'Prices checked at Fanatics at '+timeLabel(new Date(live.at).toISOString())+'.':'Fanatics’ live prices are not answering, so these are the last saved ones.')+' Confirm the combined odds in the Fanatics betslip.':
       'Fanatics prices are not available right now, so these tickets use Kalshi prices, with each leg counted at its expected Fanatics price (about 5% to 20% less, estimated from Fanatics’ NBA props against Kalshi) so the ticket still reaches +1000 at Fanatics. Enter Fanatics prices to use the real ones.')+
     ' The estimate multiplies the three TD chances. Each comes from the Kalshi price, which predicted graded TDs better than the TD model; players without a Kalshi price use the model.';
   const exposure=jackpotExposure(picks),setChance=jackpotSetChance(picks);
@@ -241,6 +289,16 @@ const whenToBet=thursday=>box('When to Bet','<p><strong>'+(thursday?'Bet Thursda
   '<p class="subtle">Players on teams expected to score 24 or more, and running backs on big favorites, do score more often. The prices already include it, so tickets do not get extra credit for it.</p>'+
   '<p class="tiny">From 63 games, November 27 to December 26, 2026, at Fanatics prices of +350 or shorter. Matchup trends come from nine seasons. Check the contest’s rules for what happens when a player on your ticket sits.</p>');
 
+// Tickets priced from Kalshi stand in only while Fanatics has too few prices for a ticket.
+function sundayTickets(rows,profile,prefs){
+  const priced=new Set(rows.filter(row=>row.fanatics).map(row=>row.game.id)).size>=3;
+  if(open.length&&typeof document!=='undefined'){
+    if(!live.tried)checkPrices(open).then(redraw);
+    if(!live.at&&!live.failed)return box(sourceNames.fanatics,empty('Checking prices at Fanatics now.'));
+    keepChecking();
+  }
+  return tickets(rows,'fanatics',profile,prefs)+(priced?'':tickets(rows,'reference',profile,prefs));
+}
 export function tdJackpotPage(data){
   const {rows,blocks,prefs}=inputs(data);
   const profile=defense();
@@ -294,7 +352,7 @@ export function tdJackpotPage(data){
       }),{wrap:'box'})+
     '<p class="subtle">Prior completed games with play-by-play this season. Ranks start after three games and pull small samples toward the league average. Red-zone receiving TDs use the snap location.</p>');
   const ticketPanels=thursday?tickets(rows,'thursday',profile,prefs):
-    games.size>=3?tickets(rows,'fanatics',profile,prefs)+tickets(rows,'reference',profile,prefs):
+    games.size>=3?sundayTickets(rows,profile,prefs):
       games.size?box('Ticket builder',empty('Building a ticket requires three pregame Sunday games. Browse the scorers below.')):'';
   const failed=restWarning(S.week)+(S.week>18?'<p class="callout"><strong>Playoffs:</strong> a Sunday ticket needs players from three Sunday games. Later rounds have only one or two, so tickets run out here until next season, and the test of these estimates picks up again then.</p>':'')+jackpotFailures(S.jackpotRecord);
   return header+failed+options+ticketPanels+whenToBet(thursday)+candidates+defenses+jackpotRecordBox(S.jackpotRecord,{sport:'nfl'});

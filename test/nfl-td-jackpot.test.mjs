@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {findJackpotTickets,jackpotCandidates,jackpotLegKey,jackpotLegs,jackpotPrice,makeJackpotTicket,jackpotReplacements,jackpotTicketKey,jackpotBeforeKickoff,jackpotSlates,tdDefenseProfile} from '../site/nfl-td-jackpot.mjs';
 
 import {tdBoardData} from '../site/nfl.mjs';
-import {tdJackpotAction,tdJackpotPage} from '../site/nfl-td-jackpot-page.mjs';
+import {checkPrices,live,tdJackpotAction,tdJackpotPage,withLive} from '../site/nfl-td-jackpot-page.mjs';
+import {drawTicket} from '../site/bet-slip.mjs';
 import {fitTdCoScoring} from '../site/nfl-td-jackpot-estimates.mjs';
 import {sameGameChance} from '../site/nfl-td-joint.mjs';
 import {current as S} from '../site/ui.mjs';
@@ -326,4 +327,22 @@ test('Sunday Kalshi suggestions count each leg at its expected Fanatics price so
   // 2.5^3 = 15.6 at Kalshi clears +1000; at the expected Fanatics price it must still clear it to be suggested.
   const [t]=findJackpotTickets(fan,{minimumOdds:1000});
   assert.ok(!t||t.decimal>=11);
+});
+
+test('Fanatics tickets follow the prices Fanatics has now, and a price nobody could confirm stays as saved',async()=>{
+  const game=i=>({id:'g'+i,a:'CHI',h:'DET',date:'2026-11-22'}), rows=[1,2,3,4].map(i=>({id:'p'+i,p:{name:'Player '+i},game:game(i),fanatics:{over:'+150'}}));
+  rows[3].fanatics.entered=true;
+  try{
+    await checkPrices(rows,{read:async()=>[{f:120,d:130},{f:null,d:100},null,{f:200,d:null}],now:()=>1000});
+    assert.deepEqual(withLive(rows,2000).map(r=>r.fanatics&&Number(r.fanatics.over)),[120,null,150,150]);   // moved, gone, no answer, typed by the visitor
+    assert.deepEqual(withLive(rows,1000+6*60000).map(r=>Number(r.fanatics.over)),[150,150,150,150]);   // old answers are not used
+    await checkPrices(rows,{read:async()=>[null,null,null,null]});
+    assert.equal(live.failed,true);
+  }finally{live.by.clear();Object.assign(live,{at:null,tried:0,failed:false});}
+});
+
+test('a Fanatics ticket says on a computer that its slip only opens on a phone',()=>{
+  const ticket={legs:[{label:'A'}],books:['f','d'],name:'parlay'}, replies=[{f:[100,'1','2','3'],d:[100,'x',null,'4'],g:'g'}];
+  assert.equal(drawTicket(ticket,replies,0,true).match(/On a computer, Fanatics/g).length,1);
+  assert.doesNotMatch(drawTicket(ticket,replies,0,false),/On a computer/);
 });
