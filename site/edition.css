@@ -1282,6 +1282,9 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 /* Build Your Parlay (nba-parlay-maker.mjs) */
 .maker-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:10px}.maker-form .field{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;font-weight:600}.maker-form .field :is(input,select){width:100%;min-width:0;min-height:44px;font-size:16px}
 .maker-total{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.maker-total span{padding:10px 6px;border-radius:9px;text-align:center;background:color-mix(in srgb,var(--fg) 5%,transparent)}.maker-total b{display:block;font-size:22px;line-height:1.25}.maker-total small{display:block;color:var(--sub);font-size:12px}
+/* Build My Parlay on the homepage (home-parlay.mjs) */
+.home-parlay .safe-row{margin:0 0 8px}.home-parlay .safe-go{width:100%;min-height:52px;margin-top:6px;font-size:18px;justify-content:center}.home-parlay .safe-signs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
+.home-parlay .safe-single{padding:10px 12px;border-radius:9px;background:color-mix(in srgb,var(--fg) 5%,transparent)}#build-parlay{scroll-margin-top:80px}
 .maker-legs .lean-note{grid-column:1/-1;justify-self:start;margin:0}
 
 /* Fanatics NBA Jackpot (nba-jackpot-page.mjs) */

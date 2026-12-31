@@ -26,8 +26,14 @@ export function fairOver(book,over,under,rules=RULES){
 // One player, stat and side in one game is one idea, whatever its line.
 const ideaOf=r=>[r.game,r.tip,r.stat,normName(r.player),r.side].join('|');
 export const evPrefix='goingev-', evRef=(sport,r)=>evPrefix+createHash('sha256').update(sport+'|'+ideaOf(r)).digest('hex').slice(0,24);
-export function plusEv(sport,events,{now=Date.now(),injuries,rules=RULES}={}){
-  const names={...stats[sport],...more[sport]}, hurt=injuryLevels(injuries,name=>teamOf(sport,name)), lines=new Map();
+// Every line with the newest price at each book we read, by side. Kept for the board it was made from: two lists use it.
+let last={};
+function linesOf(sport,events,{now,rules}){
+  if(last.events!==events||last.now!==now||last.rules!==rules||last.sport!==sport)last={sport,events,now,rules,lines:readLines(sport,events,{now,rules})};
+  return last.lines;
+}
+function readLines(sport,events,{now,rules}){
+  const names=namesOf(sport), lines=new Map();
   for(const o of propOffers(sport,events,now,{lines:true})){
     const start=Date.parse(o.game.iso)-now;
     if(!names[o.market]||now-Date.parse(o.checked)>rules.maxAgeMin*60000||start<rules.leadMin*60000||start>rules.days*864e5)continue;
@@ -35,10 +41,19 @@ export function plusEv(sport,events,{now=Date.now(),injuries,rules=RULES}={}){
     if(sharpBooks.includes(o.book)&&o.kind==='milestone')continue;
     if(!old||mine[o.book]&&dec(o.american)>dec(old.american))line[o.side][o.book]=o;
   }
+  return lines;
+}
+const namesOf=sport=>({...stats[sport],...more[sport]});
+// The chance of the Over at each sharp market with a usable price, or null when there is none or they are far apart.
+function sharpChances(line,rules){
+  const fair=sharpBooks.flatMap(b=>{const p=line.Over[b]&&line.Under[b]?fairOver(b,line.Over[b].american,line.Under[b].american,rules):null;return p==null?[]:[[b,p]];});
+  return !fair.length||Math.max(...fair.map(f=>f[1]))-Math.min(...fair.map(f=>f[1]))>rules.maxApart?null:fair;
+}
+export function plusEv(sport,events,{now=Date.now(),injuries,rules=RULES}={}){
+  const names=namesOf(sport), hurt=injuryLevels(injuries,name=>teamOf(sport,name)), lines=linesOf(sport,events,{now,rules});
   const rows=[];
   for(const line of lines.values()){
-    const fair=sharpBooks.flatMap(b=>{const p=line.Over[b]&&line.Under[b]?fairOver(b,line.Over[b].american,line.Under[b].american,rules):null;return p==null?[]:[[b,p]];});
-    if(!fair.length||Math.max(...fair.map(f=>f[1]))-Math.min(...fair.map(f=>f[1]))>rules.maxApart)continue;
+    const fair=sharpChances(line,rules);if(!fair)continue;
     for(const side of ['Over','Under']){
       const offers=Object.keys(mine).map(b=>line[side][b]).filter(Boolean).sort((x,y)=>dec(y.american)-dec(x.american)), o=offers[0];
       if(!o)continue;
@@ -56,6 +71,35 @@ export function plusEv(sport,events,{now=Date.now(),injuries,rules=RULES}={}){
   const best=new Map();
   for(const r of rows.sort((a,b)=>b.agree-a.agree||b.ev-a.ev)){const k=ideaOf(r);if(!best.has(k))best.set(k,r);}
   return [...best.values()].slice(0,rules.rows);
+}
+// The likeliest legs of each game at each book, for the parlay builder on the homepage (site/home-parlay.mjs): in every range of chance the
+// two props and the one game line that give up least to the book. A short list, never the board. Only bet types GOING has tested (no steals,
+// quarters, halves or team totals), a chance from Kalshi or from two sharp markets, no whole-number lines, which can push, and nobody with an
+// injury tag.
+export const LEGS={chance:[.45,.6,.7,.8,.88,.965],props:2,lines:1,maxCost:.12,rows:300};
+export function safeLegs(sport,events,{now=Date.now(),injuries,rules=RULES,legs=LEGS}={}){
+  const names=namesOf(sport), hurt=injuryLevels(injuries,name=>teamOf(sport,name)), groups=new Map(), tested=id=>!more[sport][id]||/^(h2h|spreads|totals)$/.test(id);
+  for(const line of linesOf(sport,events,{now,rules}).values()){
+    const fair=sharpChances(line,rules);if(!fair||fair.length<2&&fair[0][0]!=='kalshi')continue;
+    for(const side of ['Over','Under']){
+      const by=fair.map(([b,p])=>[b,side==='Over'?p:1-p]), chance=by.reduce((s,[,p])=>s+p,0)/by.length, band=legs.chance.findLastIndex(x=>chance>=x);
+      if(band<0||band===legs.chance.length-1)continue;
+      for(const b of Object.keys(mine)){
+        const o=line[side][b];if(!o||!tested(o.market))continue;
+        const game=gameLine(o.market), need=imp(o.american), ev=chance*dec(o.american)-1;
+        if(o.line%1===0&&!/^h2h/.test(o.market)||ev<-legs.maxCost||by.some(([,p])=>Math.abs(p-need)>rules.maxGap)||!game&&hurt(o.player,[o.game.a,o.game.h]))continue;
+        const row={player:o.player,...(o.team?{team:o.team}:{}),stat:names[o.market],side,line:o.line,...(o.milestone!=null?{milestone:o.milestone}:{}),game:o.game.a+'@'+o.game.h,tip:o.game.iso,
+          book:mine[b],american:o.american,fair:+chance.toFixed(4),markets:by.length,...(game?{main:true}:{})}, key=[o.game.id,b,band,game].join('|');
+        (groups.get(key)??groups.set(key,[]).get(key)).push({row,rank:ev-(by.length>1?0:.01)});
+      }
+    }
+  }
+  const out=[];
+  for(const list of groups.values()){
+    const seen=new Set(), most=list[0].row.main?legs.lines:legs.props;
+    for(const {row} of list.sort((a,b)=>b.rank-a.rank)){if(seen.size>=most)break;const who=normName(row.player);if(!seen.has(who)){seen.add(who);out.push(row);}}
+  }
+  return out.sort((a,b)=>a.tip.localeCompare(b.tip)).slice(0,legs.rows);
 }
 const shown=({source,more:_,...r})=>r;   // what the page gets
 const keepMs=10*864e5, sameOffer=r=>[ideaOf(r),r.line,r.book].join('|');
@@ -84,9 +128,11 @@ export function evSender({read=null,token=process.env.CLOUDFLARE_API_TOKEN,url=p
         for(const r of fresh)tracked.push({ref:evRef(sport,r),at,...(no.has(evRef(sport,r))?{refused:true}:{}),...shown(r)});
       }catch(e){log('::warning::+EV bets were not tracked ('+sport+'): '+e.message);}
       kept.set(sport,tracked);
+      let legs=[];try{legs=safeLegs(sport,events,{now:seen,injuries});}catch(e){log('::warning::no parlay legs ('+sport+'): '+e.message);}
+      last={};
       if(sport!=='fbs')void prices?.(sport,events,tracked,fairOver,seen);   // for the record only (scripts/price-record.mjs); not waited for
       const r=await post(url+sport,{method:'PUT',redirect:'error',signal:AbortSignal.timeout(15000),headers:{authorization:'Bearer '+key,'content-type':'application/json'},
-        body:JSON.stringify({updated:at,rows:rows.map(shown),tracked})});
+        body:JSON.stringify({updated:at,rows:rows.map(shown),tracked,legs})});
       if(!r.ok)throw new Error('the live Worker answered HTTP '+r.status);
       return rows.length;
     }catch(e){log('::warning::+EV Bets were not updated ('+sport+'): '+e.message);return null;}
