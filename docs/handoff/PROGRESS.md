@@ -795,3 +795,6 @@ Records and fair-price edges now take Kalshi's fee on an order of 100 contracts,
 ## 2026-12-30: prices behind the picks
 
 Each new NBA and NFL pick now keeps the DraftKings and Fanatics price and the fair chances at Kalshi, Novig and Pinnacle from when it was made (`tracker/pick-prices-YYYY-MM.json`), and each Strong +EV bet keeps its first and last prices before the start (`prices` in `tracker/ev-record.json`). `scripts/price-record.mjs` uses the answer the alert loop already reads; no extra odds requests. Format and gaps: `docs/price-record.md`. Nothing reads these files yet.
+
+## 2026-12-31: Jackpot alerts after their first night
+Dec 30 audit at the end of `research/jackpot-v4/PREREG.md`. `scripts/keeper.mjs` now starts the Book Lag and Jackpot alerts when no run is up (deploys it starts itself do not trigger them). `scripts/jackpot-alert.mjs` looks for strong tickets in the last hour too, holds one ticket for late news and logs each ticket it sends.

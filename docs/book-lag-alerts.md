@@ -41,8 +41,11 @@ NBA points+rebounds+assists, steals, blocks, double-doubles and triple-doubles, 
 Purple 🎰 cards from a sender named Fanatics Jackpot, made by `scripts/jackpot-alert.mjs`. They use the prices the loop already reads, so they cost no requests. Every ticket pays +2000 or longer, says when to bet it and opens at Fanatics.
 
 - **Morning plan:** once, from 9 AM: tonight's games and when to bet.
-- **BET NOW ticket:** at least a 5.5% chance to win (a usual one is near 4.5%). Players projected for 28+ minutes are tried first. Every price must be there two checks in a row. 🟢 marks a leg whose chance beats its price by 2 or more wins per 100. Many days have none.
-- **BET BEFORE tickets:** the rest, about an hour before the first game, built like the page's Stars view. One sound, then the tickets arrive silently.
+- **BET NOW ticket:** at least a 5.5% chance to win (a usual one is near 4.5%). Players projected for 28+ minutes are tried first. Every price must be there two checks in a row. 🟢 marks a leg whose chance beats its price by 2 or more wins per 100. Many days have none. They can come until ten minutes before the later games.
+- **BET BEFORE tickets:** all but one of the rest, about an hour before the first game, built like the page's Stars view. One sound, then the tickets arrive silently.
+- **Held ticket:** one waits for late injury news and comes 35 minutes before the last tip that still leaves five games (at most three hours after the first game). If the hour before was missed, all come then.
+
+The loop is started by each finished deploy, and by the keeper when none is running (`startAlerts` in `scripts/keeper.mjs`).
 
 At most five tickets a day, and no player is used twice. To give them their own channel, make a webhook there and save it as the secret `DISCORD_JACKPOT_WEBHOOK_URL`.
 
