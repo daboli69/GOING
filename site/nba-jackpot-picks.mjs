@@ -79,9 +79,13 @@ export function bestTicket(legs,{target=jackpotMinimum,group=l=>String(l.game),c
     let top=-Infinity;const keep=[];
     for(const x of list.sort((a,b)=>b.w-a.w||b.v-a.v))if(x.v>top){keep.push(x);top=x.v;}
     const next=best.slice(), path=trail.slice();
-    for(let n=0;n<RULES.maxLegs;n++)for(let w=0;w<=need;w++){
-      const have=best[at(n,w)];if(have===-Infinity)continue;
+    for(let n=0;n<RULES.maxLegs;n++){
+      // A start that pays less and is less likely than another with as many legs can never end up best.
+      const live=[];let above=-Infinity;
+      for(let w=need;w>=0;w--){const have=best[at(n,w)];if(have>-Infinity&&have>=above){live.push(w);above=have;}}
+      for(let k=live.length;k--;){const w=live[k], have=best[at(n,w)];
       for(const x of keep){const i=at(n+1,Math.min(need,w+x.w)), v=have+x.v;if(v>next[i]){next[i]=v;path[i]=added.push(x.l)-1;from.push(trail[at(n,w)]);}}
+      }
     }
     best=next;trail=path;
   }

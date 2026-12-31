@@ -139,8 +139,14 @@ export function jackpotProps(rows,alternates,logs,now,referenceRows=[],{relaxed=
     if(!played.has(key))played.set(key,[...(logs[leg.player]||[]),...teamDays.get(leg.team)]);
     return played.get(key);
   };
+  const roles=new Map();
+  const roleOf=leg=>{
+    const key=[leg.player,leg.team,leg.date].join('|');
+    if(!roles.has(key)){const history=currentStint(logs[leg.player]||[],leg.team,leg.date);roles.set(key,{history,trend:roleTrend(history)});}
+    return roles.get(key);
+  };
   return [...eligible].map(([key,leg])=>{
-    const history=currentStint(logs[leg.player]||[],leg.team,leg.date), trend=roleTrend(history);
+    const {history,trend}=roleOf(leg);
     const minutes=trend.recent.minutes;
     const adjustment=trend.comparable&&Math.abs(trend.minutes)>=2&&Number.isFinite(minutes);
     const comparable=adjustment?record(history.filter(row=>Math.abs(row[5]-minutes)<=4)
