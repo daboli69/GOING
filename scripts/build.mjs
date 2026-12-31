@@ -8,6 +8,7 @@ import { moved, routes, sections } from '../site/config.mjs';
 import { isCollege } from '../site/college-core.mjs';
 import { compactNflParlays } from './nfl-parlay-archive.mjs';
 import { compactNbaParlays } from './nba-parlay-archive.mjs';
+import { pack } from '../site/nba-pack.mjs';
 import { publishTrackerHistory } from './tracker-history.mjs';
 import { nbaModelAccuracy } from '../site/nba-model-accuracy.mjs';
 import { nflModelAccuracy } from '../site/nfl-model-accuracy.mjs';
@@ -63,13 +64,17 @@ for(const file of dataFiles){
   const year=file.match(/^nba-(\d{4})\.json$/)?.[1], shotFile='nba-shots-'+year+'.json';
   if(!year||!dataFiles.has(shotFile))continue;
   const [archive,shots]=await Promise.all([readArchive(file),readArchive(shotFile)]);
-  await writeFile(join(dataDir,'nba-parlay-'+year+'.json'),JSON.stringify(compactNbaParlays(archive,shots)));
+  await writeFile(join(dataDir,'nba-parlay-'+year+'.json'),JSON.stringify(pack(compactNbaParlays(archive,shots))));
 }
+// The Jackpot's share of two larger files: this season's games, and every box score of two seasons, packed.
+const smaller=async(from,to,make)=>{const x=await readFile(join(dataDir,from),'utf8').then(JSON.parse).catch(()=>null);if(x)await writeFile(join(dataDir,to),JSON.stringify(make(x)));};
+await Promise.all([smaller('nba-trends-games.json','nba-season-games.json',list=>{const last=Math.max(...list.map(g=>g[1]));return list.filter(g=>g[1]===last);}),
+  smaller('models/nba-situations.json','models/nba-situations-packed.json',x=>pack(x,['players']))]);
 // Content versions for the season archives, written into each page (see dataURL in site/ui.mjs). Boards and forecasts that
 // open pages poll for updates are left out.
 const archives={};
 for(const file of (await readdir(dataDir).catch(()=>[])).filter(f=>f.endsWith('.json'))
-  .concat(['models/nba-opportunity.json','models/nba-situations.json','models/nfl-opportunity.json'])){
+  .concat(['models/nba-opportunity.json','models/nba-situations.json','models/nba-situations-packed.json','models/nfl-opportunity.json'])){
   if(/^(best-bets|book-lag|nfl-book-lag|alert-record|ev-record|alert-checks|price-finder|best-estimate|evidence|nfl-teasers|nfl-prop-pattern|nfl-trends|fbs-trends|nba-trends)/.test(file)&&!file.endsWith('-games.json'))continue;
   const bytes=await readFile(join(dataDir,file)).catch(()=>null);
   if(bytes?.length>50000)archives[file]=createHash('sha256').update(bytes).digest('hex').slice(0,16);
@@ -96,7 +101,7 @@ const pageFiles=Object.fromEntries([...(await readFile(join(site,'page-code.mjs'
 const preload=r=>tree(...core,...sectionCode(r),...(pageFiles[r.id]?[pageFiles[r.id]]:[])).filter(f=>f!=='app.mjs').map(f=>`<link rel="modulepreload" href="${f}?v=${v}">`).join('\n');
 // Pages whose data is large start those downloads right away (site/early.mjs). A season file is named with the newest season.
 const earlyFiles={'nba-parlays':['nba-parlay-','market-watch/ladder-fanatics-nba.json','tracker/nba-stat-leans.json'],'nba-sgp':['nba-parlay-'],
-  'nba-jackpot':['nba-parlay-','market-watch/ladder-fanatics-nba.json','tracker/nba-stat-leans.json','models/nba-opportunity.json','nba-trends-games.json','models/nba-situations.json']};
+  'nba-jackpot':['nba-parlay-','market-watch/ladder-fanatics-nba.json','tracker/nba-stat-leans.json','models/nba-opportunity.json','nba-season-games.json','models/nba-situations-packed.json']};
 const early=r=>{
   const files=(earlyFiles[r.id]||[]).map(f=>f.endsWith('.json')?f:Object.keys(archives).filter(x=>x.startsWith(f)&&/^\d{4}\.json$/.test(x.slice(f.length))).sort().at(-1)).filter(Boolean)
     .map(f=>f+(archives[f]?'?v='+archives[f]:''));

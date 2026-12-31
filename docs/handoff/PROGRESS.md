@@ -815,3 +815,9 @@ No pick or number changed: old and new builds were compared on the same frozen d
 - `later(name, build)` in `site/ui.mjs` builds the inside of a closed `<details>` when it opens; `render` refills the ones that were open. Outside a browser it builds at once, so tests see everything.
 - Jackpot: legs are kept for a minute while their inputs are the same objects (`candidatesFor`), dates and schedule spots are read once, `bestTicket` uses typed arrays. Maker: `solve` skips repeated starts, `ticketFor` keeps the last answers.
 - Main thread time on the build machine: Jackpot 4.3 s to 1.2 s, Suggested Parlays 1.1 s to 0.6 s.
+
+## 2026-12-31: smaller downloads for the NBA parlay pages
+Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Suggested Parlays, Same-Game Pricer, Schedule Spots).
+- `site/nba-pack.mjs` packs `nba-parlay-{year}.json` at build time (738 to 327 KB) and `app.mjs` unpacks it. Shots are sorted within a game; the team that shot first stays first, because the assist research reads the teams in that order.
+- The Jackpot reads `nba-season-games.json` and `models/nba-situations-packed.json`, both made by the build. `jackpot-alert.mjs` still reads the originals.
+- `extras` in `app.mjs`: live prices start when the day's games are in, not after the season file.

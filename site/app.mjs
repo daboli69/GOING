@@ -271,7 +271,7 @@ function dataFor(s,y,{parlays=false}={}){
     if(s==='nba'){
       const valid=x=>object(x?.pg)&&object(x.tg)&&object(x.players);
       if(parlays){
-        const compact=await readSnapshot('nba-parlay-'+y+'.json',25000);
+        const compact=await Promise.all([readSnapshot('nba-parlay-'+y+'.json',25000),import('./nba-pack.mjs')]).then(([file,m])=>m.unpack(file)).catch(()=>null);
         return valid(compact)&&object(compact.shots)?compact:dataFor(s,y);
       }
       const [archive,shots]=await Promise.all([readSnapshot('nba-'+y+'.json',25000),readSnapshot('nba-shots-'+y+'.json',25000)]);
@@ -562,9 +562,17 @@ async function load(){
   }
   try{
     const d=S.day,year=s==='nfl'?S.year:seasonFor(s,d);
+    const slate=s==='nfl'?null:slateFor(s,d).catch(()=>null), published=oddsFor(s,d,id);
+    // Asked for at once, next to the season file: the prices only need the day's games.
+    const extras=Promise.all([nbaDraftPricing(id)?Promise.all([slate,published]).then(([games,odds])=>nbaDraftPrices(d,games||[],odds,S.f.nbaPriceBoard)):null,leanViews.has(id)&&s==='nba'?loadLeans(id):null,
+      id==='nba-props'||id==='nba-jackpot'?readSnapshot('models/nba-opportunity.json',20000).catch(()=>null).then(x=>{S.opportunity=x||S.opportunity||null;}):null,
+      id==='nba-jackpot'?readSnapshot('nba-season-games.json',20000).catch(()=>null).then(x=>{S.nbaGames=x||S.nbaGames||[];}):
+        id==='nba-spots'?readSnapshot('nba-trends-games.json',20000).catch(()=>null).then(x=>{S.nbaGames=x||S.nbaGames||[];}):null,
+      id==='nba-jackpot'?Promise.all([readSnapshot('models/nba-situations-packed.json',20000),import('./nba-pack.mjs')]).then(([x,m])=>m.unpack(x)).catch(()=>null).then(x=>{S.nbaSituations=x||S.nbaSituations||null;}):null]);
+    extras.catch(()=>{});   // a failure is met where it is awaited
     const [,data,dayGames,injuries,publishedOdds,lineups,models,fanatics,jackpotRecord,lab]=await Promise.all([Promise.all([need(s),loadPageCode(id)]),dataFor(s,year,{parlays:nbaDraftPricing(id)||nflParlayViews.has(id)}),
-      s==='nfl'?null:slateFor(s,d).catch(()=>null),
-      id==='court'&&d===dateKey()?nbaInjuryReport().then(x=>x??injuriesFor(s)):injuriesFor(s),oddsFor(s,d,id),
+      slate,
+      id==='court'&&d===dateKey()?nbaInjuryReport().then(x=>x??injuriesFor(s)):injuriesFor(s),published,
       s==='nhl'?get(dataURL('live/nhl-lineups-'+d+'.json'),{}):{},
       nflLiveViews.has(id)?nflParlayInputs(year,id):id==='basket'?basketInputs():id==='nba-roles'?nbaRoleInputs(d):null,
       id==='nba-jackpot'&&d===dateKey()?readFanaticsBoard():['nfl-td-jackpot','nfl-tdboard'].includes(id)?readFanaticsTd():null,
@@ -578,11 +586,7 @@ async function load(){
     if(['nhl-props','ice','hat','crease','nhl-ensemble'].includes(id))S.goalRecord=jackpotRecord||S.goalRecord||null;
     else S.jackpotRecord=jackpotRecord||S.jackpotRecord||null;
     S.lab=lab||S.lab||null;
-    // These do not wait for one another, so they are asked for together.
-    const [priceBoard]=await Promise.all([nbaDraftPricing(id)?nbaDraftPrices(d,dayGames||[],publishedOdds,S.f.nbaPriceBoard):null,leanViews.has(id)&&s==='nba'?loadLeans(id):null,
-      id==='nba-props'||id==='nba-jackpot'?readSnapshot('models/nba-opportunity.json',20000).catch(()=>null).then(x=>{S.opportunity=x||S.opportunity||null;}):null,
-      id==='nba-jackpot'||id==='nba-spots'?readSnapshot('nba-trends-games.json',20000).catch(()=>null).then(x=>{S.nbaGames=x||S.nbaGames||[];}):null,
-      id==='nba-jackpot'?readSnapshot('models/nba-situations.json',20000).catch(()=>null).then(x=>{S.nbaSituations=x||S.nbaSituations||null;}):null]);
+    const [priceBoard]=await extras;
     const propBoard=id==='nba-props'?await nbaPropPrices(d,dayGames||[],publishedOdds,S.f.nbaPropBoard):null;
     if(id==='court')await Promise.all([['nbaTotals','totals'],['nbaLeans','leans'],['kingCalls','king-calls'],['nightReview','night-review']].map(async([k,f])=>{S[k]=await readSnapshot('tracker/nba-'+f+'.json',8000).catch(()=>null)||S[k]||null;}));
     if(id==='court')S.courtQuotes=await courtQuotes(d)??(S.courtQuotes?.day===d?S.courtQuotes:null);
