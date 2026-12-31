@@ -4,7 +4,7 @@ import {registerHooks} from 'node:module';
 import {DatabaseSync} from 'node:sqlite';
 import {drawBet} from '../site/bet-slip.mjs';
 import {save,find} from '../workers/live-prices/slips.mjs';
-import {tooMany} from '../workers/live-prices/index.mjs';
+import {handle,tooMany} from '../workers/live-prices/index.mjs';
 import {slipSender} from '../scripts/bet-slips.mjs';
 import {liveWorkerProblems} from '../scripts/health.mjs';
 import {sender} from '../scripts/book-lag-alerts.mjs';
@@ -26,6 +26,13 @@ test('the board keeps files and games, and moves games out of the first table',a
   assert.ok((await board.saveSlips('{}')).error);
   assert.equal(db.prepare('SELECT count(*) n FROM slips').get().n>=1,true);assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE name='games'").get().n,0);
   new Board(context(db),{});   // waking up again changes nothing
+});
+test('every list the Worker accepts has a place of its own on the board',async()=>{
+  const board=new Board(context(new DatabaseSync(':memory:')),{}), env={WRITE_KEY:'k',BOARD:{idFromName:x=>x,get:()=>board}}, headers={authorization:'Bearer k'};
+  const paths=['nba','nfl','fbs'].flatMap(s=>['/ev/'+s,'/ev/'+s+'/prices']), ask=(p,o={})=>handle(new Request('https://live.goingplaybook.com'+p,{headers,...o}),env);
+  for(const p of paths)assert.equal((await ask(p,{method:'PUT',body:JSON.stringify({updated:p,rows:[],lines:[]})})).status,200);
+  for(const p of paths)assert.equal((await (await ask(p)).json()).updated,p);
+  await assert.rejects(board.write('{}','ev-mlb'),/no slot/);
 });
 test('a game too big to keep does not make its old prices look new',()=>{
   const games=new Map();let seen=null;
