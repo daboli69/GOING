@@ -16,7 +16,8 @@ const nicknames={
     Lions:'DET',Packers:'GB',Texans:'HOU',Colts:'IND',Jaguars:'JAX',Chiefs:'KC',Raiders:'LV',Chargers:'LAC',Rams:'LA',Dolphins:'MIA',Vikings:'MIN',
     Patriots:'NE',Saints:'NO',Giants:'NYG',Jets:'NYJ',Eagles:'PHI',Steelers:'PIT','49ers':'SF',Seahawks:'SEA',Buccaneers:'TB',Titans:'TEN',Commanders:'WAS'}
 };
-export const teamOf=(sport,name)=>nicknames[sport]?.[String(name??'').trim().split(/\s+/).at(-1)]??null;
+// College teams have no short code here: they keep the provider's school name.
+export const teamOf=(sport,name)=>sport==='fbs'?String(name??'').trim()||null:nicknames[sport]?.[String(name??'').trim().split(/\s+/).at(-1)]??null;
 export const dayET=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
 export const american=v=>Number.isSafeInteger(v)&&Math.abs(v)>=100?v:null;
 export const signed=v=>v>0?'+'+v:String(v);
@@ -25,7 +26,9 @@ export const keyMissing='PROPLINE_API_KEY is not set';
 // The day's budget. The alerts and NBA Live come first, so every other job stops while what is left would only just cover them.
 // Requests an hour, by Eastern hour: the alerts read two sports every five minutes overnight, every two from 6 AM and every minute from 9 AM
 // until the last tip is near. NBA Live reads three times a minute from about 7 PM to 1 AM.
-export const alertsPerHour=hour=>hour<6||hour>=22?24:hour<9?60:120;
+// College football prices for +EV Bets (scripts/college-ev.mjs) are the last part: every five minutes from 9 AM, every ten before.
+export const collegePerHour=hour=>hour>=9?12:6;
+export const alertsPerHour=hour=>(hour<6||hour>=22?24:hour<9?60:120)+collegePerHour(hour);
 export const livePerHour=hour=>hour>=19||hour<1?180:0;
 const hourET=t=>Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(t));
 export function needUntil(now,reset,rate=h=>alertsPerHour(h)+livePerHour(h)){
@@ -123,13 +126,17 @@ export const marketId=market=>market.key+(market.key==='totals'&&market.team?':t
 export const gameLine=id=>/^(h2h|spreads|totals)(:|$)/.test(id);
 // A game line as a player line, so every check in quote-core works on it. A spread or moneyline is the home team's winning margin over
 // or under a number (home -4.5 is Over 4.5, away +4.5 is Under 4.5, a moneyline is over or under 0), a total belongs to "AWAY@HOME".
+// Some books say "Nebraska", others "Nebraska Cornhuskers". The longer school wins, so "Miami (OH) RedHawks" is not Miami.
+// Kalshi writes "Iowa St.", Pinnacle "Mississippi" for Ole Miss.
+const school=name=>String(name??'').trim().replace(/ St\.(?=$| )/,' State').replace(/^Mississippi(?=$| Rebels)/,'Ole Miss');
+export const schoolIn=(game,name)=>[game.a,game.h].filter(t=>(school(name)+' ').startsWith(school(t)+' ')).sort((x,y)=>y.length-x.length)[0]??null;
 export function gameLeg(sport,game,market,outcome){
   if(market.key==='totals'){
     const about=market.team?teamOf(sport,market.team):game.a+'@'+game.h;
     if(!about||market.team&&![game.a,game.h].includes(about)||!['Over','Under'].includes(outcome.name)||!Number.isFinite(outcome.point))return null;
     return {player:about,side:outcome.name,line:outcome.point,kind:'over_under'};
   }
-  const team=teamOf(sport,outcome.name), point=market.key==='h2h'?0:outcome.point;
+  const team=sport==='fbs'?schoolIn(game,outcome.name):teamOf(sport,outcome.name), point=market.key==='h2h'?0:outcome.point;
   if(![game.a,game.h].includes(team)||!Number.isFinite(point))return null;
   return {player:game.h,side:team===game.h?'Over':'Under',line:(team===game.h?-point:point)||0,kind:'over_under'};
 }

@@ -803,3 +803,8 @@ Later: the usual Discord Jackpot tickets use the Regulars view instead of Stars 
 
 ## 2026-12-31: NBA Live, stronger Fanatics targets marked
 `BACKED` and `isBacked` in `site/nba-live-core.mjs`: a display mark with its own record (`record.backed` in the live file) from Dec 31. The target rule is unchanged. Numbers: end of `research/live-targets/PREREG.md`.
+
+## 2026-12-31: college football in +EV Bets, and a board for FBS forecasts
+- `scripts/college-ev.mjs` reads NCAAF moneylines, spreads and totals (one request every five minutes from 9 AM ET, ten before, on its own clock inside the alert loop) and sends the list to `/ev/fbs`. Rules are those of `plusEv`. The frozen Strong test stays NBA and NFL only: `evRecord` counts college apart as `fbs`. The Worker must be deployed first (`workers/live-prices` changed, so the push does it).
+- College teams keep the provider's school name; `schoolIn` in `scripts/propline.mjs` matches the books' spellings.
+- `site/fbs-ensemble.mjs`: score tiles, game strip, one board and one game's detail instead of a card for every game. No forecast changed.

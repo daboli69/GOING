@@ -20,11 +20,15 @@ export function tally(rows){
   return {tracked:rows.length,won:done.filter(r=>r.result==='won').length,lost:n-done.filter(r=>r.result==='won').length,off:rows.filter(r=>['push','void'].includes(r.result)).length,games:G,
     needed:+done.reduce((s,r)=>s+needs(r.american),0).toFixed(2),units:+done.reduce((s,r)=>s+(r.profit??0),0).toFixed(2),extra:mean==null?null:+mean.toFixed(4),t:v>0?+(mean/Math.sqrt(v)).toFixed(2):null};
 }
-export function evRecord(rows,now=Date.now()){
-  return {updated:new Date(now).toISOString(),since:evSince,all:tally(rows),nba:tally(rows.filter(r=>r.sport==='nba')),nfl:tally(rows.filter(r=>r.sport==='nfl')),
+// College football is not part of the frozen test (research/sharp-books/FORWARD.md), so it is counted apart from `all` and the books.
+export function evRecord(every,now=Date.now()){
+  const rows=every.filter(r=>r.sport!=='fbs');
+  return {updated:new Date(now).toISOString(),since:evSince,all:tally(rows),nba:tally(rows.filter(r=>r.sport==='nba')),nfl:tally(rows.filter(r=>r.sport==='nfl')),fbs:tally(every.filter(r=>r.sport==='fbs')),
     fanatics:tally(rows.filter(r=>r.book==='Fanatics')),draftkings:tally(rows.filter(r=>r.book==='DraftKings')),
-    recent:rows.filter(r=>r.result).slice(0,60).map(({ref,sport,player,stat,side,line,milestone,game,tip,book,american,result})=>({ref,sport,player,stat,side,line,milestone,game,tip,book,american,result}))};
+    // The Worker lists a bet for ten days after its game. The page needs to know which of the older ones have a result, or it shows them as waiting.
+    graded:every.filter(r=>r.result).slice(60).filter(r=>now-Date.parse(r.tip)<12*864e5).map(r=>r.ref),
+    recent:every.filter(r=>r.result).slice(0,60).map(({ref,sport,player,stat,side,line,milestone,game,tip,book,american,result})=>({ref,sport,player,stat,side,line,milestone,game,tip,book,american,result}))};
 }
 // The bets the Worker holds, with their sport.
-export const readTracked=(url='https://live.goingplaybook.com/ev/',get=fetch)=>Promise.all(['nba','nfl'].map(sport=>get(url+sport,{signal:AbortSignal.timeout(15000)}).then(r=>r.ok?r.json():{}).then(d=>(d.tracked??[]).map(t=>({...t,sport})))
+export const readTracked=(url='https://live.goingplaybook.com/ev/',get=fetch)=>Promise.all(['nba','nfl','fbs'].map(sport=>get(url+sport,{signal:AbortSignal.timeout(15000)}).then(r=>r.ok?r.json():{}).then(d=>(d.tracked??[]).map(t=>({...t,sport})))
   .catch(e=>{console.log('::warning::Tracked +EV bets, '+sport+': '+e.message);return [];}))).then(l=>l.flat());
