@@ -7,6 +7,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 export const UPDATES=[
   {version:'2026.12.31',date:'2026-12-31',title:'College football +EV bets and a new forecast board',items:[
     ['New','+EV Bets now has college football: moneylines, spreads and totals at Fanatics and DraftKings against Kalshi, Novig and Pinnacle, checked every five minutes. Choose FBS above the list. Its Strong bets have a record of their own.','plus-ev.html'],
+    ['GOING UP','Suggested Parlays, the Same-Game Pricer and the Fanatics NBA Jackpot show their legs sooner: the season stats they download are less than half the size, and prices load at the same time.','up/suggested-parlays.html'],
     ['Fix','+EV Bets: Strong bets that already had a result could still be listed as not graded yet. The record itself was right.','plus-ev.html'],
     ['GOING FBS','Ensemble Forecasts now looks like the NBA and NFL pages: how the GOING pick has done at the top, a row of games, one board with colored win chances, and the full forecast of the game you choose. The college section now opens there.','fbs/models.html'],
     ['GOING UP','NBA Live: Fanatics targets that Kalshi strongly agrees with now have a green mark and come first in the list. They are marked only before the fourth quarter and keep their own record from December 31. Still not proven.','up/live.html'],
