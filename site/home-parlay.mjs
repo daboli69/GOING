@@ -1,13 +1,14 @@
 // Build My Parlay, on the homepage: how much you bet, how much you want to win, cash or bonus bet. GOING picks the legs most likely to all hit
-// that still pay it, from NBA and NFL props and NBA, NFL and college game lines together. The legs come with the +EV lists
-// (scripts/plus-ev.mjs, safeLegs): Fanatics and DraftKings prices with the fair chance at Kalshi, Novig and Pinnacle beside each.
+// that still pay it, from NBA and NFL props and NBA, NFL and college game lines together. The legs come with each site
+// update (scripts/safe-legs.mjs): Fanatics and DraftKings prices with the fair chance at Kalshi, Novig and Pinnacle beside each.
 import {pricesFor,ticket} from './bet-slip.mjs';
 import {betName} from './book-lag-names.mjs';
 import {badge,box,btn,copyTicket,dataURL,dateAdd,dateKey,empty,esc,gameName,get,local,logo,pct,store,tools} from './ui.mjs';
 import {nbaName} from './nba-names.mjs';
+import {readSnapshot} from './pro-refresh.mjs';
 
-const feed='https://live.goingplaybook.com/ev/', oldAfter=15*60000, KEY='home-parlay';
-const start={stake:10,win:100,money:'Cash',book:'Fanatics',when:'Today',legs:'Best',bets:'Everything',sports:['nba','nfl']};
+const feed='https://live.goingplaybook.com/ev/', oldAfter=60*60000, KEY='home-parlay';
+const start={stake:10,win:100,money:'Cash',book:'Fanatics',when:'Today',legs:'Best',bets:'Everything',sports:['nba','nfl','fbs']};
 const choices={money:['Cash','Bonus Bet'],book:['Fanatics','DraftKings'],when:['Today','Next 3 Days','This Week'],legs:['Best','2','3','4','5','6','7','8'],bets:['Everything','Player Props','Game Lines']};
 const names={nba:'NBA',nfl:'NFL',fbs:'College'}, days={Today:0,'Next 3 Days':2,'This Week':6};
 const number=(v,lo,hi,other)=>{const n=Number(v);return Number.isFinite(n)&&v!==''&&v!=null?Math.min(hi,Math.max(lo,n)):other;};
@@ -86,7 +87,7 @@ export function pickParlay(pool,c,{keep=[],skip=[]}={}){
 
 const slip=l=>({sport:l.sport,player:l.player,market:l.stat,side:l.side,...(l.milestone!=null?{milestone:l.milestone}:{line:l.line}),tip:l.tip,game:l.game,label:legName(l)});
 export const legName=l=>l.milestone!=null?`${l.player} ${l.milestone}+ ${l.stat}`:betName({player:l.main?l.player.replace('@',' @ '):l.player,market:l.stat,side:l.side,line:l.line,matchup:l.game});
-// The list is a few minutes old at most, but lines move: every leg picked is read again at the book. One that is gone is replaced and a new
+// The list can be half an hour old, and lines move: every leg picked is read again at the book. One that is gone is replaced and a new
 // price is used, until the whole parlay is on current prices. The chance never goes up because the book moved.
 export async function confirm(pool,c,opts,ask=pricesFor){
   const seen=new Map(), side=c.book==='Fanatics'?'f':'d';
@@ -103,10 +104,12 @@ export async function confirm(pool,c,opts,ask=pricesFor){
 let data=null, view={state:'idle'}, keep=[], skip=[], turn=0;
 async function load(){
   if(data&&Date.now()-data.at<60000)return data;
-  const [feeds,best,leans,tools]=await Promise.all([Promise.all(Object.keys(names).map(sport=>fetch(feed+sport,{cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():null).catch(()=>null)
-      .then(d=>d&&{...d,sport,late:!d.updated||Date.now()-Date.parse(d.updated)>oldAfter}))),
+  const [file,strong,best,leans,tools]=await Promise.all([readSnapshot('safe-legs.json',15000),
+    Promise.all(Object.keys(names).map(sport=>fetch(feed+sport,{signal:AbortSignal.timeout(4000)}).then(r=>r.ok?r.json():null).catch(()=>null))),   // for the Strong +EV marks only
     get(dataURL('best-bets.json'),null),get(dataURL('tracker/nba-stat-leans.json'),null),Promise.all([import('./nba-prop-leans.mjs'),import('./nba-parlay-maker.mjs')]).catch(()=>null)]);
-  const list=feeds.filter(Boolean);if(!list.length)throw new Error('no prices');
+  if(!file)throw new Error('no prices');
+  const list=Object.keys(names).map((sport,i)=>({sport,legs:file[sport]?.legs??[],late:!(Date.now()-Date.parse(file[sport]?.updated)<oldAfter),
+    rows:Date.now()-Date.parse(strong[i]?.updated)<15*60000?strong[i].rows:[]}));
   const lag=(best?.tierB??[]).filter(x=>x.kind==='Book Lag'&&x.bet).map(x=>({...x.bet,stat:x.bet.market,book:x.book}));
   // GOING's own chance moves a leg by 3 in 100 at most, the size that held up on 90,243 graded Overs (research/stat-leans).
   const nudge=tools&&leans?(file,r,day)=>{
@@ -151,7 +154,7 @@ export function resultHTML({c,found,pool,fresh=[],at},now=Date.now()){
   const again=btn('Start Over','safeReset','','outline'), {pick,single,games=0,kept=[]}=found??{};
   if(!pick){
     const n=c.legs==='Best'?2:Number(c.legs);
-    const why=!pool?(!fresh.length?`No fresh ${esc(c.book)} prices for ${esc(c.sports.map(s=>names[s]).join(' or '))} right now. They come back within a few minutes.`:`No bet at ${esc(c.book)} fits these choices. Try more days or another sport.`):
+    const why=!pool?(!fresh.length?`No fresh ${esc(c.book)} prices for ${esc(c.sports.map(s=>names[s]).join(' or '))} right now. They come back with the next update, usually within 20 minutes.`:`No bet at ${esc(c.book)} fits these choices. Try more days or another sport.`):
       games<n?`Only ${games} ${games===1?'game has':'games have'} bets that fit, and each leg comes from a different game. Try more days, another sport or fewer legs.`:
       `No ${c.legs==='Best'?'parlay of up to 8 legs':n+' legs'} can win ${dollars(c.win)} from ${dollars(c.stake)} with these choices. Try more days${c.legs==='Best'?'':', more legs'} or a smaller win.`;
     return empty(why)+tools(again);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bestLegs,confirm,homeParlay,legChance,legName,legPool,needed,pickParlay,resultHTML,settings} from '../site/home-parlay.mjs';
-import {safeLegs} from '../scripts/plus-ev.mjs';
+import {safeLegs} from '../scripts/safe-legs.mjs';
 
 const now=Date.parse('2026-12-29T20:00:00Z'), tip='2026-12-30T00:30:00Z';
 const raw=(game,player,american,fair,o={})=>({player,stat:'Points',side:'Over',line:9.5,game,tip,book:'Fanatics',american,fair,markets:1,...o});
@@ -10,7 +10,7 @@ const c=o=>settings({win:20,...o});
 
 test('settings survive bad saved values, and to win means winnings for cash and bonus bets',()=>{
   const s=settings({stake:'x',win:-5,money:'Gold',sports:['curling'],legs:4});
-  assert.deepEqual([s.stake,s.win,s.money,s.legs,s.sports],[10,1,'Cash','4',['nba','nfl']]);
+  assert.deepEqual([s.stake,s.win,s.money,s.legs,s.sports],[10,1,'Cash','4',['nba','nfl','fbs']]);
   assert.equal(needed({stake:10,win:100}),11);
 });
 test('a better-than-fair price is only partly believed',()=>{

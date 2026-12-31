@@ -75,7 +75,7 @@ await Promise.all([smaller('nba-trends-games.json','nba-season-games.json',list=
 const archives={};
 for(const file of (await readdir(dataDir).catch(()=>[])).filter(f=>f.endsWith('.json'))
   .concat(['models/nba-opportunity.json','models/nba-situations.json','models/nba-situations-packed.json','models/nfl-opportunity.json'])){
-  if(/^(best-bets|book-lag|nfl-book-lag|alert-record|ev-record|alert-checks|price-finder|best-estimate|evidence|nfl-teasers|nfl-prop-pattern|nfl-trends|fbs-trends|nba-trends)/.test(file)&&!file.endsWith('-games.json'))continue;
+  if(/^(best-bets|safe-legs|book-lag|nfl-book-lag|alert-record|ev-record|alert-checks|price-finder|best-estimate|evidence|nfl-teasers|nfl-prop-pattern|nfl-trends|fbs-trends|nba-trends)/.test(file)&&!file.endsWith('-games.json'))continue;
   const bytes=await readFile(join(dataDir,file)).catch(()=>null);
   if(bytes?.length>50000)archives[file]=createHash('sha256').update(bytes).digest('hex').slice(0,16);
 }

@@ -817,7 +817,7 @@ No pick or number changed: old and new builds were compared on the same frozen d
 - Main thread time on the build machine: Jackpot 4.3 s to 1.2 s, Suggested Parlays 1.1 s to 0.6 s.
 
 ## 2026-12-31: Build My Parlay on the homepage
-- `safeLegs` in `scripts/plus-ev.mjs` picks a short list of likely legs from the board the alert loop already reads (no extra requests) and `evSender` sends it as `legs` in `/ev/{sport}`. Only tested bet types, a chance from Kalshi or two sharp markets, no injury tags, no whole-number lines. The +EV list, its Strong rule and its record are unchanged.
+- `scripts/safe-legs.mjs` runs in the deploy and writes `safe-legs.json`: a short list of likely legs for the NBA, the NFL and college game lines. It uses the boards the deploy has already read, plus one request for college. Nothing in the alert loop or Discord uses it. Only tested bet types, a chance from Kalshi or two sharp markets, no injury tags, no whole-number lines.
 - `site/home-parlay.mjs`: `bestLegs` is exact on a grid of payouts, one leg a game. `pickParlay` prefers legs that are likely on their own (`floors`) while the parlay keeps 93% of the best chance (`worth`). `confirm` reads every chosen price again at the book. Only part of a better-than-fair price is counted (`legChance`).
 - No forward record is kept, and the page says the difference from break-even is not proven.
 
