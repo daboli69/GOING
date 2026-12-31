@@ -107,7 +107,7 @@ export function planMessage(games,first,{sample=false,late=first}={}){
   return card(`${sample?'SAMPLE · ':''}Fanatics Jackpot day · first game ${et(first)}`,{title:'🎰 Fanatics Jackpot Day: When to Bet',description:text},text+' '+page);
 }
 export function restMessage(sent,count,first,late=null){
-  const text=`The first game is at ${et(first)}. ${sent?`${sent} BET NOW ${sent===1?'ticket was':'tickets were'} sent earlier.`:'No BET NOW ticket came up today.'} Here ${count===1?(late?'is one ticket':'is the last ticket'):`are ${late||!sent?'':'the other '}${count} tickets`}, star players first.${late?` One more is held for late injury news and comes about ${et(late-35*minute)}.`:''}${sent?' If you skipped an earlier one, the Jackpot page can build you another.':''}`;
+  const text=`The first game is at ${et(first)}. ${sent?`${sent} BET NOW ${sent===1?'ticket was':'tickets were'} sent earlier.`:'No BET NOW ticket came up today.'} Here ${count===1?(late?'is one ticket':'is the last ticket'):`are ${late||!sent?'':'the other '}${count} tickets`}, only players projected for 28+ minutes.${late?` One more is held for late injury news and comes about ${et(late-35*minute)}.`:''}${sent?' If you skipped an earlier one, the Jackpot page can build you another.':''}`;
   return card(`Time to bet · ${count} Jackpot ${count===1?'ticket':'tickets'} before ${et(first)}`,{title:'🎰 Time to Bet the Rest',description:text},text+' '+page);
 }
 
@@ -133,18 +133,18 @@ export function jackpotWatcher({send,get,load=async()=>null,save=async()=>{},now
         if(!await send({...entryMessage(t,n,options),silent:overnight(at)||options?.first!=null&&!options.late})){log(`::warning::Jackpot ticket ${n} was not delivered`);return false;}
         log(`Jackpot ticket ${n} sent: ${options?.first!=null?'bet before':'bet now'}, ${pct(t.chance)}`);
         state.used.push(...t.legs.map(l=>l.player));
-        state.sent.push({date:day,at:new Date(at+n).toISOString(),kind:options?.first!=null?'rest':'strong',who:t.who??'Stars',decimal:+t.decimal.toFixed(3),bookChance:+t.plain.toFixed(4),goingChance:+t.chance.toFixed(4),
+        state.sent.push({date:day,at:new Date(at+n).toISOString(),kind:options?.first!=null?'rest':'strong',who:t.who??'Regulars',decimal:+t.decimal.toFixed(3),bookChance:+t.plain.toFixed(4),goingChance:+t.chance.toFixed(4),
           legs:t.legs.map(l=>({game:l.game,player:l.player,name:l.name,team:l.team,opp:l.opp,stat:l.stat,side:l.side,line:l.line,price:l.price,bookChance:+l.plain.toFixed(4),goingChance:+l.hit.toFixed(4)}))});
         await save(state);return true;
       };
       const t=again&&lateLeft>=10*minute&&mine.length<jackpotRules.entries?strongEntry(legs,state.used):null;
       if(t)await deliver(t,mine.length+1);
-      // About an hour before the first game: the tickets that are left but one, built like the page's Stars view. The last comes half an hour
+      // About an hour before the first game: the tickets that are left but one, built like the page's Regulars view. The last comes half an hour
       // before the later games, or all of them if none could be sent earlier. One that did not arrive is tried again.
       const count=(end?jackpotRules.entries:jackpotRules.entries-held)-mine.length;
       if(!t&&again&&(last||end)&&count>0){
         const by=new Map(legs.map(l=>[l.player,l.minutes])), open=end?legs.filter(l=>Date.parse(l.tip)>=late):legs, before=end?late:first;
-        const rest=planFor('Stars',open,{minutes:id=>by.get(id),entries:count,used:state.used});
+        const rest=planFor('Regulars',open,{minutes:id=>by.get(id),entries:count,used:state.used});
         if(rest.length&&!state.reminded&&await send(restMessage(mine.length,rest.length,before,end?null:late))){state.reminded=true;await save(state);}
         if(state.reminded)for(const [i,x] of rest.entries())if(!await deliver(x,mine.length+i+1,{first:before,late:end}))break;
       }

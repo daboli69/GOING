@@ -42,7 +42,7 @@ Purple 🎰 cards from a sender named Fanatics Jackpot, made by `scripts/jackpot
 
 - **Morning plan:** once, from 9 AM: tonight's games and when to bet.
 - **BET NOW ticket:** at least a 5.5% chance to win (a usual one is near 4.5%). Players projected for 28+ minutes are tried first. Every price must be there two checks in a row. 🟢 marks a leg whose chance beats its price by 2 or more wins per 100. Many days have none. They can come until ten minutes before the later games.
-- **BET BEFORE tickets:** all but one of the rest, about an hour before the first game, built like the page's Stars view. One sound, then the tickets arrive silently.
+- **BET BEFORE tickets:** all but one of the rest, about an hour before the first game, built like the page's Regulars view (players projected for 28+ minutes). One sound, then the tickets arrive silently.
 - **Held ticket:** one waits for late injury news and comes 35 minutes before the last tip that still leaves five games (at most three hours after the first game). If the hour before was missed, all come then.
 
 The loop is started by each finished deploy, and by the keeper when none is running (`startAlerts` in `scripts/keeper.mjs`).

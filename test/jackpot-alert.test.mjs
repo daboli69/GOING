@@ -73,7 +73,7 @@ test('the usual tickets come about an hour before, one is held, and all come lat
   for(let i=0;i<4;i++){await w.check(usualBoard(w.at),matched,{},slate);w.at+=60000;}
   assert.equal(w.sent.length,2);assert.match(w.sent[0].text,/No BET NOW ticket came up today\. Here is one ticket[^]*One more is held for late injury news and comes about 6:25 PM ET/);
   assert.match(w.sent[1].content,/BET BEFORE 7:00 PM ET/);assert.equal(w.sent[1].silent,true);
-  assert.equal(w.saved.sent[0].kind,'rest');assert.equal(strongSummary(w.saved.sent).sent,0);
+  assert.equal(w.saved.sent[0].kind,'rest');assert.equal(w.saved.sent[0].who,'Regulars');assert.equal(strongSummary(w.saved.sent).sent,0);
   assert.ok(w.sent.every(m=>m.username==='Fanatics Jackpot'));
   const missed=watcher();missed.at=Date.parse(tip)-30*60000;
   for(let i=0;i<3;i++){await missed.check(usualBoard(missed.at),matched,{},slate);missed.at+=60000;}
