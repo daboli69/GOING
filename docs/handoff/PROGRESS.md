@@ -821,3 +821,4 @@ Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Sugge
 - `site/nba-pack.mjs` packs `nba-parlay-{year}.json` at build time (738 to 327 KB) and `app.mjs` unpacks it. Shots are sorted within a game; the team that shot first stays first, because the assist research reads the teams in that order.
 - The Jackpot reads `nba-season-games.json` and `models/nba-situations-packed.json`, both made by the build. `jackpot-alert.mjs` still reads the originals.
 - `extras` in `app.mjs`: live prices start when the day's games are in, not after the season file.
+- `bestTicket` skips starts that another one beats on both payout and chance, and the Jackpot reads each player's role once. Same tickets on frozen data.
