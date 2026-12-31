@@ -1,11 +1,9 @@
 import {badge,box,btn,cell,empty,esc,table,tools} from './ui.mjs';
-import {implied,mean,pct,round,signed} from './math.mjs';
+import {implied,mean,pct,remember,round,signed,timestamp} from './math.mjs';
 import {exactRecord,propValue,roleTrend,rankTier} from './nba-role-data.mjs';
 
 const odds=price=>price>0?'+'+price:String(price);
-const timestamp=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',
-  day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortGeneric'});
-export const formatQuoteTime=value=>Number.isFinite(Date.parse(value))?timestamp.format(new Date(value)):'Time unavailable';
+export const formatQuoteTime=remember(value=>Number.isFinite(Date.parse(value))?timestamp.format(new Date(value)):'Time unavailable');
 
 export function legEvidenceButton(leg){
   return btn('Why this leg?','nbaPropEvidence',JSON.stringify([leg.player,leg.stat,leg.side,leg.line]),'outline');

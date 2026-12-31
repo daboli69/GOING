@@ -11,7 +11,7 @@
 // - Studs and legs meeting the data criteria hit exactly as often as their prices said (no edge, no cost), so they
 //   are always shown and preferred in near-ties, never ranked above a clearly likelier ticket.
 import {opportunityMeans,lineProbabilities} from './nba-opportunity.mjs';
-import {scheduleSpot,spotMultiplier} from './nba-schedule-spots.mjs';
+import {scheduleSpot,spotMultiplier,daysBetween} from './nba-schedule-spots.mjs';
 
 export const statKey={Points:'pts',Rebounds:'reb',Assists:'ast',Threes:'tpm'};
 // Multipliers per stat (research/jackpot-players/effects.json, "both"): per 48 missing teammate minutes, per 10 of
@@ -163,14 +163,22 @@ export function estimatedFanaticsDecimal(fair){
 // other games; when he has had 2+ days off, how games after rest went. Shown in "Why this leg"; not used to rank,
 // because back-to-back effects for players who play were small across the league (research/jackpot-players).
 const col={Points:2,Rebounds:3,Assists:4,Threes:5};
-const dayDiff=(a,b)=>Math.round((Date.parse(a+'T12:00Z')-Date.parse(b+'T12:00Z'))/86400000);
+// The same for every line of one player tonight, so it is worked out once for each list of his games.
+const daysOff=new WeakMap();
+function restBefore(date,rows,currentLogs){
+  const old=daysOff.get(currentLogs);
+  if(old&&old.date===date&&old.rows===rows)return old.value;
+  const past=(rows||[]).filter(r=>r[0]<date);
+  const dates=[...new Set([...past.map(r=>r[0]),...currentLogs.map(r=>String(r[1]).slice(0,10))])].filter(d=>d<date).sort(), last=dates.at(-1);
+  const value={past,rest:last?daysBetween(date,last):null,restOf:past.map((r,i)=>i?daysBetween(r[0],past[i-1][0]):null)};
+  daysOff.set(currentLogs,{date,rows,value});
+  return value;
+}
 export function situation(leg,situations,currentLogs=[]){
-  const rows=(situations?.players?.[String(leg.player)]||[]).filter(r=>r[0]<leg.date);
-  const c=col[leg.stat];
-  if(!rows.length||c==null)return null;
-  const dates=[...new Set([...rows.map(r=>r[0]),...currentLogs.map(r=>String(r[1]).slice(0,10))])].filter(d=>d<leg.date).sort();
-  const last=dates.at(-1), rest=last?dayDiff(leg.date,last):null;
-  const restOf=rows.map((r,i)=>i?dayDiff(r[0],rows[i-1][0]):null);
+  const c=col[leg.stat], games=situations?.players?.[String(leg.player)];
+  if(!games?.length||c==null)return null;
+  const {past:rows,rest,restOf}=restBefore(leg.date,games,currentLogs);
+  if(!rows.length)return null;
   const hit=r=>leg.side==='Under'?r[c]<leg.line:r[c]>leg.line;
   const sum=list=>({n:list.length,hits:list.filter(hit).length,avg:list.reduce((a,r)=>a+r[c],0)/(list.length||1),min:list.reduce((a,r)=>a+r[1],0)/(list.length||1)});
   let kind,a,b;

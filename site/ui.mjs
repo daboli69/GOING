@@ -83,6 +83,21 @@ export const gameName=(g,sport='nba')=>String(g??'').split('@').map(t=>sport==='
 export const gameNames=(text,sport)=>text.replace(/\b([A-Z]{2,4})@([A-Z]{2,4})\b/g,(all,a,h)=>[a,h].map(t=>t==='WAS'&&sport!=='nba'||sport==='nfl'?t:shortCodes[t]??t).join(' @ '));
 // A section that starts closed on a phone and open on a computer.
 export const fold=(name,html)=>typeof matchMedia==='function'&&matchMedia('(max-width:700px)').matches?`<details class="fold"><summary>${name}</summary>${html}</details>`:html;
+// Long lists inside a closed "details" are built when it is opened, so the page does not wait for them. `build` returns their HTML.
+const waiting=new Map();
+export const clearLater=()=>waiting.clear();
+export const later=(name,build)=>{
+  if(typeof document==='undefined')return build();
+  waiting.set(name,build);
+  return `<div data-later="${esc(name)}"></div>`;
+};
+// Builds what this one "details" has waiting. True when there was something.
+export function fillLater(panel){
+  const spot=[...panel.querySelectorAll('[data-later]')].find(x=>x.closest('details')===panel), build=spot&&waiting.get(spot.dataset.later);
+  if(!build)return false;
+  waiting.delete(spot.dataset.later);panel.dataset.filled=spot.dataset.later;spot.outerHTML=build();
+  return true;
+}
 export const box=(name,body,help='',cls='')=>`<section class="panel ${cls}">${name?`<h2 class="heading">${name}${help?info(help):''}</h2>`:''}${body}</section>`;
 export const plain=(name,body,help='')=>`<section class="flat"><h2>${name}${help?info(help):''}</h2>${body}</section>`;
 export const empty=(str)=>`<p class="empty">${esc(str)}</p>`;

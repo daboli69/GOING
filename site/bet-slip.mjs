@@ -4,6 +4,7 @@
 // started the links go away, because the book would open an in-game bet at another price. Only NBA Live (`live`) keeps them.
 import {BASE} from './config.mjs';
 import {BOOKS,betKeys,bookLetter,isLine,slipLink,teamKey} from './bet-links.mjs';
+import {remember} from './math.mjs';
 
 const url='https://live.goingplaybook.com/bets', freshMs=60000, keepMs=5*60000, most=60;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -30,7 +31,8 @@ for(const [a,n] of Object.entries({receiving:'Receiving yards',rushing:'Rushing 
   'triple double':'Triple-double','steals+blocks':'Stl+Blk','1st basket':'First basket','points+rebounds':'Pts+Reb','points+assists':'Pts+Ast','rebounds+assists':'Reb+Ast',
   points_rebounds_assists:'Pts+Reb+Ast',double_double:'Double-double',triple_double:'Triple-double',steals_blocks:'Stl+Blk'}))known.set(a,n);
 const yes=new Set(['Anytime TD','First TD','First basket','First field goal','Most PRA','Double-double','Triple-double']);
-const dayOf=iso=>Number.isFinite(Date.parse(iso))?new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso)):null;
+const dayFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+const dayOf=remember(iso=>Number.isFinite(Date.parse(iso))?dayFormat.format(new Date(iso)):null);
 const gameKey=(sport,g)=>{const [a,h]=String(g??'').split('@');return a&&h?teamKey(sport,a)+'@'+teamKey(sport,h):null;};
 // {sport, player, market, side, line, milestone, tip or day, game:"AWAY@HOME"} as a question to the Worker. A spread, moneyline or total
 // uses `player` the way Book Lag stores it: the home team (Over is home), or "AWAY@HOME".

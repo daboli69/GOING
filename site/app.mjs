@@ -1,10 +1,10 @@
 import {bet as slipBet,startBetSlips} from './bet-slip.mjs';
 import {drawBar,playOf,slipAction,toggleLeg,watchPlaced} from './my-slip.mjs';
-import {directory,dressPage,mobileNav} from './platform.mjs';
+import {directory,dressPage,dressTables,mobileNav} from './platform.mjs';
 import {watchText} from './text-case.mjs';
 const plainText=x=>x?.textContent.toLowerCase().replace(/[^\p{L}\d]+/gu,'');   // the same heading before and after its capitals are set
 import {menus,sportMenu,routes,sections,christmasLadder,christmasOpen,BASE,href,viewDefaults,viewSetup,NBA_MAIN_LINES_FEED,NBA_MAIN_LINES_CONTENTS,inSeason} from './config.mjs';
-import {$,current as S,today,dateKey,dateAdd,get,dataURL,store,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,action,dialog,search,toast,footer,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
+import {$,clearLater,fillLater,current as S,today,dateKey,dateAdd,get,dataURL,store,esc,box,empty,tools,btn,select,table,card,grid,cell,info,logo,local,action,dialog,search,toast,footer,notesKey,playKey,playCheck,basePlay,gameDay,final,round,pct,team,versus,sportWordmark} from './ui.mjs';
 import {ESPN,sportPath,scoreboard,compactInjuries} from './feeds.mjs';
 import {switchGame} from './arena.mjs';
 import {homeLoad,homePage,tickHomeClocks} from './home.mjs';
@@ -119,13 +119,17 @@ function render(options={}){
   const same=S.loaded&&document.documentElement.dataset.view===S.route.id;
   const sideways=same?[...main.querySelectorAll('.tablewrap,.live-chips')].map(x=>x.scrollLeft):[];
   const panels=same&&options.keepPosition?[...main.querySelectorAll('details')].map(x=>[plainText(x.querySelector('summary')),x.open]):[];
+  const filled=same?new Set([...main.querySelectorAll('details[data-filled][open]')].map(x=>x.dataset.filled)):new Set();
   const pressed=same&&!focus&&main.contains(active)&&active.dataset.act?`[data-act="${CSS.escape(active.dataset.act)}"]`+(active.dataset.v!=null?`[data-v="${CSS.escape(active.dataset.v)}"]`:''):null;
+  clearLater();
   if(S.error)main.innerHTML=box('',empty(S.error)+tools(btn('Try again','retry','')));
   else if(!S.loaded)main.innerHTML='<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'+box('',empty(S.route.id==='home'?'Loading today’s slates…':trackerOf(S.route.id)?'Loading every tracked leg (well over 100,000 of them). This takes a few seconds the first time.':'Loading the slate…'));
   else{
     try{main.innerHTML=pageHtml();}
     catch(e){console.error(e);main.innerHTML=box('',empty('This view could not be rendered.')+tools(btn('Try again','retry','')));}
   }
+  // Lists that were open stay open, with the new numbers.
+  if(filled.size)for(const spot of main.querySelectorAll('[data-later]'))if(filled.has(spot.dataset.later)){const panel=spot.closest('details');panel.open=true;fillLater(panel);}
   if(panels.length){
     const next=[...main.querySelectorAll('details')];
     if(next.length===panels.length)next.forEach((x,i)=>{if(plainText(x.querySelector('summary'))===panels[i][0])x.open=panels[i][1];});
@@ -574,15 +578,14 @@ async function load(){
     if(['nhl-props','ice','hat','crease','nhl-ensemble'].includes(id))S.goalRecord=jackpotRecord||S.goalRecord||null;
     else S.jackpotRecord=jackpotRecord||S.jackpotRecord||null;
     S.lab=lab||S.lab||null;
-    const priceBoard=nbaDraftPricing(id)?await nbaDraftPrices(d,dayGames||[],publishedOdds,S.f.nbaPriceBoard):null;
+    // These do not wait for one another, so they are asked for together.
+    const [priceBoard]=await Promise.all([nbaDraftPricing(id)?nbaDraftPrices(d,dayGames||[],publishedOdds,S.f.nbaPriceBoard):null,leanViews.has(id)&&s==='nba'?loadLeans(id):null,
+      id==='nba-props'||id==='nba-jackpot'?readSnapshot('models/nba-opportunity.json',20000).catch(()=>null).then(x=>{S.opportunity=x||S.opportunity||null;}):null,
+      id==='nba-jackpot'||id==='nba-spots'?readSnapshot('nba-trends-games.json',20000).catch(()=>null).then(x=>{S.nbaGames=x||S.nbaGames||[];}):null,
+      id==='nba-jackpot'?readSnapshot('models/nba-situations.json',20000).catch(()=>null).then(x=>{S.nbaSituations=x||S.nbaSituations||null;}):null]);
     const propBoard=id==='nba-props'?await nbaPropPrices(d,dayGames||[],publishedOdds,S.f.nbaPropBoard):null;
-    // Fair price columns: the GOING UP opportunity projections built at the last archive refresh.
-    if(id==='nba-props'||id==='nba-jackpot')S.opportunity=await readSnapshot('models/nba-opportunity.json',20000).catch(()=>null)||S.opportunity||null;
     if(id==='court')await Promise.all([['nbaTotals','totals'],['nbaLeans','leans'],['kingCalls','king-calls'],['nightReview','night-review']].map(async([k,f])=>{S[k]=await readSnapshot('tracker/nba-'+f+'.json',8000).catch(()=>null)||S[k]||null;}));
-    if(leanViews.has(id)&&s==='nba')await loadLeans(id);
     if(id==='court')S.courtQuotes=await courtQuotes(d)??(S.courtQuotes?.day===d?S.courtQuotes:null);
-    if(id==='nba-jackpot'||id==='nba-spots')S.nbaGames=await readSnapshot('nba-trends-games.json',20000).catch(()=>null)||S.nbaGames||[];
-    if(id==='nba-jackpot')S.nbaSituations=await readSnapshot('models/nba-situations.json',20000).catch(()=>null)||S.nbaSituations||null;
     if(id==='nfl-parlays')S.nflOpportunity=await readSnapshot('models/nfl-opportunity.json',20000).catch(()=>null)||S.nflOpportunity||null;
     if(token!==req)return;
     const odds=priceBoard?.quotes??propBoard?.quotes??publishedOdds;
@@ -1166,6 +1169,9 @@ document.addEventListener('change',e=>{
   if(isModel(S.route.id)&&k&&M.models?.modelAction('field',k+':'+t.value)){clearForecastLink();render();return;}
   if(k&&!['notes','search'].includes(k))trackFilters(()=>updateField(k,t.value));
 });
+// A list built on opening is put in place before it shows; "toggle" covers the ones opened any other way.
+document.addEventListener('click',e=>{const x=e.target.closest?.('summary')?.parentElement;if(x?.tagName==='DETAILS'&&!x.open&&fillLater(x))dressTables(x);},true);
+document.addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.open&&fillLater(e.target))dressTables(e.target);},true);
 // Pages that change after an async fetch (box-score grading, backup restore) ask for a redraw.
 document.addEventListener('going:render',()=>render());
 watchText();

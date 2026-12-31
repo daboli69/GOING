@@ -94,6 +94,14 @@ const sectionCode=r=>r.id==='christmas-ladder'?['christmas-ladder.mjs']:r.id==='
   isCollege(r.sport)?['college.mjs']:{nfl:['nfl.mjs'],nba:['nba.mjs'],nhl:['nhl.mjs'],mlb:['yard.mjs','yard-engine.mjs','yard-more.mjs'],ufc:['fights.mjs']}[r.sport]||[];
 const pageFiles=Object.fromEntries([...(await readFile(join(site,'page-code.mjs'),'utf8')).matchAll(/'([\w-]+)':\(\)=>import\('\.\/([\w.-]+)'\)/g)].map(m=>[m[1],m[2]]));
 const preload=r=>tree(...core,...sectionCode(r),...(pageFiles[r.id]?[pageFiles[r.id]]:[])).filter(f=>f!=='app.mjs').map(f=>`<link rel="modulepreload" href="${f}?v=${v}">`).join('\n');
+// Pages whose data is large start those downloads right away (site/early.mjs). A season file is named with the newest season.
+const earlyFiles={'nba-parlays':['nba-parlay-','market-watch/ladder-fanatics-nba.json','tracker/nba-stat-leans.json'],'nba-sgp':['nba-parlay-'],
+  'nba-jackpot':['nba-parlay-','market-watch/ladder-fanatics-nba.json','tracker/nba-stat-leans.json','models/nba-opportunity.json','nba-trends-games.json','models/nba-situations.json']};
+const early=r=>{
+  const files=(earlyFiles[r.id]||[]).map(f=>f.endsWith('.json')?f:Object.keys(archives).filter(x=>x.startsWith(f)&&/^\d{4}\.json$/.test(x.slice(f.length))).sort().at(-1)).filter(Boolean)
+    .map(f=>f+(archives[f]?'?v='+archives[f]:''));
+  return files.length?`<script type="application/json" id="early-files">${JSON.stringify(files)}</script>\n<script type="module" async src="early.mjs?v=${v}"></script>\n`:'';
+};
 const describe=r=>{
   if(r.id==='christmas-ladder')return 'Roll $40 toward your Christmas payout target with ranked singles, NBA alternate parlays, and a rollover log.';
   if(r.id==='nba-trends')return 'GOING UP: NBA situational trends from every game since 2022-23 with closing lines, graded every night, plus a Trend Builder.';
@@ -136,7 +144,7 @@ const page=r=>{
     origin&&['og:image',origin+base+'brand/going-og.png'],origin&&['og:image:width','1200'],origin&&['og:image:height','630']].filter(Boolean)
     .map(([k,x])=>`<meta property="${k}" content="${esc(x)}">`).join('\n')+`\n<meta name="twitter:card" content="summary_large_image">`;
   return shell.replace('<meta charset="utf-8">','<meta charset="utf-8">\n'+policy).replace('<base href="/">',`<base href="${esc(base)}">`).replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${esc(describe(r))}">`)
-    .replace('</head>',meta+'\n<script type="application/json" id="archive-versions">'+JSON.stringify(archives)+'</script>\n'+preload(r)+'\n</head>').replace('data-sport="going"',`data-sport="${r.sport}"`).replace('<title>GOING</title>',`<title>${esc(title)}</title>`);
+    .replace('</head>',meta+'\n<script type="application/json" id="archive-versions">'+JSON.stringify(archives)+'</script>\n'+early(r)+preload(r)+'\n</head>').replace('data-sport="going"',`data-sport="${r.sport}"`).replace('<title>GOING</title>',`<title>${esc(title)}</title>`);
 };
 const written=new Set();
 for(const r of routes){
