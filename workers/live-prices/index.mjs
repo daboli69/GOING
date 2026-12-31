@@ -2,7 +2,7 @@
 // reads it. A page keeps a socket open at /nba/live and is told the moment a new file is here, so it never has to ask in between.
 // /targets keeps the record of the live targets (site/nba-live-core.mjs).
 // It also keeps the sportsbooks' numbers for each bet (slips.mjs), so a page can open a bet in the book's app.
-// /ev/nba and /ev/nfl keep the short +EV lists (scripts/plus-ev.mjs); /ev/nba/prices and /ev/nfl/prices the prices for the record.
+// /ev/nba, /ev/nfl and /ev/fbs keep the short +EV lists (scripts/plus-ev.mjs); /ev/nba/prices and /ev/nfl/prices the prices for the record.
 // It holds no odds key and asks nobody for prices. GET /nba and POST /bets are public, PUT /nba and PUT /slips need the WRITE_KEY secret.
 // Free plan: 100,000 requests a day. A page open for a whole evening makes about 400.
 const limit=1_500_000, asked=20_000, origins=new Set(['https://goingplaybook.com','https://www.goingplaybook.com']);
@@ -47,7 +47,7 @@ export async function handle(request,env){
     if(!headers['access-control-allow-origin'])return say(403,{error:'not allowed'});
     return env.BOARD.get(env.BOARD.idFromName('nba')).fetch(request);
   }
-  const list=path==='/targets', [,ev,prices]=path.match(/^\/ev\/(nba|nfl)(\/prices)?$/)??[], what='ev-'+ev+(prices?'-prices':'');
+  const list=path==='/targets', [,ev,prices]=path.match(/^\/ev\/(nba|nfl|fbs)(\/prices)?$/)??[], what='ev-'+ev+(prices?'-prices':'');
   if(!list&&!ev&&path!=='/nba')return say(404,{error:'not found'});
   const board=env.BOARD.get(env.BOARD.idFromName(ev?'ev':'nba'));
   // The prices behind the pick record (scripts/price-record.mjs) are not for visitors.

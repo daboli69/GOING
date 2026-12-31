@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {evSender,fairOver,plusEv} from '../scripts/plus-ev.mjs';
+import {collegeEv} from '../scripts/college-ev.mjs';
+import {schoolIn} from '../scripts/propline.mjs';
 import {evRecord,mergeEv} from '../scripts/ev-record.mjs';
 import {evRows,plusEvPage,recordBox,support,trackedBets} from '../site/plus-ev-page.mjs';
 import {menus,moved,routes} from '../site/config.mjs';
@@ -75,4 +77,32 @@ test('the record counts results against what the prices needed, and shows waitin
   assert.deepEqual(trackedBets(d,now).waiting.map(x=>x.ref),['goingev-3']);
   const html=recordBox(d,now);assert.match(html,/1-1/);assert.match(html,/too early to tell/);assert.match(html,/Waiting for a Result: 1/);assert.doesNotMatch(html,/undefined|NaN/);
   assert.match(recordBox({feeds:[],record:null},now),/No Strong bet has been tracked yet/);
+});
+
+test('college football: every spelling of a school, game lines only, and a record apart from the frozen test',()=>{
+  const g={a:'Miami',h:'Miami (OH)'};
+  assert.deepEqual(['Miami (OH) RedHawks','Miami Hurricanes','Ohio'].map(n=>schoolIn(g,n)),['Miami (OH)','Miami',null]);
+  assert.equal(schoolIn({a:'Iowa',h:'Iowa State'},'Iowa St.'),'Iowa State');assert.equal(schoolIn({a:'USC',h:'Ole Miss'},'Mississippi'),'Ole Miss');assert.equal(schoolIn({a:'Mississippi State',h:'Ole Miss'},'Mississippi St. Bulldogs'),'Mississippi State');
+  const spread=(a,h,x,y)=>({key:'spreads',last_update:at,period:null,suspended_at:null,outcomes:[[a,x,3.5],[h,y,-3.5]].map(([name,price,point])=>({name,price,point,last_seen_at:at}))});
+  const events=[{id:'7',home_team:'Iowa State',away_team:'LSU',commence_time:iso,live:false,bookmakers:[{key:'fanatics',markets:[spread('LSU Tigers','Iowa State Cyclones',110,-140)]},{key:'kalshi',markets:[spread('LSU','Iowa St.',-105,102)]},{key:'novig',markets:[spread('LSU Tigers','Iowa State Cyclones',-104,102)]}]}];
+  const [r]=plusEv('fbs',events,{now});assert.deepEqual([r.game,r.player,r.stat,r.side,r.line,r.book,r.agree],['LSU@Iowa State','Iowa State','Spread','Under',3.5,'Fanatics',true]);
+  assert.match(plusEvPage({feeds:[{sport:'fbs',updated:at,late:false,rows:[r]}]},now),/LSU \+3\.5/);
+  const done=sport=>({ref:'goingev-'+sport,sport,player:'X',stat:'Spread',side:'Over',line:1,game:'A@B',tip:iso,book:'Fanatics',american:100,result:'won',profit:1});
+  const rec=evRecord([done('nba'),done('fbs')],now);assert.deepEqual([rec.all.won,rec.fanatics.won,rec.fbs.won,rec.recent.length],[1,1,1,2]);
+  assert.match(recordBox({feeds:[],record:rec},now),/College Football, Apart/);
+  assert.doesNotMatch(plusEvPage({feeds:['nba','nfl'].map(sport=>({sport,updated:at,late:false,rows:[]})).concat({sport:'fbs',updated:null,late:true,rows:[]})},now),/No fresh FBS/);
+});
+test('college prices are read every five minutes, and not at all when the alerts need the requests',async()=>{
+  let t=Date.parse('2026-12-29T20:00:00Z'), reads=0, sent=[];
+  const read=async()=>{reads++;return [{id:'7',home_team:'A',away_team:'B',commence_time:new Date(t+36e5).toISOString(),bookmakers:[]}];};
+  const tick=collegeEv(read,async(s,e)=>{sent.push([s,e.length]);return 0;},{now:()=>t,log(){}});
+  await tick();t+=60000;await tick();assert.equal(reads,1);t+=4*60000;await tick();assert.equal(reads,2);assert.deepEqual(sent[0],['fbs',1]);
+  read.usage={remaining:100,reset:t+4*36e5};t+=6*60000;await tick();assert.equal(reads,2);
+  assert.equal(await collegeEv(async()=>{throw new Error('down');},async()=>1,{log(){}})(),null,'a failure never reaches the alerts');
+});
+
+test('a bet that has a result is never listed as waiting, however many came after it',()=>{
+  const rows=Array.from({length:70},(_,i)=>({ref:'goingev-'+i,at,sport:'nba',player:'P'+i,stat:'Points',side:'Over',line:1.5,game:'NY@TOR',tip:new Date(now-i*60000).toISOString(),book:'Fanatics',american:100,result:'won',profit:1}));
+  const record=evRecord(rows,now);assert.equal(record.graded.length,10);
+  assert.equal(trackedBets({feeds:[{sport:'nba',tracked:rows.map(({result,profit,...r})=>r)}],record},now).waiting.length,0);
 });

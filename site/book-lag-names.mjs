@@ -4,7 +4,8 @@ const lines={h2h:'Moneyline',spreads:'Spread',totals:'Total','totals:team':'Team
   'spreads:q1':'1st quarter spread','totals:q1':'1st quarter total'};
 export const more={
   nba:{player_points_rebounds_assists:'Pts+Reb+Ast',player_steals:'Steals',player_blocks:'Blocks',player_double_double:'Double-double',player_triple_double:'Triple-double',...lines},
-  nfl:{player_2plus_td:'2+ TDs',player_1st_td:'First TD',...lines,'totals:team:h1':'1st half team total'}
+  nfl:{player_2plus_td:'2+ TDs',player_1st_td:'First TD',...lines,'totals:team:h1':'1st half team total'},
+  fbs:{h2h:'Moneyline',spreads:'Spread',totals:'Total'}   // +EV Bets only
 };
 const names=new Set(Object.values(more).flatMap(Object.values));
 export const isMore=market=>names.has(market);

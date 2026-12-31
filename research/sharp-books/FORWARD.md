@@ -7,3 +7,5 @@ Set on 2026-12-29, before the first tracked bet. Do not change the rule while it
 - **Result:** settled by the odds provider from the official stats. Pushes and voids do not count.
 - **Measure:** wins minus the wins the prices needed, per bet, with errors clustered by game. The bar for "proven" is t 3 with at least 20 games.
 - **Expected from the past month:** +6.5 per 100 at Fanatics (t 3.3), +2.9 at DraftKings (t 1.8). About 800 results are needed to confirm an effect of 5.
+
+**College football (added 2026-12-31).** The list also shows college game lines, chosen by the same rule. The past-price test had none, so its Strong bets are recorded apart (`fbs` in the record) and never count in this test.

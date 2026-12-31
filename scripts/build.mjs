@@ -104,7 +104,7 @@ const describe=r=>{
   if(r.id==='tonight')return 'GOING Tonight: your bets, picks still open, injury news and every NBA and NFL game today.';
   if(r.id==='nba-book-lag')return 'GOING UP Book Lag: NBA props where DraftKings or Fanatics trail Kalshi\'s fair price, with a forward-tested record.';
   if(r.id==='nfl-book-lag')return 'GOING LONG Book Lag: NFL props where DraftKings or Fanatics trail Kalshi\'s price, with a record replayed after every game.';
-  if(r.id==='plus-ev')return 'GOING +EV Bets: NBA and NFL prices at Fanatics and DraftKings above the fair chance at Kalshi, Novig and Pinnacle, checked around the clock.';
+  if(r.id==='plus-ev')return 'GOING +EV Bets: NBA, NFL and college football prices at Fanatics and DraftKings above the fair chance at Kalshi, Novig and Pinnacle, checked around the clock.';
   if(r.id==='calculators')return 'GOING Bet Calculators: what a profit boost, bonus bet, hedge or NFL half point is worth, plus fair odds and parlay math.';
   if(r.id==='nba-price-finder'||r.id==='nfl-price-finder')return (r.sport==='nba'?'GOING UP':'GOING LONG')+' Price Finder: '+r.sport.toUpperCase()+' props DraftKings or Fanatics pay more for than the other books\' fair chance.';
   if(r.id==='updates')return 'GOING site updates: what changed or was added on GOING, newest first.';

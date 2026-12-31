@@ -1,6 +1,6 @@
 // +EV Bets: Fanatics and DraftKings prices that pay more than the fair chance at the sharp markets the odds provider carries (Kalshi,
 // Novig and Pinnacle). The Book Lag loop reads every price once a minute anyway and passes its answer on, so this costs no extra requests.
-// Only the short list goes out, to GOING's Worker (/ev/nba and /ev/nfl), where site/plus-ev-page.mjs reads it.
+// Only the short list goes out, to GOING's Worker (/ev/nba, /ev/nfl and, from scripts/college-ev.mjs, /ev/fbs), where site/plus-ev-page.mjs reads it.
 // A Strong bet seen in two checks in a row is registered once with the provider's bet tracker, which settles it. The Worker keeps the
 // tracked bets for ten days; scripts/ev-record.mjs copies them and their results to the record. Rule: research/sharp-books/FORWARD.md.
 // "All agree" is the rule tested in research/sharp-books/RESULTS.md: two or more sharp markets, each 2 to 10 wins per 100 above the price.
@@ -84,7 +84,7 @@ export function evSender({read=null,token=process.env.CLOUDFLARE_API_TOKEN,url=p
         for(const r of fresh)tracked.push({ref:evRef(sport,r),at,...(no.has(evRef(sport,r))?{refused:true}:{}),...shown(r)});
       }catch(e){log('::warning::+EV bets were not tracked ('+sport+'): '+e.message);}
       kept.set(sport,tracked);
-      void prices?.(sport,events,tracked,fairOver,seen);   // for the record only (scripts/price-record.mjs); not waited for
+      if(sport!=='fbs')void prices?.(sport,events,tracked,fairOver,seen);   // for the record only (scripts/price-record.mjs); not waited for
       const r=await post(url+sport,{method:'PUT',redirect:'error',signal:AbortSignal.timeout(15000),headers:{authorization:'Bearer '+key,'content-type':'application/json'},
         body:JSON.stringify({updated:at,rows:rows.map(shown),tracked})});
       if(!r.ok)throw new Error('the live Worker answered HTTP '+r.status);

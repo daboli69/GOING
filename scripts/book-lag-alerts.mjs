@@ -26,6 +26,7 @@ import {bookLetter,slipLink} from '../site/bet-links.mjs';
 import {slipSender} from './bet-slips.mjs';
 import {fileState,jackpotSamples,jackpotWatcher} from './jackpot-alert.mjs';
 import {evSender,sharpBooks} from './plus-ev.mjs';
+import {collegeEv} from './college-ev.mjs';
 import {priceSender} from './price-record.mjs';
 import {teamCode} from '../site/market-watch-data.mjs';
 export {GRADES};
@@ -381,6 +382,8 @@ async function main(){
   const sports=['nba',...(process.env.NFL_ALERTS?.trim().toLowerCase()==='off'?[]:['nfl'])];
   // A run that ends with alerts failing and no warning delivered is marked failed, because Discord cannot report its own outage.
   let health=null;
+  // On its own clock, so a slow or failed college read never holds back an alert.
+  if(ev){const college=collegeEv(read,ev);void college();setInterval(college,minute).unref();}
   await watch({source:combine(sports.map(s=>sportSource(s,read,{slips,ev,jackpot}))),send,minutes:dry?Number(process.env.LOOP_MINUTES)||.01:Number(process.env.LOOP_MINUTES)||60,
     track:dry?undefined:tracker(read),usage:()=>read.usage,
     load:()=>readFile(file,'utf8').then(JSON.parse).catch(()=>({})),

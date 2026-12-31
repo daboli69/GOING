@@ -13,7 +13,7 @@ export const sections={
   mlb:{name:'GOING YARD',word:'YARD',sport:'Baseball',league:'MLB',home:'yard/',offSeasonUntil:'2027-03-20'},
   cbb:{name:'GOING CBB',word:'CBB',sport:'Men’s college basketball',league:'CBB',home:'cbb/'},
   cwb:{name:'GOING CWB',word:'CWB',sport:'Women’s college basketball',league:'CWB',home:'cwb/'},
-  fbs:{name:'GOING FBS',word:'FBS',sport:'College football',league:'FBS',home:'fbs/'},
+  fbs:{name:'GOING FBS',word:'FBS',sport:'College football',league:'FBS',home:'fbs/models.html'},
   ufc:{name:'GOING FIGHTS',word:'FIGHTS',sport:'Mixed martial arts',league:'UFC',home:'fights/'}
 };
 // A sport marked offSeasonUntil is left out of the menus and the home page until that date; its pages still work by address.

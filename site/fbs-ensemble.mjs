@@ -1,7 +1,8 @@
 // GOING FBS Ensemble Forecasts page. Built by scripts/fbs-v2.py (play-by-play model, research/fbs-v2) and
 // scripts/fbs-ensemble.mjs (site/data/college/fbs-ensemble.json: v2 forecasts, v1 beside them, weather, the early-line
 // forward test and the research results). Trend notes come from the FBS Trends file.
-import {current as S,esc,get,dataURL,today,dateLabel,tools,select,table,box,empty,pct,cell,grid,metric,espnLogo,badge,card} from './ui.mjs';
+import {current as S,esc,get,dataURL,today,dateLabel,tools,select,table,box,empty,pct,cell,grid,metric,espnLogo,badge} from './ui.mjs';
+import {heat} from './math.mjs';
 import {headline} from './fbs-bowls.mjs';
 import {FBS_GAP,FBS_FORWARD_N} from './fbs-forward.mjs';
 
@@ -63,23 +64,51 @@ export function outsText(outs,a,h){
   }).join('<br>');
 }
 const favored=(g,f)=>f?`${esc((f.wpH>=.5?g.h:g.a).abbr)} ${pct(Math.max(f.wpH,1-f.wpH))}`:'—';
-function gameCard(g,trends,side){
-  const f=g.forecast,m=g.market,own=g.adjusted||f,lead=headline(g);
+const ownOf=g=>g.adjusted||g.forecast;
+const chance=f=>Math.max(f.wpH,1-f.wpH);
+// The same colored tile as the NBA and NFL boards.
+const winCell=(g,f)=>f?cell(logo(f.wpH>=.5?g.h:g.a)+favored(g,f),heat(chance(f),.5,.12)):cell('—','none');
+const lineChance=g=>g.market?.wpH==null?null:{wpH:g.market.wpH};
+
+// The games of the day as a strip, like the NBA and NFL pages.
+function strip(games,dates,day,picked){
+  const at=dates.indexOf(day),step=(n,sign,label)=>`<button type="button" class="sq" aria-label="${label} day" ${dates[at+n]?`data-act="set" data-v="fbsEnsembleDay:${dates[at+n]}"`:'disabled'}>${sign}</button>`;
+  return box('',tools(step(-1,'‹','Previous')+`<span class="period-label">${esc(dateLabel(day,true))}</span>`+step(1,'›','Next'),'tight')+
+    `<div class="matchup-row">${games.map(g=>`<button type="button" class="game${g===picked?' on':''}" data-act="set" data-v="fbsEnsembleGame:${esc(g.id)}" aria-label="${esc(g.a.abbr)} ${g.neutral?'vs':'at'} ${esc(g.h.abbr)} ${kick(g.start)}" aria-pressed="${g===picked}"><span class="game-logo">${logo(g.a)||esc(g.a.abbr)}<span>${g.neutral?'·':'@'}</span>${logo(g.h)||esc(g.h.abbr)}</span><span>${kick(g.start)}</span></button>`).join('')}</div>`,'','slate');
+}
+function boardTable(games,picked){
+  return table(['Game','Kickoff','Best Estimate','GOING Pick','GOING Spread','Current Line','GOING Total','Line Total'],games.map(g=>{const own=ownOf(g),m=g.market;return {act:'set',v:'fbsEnsembleGame:'+g.id,cls:'clickable'+(g===picked?' selection':''),cells:[
+    cell(`<button type="button" class="row-open" data-act="set" data-v="fbsEnsembleGame:${esc(g.id)}">${name(g.a)} <span class="muted">${g.neutral?'vs':'@'}</span> ${name(g.h)}</button>`),
+    kick(g.start),winCell(g,g.best),winCell(g,own),own?fbsLine(g,own.margin):'—',m?.spread!=null?fbsLine(g,-m.spread):'—',own?.total!=null?one(own.total):'—',m?.total!=null?half(m.total):'—']};}),{wrap:'box',cards:'TsPmmmmm'});
+}
+// The top of the page: how the pick has done, against the betting favorite.
+function scoreTiles(feed){
+  const x=feed.bowls?.accuracy?.all,s=feed.bowls?.season;
+  if(!x)return '';
+  return grid(4,[metric('GOING Pick Won',pct(x.right,1),`${x.n.toLocaleString('en-US')} games since 2024`),metric('Betting Favorite Won',pct(x.fav,1),'the same games'),
+    s?.n?metric('This Season’s Bowls',`${s.right}-${s.n-s.right}`,`favorites ${s.favorite}-${s.favorites-s.favorite}`):metric('Betting Line Miss',one(x.line)+' pts','average, final margin'),
+    metric('Average Margin Miss',one(x.mae)+' pts',`betting line ${one(x.line)}`)]);
+}
+function gameDetail(g,trends,side){
+  const f=g.forecast,m=g.market,own=ownOf(g),lead=headline(g),line=lineChance(g);
   const gap=own&&m?.spread!=null?own.margin+m.spread:null,tgap=own?.total!=null&&m?.total!=null?own.total-m.total:null,out=!!g.adjusted;
   const early=!out&&isEarly(g,'spread'),earlyT=!out&&isEarly(g,'total'),tr=trendNote(g,trends);
   const first=(k,show)=>g.first?.[k]!=null&&g.first[k]!==m?.[k]?`<br><span class="tiny">First ${show(g.first[k])}</span>`:'';
-  const line=(label,x,strong)=>[cell(strong?`<strong>${label}</strong>`:label,'left'),favored(g,x),x?fbsLine(g,x.margin):'—',x?.total!=null?one(x.total):'—'];
-  const rows=[...(g.best?[line('Best estimate',g.best,true)]:[]),line(out?'GOING, missing players counted':'GOING model',own,!g.best),...(out?[line('GOING, everyone playing',f)]:[]),
-    ...(m?[[cell('Current line','left'),m.wpH!=null?`${esc((m.wpH>=.5?g.h:g.a).abbr)} ${pct(Math.max(m.wpH,1-m.wpH))}`:'—',m.spread!=null?fbsLine(g,-m.spread)+first('spread',x=>fbsLine(g,-x)):'—',m.total!=null?half(m.total)+first('total',half):'—'],
+  const row=(label,x,strong)=>[cell(strong?`<strong>${label}</strong>`:label,'left'),x?cell(favored(g,x),heat(chance(x),.5,.12)):'—',x?.margin!=null?fbsLine(g,x.margin):'—',x?.total!=null?one(x.total):'—'];
+  const rows=[...(g.best?[row('Best estimate',g.best,true)]:[]),row(out?'GOING pick, missing players counted':'GOING pick',own,!g.best),...(out?[row('GOING, everyone playing',f)]:[]),
+    ...(m?[[cell('Current line','left'),line?cell(favored(g,line),heat(chance(line),.5,.12)):'—',m.spread!=null?fbsLine(g,-m.spread)+first('spread',x=>fbsLine(g,-x)):'—',m.total!=null?half(m.total)+first('total',half):'—'],
       [cell('GOING against the line','left'),'',gapCell(gap,gap==null?'':`${esc(gap>0?g.h.abbr:g.a.abbr)} ${one(Math.abs(gap))}`,early),gapCell(tgap,tgap==null?'':`${tgap>0?'Over':'Under'} ${one(Math.abs(tgap))}`,earlyT)]]:[])];
   const read=t=>t?.read,outs=!g.bowl?'':outsText(g.outs,g.a.abbr,g.h.abbr)||(read(g.outs?.a)&&read(g.outs?.h)?'Every regular is listed by the sportsbooks.':read(g.outs?.a)||read(g.outs?.h)?`No one flagged for ${esc((read(g.outs?.a)?g.a:g.h).abbr)}. Too few player props yet to read ${esc((read(g.outs?.a)?g.h:g.a).abbr)}.`:'Too few player props posted yet to tell.');
   const info=(label,x)=>x?`<p class="subtle"><strong>${label}:</strong> ${x}</p>`:'';
-  return card(`${name(g.a)} <span class="muted">${g.neutral?'vs':'at'}</span> ${name(g.h)}`,
-    `<p class="subtle">${esc([g.note,kick(g.start)+' ET',g.neutral?'Neutral site':''].filter(Boolean).join(' · '))}</p>`+
-    (lead?`<p><strong>${favored(g,lead)}</strong> to win, ${fbsLine(g,lead.margin)}${lead.total!=null?`, total ${one(lead.total)}`:''}</p>`:'')+
-    table(['','Win chance','Spread','Total'],rows,{cls:'compact'})+
-    info('Likely out',outs)+info('Weather',weatherText(g,side))+
-    info('Top trend',tr?`${esc(tr.pick)}, ${esc(tr.record)}. ${esc(tr.text)}`:''));
+  const heading=box('',`<div class="forecast-heading" style="--away:var(--accent);--home:var(--accent)"><h2><span>${logo(g.a)}${esc(g.a.name||g.a.abbr)}</span><small>${g.neutral?'vs':'at'}</small><span>${logo(g.h)}${esc(g.h.name||g.h.abbr)}</span></h2></div>`+
+    `<p class="subtle">${esc([g.note,dateLabel(g.date,true),kick(g.start)+' ET',g.neutral?'Neutral site':''].filter(Boolean).join(' · '))}</p>`,'','matchhero');
+  const tile=(label,x,note)=>x?metric(label,logo(x.wpH>=.5?g.h:g.a)+' '+favored(g,x),note,heat(chance(x),.5,.12).replace(' heat','')):'';
+  const tiles=[tile('Best Estimate',g.best,g.best?fbsLine(g,g.best.margin):''),tile('GOING Pick',own,own?fbsLine(g,own.margin)+(out?', missing players counted':''):''),
+    metric('Current Line',m?.spread!=null?fbsLine(g,-m.spread):'—',m?.total!=null?'Total '+half(m.total):''),
+    metric('Projected Score',lead?.total!=null?`${esc(g.a.abbr)} ${one((lead.total-lead.margin)/2)} – ${esc(g.h.abbr)} ${one((lead.total+lead.margin)/2)}`:'—','Total '+one(lead?.total))].filter(Boolean);
+  return heading+(lead?grid(tiles.length,tiles):'')+grid(2,[box('The Numbers',table(['','Win chance','Spread','Total'],rows,{cls:'compact'})),
+    box('Before You Bet',(info('Likely out',outs)+info('Weather',weatherText(g,side))+info('Top trend',tr?`${esc(tr.pick)}, ${esc(tr.record)}. ${esc(tr.text)}`:''))+
+      '<p class="subtle">Fanatics and DraftKings lines that pay more than the fair chance are on <a href="../plus-ev.html">+EV Bets</a>.</p>')]);
 }
 
 // What the forward test says so far, in one sentence.
@@ -135,9 +164,10 @@ export function fbsEnsemblePage(feed){
   const day=S.f.fbsEnsembleDay=dates.includes(S.f.fbsEnsembleDay)?S.f.fbsEnsembleDay:dates.includes(today)?today:dates[0];
   const games=feed.games.filter(g=>g.date===day);
   const meta=`<p class="subtle">Updated ${esc(stamp(feed.updated))}.${feed.v2?.through?` Plays through ${esc(dateLabel(feed.v2.through,true))}.`:''} Lines from ESPN’s sportsbook feed (DraftKings).</p>`;
+  const picked=games.find(g=>g.id===S.f.fbsEnsembleGame)||games[0]||null;
   const controls=dates.length?tools(select('Day','fbsEnsembleDay',dates.map(d=>[d,dateLabel(d,true)]))):'';
   const how=`GOING v2 rates every team’s offense and defense from each play (expected points added per play, success rate and explosive plays, with garbage time removed), adjusted for opponents, plus points and pace. Each season starts from last season’s ratings, adjusted for how much of the passing, rushing and receiving production returns. A margin Elo from scores is one more input. Best estimate is mostly the current line with a little of the model, the most accurate mix tested. In bowls, the model also counts regulars who are likely out: few sportsbooks offer them in player props. That is a strong sign, not a confirmed report. "GOING against the line" shows how far the model sits from the line, toward the side shown. A big gap in a bowl usually means the market knows something the model does not. "Early line" means the line is still where GOING first saw it at least 3 days before kickoff, with kickoff more than a day away: that is where the research found an edge. The trend is the strongest one from FBS Trends; trends are not plays.`;
-  const board=games.length?grid(2,games.map(g=>gameCard(g,feed.trends,feed.side))):empty('No games on this day.');
+  const board=games.length?boardTable(games,picked):empty('No games on this day.');
   const w=feed.side?.weather;
   const weatherNote=`<p>The weather line on each game applies GOING LONG’s NFL weather angles to the kickoff forecast at the stadium. GOING checked them on ${w?w.games.toLocaleString('en-US'):'10,000+'} college games since 2014 with the weather that actually happened: every condition leaned Under as in the NFL, but none was clear enough to rely on${w?` (rain ${pct(w.rain.under_rate,1)} Under in ${w.rain.n} games; wind 20+ mph ${pct(w.wind20.under_rate,1)} in ${w.wind20.n}; snow ${pct(w.snow.under_rate,1)} in ${w.snow.n}; 20°F or colder ${pct(w.cold20.under_rate,1)} in ${w.cold20.n})`:''}. Treat them as leans, not plays.</p>`;
   const r=feed.ratings||[];
@@ -145,8 +175,8 @@ export function fbsEnsemblePage(feed){
   const ratings=table(['Rank',{t:'Team',cls:'left'},'Net','Offense','Defense',...(v2r?['EPA/play off.','EPA/play def.','Pace (plays)']:[])],r.map((x,i)=>[i+1,cell(esc(x.name||x.abbr),'left'),
     (x.net>0?'+':'')+one(x.net),x.off==null?'—':(x.off>0?'+':'')+one(x.off),x.def==null?'—':(x.def>0?'+':'')+one(x.def),
     ...(v2r?[two(x.epaOff),two(x.epaDef),one(x.pace)]:[])]),{cls:'compact'});
-  return head+meta+controls+
-    box(`Forecasts, ${esc(dateLabel(day,true))}`,board,how)+
+  return head+meta+scoreTiles(feed)+controls+(games.length?strip(games,dates,day,picked):'')+
+    box(`${esc(dateLabel(day,true))} Board`,board,'Click a row for the full forecast. '+how)+(picked?gameDetail(picked,feed.trends,feed.side):'')+
     accuracyBox(feed)+
     forwardBox(feed.forward)+
     trendsBox(feed.side)+
