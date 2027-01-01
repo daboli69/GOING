@@ -843,3 +843,6 @@ Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Sugge
 ## 2027-01-01 (midday): Jackpot entries built around a price that is far behind
 - Ten studies and a test on kept-aside nights: `research/jackpot-v5/README.md`. Most ideas failed. What worked: a leg with chance x price of 1.15 or more goes on every entry that is left, chosen together and bet at once, when that adds 4 points or more to the night.
 - `site/nba-jackpot-set.mjs` (`planTogether`), used by the page and by `scripts/jackpot-alert.mjs` (`togetherNow`, `togetherMessage`). The freeze view and its test are unchanged. Discord entries of this kind are logged as `together`, outside the strong-entry record.
+
+## 2027-01-01: Jackpot reminders on Discord
+- `callMessage`: last call 30 minutes before the first game (when there are later ones) and 20 minutes before the later games, listing today's tickets that can still be bet, or saying none was sent. Messages with `ping` mention @everyone (`sender`): time to bet, BET NOW, the held ticket and the last calls. Never overnight.

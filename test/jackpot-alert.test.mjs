@@ -95,7 +95,7 @@ test('the sample says it is not a bet, and the record adds up',()=>{
   assert.deepEqual(strongSummary(rows),{sent:2,graded:1,won:1,expected:.06,since:'2026-12-30'});
 });
 test('every sample is marked, fits Discord and says when to bet',()=>{
-  const list=jackpotSamples(wed);assert.equal(list.length,3);
+  const list=jackpotSamples(wed);assert.equal(list.length,4);
   for(const m of list){assert.match(m.content,/SAMPLE/);assert.match(m.text,/^SAMPLE/);assert.ok(JSON.stringify(m.embeds).length<6000);assert.doesNotMatch(JSON.stringify(m),/undefined|NaN/);}
 });
 
@@ -133,4 +133,18 @@ test('a price far behind sends every ticket that is left, built around it, and n
   assert.deepEqual(w.saved.sent.map(s=>s.kind),Array(5).fill('together'));assert.ok(w.saved.sent.every(s=>s.decimal>=21-1e-6));
   await step(2);assert.equal(w.sent.length,6);
   assert.equal(strongSummary(w.saved.sent).sent,0,'these are not part of the strong ticket record');
+});
+
+test('last calls list the tickets to place, once before the first game and once before the later ones',async()=>{
+  const start=Date.parse(tip), wide=[...slate,...[1,2,3,4,5].map(i=>({id:'z'+i,a:'X',h:'Y',iso:new Date(start+90*60000).toISOString(),status:'FUT'}))], usualAt=now=>board(150,now), w=watcher();
+  for(const min of [70,69,68,40,31,30,29,28]){w.at=start-min*60000;await w.check(usualAt(w.at),matched,{},wide);}
+  const calls=()=>w.sent.filter(m=>/LAST CALL/.test(m.content));
+  assert.equal(calls().length,1);assert.match(calls()[0].content,/before 7:00 PM ET/);assert.equal(calls()[0].ping,true);
+  const tickets=w.saved.sent.length;if(tickets)assert.equal(calls()[0].embeds[0].fields.length,tickets);else assert.match(calls()[0].text,/no ticket could be sent/);
+  assert.match(calls()[0].text,/One more ticket comes about 7:55 PM ET/);
+});
+test('only messages that ask for it mention everyone, and never a silent one',async()=>{
+  const {sender}=await import('../scripts/book-lag-alerts.mjs'), got=[], send=sender({DISCORD_WEBHOOK_URL:'https://discord.test/x'},async(u,o)=>{got.push(JSON.parse(o.body));return {ok:true};});
+  await send({text:'a',ping:true});await send({text:'a',ping:true,silent:true});await send({text:'a'});
+  assert.deepEqual(got.map(g=>[g.content,g.allowed_mentions.parse.length]),[['@everyone a',1],['a',0],['a',0]]);
 });

@@ -6,6 +6,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
   {version:'2027.01.01',date:'2027-01-01',title:'Fanatics NBA Jackpot: act on slow prices',items:[
+    ['GOING UP','Fanatics NBA Jackpot on Discord: a last call with all your tickets and their links comes about half an hour before the first game, and again 20 minutes before the later games for the ticket that waited.','up/fanatics-nba-jackpot.html'],
     ['GOING UP','Fanatics NBA Jackpot: when Fanatics is far behind on one leg, the entries you have left are now all built around it, and the page and Discord tell you to bet them right away. On 27 past nights that lifted the chance of at least one winner from about 20% to 22%.','up/fanatics-nba-jackpot.html'],
     ['Fix','Fanatics NBA Jackpot messages on Discord: on nights with one early game, the fifth ticket was announced but never came. It now arrives about half an hour before the later games, and BET NOW tickets can come later in the evening too.','up/fanatics-nba-jackpot.html'],
   ]},
