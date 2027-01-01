@@ -24,7 +24,12 @@ const statName={player_points:'Points',player_rebounds:'Rebounds',player_assists
 export const isJackpotDay=now=>jackpotDays.includes(new Date(dayET(now)+'T12:00Z').getUTCDay());
 // The held ticket goes with the last tip that still leaves five games to pick from, at most three hours after the first.
 export const held=1;
+// Nothing is sent closer to a start than this, in minutes. Prices two checks in a row may be up to `checkGap` apart: on a day short of
+// requests the checks are spread out to ten minutes.
+export const jackpotUntilMin=10, checkGap=12;
 export const lateTip=tips=>{const t=[...tips].sort((a,b)=>a-b), most=t[0]+180*minute;return Math.max(...t.filter((x,i)=>!i||x<=most&&t.filter(y=>y>=x).length>=5));};
+// A strong ticket needs three games, so it can come until the third-last start.
+export const strongTip=tips=>[...tips].sort((a,b)=>b-a)[jackpotRules.minLegs-1]??Math.min(...tips);
 const hourET=now=>Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(now)), overnight=now=>hourET(now)<6;
 const dec=a=>a>0?1+a/100:1-100/a, signed=a=>a>0?'+'+a:String(a);
 
@@ -123,11 +128,15 @@ export function jackpotWatcher({send,get,load=async()=>null,save=async()=>{},now
       const day=dayET(at);
       state??=await load()??{};
       if(state.day!==day)state={day,used:[],planned:false,reminded:false,sent:(state.sent??[]).filter(s=>at-Date.parse(s.at)<14*864e5)};
-      if(!data||at-dataAt>15*minute){data=await readData(get);dataAt=at;}
-      const mine=state.sent.filter(s=>s.date===day), {legs,seen}=readBoard(events,matched,data,{now:at,injuries,before:before&&at-beforeAt<7*minute?before:null}), again=!!before&&at-beforeAt<7*minute;
+      if(!data||at-dataAt>15*minute)try{data=await readData(get);dataAt=at;}catch(e){
+        // The last copy is good for the rest of the day. Without any there is nothing to build from.
+        if(!data||dayET(dataAt)!==day)throw e;
+        log('::warning::Jackpot alerts keep GOING’s data from '+et(dataAt)+': '+e.message);
+      }
+      const mine=state.sent.filter(s=>s.date===day), {legs,seen}=readBoard(events,matched,data,{now:at,injuries,before:before&&at-beforeAt<checkGap*minute?before:null}), again=!!before&&at-beforeAt<checkGap*minute;
       before=seen;beforeAt=at;
       const tips=slate.filter(g=>dayET(Date.parse(g.iso))===day).map(g=>Date.parse(g.iso)), first=Math.min(...tips), left=first-at, late=lateTip(tips), lateLeft=late-at,
-        last=left<=75*minute&&left>=20*minute, end=lateLeft<=35*minute&&lateLeft>=10*minute;
+        last=left<=75*minute&&left>=20*minute, end=lateLeft<=35*minute&&lateLeft>=jackpotUntilMin*minute;
       if(!state.planned&&!overnight(at)&&hourET(at)>=9&&left>2*60*minute&&tips.length>=jackpotRules.minLegs&&await send(planMessage(tips.length,first,{late}))){state.planned=true;await save(state);}
       const deliver=async(t,n,options)=>{
         if(!await send({...entryMessage(t,n,options),silent:overnight(at)||options?.first!=null&&!options.late})){log(`::warning::Jackpot ticket ${n} was not delivered`);return false;}
@@ -137,7 +146,7 @@ export function jackpotWatcher({send,get,load=async()=>null,save=async()=>{},now
           legs:t.legs.map(l=>({game:l.game,player:l.player,name:l.name,team:l.team,opp:l.opp,stat:l.stat,side:l.side,line:l.line,price:l.price,bookChance:+l.plain.toFixed(4),goingChance:+l.hit.toFixed(4)}))});
         await save(state);return true;
       };
-      const t=again&&lateLeft>=10*minute&&mine.length<jackpotRules.entries?strongEntry(legs,state.used):null;
+      const t=again&&strongTip(tips)-at>=jackpotUntilMin*minute&&mine.length<jackpotRules.entries?strongEntry(legs,state.used):null;
       if(t)await deliver(t,mine.length+1);
       // About an hour before the first game: the tickets that are left but one, built like the page's Regulars view. The last comes half an hour
       // before the later games, or all of them if none could be sent earlier. One that did not arrive is tried again.

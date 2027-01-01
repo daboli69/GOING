@@ -5,6 +5,9 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
+  {version:'2027.01.01',date:'2027-01-01',title:'Fanatics NBA Jackpot: every ticket arrives',items:[
+    ['Fix','Fanatics NBA Jackpot messages on Discord: on nights with one early game, the fifth ticket was announced but never came. It now arrives about half an hour before the later games, and BET NOW tickets can come later in the evening too.','up/fanatics-nba-jackpot.html'],
+  ]},
   {version:'2026.12.31',date:'2026-12-31',title:'A parlay builder on the homepage and college football +EV bets',items:[
       ['Fix','The Fanatics TD Jackpot now builds its tickets from the prices Fanatics has at that moment, so a suggested ticket no longer falls under +1000 or has a leg missing when you open it. On a computer, tickets now say that Fanatics only fills in the slip in its phone app.','long/fanatics-td-jackpot.html'],
     ['New','Build My Parlay on the homepage: enter your bet, what you want to win, and cash or bonus bet. GOING picks the legs most likely to all hit from NBA props, NFL props and game lines together, checks the prices again, and opens the slip at Fanatics or DraftKings. College football game lines are included.',''],
