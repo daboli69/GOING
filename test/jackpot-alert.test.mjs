@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {entryMessage,jackpotSamples,isJackpotDay,jackpotWatcher,lateTip,mergeSent,readBoard,readData,sampleEntry,strongEntry,strongSummary} from '../scripts/jackpot-alert.mjs';
+import {entryMessage,jackpotSamples,isJackpotDay,jackpotWatcher,lateTip,strongTip,mergeSent,readBoard,readData,sampleEntry,strongEntry,strongSummary} from '../scripts/jackpot-alert.mjs';
 
 const wed=Date.parse('2026-12-30T17:00:00Z'), tip='2026-12-31T00:00:00Z', teams=[['Boston Celtics','BOS','New York Knicks','NY'],['Miami Heat','MIA','Orlando Magic','ORL'],['Denver Nuggets','DEN','Utah Jazz','UTAH']];
 const person=(id,name,team,minutes=33)=>[id,{name,team,group:'G',minutes,gamesThisSeason:20,lastGame:'2026-12-28',perMinute:{p2a:.3,p3a:.2,fta:.1,oreb:.02,dreb:.1,ast:.1},makes:{p2:.5,p3:.36,ft:.8},recent:[]}];
@@ -98,3 +98,20 @@ test('every sample is marked, fits Discord and says when to bet',()=>{
   const list=jackpotSamples(wed);assert.equal(list.length,3);
   for(const m of list){assert.match(m.content,/SAMPLE/);assert.match(m.text,/^SAMPLE/);assert.ok(JSON.stringify(m.embeds).length<6000);assert.doesNotMatch(JSON.stringify(m),/undefined|NaN/);}
 });
+
+test('the Jackpot is given every game that has not started, until ten minutes before the last one',async()=>{
+  const {combine,sportSource}=await import('../scripts/book-lag-alerts.mjs'), start=Date.parse(tip), seen=[];
+  const event=([,a,,h],i)=>({id:'g'+i,date:tip,status:{type:{state:'pre',name:'STATUS_SCHEDULED'}},competitions:[{competitors:[{homeAway:'away',team:{abbreviation:a}},{homeAway:'home',team:{abbreviation:h}}]}]});
+  const web=async u=>u.includes('scoreboard')?{events:u.includes('20261230')?teams.map(event):[]}:u.includes('injuries')?{injuries:[]}:null;
+  const source=combine([sportSource('nba',async()=>board(150,start-35*60000),{get:web,jackpot:(e,games)=>seen.push(games.size)})]), at=async min=>{const now=start-min*60000, games=await source.slate(now);return source.open(games,now)?(await source.quotes(games,now),true):false;};
+  assert.equal(await at(35),true);assert.deepEqual(seen,[3]);   // Book Lag itself stops at 60 minutes
+  assert.equal(await at(9),false);
+});
+
+test('a failed refresh of GOING’s data keeps the last copy, and slow checks still count as two in a row',async()=>{
+  let down=false;const w=watcher({get:async u=>{if(down)throw new Error('HTTP 503');return get(u);}}), step=async min=>{w.at=wed+min*60000;return w.check(board(190,w.at),matched,{},slate);};
+  await step(0);down=true;await step(20);assert.equal(w.sent.length,0);
+  await step(30);assert.equal(w.sent.length,1);
+});
+
+test('a strong ticket can come until the third-last start',()=>assert.equal(strongTip([5,1,4,2,3]),3));

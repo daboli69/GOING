@@ -834,3 +834,8 @@ Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Sugge
 - The Kalshi set is shown only when Fanatics prices fewer than three games.
 - Slip links were checked against the provider's own `/v1/bet-links/parlay` answer for the same three legs: identical. On a computer, Fanatics redirects the link to its website and drops the bets; every ticket now says so.
 - Near the end of the provider's day (reset 7 PM ET) the deploy cannot save `fanatics-nfl-td.json`, and the page lost every Fanatics price. It now asks the Worker for up to 240 likely scorers, saved price or not.
+
+## 2027-01-01 (morning): Jackpot alerts could miss the fifth ticket
+- `sportSource` passed the Jackpot only games 60+ minutes away, so the ticket held until 35 minutes before the later games was never built on slates like today's (one 5 PM game, five from 7:30). It now gets every game not started, and the NBA is read until 10 minutes before the last start on Jackpot nights (`open`).
+- Two checks in a row may be 12 minutes apart (was 7; short days space checks to 10). A failed refresh of GOING's data keeps the last copy. BET NOW tickets are looked for until the third-last start.
+- How tickets are built, the 5.5% cutoff and the frozen test are unchanged. Still open: the live Worker serves prices up to an hour old as current when the loop is down; traded players give their new team false game dates (`readData`).

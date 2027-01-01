@@ -24,7 +24,7 @@ import {bookQuotes,booksRead,marketsOf,providerBet,stats} from './propline-quote
 import {betName,GRADES,more} from '../site/book-lag-names.mjs';
 import {bookLetter,slipLink} from '../site/bet-links.mjs';
 import {slipSender} from './bet-slips.mjs';
-import {fileState,jackpotSamples,jackpotWatcher} from './jackpot-alert.mjs';
+import {fileState,isJackpotDay,jackpotSamples,jackpotUntilMin,jackpotWatcher} from './jackpot-alert.mjs';
 import {evSender,sharpBooks} from './plus-ev.mjs';
 import {collegeEv} from './college-ev.mjs';
 import {priceSender} from './price-record.mjs';
@@ -234,6 +234,8 @@ export function sportSource(sport,read,{rules=RULES,get=json,slips=null,ev=null,
     sport,
     async slate(now){if(!slow||slow.date!==dayET(now)||now-slow.at>=rules.slateEveryMin*minute)await refresh(now);
       return slow.slate.filter(g=>['FUT','PRE'].includes(g.status)&&Date.parse(g.iso)>now&&Date.parse(g.iso)-now<=rules.nflDays*864e5);},
+    // Book Lag stops an hour before the last start. On a Jackpot night the NBA is read until the last tickets can be sent.
+    open:(games,now)=>active(games,now,rules)||!!jackpot&&isJackpotDay(now)&&games.some(g=>dayET(Date.parse(g.iso))===dayET(now)&&(Date.parse(g.iso)-now)/minute>=jackpotUntilMin),
     checks:()=>slow?.checks??new Map(),
     async quotes(games,now){
       const wanted=games.filter(g=>(Date.parse(g.iso)-now)/minute>=rules.minLeadMin);
@@ -246,7 +248,9 @@ export function sportSource(sport,read,{rules=RULES,get=json,slips=null,ev=null,
       const own=new Set(booksRead.split(',')), events=all.map(e=>({...e,bookmakers:(e.bookmakers||[]).filter(b=>own.has(b.key))}));
       slips?.(sport,events,asked);   // not waited for: the bet slip links never hold back an alert
       const matched=sport==='nba'?joinNba(wanted,events,now):new Map(wanted.map(g=>[g.id,g]));
-      if(sport==='nba'&&matched.size)void jackpot?.(events,matched,slow.injuries,slow.slate);   // Jackpot nights only; not waited for
+      // Jackpot nights only; not waited for. It gets every game that has not started, also those too close for a Book Lag alert: its last
+      // ticket is sent half an hour before the later games.
+      if(sport==='nba'&&jackpot){const open=joinNba(games,events,now);if(open.size)void jackpot(events,open,slow.injuries,slow.slate);}
       // Overnight the next day's lines may not be up yet. That is not a failure while every game is half a day away.
       const today=wanted.some(g=>Date.parse(g.iso)-now<12*36e5);
       if(!matched.size&&!today)return {quotes:[],unread:[]};
@@ -266,11 +270,12 @@ export function combine(sources,rules=RULES){
     if(bad.length===sources.length)throw new Error(bad.join('; '));
     return {values:done.map(r=>r.status==='fulfilled'?r.value:null),bad};
   };
-  let failed=[];
+  let failed=[];const isOpen=(s,games,now)=>s.open?s.open(games,now):active(games,now,rules);
   return {
+    open:(_,now)=>sources.some(s=>isOpen(s,slates.get(s)??[],now)),
     async slate(now){const {values,bad}=await each(s=>s.slate(now));failed=bad;sources.forEach((s,i)=>slates.set(s,values[i]??[]));return values.flatMap(x=>x??[]);},
     async quotes(_,now){
-      const {values,bad}=await each(async s=>active(slates.get(s),now,rules)?s.quotes(slates.get(s),now):{quotes:[],unread:[]});
+      const {values,bad}=await each(async s=>isOpen(s,slates.get(s),now)?s.quotes(slates.get(s),now):{quotes:[],unread:[]});
       return {quotes:values.flatMap(x=>x?.quotes??[]),unread:[...failed,...bad,...values.flatMap(x=>x?.unread??[])]};
     },
     checks:()=>new Map(sources.flatMap(s=>[...s.checks()]))
@@ -318,7 +323,7 @@ export async function watch({source,send,load,save,minutes,track=async()=>{},usa
     const started=now();let every=rules.everyMin;
     try{
       const games=await source.slate(started);
-      if(!active(games,started,rules)){log('No game to watch right now.');return entries.length?{...state,_log:entries}:state;}
+      if(!(source.open?source.open(games,started):active(games,started,rules))){log('No game to watch right now.');return entries.length?{...state,_log:entries}:state;}
       every=checkEvery(games,started,rules);
       const {quotes,unread}=await source.quotes(games,started), open=openPlays(quotes,now(),rules), sent=[];
       // About a third of NFL plays are gone within a minute, and as many of the added bet types, so those are sent once two checks in a row
