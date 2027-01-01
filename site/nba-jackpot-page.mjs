@@ -218,9 +218,11 @@ const legRow=l=>`<li class="${l.side==='Under'?'down':'up'}"><span><strong>${esc
 // about an hour before the first game beat betting all five at one time (research/jackpot-v4, Dec 30).
 // The cutoff is isStrong in nba-jackpot-picks.mjs; scripts/jackpot-alert.mjs sends the same entries to Discord.
 export {isStrong};
+import {planTogether} from './nba-jackpot-set.mjs';
 export const waits=t=>t.legs.filter(l=>l.b2b||l.missed||l.noMarket);
 const whenToBet=(t,now,start)=>{
   const first=firstTip(t.legs), late=[...new Set(waits(t).map(l=>l.name))], last=Math.min(first,start??first)-36e5;
+  if(t.together)return '<p class="jack-when strong"><b>Bet It Now</b> Built around a Fanatics price that is far behind. Those rarely last long.</p>';
   if(isStrong(t))return `<p class="jack-when strong"><b>Strong Entry: Bet It Now</b> A usual entry wins about 4.5% of the time. A Fanatics price on this one looks slow, and those rarely last long.${late.length?' '+esc(late.join(' and '))+' may sit, and that is already counted.':''}</p>`;
   if(!Number.isFinite(first)||now>=last)return '<p class="jack-when"><b>Bet Now</b> The first game is about an hour away or less.</p>';
   return late.length?`<p class="jack-when late"><b>Bet Late</b> Wait until about ${esc(timeOf(last))}: ${esc(late.join(' and '))} may sit.</p>`:
@@ -248,18 +250,22 @@ const whoNote={
   Everyone:'Every player Fanatics lists, with no injury tag. Low-minute players can be on an entry when their price is good.'};
 const whoBox=(now,short)=>`<div class="tools" role="group" aria-label="Which players to use">${groups.map(g=>`<button type="button" class="pill ${g===now?'on':''}" aria-pressed="${g===now}" data-act="nbaJackpotWho" data-v="${g}">${g}</button>`).join('')}</div><p class="subtle">${esc(whoNote[now])}${short?' Tonight has too few stars for every entry, so some use regulars.':''}</p>`;
 
-export function entriesBox(tickets,mine,now=Date.now()){
-  const all=[...tickets,...mine], any=anyHits(all), tips=[...tickets.map(t=>firstTip(t.legs)),...mine.map(e=>firstTip(e.legs))].filter(Number.isFinite), first=Math.min(...tips), free=entryNumbers(mine), strong=tickets.filter(t=>isStrong(t)&&confirmed(t)).length;
+const betText=l=>l.name+' '+(l.milestone!=null?l.milestone+'+ '+l.stat:l.side+' '+l.line+' '+l.stat);
+export const behindBox=plan=>{const {leg,on}=plan.behind[0], n=plan.tickets.length;
+  return `<p class="jack-when strong"><b>A Fanatics Price Is Far Behind</b> ${esc(betText(leg))} pays ${esc(oddsText(leg.price))}, which needs ${pct(1/leg.decimal,0)}. GOING gives it ${pct(leg.hit,0)}. So it is on ${on} of these ${n} ${n===1?'entry':'entries'}, and they are best bet now, all of them. If ${esc(leg.name)} sits, those entries are out.</p>`;};
+export function entriesBox(tickets,mine,now=Date.now(),plan=null){
+  const all=[...tickets,...mine], any=plan?.chance??anyHits(all), tips=[...tickets.map(t=>firstTip(t.legs)),...mine.map(e=>firstTip(e.legs))].filter(Number.isFinite), first=Math.min(...tips), free=entryNumbers(mine), strong=tickets.filter(t=>isStrong(t)&&confirmed(t)).length;
   const waiting=tickets.some(t=>!confirmed(t));
   const price=!tickets.length?'':!waiting&&live.at?'Prices checked at Fanatics at '+timeOf(live.at)+'.':live.failed?'Fanatics’ live prices are not answering.':'Checking prices at Fanatics now.';
-  return box('Tonight’s '+all.length+' '+(all.length===1?'Entry':'Entries'),`<div class="maker-total"><span><small>Entries</small><b>${all.length} of ${jackpotRules.entries}</b><small>no shared players</small></span><span><small>At Least One Wins</small><b>${pct(any,0)}</b><small>about 1 night in ${Math.max(1,Math.round(1/any))}</small></span><span><small>Strong Right Now</small><b>${strong}</b><small>${Number.isFinite(first)?'first game '+timeOf(first):''}</small></span></div>
-    <p><span id="jack-checked">${esc(price)}</span> Every entry shown pays +2000 or longer at those prices. When a price moves and an entry drops under +2000, it is built again with other legs, so check the slip before you place it. If one of your players sits, that entry is out.</p><p><b>Best plan:</b> bet a Strong Entry when you see one, and the rest about an hour before the first game. On 23 past nights that lifted the chance of at least one winner from about 20% to 23%.</p>`)+
+  return box('Tonight’s '+all.length+' '+(all.length===1?'Entry':'Entries'),`<div class="maker-total"><span><small>Entries</small><b>${all.length} of ${jackpotRules.entries}</b><small>${plan?'built together':'no shared players'}</small></span><span><small>At Least One Wins</small><b>${pct(any,0)}</b><small>about 1 night in ${Math.max(1,Math.round(1/any))}</small></span><span><small>Strong Right Now</small><b>${strong}</b><small>${Number.isFinite(first)?'first game '+timeOf(first):''}</small></span></div>
+    <p><span id="jack-checked">${esc(price)}</span> Every entry shown pays +2000 or longer at those prices. When a price moves and an entry drops under +2000, it is built again with other legs, so check the slip before you place it. If one of your players sits, that entry is out.</p>${plan?behindBox(plan):''}<p><b>Best plan:</b> bet a Strong Entry when you see one, and the rest about an hour before the first game. On 23 past nights that lifted the chance of at least one winner from about 20% to 23%.</p>`)+
     `<div class="jack-entries">${tickets.map((t,i)=>confirmed(t)?entryCard(t,free[i],now,first):waitingCard(free[i])).join('')}${mine.map(placedCard).join('')}</div>`;
 }
 const howItWorks=()=>`<ul><li><b>Exactly +2000.</b> Asking for longer odds only makes an entry harder to hit. Every leg is checked at Fanatics when you open the page and once a minute while it is open. An entry that no longer pays +2000 is replaced.</li>
   <li><b>Players who will play.</b> Nobody with an injury tag is used. A player who played yesterday, missed his team’s last game, or has no market at Kalshi is marked down, because one who sits ruins the entry.</li>
   <li><b>Stars, Regulars or Everyone?</b> Your choice above. The signals are the prop leans for points, rebounds, assists and threes, built from the same kind of trends as King of the Court.</li>
   <li><b>When to bet?</b> The hour itself did not matter: early prices were a little better and late entries lost fewer players to sitting. Good moments did. When a Fanatics price lags and an entry reaches 5.5%, bet it then; bet the others about an hour before the first game. By closing prices that was worth 2 to 3 more nights with a winner per 100, too small to see in 23 nights of results.</li>
+  <li><b>When a price is far behind.</b> About 3 nights in 10, Fanatics is slow on a leg that other markets have moved on. On 27 past nights, legs paying 25% or more above a fair price won 26 of 36, where the prices said 13. Then the entries you have left are all built around that leg, and some take opposite sides elsewhere so they do not all lose together. That lifted the chance of at least one winner from about 20% to 22% by closing prices, over all nights. Fanatics may void a clear pricing mistake.</li>
   <li><b>+EV bets?</b> A leg on the Strong +EV list is marked. Adding Novig’s and Pinnacle’s prices to every leg’s chance was tested on 23 nights and did not help, because Kalshi’s price already says nearly the same.</li>
   <li><b>Three to six legs, each -400 to +400, one per game.</b> Fanatics’ long shots pay too little for how often they hit.</li>
   <li><b>The chance of each leg</b> starts from Kalshi’s price, or Fanatics’ own when Kalshi has none, and moves a little with GOING’s projection and tonight’s prop leans.</li>
@@ -305,10 +311,13 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
   const usable=candidates.filter(l=>l.provider==='Fanatics'&&!legs.has(l.key)&&!players.has(String(l.player)));
   const input={rows:priced,logs,leans:S.propLeans,date:S.day}, used=mine.flatMap(e=>e.legs.map(l=>l.player)), entries=jackpotRules.entries-mine.length;
   const readNow=()=>readLegs(applyLive(usable),input), freezing=typeof location!=='undefined'&&/[?&]freeze=1/.test(location.search), choice=freezing?'Everyone':who();
-  const minutes=id=>S.opportunity?.players?.[id]?.minutes, build=w=>planFor(w,readNow(),{minutes,entries,used}), plan=()=>build(choice);
-  const read=readNow(), tickets=plan(), stars=freezing?build('Stars'):[], other=choice!=='Everyone'&&!freezing&&entries?planFor('Everyone',read,{minutes,entries:1,used}).filter(isStrong):[], shared=!tickets.length&&planNight(read,{entries,used}).length>0;
+  const minutes=id=>S.opportunity?.players?.[id]?.minutes, build=w=>planFor(w,readNow(),{minutes,entries,used}),
+    // Entries already placed count too, as long as their legs are still on the board. The saved test entries (freeze) never use this.
+    bet=now=>mine.map(e=>e.legs.map(l=>now.find(x=>x.key===l.key))).filter(t=>t.every(Boolean)),
+    around=w=>{if(freezing)return null;const now=readNow();return planTogether(w,now,{minutes,entries,used,fixed:bet(now)});}, plan=()=>around(choice)?.tickets??build(choice);
+  const read=readNow(), slow=around(choice), tickets=slow?.tickets??build(choice), stars=freezing?build('Stars'):[], other=choice!=='Everyone'&&!freezing&&entries?(slow?[]:around('Everyone')?.tickets.slice(0,1)??planFor('Everyone',read,{minutes,entries:1,used}).filter(isStrong)):[], shared=!tickets.length&&planNight(read,{entries,used}).length>0;
   // A Strong Entry among everyone is pointed out in the other two views too, once its prices are checked.
-  const withStrong=()=>choice==='Everyone'?plan():[...plan(),...planFor('Everyone',readNow(),{minutes,entries:1,used}).filter(isStrong)];
+  const withStrong=()=>choice==='Everyone'?plan():[...plan(),...(around('Everyone')?.tickets.slice(0,1)??planFor('Everyone',readNow(),{minutes,entries:1,used}).filter(isStrong))];
   const pool=choice==='Regulars'?l=>minutes(l.player)>=regularMinutes:choice==='Stars'?l=>l.stud&&minutes(l.player)>=regularMinutes&&l.side!=='Under':()=>true;
   const also=()=>{const now=readNow();return [...promising(now.filter(pool)),...(choice==='Everyone'?[]:promising(now).slice(0,40))];};
   open={legs:[...tickets,...other].flatMap(t=>t.legs),plan:withStrong,also};
@@ -317,7 +326,7 @@ export function nbaJackpotPage({rows,alternates,logs,referenceRows},now=Date.now
   const none=candidates.some(l=>l.provider==='Fanatics')?(shared?'With so few games, every +2000 entry would need two legs from one game. Fanatics prices those together and pays less, so GOING cannot promise +2000 and suggests none.':usable.length?'No +2000 entry with at least 3 player props can be built from the prices up now.':'Your blocks left no Fanatics legs. Clear them to start again.'):
     rows.some(row=>fanaticsQuoteRecent(row.quote.capturedAt,now))?'No Fanatics prop is usable for this day yet.':'No current Fanatics prices for this day yet. They usually come out the morning of the games.';
   const onTicket=new Set(tickets.flatMap(t=>t.legs.map(l=>l.key)));
-  return header+whoBox(choice,choice==='Stars'&&tickets.some(t=>t.legs.some(l=>!l.stud||l.side==='Under')))+(other.some(t=>confirmed(t))?`<p class="jack-when strong"><b>Strong Entry in Everyone</b> One at ${pct(other[0].chance,1)} is open right now, using every player. ${btn('Show It','nbaJackpotWho','Everyone','outline')}</p>`:'')+(tickets.length||mine.length?entriesBox(tickets,mine,now):box('Tonight’s Entries',empty(none)))+blockControls(legs,players)+
+  return header+whoBox(choice,choice==='Stars'&&tickets.some(t=>t.legs.some(l=>!l.stud||l.side==='Under')))+(other.some(t=>confirmed(t))?`<p class="jack-when strong"><b>Strong Entry in Everyone</b> One at ${pct(other[0].chance,1)} is open right now, using every player. ${btn('Show It','nbaJackpotWho','Everyone','outline')}</p>`:'')+(tickets.length||mine.length?entriesBox(tickets,mine,now,slow):box('Tonight’s Entries',empty(none)))+blockControls(legs,players)+
     entryPlanData(tickets,freezing?planNight(read,{plain:true}):[],now,stars)+
     more('How GOING Picks These',howItWorks())+more('Jackpot Rules',rulesNote())+
     (candidates.length?more('Studs on the Slate',()=>studsBox(read,rows,tickets,S.opportunity))+more('Matchup Board',()=>matchupBoard(read,onTicket)):'')+

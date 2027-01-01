@@ -839,3 +839,7 @@ Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Sugge
 - `sportSource` passed the Jackpot only games 60+ minutes away, so the ticket held until 35 minutes before the later games was never built on slates like today's (one 5 PM game, five from 7:30). It now gets every game not started, and the NBA is read until 10 minutes before the last start on Jackpot nights (`open`).
 - Two checks in a row may be 12 minutes apart (was 7; short days space checks to 10). A failed refresh of GOING's data keeps the last copy. BET NOW tickets are looked for until the third-last start.
 - How tickets are built, the 5.5% cutoff and the frozen test are unchanged. Still open: the live Worker serves prices up to an hour old as current when the loop is down; traded players give their new team false game dates (`readData`).
+
+## 2027-01-01 (midday): Jackpot entries built around a price that is far behind
+- Ten studies and a test on kept-aside nights: `research/jackpot-v5/README.md`. Most ideas failed. What worked: a leg with chance x price of 1.15 or more goes on every entry that is left, chosen together and bet at once, when that adds 4 points or more to the night.
+- `site/nba-jackpot-set.mjs` (`planTogether`), used by the page and by `scripts/jackpot-alert.mjs` (`togetherNow`, `togetherMessage`). The freeze view and its test are unchanged. Discord entries of this kind are logged as `together`, outside the strong-entry record.
