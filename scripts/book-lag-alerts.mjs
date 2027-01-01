@@ -199,9 +199,9 @@ export function sender(env=process.env,post=fetch){
   if(!webhook&&!topic)return null;
   // Discord refuses a whole card over one bad play, so a refused card (null) is sent again play by play. The good ones still arrive.
   const deliver=async message=>{
-    const {text,content=text,embeds,tag,silent,username}=typeof message==='string'?{text:message}:message;
+    const {text,content=text,embeds,tag,silent,username,ping}=typeof message==='string'?{text:message}:message;
     const done=await Promise.all([
-      webhook&&to('Discord',webhook,{headers:{'content-type':'application/json'},body:JSON.stringify({content,...(username?{username}:{}),...(embeds?{embeds}:{}),...(silent?{flags:4096}:{}),allowed_mentions:{parse:[]}})}),
+      webhook&&to('Discord',webhook,{headers:{'content-type':'application/json'},body:JSON.stringify({content:ping&&!silent?'@everyone '+content:content,...(username?{username}:{}),...(embeds?{embeds}:{}),...(silent?{flags:4096}:{}),allowed_mentions:{parse:ping&&!silent?['everyone']:[]}})}),
       topic&&to('ntfy','https://ntfy.sh/'+encodeURIComponent(topic),{headers:{Title:username??'GOING Book Lag',...(tag?{Tags:tag}:{}),...(silent?{Priority:'low'}:{})},body:text})]);
     return webhook?done[0]:done[1];
   };
