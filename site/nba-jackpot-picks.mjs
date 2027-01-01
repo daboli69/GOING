@@ -95,7 +95,7 @@ export function bestTicket(legs,{target=jackpotMinimum,group=l=>String(l.game),c
   const out=[];for(let x=trail[win];x;x=from[x])out.push(added[x]);
   return out;
 }
-const ticketOf=(legs,sameGame)=>({legs,sameGame,decimal:times(legs,l=>l.decimal),chance:times(legs,l=>l.chance),plain:times(legs,l=>l.plain*(1-l.sit)),sit:1-times(legs,l=>1-l.sit)});
+export const ticketOf=(legs,sameGame=false)=>({legs,sameGame,decimal:times(legs,l=>l.decimal),chance:times(legs,l=>l.chance),plain:times(legs,l=>l.plain*(1-l.sit)),sit:1-times(legs,l=>1-l.sit)});
 // Reached when a Fanatics price lags; a usual entry is near 4.5% (research/jackpot-v4, Dec 30).
 export const strongAt=.055, isStrong=t=>t.chance>=strongAt;
 export const anyHits=tickets=>1-times(tickets,t=>1-t.chance);
@@ -132,7 +132,7 @@ export function planFor(who,legs,{minutes=()=>null,entries=jackpotRules.entries,
 const keepMs=2*60000;
 export const live={by:new Map(),busy:false,at:null,failed:false};
 export const checked=(l,now=Date.now())=>{const x=live.by.get(l.key);return x&&now-x.at<keepMs?x:null;};
-export const applyLive=(props,look=checked)=>props.flatMap(l=>{const x=look(l);return !x?[l]:x.price==null?[]:[{...l,price:x.price}];});
+export const applyLive=(props,look=checked)=>props.flatMap(l=>{const x=look(l);return !x?[l]:x.price==null?[]:[{...l,price:x.price,saved:l.price}];});
 export const slipOf=l=>({sport:'nba',player:l.name,market:l.stat,side:l.side,...(l.milestone!=null?{milestone:l.milestone}:{line:l.line}),...(l.tip?{tip:l.tip}:{day:l.date})});
 const usable=x=>Math.abs(Number(x?.f))>=100?Number(x.f):null;
 // Takes over a newer price the slip buttons have already read, so an entry and its button never disagree. True when it is a different price.

@@ -115,3 +115,22 @@ test('a failed refresh of GOING’s data keeps the last copy, and slow checks st
 });
 
 test('a strong ticket can come until the third-last start',()=>assert.equal(strongTip([5,1,4,2,3]),3));
+
+test('a price far behind sends every ticket that is left, built around it, and no more after that',async()=>{
+  const games=[...teams,['Chicago Bulls','CHI','Detroit Pistons','DET'],['Atlanta Hawks','ATL','Indiana Pacers','IND'],['Phoenix Suns','PHX','Houston Rockets','HOU'],['Toronto Raptors','TOR','Memphis Grizzlies','MEM'],['Milwaukee Bucks','MIL','Dallas Mavericks','DAL']];
+  const own=games.flatMap(([,a],g)=>[0,1,2].map(j=>[String(g*3+j+1),'Player '+'ABCDEFGH'[g]+'abc'[j],a]));
+  const big={'models/nba-opportunity':{params:{},players:Object.fromEntries(own.map(([id,n,a])=>person(id,n,a)))},'models/nba-situations':{players:Object.fromEntries(own.map(([id])=>[id,[['2026-12-28',33,20,5,5,2,1,0]]]))},
+    'nba-trends-games':games.map(([,a,,h],i)=>['g'+i,2027,'2026-12-28',h,a,100,99]),'tracker/nba-stat-leans':{days:{}}};
+  const events=now=>games.map(([a,,h],g)=>{const at=new Date(now).toISOString(), rows=(book,f)=>[0,1,2].flatMap(j=>['Over','Under'].map((name,s)=>({name,description:'Player '+'ABCDEFGH'[g]+'abc'[j],point:14.5,price:f(j)[s],player_id:'p'+g+j,player_team:a,last_seen_at:at,...(book==='fanatics'?{book_outcome_id:'o'+g+j+name,book_market_id:'m'+g+j}:{})})));
+    const one=(book,f)=>({key:book,...(book==='fanatics'?{book_event_id:'e'+g}:{}),markets:[{key:'player_points',last_update:at,outcomes:rows(book,f)}]}), slow=j=>!g&&!j;
+    return {id:'e'+g,sport_key:'basketball_nba',away_team:a,home_team:h,commence_time:tip,bookmakers:[one('fanatics',j=>slow(j)?[150,-200]:[-120,-110]),one('kalshi',j=>slow(j)?[-400,390]:[102,-106])]};});
+  const list=new Map(games.map(([,a,,h],i)=>['e'+i,{id:'g'+i,a,h,iso:tip,status:'FUT'}]));
+  const w=watcher({get:async url=>big[url.split('/data/')[1].replace('.json','')]}), step=async min=>{w.at=wed+min*60000;return w.check(events(w.at),list,{},[...list.values()]);};
+  await step(0);assert.equal(w.sent.length,0,'a price must be there twice in a row');
+  await step(1);assert.equal(w.sent.length,6);
+  assert.match(w.sent[0].content,/BET NOW · Fanatics is far behind on Player Aa · 5 Jackpot tickets/);assert.match(w.sent[0].text,/needs only 40%/);
+  assert.match(w.sent[1].content,/BET NOW · Ticket 1 of 5/);assert.match(w.sent[1].text,/built around Player Aa Over 14\.5 Points at \+150/);
+  assert.deepEqual(w.saved.sent.map(s=>s.kind),Array(5).fill('together'));assert.ok(w.saved.sent.every(s=>s.decimal>=21-1e-6));
+  await step(2);assert.equal(w.sent.length,6);
+  assert.equal(strongSummary(w.saved.sent).sent,0,'these are not part of the strong ticket record');
+});

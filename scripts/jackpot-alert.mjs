@@ -11,6 +11,7 @@ import {slipLink} from '../site/bet-links.mjs';
 import {bookChance} from '../site/market-chance.mjs';
 import {jackpotRules} from '../site/nba-jackpot-engine.mjs';
 import {isStrong,planFor,readLegs} from '../site/nba-jackpot-picks.mjs';
+import {planTogether} from '../site/nba-jackpot-set.mjs';
 import {modeledLeg,sitChance,studIds,teamGameDates} from '../site/nba-jackpot-players.mjs';
 import {teamSchedules} from '../site/nba-schedule-spots.mjs';
 import {injuryLevels,normName} from '../site/quote-core.mjs';
@@ -87,6 +88,13 @@ export function strongEntry(legs,used=[]){
   return null;
 }
 
+// The tickets sent earlier today count too. Their legs are read from what was sent.
+export function togetherNow(legs,{used=[],sent=[]}={}){
+  const by=new Map(legs.map(l=>[l.player,l.minutes])), minutes=id=>by.get(id), fixed=sent.map(s=>s.legs.map(l=>({...l,hit:l.goingChance,chance:l.goingChance,decimal:dec(l.price),sit:0})));
+  for(const who of ['Regulars','Everyone']){const plan=planTogether(who,legs,{minutes,entries:jackpotRules.entries-sent.length,used,fixed});if(plan)return {...plan,who};}
+  return null;
+}
+
 const pct=x=>(100*x).toFixed(1)+'%', whole=x=>Math.round(100*x)+'%';
 const et=iso=>new Date(iso).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})+' ET';
 const need=l=>1/dec(l.price), what=l=>l.milestone!=null?`${l.milestone}+ ${l.stat}`:`${l.side} ${l.line} ${l.stat}`;
@@ -94,10 +102,10 @@ const page=site+'/up/fanatics-nba-jackpot.html';
 // Its own sender name, icon and purple color, so a Jackpot message is never taken for a Book Lag one.
 const card=(line,embed,text)=>({tag:'slot_machine',whole:true,username:'Fanatics Jackpot',content:'🎰 '+line,text,embeds:[{url:page,color:0x9b59ff,...embed}]});
 // first: the first tip. With it, this is one of the usual tickets sent about an hour before; without it, a strong one to bet now.
-export function entryMessage(t,n,{sample=false,first=null,late=false}={}){
+export function entryMessage(t,n,{sample=false,first=null,late=false,behind=null}={}){
   const total='+'+Math.floor((t.decimal-1)*100), link=t.legs.every(l=>l.ids)?slipLink('f',t.legs.map(l=>l.ids)):null, strong=first==null;
   const title=`${sample?'SAMPLE, not a bet. ':''}Jackpot Ticket ${n} of ${jackpotRules.entries}: ${total}`, when=strong?'BET NOW':`BET BEFORE ${et(first)}`;
-  const why=strong?'A slow Fanatics price makes this one likelier to win than usual, and it can be gone in minutes.':late?'This one waited for late injury news.':'The usual tickets are best bet about an hour before the first game, when more is known about who plays.';
+  const why=behind?`One of the tickets built around ${behind}. Fanatics’ price on it is far behind and can be gone in minutes.`:strong?'A slow Fanatics price makes this one likelier to win than usual, and it can be gone in minutes.':late?'This one waited for late injury news.':'The usual tickets are best bet about an hour before the first game, when more is known about who plays.';
   const rows=t.legs.map(l=>({bet:`${l.name} ${what(l)}`,price:signed(l.price),edge:l.hit-need(l),text:`GOING’s chance ${whole(l.hit)} · price needs ${whole(need(l))}`,more:[`${l.team} vs ${l.opp}`,et(l.tip),l.minutes&&`about ${Math.round(l.minutes)} minutes`,l.sit>=.05&&`${whole(l.sit)} chance he sits`].filter(Boolean).join(' · ')}));
   const chance=`${pct(t.chance)} to win, about 1 in ${Math.round(1/t.chance)}.${strong?' A usual ticket is about 4.5%.':''}`;
   const footer=`Bet $${jackpotRules.minStake} or more in cash, opt in, and place it only if the slip says +2000 or longer. A player who sits puts the ticket out of the Jackpot.`;
@@ -106,9 +114,17 @@ export function entryMessage(t,n,{sample=false,first=null,late=false}={}){
       fields:rows.map(r=>({name:`${r.edge>=.02?'🟢 +EV · ':r.edge>=0?'⚪ ':'🔸 '}${r.bet} · ${r.price}`.slice(0,256),value:`${r.text}\n${r.more}`})),footer:{text:footer}},
     `${title}\nWhen to bet: ${strong?'now':'before '+et(first)}. ${why}\n${chance}\n${rows.map(r=>`${r.bet} ${r.price}. ${r.text}. ${r.more}`).join('\n')}\n${footer}`);
 }
+// The leg Fanatics has badly wrong, as it reads in a message.
+export const legText=l=>`${l.name} ${what(l)} at ${signed(l.price)}`;
+// Sent above the tickets that are built around it.
+export function togetherMessage(plan,sent){
+  const {leg,on}=plan.behind[0], n=plan.tickets.length, also=plan.behind.slice(1,3).map(b=>legText(b.leg));
+  const text=`Fanatics has ${legText(leg)}. GOING gives it ${whole(leg.hit)} and the price needs only ${whole(need(leg))}. It is on ${on} of the ${n===1?'1 ticket':n+' tickets'} below.${also.length?` Also far behind: ${also.join(' and ')}.`:''} Bet them now, in order. If the price is gone when you open a ticket, or the slip is under +2000, skip it and use the Jackpot page.\nWith these, the chance that at least one of your five wins is about ${whole(plan.chance)}. A usual night is about 20%. If ${leg.name} sits, every ticket with him is out.${sent?` You were already sent ${sent}.`:''}`;
+  return card(`BET NOW · Fanatics is far behind on ${leg.name} · ${n} Jackpot ${n===1?'ticket':'tickets'}`,{title:'🎰 Bet All of These Now',description:text},text+' '+page);
+}
 // The morning plan, and the note above the tickets sent about an hour before the first game.
 export function planMessage(games,first,{sample=false,late=first}={}){
-  const text=`${sample?'SAMPLE. ':''}${games} games tonight, the first at ${et(first)}. You have ${jackpotRules.entries} tickets.\n1. If a slow Fanatics price makes a ticket unusually good, it comes here marked BET NOW. Many days have none.\n2. The rest come here about an hour before the first game. Hold them until then.\n3. One ticket waits for late injury news and comes about ${et(late-35*minute)}.\nOn 23 past nights, taking the good moments early instead of betting all five at the end lifted the chance of at least one winner from about 20% to 23%.`;
+  const text=`${sample?'SAMPLE. ':''}${games} games tonight, the first at ${et(first)}. You have ${jackpotRules.entries} tickets.\n1. If a slow Fanatics price makes a ticket unusually good, it comes here marked BET NOW. Many days have none. When a price is far behind, all the tickets you have left come at once, built around it.\n2. The rest come here about an hour before the first game. Hold them until then.\n3. One ticket waits for late injury news and comes about ${et(late-35*minute)}.\nOn 23 past nights, taking the good moments early instead of betting all five at the end lifted the chance of at least one winner from about 20% to 23%.`;
   return card(`${sample?'SAMPLE · ':''}Fanatics Jackpot day · first game ${et(first)}`,{title:'🎰 Fanatics Jackpot Day: When to Bet',description:text},text+' '+page);
 }
 export function restMessage(sent,count,first,late=null){
@@ -140,13 +156,21 @@ export function jackpotWatcher({send,get,load=async()=>null,save=async()=>{},now
       if(!state.planned&&!overnight(at)&&hourET(at)>=9&&left>2*60*minute&&tips.length>=jackpotRules.minLegs&&await send(planMessage(tips.length,first,{late}))){state.planned=true;await save(state);}
       const deliver=async(t,n,options)=>{
         if(!await send({...entryMessage(t,n,options),silent:overnight(at)||options?.first!=null&&!options.late})){log(`::warning::Jackpot ticket ${n} was not delivered`);return false;}
-        log(`Jackpot ticket ${n} sent: ${options?.first!=null?'bet before':'bet now'}, ${pct(t.chance)}`);
+        log(`Jackpot ticket ${n} sent: ${options?.behind?'built around a slow price':options?.first!=null?'bet before':'bet now'}, ${pct(t.chance)}`);
         state.used.push(...t.legs.map(l=>l.player));
-        state.sent.push({date:day,at:new Date(at+n).toISOString(),kind:options?.first!=null?'rest':'strong',who:t.who??'Regulars',decimal:+t.decimal.toFixed(3),bookChance:+t.plain.toFixed(4),goingChance:+t.chance.toFixed(4),
+        state.sent.push({date:day,at:new Date(at+n).toISOString(),kind:options?.behind?'together':options?.first!=null?'rest':'strong',who:t.who??'Regulars',decimal:+t.decimal.toFixed(3),bookChance:+t.plain.toFixed(4),goingChance:+t.chance.toFixed(4),
           legs:t.legs.map(l=>({game:l.game,player:l.player,name:l.name,team:l.team,opp:l.opp,stat:l.stat,side:l.side,line:l.line,price:l.price,bookChance:+l.plain.toFixed(4),goingChance:+l.hit.toFixed(4)}))});
         await save(state);return true;
       };
-      const t=again&&strongTip(tips)-at>=jackpotUntilMin*minute&&mine.length<jackpotRules.entries?strongEntry(legs,state.used):null;
+      const canBet=again&&strongTip(tips)-at>=jackpotUntilMin*minute&&mine.length<jackpotRules.entries;
+      // A price that is far behind: all the tickets that are left at once, built around it. Regulars first, like the other tickets.
+      const together=canBet?togetherNow(legs,{used:state.used,sent:mine}):null;
+      if(together&&await send({...togetherMessage(together,mine.length),silent:overnight(at)})){
+        const behind=legText(together.behind[0].leg);
+        for(const [i,x] of together.tickets.entries())if(!await deliver({...x,who:together.who},mine.length+i+1,{behind}))break;
+        return together.tickets[0];
+      }
+      const t=canBet?strongEntry(legs,state.used):null;
       if(t)await deliver(t,mine.length+1);
       // About an hour before the first game: the tickets that are left but one, built like the page's Regulars view. The last comes half an hour
       // before the later games, or all of them if none could be sent earlier. One that did not arrive is tried again.
@@ -170,7 +194,7 @@ export const fileState=(file=jackpotFile)=>({load:()=>readFile(file,'utf8').then
 
 // The record of the entries that were sent.
 export function mergeSent(rows,sent){const by=new Map(rows.map(r=>[r.at,r]));for(const s of sent||[])if(!by.has(s.at))by.set(s.at,s);return [...by.values()].sort((a,b)=>a.at.localeCompare(b.at));}
-export function strongSummary(all){const rows=all.filter(r=>r.kind!=='rest'), done=rows.filter(r=>r.won!=null);return {sent:rows.length,graded:done.length,won:done.filter(r=>r.won).length,expected:+done.reduce((s,r)=>s+r.goingChance,0).toFixed(2),since:rows[0]?.date??null};}
+export function strongSummary(all){const rows=all.filter(r=>!['rest','together'].includes(r.kind)), done=rows.filter(r=>r.won!=null);return {sent:rows.length,graded:done.length,won:done.filter(r=>r.won).length,expected:+done.reduce((s,r)=>s+r.goingChance,0).toFixed(2),since:rows[0]?.date??null};}
 async function record(){
   const tracker=join(process.env.GOING_DATA||fileURLToPath(new URL('../site/data/',import.meta.url)),'tracker'), file=join(tracker,'jackpot-strong.json'), read=p=>readFile(p,'utf8').then(JSON.parse).catch(()=>null);
   const rows=mergeSent((await read(file))?.rows??[],(await read(jackpotFile))?.sent), names=await readdir(tracker).catch(()=>[]);
