@@ -846,3 +846,8 @@ Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Sugge
 
 ## 2027-01-01: Jackpot reminders on Discord
 - `callMessage`: last call 30 minutes before the first game (when there are later ones) and 20 minutes before the later games, listing today's tickets that can still be bet, or saying none was sent. Messages with `ping` mention @everyone (`sender`): time to bet, BET NOW, the held ticket and the last calls. Never overnight.
+
+## 2027-01-01 (evening): price record verified (PR 319)
+- Seven saved copies on the tracker branch and the working copy compared: no row duplicated, changed or lost; every pick made since December 30, 20:19 UTC has a row.
+- Fixed: closing prices waited for the provider's reset when the daily limit was nearly used (`alert-record.mjs` now saves them first); two player names; rows now say `original` and `stale`.
+- `node scripts/price-check.mjs --history` repeats the check at no cost. Format and gaps: `docs/price-record.md`. No visitor can see a difference, so there is no Site Updates item.

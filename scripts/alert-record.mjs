@@ -95,7 +95,13 @@ async function main(){
   if(!key){console.log('Alert record: '+keyMissing+'.');return;}
   const read=proplineReader(key,{reserve:50,behind:true}), file=join(data,'tracker','alert-record.json');
   const evFile=join(data,'tracker','ev-record.json'), saved=f=>readFile(f,'utf8').then(JSON.parse).catch(()=>[]);
-  const [rows,evRows,tracked]=await Promise.all([saved(file),saved(evFile),readTracked()]), bets=[];
+  const [rows,evOld,tracked,prices]=await Promise.all([saved(file),readFile(evFile,'utf8').catch(e=>{if(e.code==='ENOENT')return '[]';throw e;}).then(JSON.parse),readTracked(),readPrices()]), bets=[];
+  const write=async(path,value)=>{await writeFile(path+'.tmp',JSON.stringify(value));await rename(path+'.tmp',path);};
+  // The bets and their prices come from GOING's Worker, so they are saved even when the provider's daily limit stops the results below.
+  let evRows=mergeEv(evOld,tracked,[]);
+  try{evRows=mergePrices(evRows,prices);}catch(e){console.log('::warning::Closing prices of the +EV bets: '+e.message);}
+  await mkdir(join(data,'tracker'),{recursive:true});
+  await write(evFile,evRows);
   const known=new Set([...rows.filter(r=>r.status!=='open'),...evRows.filter(r=>r.status&&r.status!=='open')].map(r=>r.ref));
   // Newest first; stop at a page of bets that were already final in the last run.
   for(let before=null,page=0;page<8;page++){
@@ -107,11 +113,9 @@ async function main(){
   const next=mergeLog(mergeBets(rows,bets),state?._log), handle=process.env.PROPLINE_RECORD_HANDLE?.trim()||null;
   await addGames(next,read);
   const now=Date.now(), today={nba:todayAlerts(next,'nba',now),nfl:todayAlerts(next,'nfl',now)};
-  let ev=mergeEv(evRows,tracked,bets);
-  try{ev=mergePrices(ev,await readPrices(),now);}catch(e){console.log('::warning::Closing prices of the +EV bets: '+e.message);}
-  await mkdir(join(data,'tracker'),{recursive:true});
+  const ev=mergeEv(evRows,tracked,bets);
   for(const [path,value] of [[evFile,ev],[join(data,'ev-record.json'),evRecord(ev,now)],[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),judged:judged(next),labels:{nba:labelRecord(next,'nba'),nfl:labelRecord(next,'nfl')},today,handle}]]){
-    await writeFile(path+'.tmp',JSON.stringify(value));await rename(path+'.tmp',path);
+    await write(path,value);
   }
   console.log('Alert record: '+next.length+' alerts, '+next.filter(r=>r.status==='open').length+' waiting for a result. Strong +EV: '+ev.length+' tracked, '+ev.filter(r=>!r.result).length+' waiting.');
 }
