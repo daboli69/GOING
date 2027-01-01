@@ -22,7 +22,9 @@ const pickStat={nba:{Points:'Points',Rebounds:'Rebounds',Assists:'Assists',Three
   nfl:{Passing:'Passing yards',Rushing:'Rushing yards',Receiving:'Receiving yards',Receptions:'Receptions','Anytime TD':'Anytime TD','First TD':'First TD',Winner:'Moneyline'}};
 
 // Every line of a sport by game, stat, player and number: {game,stat,player,line,Over:{book:offer},Under:{...}}.
-const lineKey=(game,stat,player,line)=>[game,stat,normName(player),Number(line)].join('|');
+// Names the provider and ESPN write differently, for this record only: the shared list in site/nba-names.mjs also feeds the alerts and +EV rules.
+const sameName={'carlton carrington':'bub carrington','cameron thomas':'cam thomas'}, nameOf=s=>{const n=normName(s);return sameName[n]??n;};
+const lineKey=(game,stat,player,line)=>[game,stat,nameOf(player),Number(line)].join('|');
 export function boardLines(sport,events,now){
   const names={...stats[sport],...more[sport]}, lines=new Map(), who=new Map(), t=secs(now);
   for(const o of propOffers(sport,events,now,{lines:true})){
@@ -154,8 +156,9 @@ export function newRows({picks,at,known,have,files,fairOver}){
       if(found.length===1&&found[0])quotes=sideQuotes(found[0],side,fairOver);
       for(const [s,q] of Object.entries(quotes))if(q&&q[1]>t)quotes[s]=null;   // nothing seen after the pick
     }
+    const stale=sources.filter(s=>quotes[s]&&t-quotes[s][1]>FRESH);
     const prob=Object.fromEntries(Object.entries(p.tools??{}).filter(([,v])=>v?.prob!=null).map(([k,v])=>[k,v.prob]));
-    out.push({key,at:t,start:secs(p.start),odds:p.odds??null,provider:p.provider??null,...(Object.keys(prob).length?{prob}:{}),board:usable?file.at:null,...quotes,fair:consensus(quotes,t)});
+    out.push({key,at:t,original:!!p.first&&p.first.at===at,start:secs(p.start),odds:p.odds??null,provider:p.provider??null,...(Object.keys(prob).length?{prob}:{}),board:usable?file.at:null,...quotes,...(stale.length?{stale}:{}),fair:consensus(quotes,t)});
   }
   return out;
 }
