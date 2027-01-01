@@ -1,1 +1,1 @@
-{"nfl":{"generated_at":"2027-01-01T11:10:02+00:00","top":{"team":"SF","p":0.8454,"opp":"PHI"},"record":{"games":155,"accuracy":0.6838709677}},"nba":{"generated_at":"2027-01-01T11:11:52+00:00","date":null,"top":null,"record":{"games":328,"accuracy":0.6280487804878049}}}
+{"nfl":{"generated_at":"2027-01-01T11:10:02+00:00","top":{"team":"SF","p":0.8454,"opp":"PHI"},"record":{"games":155,"accuracy":0.6838709677}},"nba":{"generated_at":"2027-01-01T13:12:56+00:00","date":"2027-01-01","top":{"team":"BOS","p":0.7909,"opp":"UTAH"},"record":{"games":337,"accuracy":0.6350148367952523}}}
