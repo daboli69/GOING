@@ -925,6 +925,7 @@ document.addEventListener('click',e=>{
   }
   if(act==='menu'){menu=menu===v?null:v;header();focusNavMenu(v);return;}
   if(act==='arena'){switchGame(v);return;}
+  if(act==='picksGo'){e.preventDefault();$('#tonight-picks')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(act==='safeGo'){e.preventDefault();$('#build-parlay')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(act.startsWith('safe')){homeParlayAction(act,v);return;}
   if(act==='explore'){if(menu){menu=null;header();}directory(v==='props'?'props':'',S.route.sport);return;}

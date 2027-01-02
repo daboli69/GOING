@@ -1,8 +1,9 @@
 // GOING landing: one door per sport, each carrying today's real slate and model numbers.
 import {nflWeekName} from './season.mjs';
 import {whatsNew} from './updates.mjs';
-import {arena,tickArena} from './arena.mjs';
+import {arena,slateRows,tickArena} from './arena.mjs';
 import {homeParlay} from './home-parlay.mjs';
+import {homePicks,loadPicks,picksLine,setPickGames,tickPicks} from './tonight-picks-view.mjs';
 import {sections,menus,href,christmasLadder,christmasOpen,inSeason} from './config.mjs';
 import {logo,color,esc,get,dataURL,pct,dateKey,dateLabel,today} from './ui.mjs';
 
@@ -11,6 +12,7 @@ export async function homeLoad(){
   if(loading)return loading;
   const feeds={live:'live/manifest.json',models:'models/summary.json',market:'models/market-compare.json',yard:'yard/summary.json',
     college:'college/summary.json',ufc:'fights/summary.json',best:'best-bets.json'};
+  void loadPicks().catch(()=>null);   // drawn when it arrives; the page never waits for it
   const day=dateKey(new Date());
   Object.assign(feeds,{nflGames:'nfl-schedule.json',nbaGames:'live/slate-nba-'+day+'.json',nhlGames:'live/slate-nhl-'+day+'.json'});
   nextCheck=(Math.floor(Date.now()/60000)+5)*60000;
@@ -57,7 +59,7 @@ function clock(label,iso,now){
 }
 export function tickHomeClocks(){
   const now=Date.now();
-  tickArena(now);
+  tickArena(now);tickPicks(now);
   for(const time of document.querySelectorAll('[data-update-clock]')){
     const ms=Date.parse(time.dateTime);
     time.textContent=clockLabel(ms,now);
@@ -165,11 +167,12 @@ export function homePage(){
     `<div class="door-updates">${updates(s).map(([label,iso])=>clock(label,iso,now)).join('')}</div></article>`;
   const open=Object.entries(sections).filter(([,x])=>x.home&&inSeason(x)), main=open.filter(([s])=>s==='nba'||s==='nfl'), rest=open.filter(([s])=>s!=='nba'&&s!=='nfl');
   const go=(path,text,cls='')=>`<a class="pill ${cls}" href="${href(path)}">${text}</a>`;
+  setPickGames(()=>summary.nbaGames&&summary.nflGames?slateRows({nbaGames:summary.nbaGames,nflGames:summary.nflGames},dateKey()):null);
   return `<section class="going-intro desk"><div class="board-intro"><div class="day-stamp" data-board-date>${boardDate(now)}</div>
       <div><h1 class="going-title">The <span>Playbook</span></h1>
-      <p class="going-lede">Sports forecasts and prop research, graded in public, against the betting price when there is one.</p></div></div>${arena(summary,day)}<div class="desk-tools">
+      <p class="going-lede">Sports forecasts and prop research, graded in public, against the betting price when there is one.</p></div></div>${picksLine()}${arena(summary,day)}<div class="desk-tools">
       <div class="board-actions">${go('tonight.html','Tonight','primary')}<a class="pill" href="#build-parlay" data-act="safeGo">Build a parlay</a>${go('up/injury-news.html','Injury news')}${go('tracker.html?f.window=Today','Today’s results')}</div><div class="going-update">${clock('Live snapshot',summary.live?.updated,now)}<p class="tiny" data-snapshot-status ${status?'':'hidden'}>${esc(status)}</p></div></div></section>`+
-    homeParlay()+lagStrip(summary.best,now)+
+    homePicks()+homeParlay()+lagStrip(summary.best,now)+
     `<div class="match-prints">${['nba','nfl'].map(s=>matchupCard(s,summary.models?.[s],now)).join('')}</div>`+
     `<div class="doors">${main.map(x=>card(...x)).join('')}</div>`+whatsNew(1)+
     `<div class="league-heading"><h2>More sports</h2><button type="button" data-act="explore" class="pill outline">Find any tool →</button></div><div class="doors">${rest.map(x=>card(...x)).join('')}</div>`+

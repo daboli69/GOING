@@ -10,7 +10,8 @@ export const strongGap=.02;
 // When the record starts: the moment visitors first see the picks. Until then the log is a trial and nothing counts.
 export const topSince=null;
 
-const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}), dayOf=t=>day.format(new Date(t));
+const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+export const dayOf=t=>day.format(new Date(t));
 const idea=r=>[r.game,r.tip,r.stat,normName(r.player),r.side].join('|'), sameLine=(a,b)=>Number(a.line)===Number(b.line)&&(a.milestone??null)===(b.milestone??null);
 // How far the sharp market that likes the bet least is above what the price needs.
 export const gap=r=>Math.min(...Object.values(r.by))-implied(r.american);
@@ -20,6 +21,16 @@ export function priceLimit(r){
   if(!(p>0&&p<1))return null;
   const limit=p<.5?Math.ceil(100*(1-p)/p-1e-9):-Math.floor(100*p/(1-p)+1e-9);
   return r.agree&&implied(limit)<implied(r.american)?r.american:limit;
+}
+// The row behind a reference in `now`, or null when its list is old or does not have it as a Strong bet.
+export function rowOf(feeds,ref,now=Date.now()){
+  for(const sport of ['nba','nfl']){
+    const f=feeds?.[sport], t=f&&now-Date.parse(f.updated)<=staleAfter&&f.tracked?.find(t=>t.ref===ref&&t.player);
+    if(!t)continue;
+    const r=f.rows.find(r=>idea(r)===idea(t));
+    return r?.agree&&sameLine(t,r)?{...r,sport,ref,found:t.at}:null;
+  }
+  return null;
 }
 // The rows that can be picked, each with its `ref`. `feeds`: {nba:{updated,rows,tracked},nfl:{...}}. A tracked bet was Strong in two checks
 // in a row and will get a result. Its line must still be the same; the book may change, because the result does not depend on it.

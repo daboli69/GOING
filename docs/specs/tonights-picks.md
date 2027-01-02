@@ -1,6 +1,6 @@
 # Build spec: Tonight's Picks
 
-Status: written January 2, 2027. PR 1 is live. PR 2 is built; the sections below describe it as built. Code references are to `main` at `52f0d609`.
+Status: written January 2, 2027. PR 1 and PR 2 are live. PR 3 is built and waits for review; the sections below describe both as built. Code references are to `main` at `52f0d609`.
 
 ## What this is for
 
@@ -89,6 +89,7 @@ The Worker stores these files as sent, so it needs no deployment. The loop is a 
 ### Where
 
 - **Tonight:** first section, above "Your bets". `loadTonight` also loads the +EV feeds. If they fail, the other sections still load.
+- **Homepage title:** one line says how many picks are open and jumps to them, because the game panel fills a phone's first screen.
 - **Homepage:** directly under the title and its buttons, above "Build My Parlay". Same cards, same data.
 - "Picks still open" on Tonight becomes "Book Lag picks still open". Its empty message is otherwise correct and stays.
 
@@ -124,7 +125,7 @@ This is stricter than the Fair Odds column on +EV Bets. At fair odds a bet retur
 - `both: true` always shows the other book when it has the same line.
 - `limit` adds "below -122" in muted text to a price that is too low.
 
-Every other page keeps its current output. Both prices come in the one answer the page already asks the Worker for. If the other book has no such line, show nothing for it.
+Every other page keeps its current output. Both prices come in the one answer the page already asks the Worker for. If the other book has no such line, say what its line is, or that the bet is not up there.
 
 ### Above and below the cards
 
@@ -150,10 +151,14 @@ Every other page keeps its current output. Both prices come in the one answer th
 **Earlier today** lists the day's entries from `top.log`: the bet, the price when picked, the price now if the Worker has one, and one status:
 
 - **Still good**: qualifies at the last check, but another bet has the place.
-- **Not Strong now**: missing from the last list, or there without `agree`.
+- **No Longer Qualifies**: missing from the last list, or there without `agree`.
 - **Started**, **Hit**, **Miss**, **Push**.
 
 Do not write "withdrawn" or "gone" for a missing bet. A failed capture is never a withdrawn line. If a sport's list is old, the status is "Not checked since 6:41 PM ET".
+
+### Inside a card
+
+"Why it qualified, and the numbers" opens to the conditions the bet met, each market's chance and lead, the fair odds, and when the price was read. For NBA props it also loads GOING's own projection and prop lean, including when the lean disagrees. That part is labeled as background: it plays no part in the pick.
 
 ## Part 3: Parlay legs GOING leans against (PR 4)
 

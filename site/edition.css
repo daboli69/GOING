@@ -1304,3 +1304,22 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .ms-chance.g b{color:#3ddc84}.ms-chance.r b{color:#ff8a80}.ms-bet{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}.ms-bet>small{color:var(--sub)}.ms-card li.done{opacity:.75}
 :root[data-theme=light] :is(.ms-money,.ms-chance.g b){color:#0c7a43}:root[data-theme=light] .ms-mark{color:#9a5600}:root[data-theme=light] .ms-chance.r b{color:#b3261e}
 .row-why{margin-top:4px}.row-why .pill{padding:5px 10px;font-size:12px}
+/* Tonight's Picks */
+.picks-line{grid-column:1/-1;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:44px;margin:0 0 12px;padding:8px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--panel);color:var(--fg);text-decoration:none;font-size:15px}.picks-line.on{border-color:var(--accent-bd);background:var(--accent-bg)}.picks-line.on span{color:var(--accent-text);font-weight:650}.picks-line span{color:var(--sub)}.picks-line b{margin-left:auto;color:var(--accent-text)}
+.tonight-picks details{margin:0}#tonight-picks{scroll-margin-top:12px}
+.tonight-picks{border-top:2px solid var(--accent-bd)}
+.pick-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:12px}.tonight-picks .pick-head>:is(h2.heading,span){margin-block:0}@media(min-width:701px){.pick-head .pick-checked{margin-left:auto}}.pick-checked{color:var(--sub);font-size:13px}
+.pick-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:0;padding:0;list-style:none;align-items:start}
+.pick-card{min-width:0;max-width:620px;padding:14px;border:1px solid var(--edge);border-radius:11px;background:var(--cell)}
+.pick-game{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0;color:var(--sub);font-size:13px}.pick-game time{margin-left:auto}
+.pick-card h3{margin:8px 0 10px;font-size:19px;line-height:1.2}
+.pick-prices .bet-chips{gap:7px}.pick-prices .bet-chip{min-height:40px;padding:4px 11px 4px 7px;font-size:16px}.pick-prices .bet-chip.plain{padding-left:0}.pick-prices .bet-chip.off{font-size:13px}.pick-prices .bet-add{min-width:40px;min-height:40px}
+.bet-moved{flex-basis:100%;color:#ff8a8a;font-weight:650}:root[data-theme=light] .bet-moved{color:#b32626}
+.pick-limit{margin:10px 0 0;font-size:15px}.pick-limit strong{color:var(--accent-text);font-size:17px;font-variant-numeric:tabular-nums}
+.pick-reason{margin:5px 0 10px;color:var(--sub);font-size:14.5px;line-height:1.45}
+.tonight-picks summary{min-height:36px;padding:8px 0;color:var(--accent-text);font-size:14px;font-weight:650}.pick-card summary{border-top:1px solid var(--edge)}
+.pick-checks{margin:2px 0 10px;padding-left:19px;font-size:14px;line-height:1.45}.pick-checks li{margin-bottom:5px}
+.pick-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}.pick-facts dt{color:var(--sub);font-size:12px}.pick-facts dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.pick-research h4{margin:12px 0 0}.pick-none{margin:0;padding:12px 14px;border-radius:9px;background:var(--cell);line-height:1.45}.pick-note{margin:10px 0 0;color:var(--sub);font-size:14px}
+.pick-earlier{margin-top:16px}.pick-earlier h3{margin:0 0 4px;font-size:16px}.pick-earlier ul{margin:0;padding:0;list-style:none}.pick-earlier li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:9px 0;border-top:1px solid var(--edge)}.pick-earlier li>span:first-child{flex:1 1 230px}.pick-earlier small{display:block;color:var(--sub);font-size:13px}
+.pick-record{margin-top:14px;padding-top:10px;border-top:1px solid var(--edge);font-size:14px}.pick-record p{margin:0 0 4px}.pick-link{padding-top:4px}.pick-link a{display:inline-block;padding:6px 0}
