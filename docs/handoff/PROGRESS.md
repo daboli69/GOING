@@ -851,3 +851,7 @@ Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Sugge
 - Seven saved copies on the tracker branch and the working copy compared: no row duplicated, changed or lost; every pick made since December 30, 20:19 UTC has a row.
 - Fixed: closing prices waited for the provider's reset when the daily limit was nearly used (`alert-record.mjs` now saves them first); two player names; rows now say `original` and `stale`.
 - `node scripts/price-check.mjs --history` repeats the check at no cost. Format and gaps: `docs/price-record.md`. No visitor can see a difference, so there is no Site Updates item.
+
+## 2027-01-01 (night): Tonight's Picks, PR 1 of 5 (`docs/specs/tonights-picks.md`)
+- The homepage's NHL lineup count covers only teams on today's slate (`lineupsPosted` in `scripts/lineups.mjs`). The saved lineups file is unchanged.
+- NBA Player Props: "Why this leg?" moved from the Evidence column, far off screen, to the player's cell. The column is gone. Assists keeps its layout.

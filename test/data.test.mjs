@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {round,american,implied,poissonTail,distanceZone,leaderShares} from '../site/math.mjs';
-import {parseLineups} from '../scripts/lineups.mjs';
+import {lineupsPosted,parseLineups} from '../scripts/lineups.mjs';
 import {eventSuffixes,quote,chooseQuotes} from '../scripts/market-data.mjs';
 import {moved,routes} from '../site/config.mjs';
 import {together,lineStats} from '../scripts/lines-data.mjs';
@@ -67,6 +67,11 @@ test('official lineups retain combinations and respect the report date',()=>{
   assert.equal(r.CAR.forwards[0][1],'Sebastian Aho');
   assert.deepEqual(r.CAR.goalies,['Brandon Bussi']);
   assert.deepEqual(parseLineups(html,'2026-11-11'),{});
+});
+test('only teams that play count as having a lineup posted',()=>{
+  const lineups={CAR:{},NYR:{},BOS:{}};
+  assert.equal(lineupsPosted(lineups,[{a:'CAR',h:'TBL'},{a:'BOS',h:'DET'}]),2);
+  assert.equal(lineupsPosted(lineups,[]),0);assert.equal(lineupsPosted({},undefined),0);
 });
 test('exchange prices require quoted size and keep the exact event and line',()=>{
   const g={a:'TBL',h:'NJD',date:'2026-11-12'};
