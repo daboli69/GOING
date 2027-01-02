@@ -7,7 +7,7 @@ import {dayET,gameOf,keyMissing,legIn,marketId,proplineReader,sportKey} from './
 import {stats} from './propline-quotes.mjs';
 import {alertBooks,alertPrefix,gradeLetters,GRADES} from './book-lag-alerts.mjs';
 import {slateDay} from './book-lag.mjs';
-import {evRecord,mergeEv,readTracked} from './ev-record.mjs';
+import {evRecord,mergeEv,mergeTop,readTops,readTracked} from './ev-record.mjs';
 import {mergePrices,readPrices} from './price-record.mjs';
 import {isMore,more} from '../site/book-lag-names.mjs';
 
@@ -94,7 +94,7 @@ async function main(){
   const key=process.env.PROPLINE_API_KEY;
   if(!key){console.log('Alert record: '+keyMissing+'.');return;}
   const read=proplineReader(key,{reserve:50,behind:true}), file=join(data,'tracker','alert-record.json');
-  const evFile=join(data,'tracker','ev-record.json'), saved=f=>readFile(f,'utf8').then(JSON.parse).catch(()=>[]);
+  const evFile=join(data,'tracker','ev-record.json'), topFile=join(data,'tracker','top-picks.json'), saved=f=>readFile(f,'utf8').then(JSON.parse).catch(()=>[]);
   const [rows,evOld,tracked,prices]=await Promise.all([saved(file),readFile(evFile,'utf8').catch(e=>{if(e.code==='ENOENT')return '[]';throw e;}).then(JSON.parse),readTracked(),readPrices()]), bets=[];
   const write=async(path,value)=>{await writeFile(path+'.tmp',JSON.stringify(value));await rename(path+'.tmp',path);};
   // The bets and their prices come from GOING's Worker, so they are saved even when the provider's daily limit stops the results below.
@@ -102,6 +102,14 @@ async function main(){
   try{evRows=mergePrices(evRows,prices);}catch(e){console.log('::warning::Closing prices of the +EV bets: '+e.message);}
   await mkdir(join(data,'tracker'),{recursive:true});
   await write(evFile,evRows);
+  // The log of Tonight's Picks. A damaged file is left as it is, and the rest of the record goes on without it.
+  let top=null;
+  try{
+    const old=JSON.parse(await readFile(topFile,'utf8').catch(e=>{if(e.code==='ENOENT')return '[]';throw e;}));
+    if(!Array.isArray(old))throw new Error('unexpected format');
+    top=mergeTop(old,await readTops());
+    await write(topFile,top);
+  }catch(e){console.log('::warning::Tonight’s Picks were not saved: '+e.message);}
   const known=new Set([...rows.filter(r=>r.status!=='open'),...evRows.filter(r=>r.status&&r.status!=='open')].map(r=>r.ref));
   // Newest first; stop at a page of bets that were already final in the last run.
   for(let before=null,page=0;page<8;page++){
@@ -114,7 +122,7 @@ async function main(){
   await addGames(next,read);
   const now=Date.now(), today={nba:todayAlerts(next,'nba',now),nfl:todayAlerts(next,'nfl',now)};
   const ev=mergeEv(evRows,tracked,bets);
-  for(const [path,value] of [[evFile,ev],[join(data,'ev-record.json'),evRecord(ev,now)],[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),judged:judged(next),labels:{nba:labelRecord(next,'nba'),nfl:labelRecord(next,'nfl')},today,handle}]]){
+  for(const [path,value] of [[evFile,ev],[join(data,'ev-record.json'),evRecord(ev,now,top)],[file,next],[join(data,'alert-record.json'),{updated:new Date().toISOString(),...summary(next),judged:judged(next),labels:{nba:labelRecord(next,'nba'),nfl:labelRecord(next,'nfl')},today,handle}]]){
     await write(path,value);
   }
   console.log('Alert record: '+next.length+' alerts, '+next.filter(r=>r.status==='open').length+' waiting for a result. Strong +EV: '+ev.length+' tracked, '+ev.filter(r=>!r.result).length+' waiting.');

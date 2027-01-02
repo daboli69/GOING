@@ -1,6 +1,6 @@
 # Build spec: Tonight's Picks
 
-Status: written January 2, 2027. Nothing here is built. Code references are to `main` at `52f0d609`.
+Status: written January 2, 2027. PR 1 is live. PR 2 is built; the sections below describe it as built. Code references are to `main` at `52f0d609`.
 
 ## What this is for
 
@@ -33,7 +33,7 @@ New file `site/tonight-picks.mjs`. Pure functions only: no page, no storage, no 
 A bet qualifies when all of these hold:
 
 1. It is in the current +EV list with `agree: true`, which is what the site calls Strong.
-2. It is already tracked: its `ref` is in `tracked`, not `refused`, with the same line and book. So it was Strong in two checks in a row, and its result will be settled.
+2. It is already tracked: its `ref` is in `tracked`, not `refused`, with the same line. So it was Strong in two checks in a row, and its result will be settled. The book may change, because the result does not depend on it.
 3. It is NBA or NFL. College bets have a separate record and cannot be priced live by `ask()`.
 4. Its game is today in Eastern Time and has not started.
 5. The player is not `questionable`.
@@ -64,23 +64,24 @@ It runs in `evSender` in `scripts/plus-ev.mjs`, after `tracked` is updated. It m
 "top": {
   "at": "2027-01-02T23:10:00.000Z",
   "now": ["goingev-..."],
-  "log": [{"ref":"goingev-...","at":"...","book":"Fanatics","line":24.5,"american":-110,"limit":-122}]
+  "log": [{"ref":"goingev-...","sport":"nba","at":"...","book":"Fanatics","line":24.5,"american":-110,"limit":-122}]
 }
 ```
 
-- `now` is the current list, for both sports together. `log` gains one entry the first time a `ref` enters the list and is never edited. Keep entries ten days, like `tracked`.
+- `now` is the current list, for both sports together. `log` gains one entry the first time a `ref` enters the list and is never edited. Keep entries three days: the record copies them with every refresh, and pages need only today's.
 - Both files carry the same combined list. Readers use the one with the newer `top.at`.
-- After a restart, read `top` back from both files before sending, as the code already does for `tracked`. If it cannot be read, send nothing.
-- Wrap the call so that an error logs a warning and sends the file without a new `top`. It must never stop the +EV list, tracking or alerts.
+- After a restart, read both files back first. If one cannot be read, send the +EV list as usual with the last `top` its own file had, and try again at the next check.
+- If a list does not go out, take back what it added to the log, because nobody saw it.
+- Wrap the call so that an error logs a warning and sends the file with the last `top`. It must never stop the +EV list, tracking or alerts.
 
 The Worker stores these files as sent, so it needs no deployment. The loop is a long-running job: new code starts with its next run.
 
 ### The record
 
-- `scripts/alert-record.mjs` copies `top.log` into a new file, `tracker/top-picks.json`. It merges by `ref` and keeps the first entry. A damaged file stops the write, as with `ev-record.json`. `tracker-store.sh` already saves every JSON file in that folder.
+- `scripts/alert-record.mjs` copies `top.log` into a new file, `tracker/top-picks.json`. It merges by `ref` and keeps the first entry. A damaged file is left as it is with a warning, and the rest of the record goes on. `tracker-store.sh` already saves every JSON file in that folder.
 - Results come from `tracker/ev-record.json` by `ref`. Units use the price in the log, which can differ from the tracked price.
 - `evRecord` gains one field, `top: tally(...)`. All existing numbers must stay identical.
-- The record starts on the day PR 3 goes live. Entries logged before that are marked `"trial": true` and never counted.
+- The record starts on the day PR 3 goes live. `topSince` in `site/tonight-picks.mjs` holds that moment. It is `null` for now, so every entry is a trial and nothing counts.
 - Write the rule and the start date to `research/sharp-books/TOP-PICKS.md` before the first counted pick. It is exploratory: every pick is also in the Strong test, so it is not independent evidence. A changed rule starts a new record.
 
 ## Part 2: Pick cards (PR 3)
@@ -247,8 +248,8 @@ Check both pages by hand at 1440 and on a phone-sized screen, in light and dark.
 ## Release order and undo
 
 1. PR 1 at any time.
-2. PR 2, then watch it for at least one full evening. Compare the log with the saved lists. Entries are marked `trial`.
-3. PR 3 sets the start date. Undo by reverting it: the log continues unseen, and the gap in what visitors saw is noted in `TOP-PICKS.md`.
+2. PR 2, then watch it for at least one full evening. Compare the log with the saved lists. Nothing counts yet.
+3. PR 3 sets the start date (`topSince`). Undo by reverting it: the log continues unseen, and the gap in what visitors saw is noted in `TOP-PICKS.md`.
 4. PR 4 and PR 5 in either order. After undoing PR 5, a saved parlay must still show as a plain row, which is why it keeps a title, date, sport and market. Test this against the code before PR 5.
 
 Each visible PR adds its item to `site/updates.mjs` in the same commit. Suggested text for PR 3: `['New','Tonight now opens with up to three picks: the bet, the price at both books, the lowest price worth taking and the reason. Their record is shown beside them from day one. Promising, not proven.','tonight.html']`. PR 2 is internal and adds none. Log all five in `docs/handoff/PROGRESS.md`.
