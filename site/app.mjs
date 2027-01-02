@@ -221,6 +221,7 @@ function settlePage(main){
     arrived=false;
     const title=main.querySelector('h1');
     if(title&&!$('#dialog').open){title.tabIndex=-1;title.focus({preventScroll:true});}
+    if(Object.values(jumps).includes(location.hash))requestAnimationFrame(()=>$(location.hash)?.scrollIntoView({block:'start'}));
   }
 }
 // An open dialog gets its own history step, so Back closes it and leaves the page alone.
@@ -912,8 +913,11 @@ const internal=a=>{
   const rel=decodeURIComponent(a.pathname.slice(BASE.length)).replace(/(^|\/)index\.html$/,'$1');
   return routes.some(r=>r.path===rel+a.hash||r.path===rel||(rel&&r.path.split('#')[0]===rel));
 };
+// Links to a part of the page that is already open. They scroll; from another page, the link opens its page as usual.
+const jumps={picksGo:'#tonight-picks',safeGo:'#build-parlay',lagGo:'#open-book-lag'};
 document.addEventListener('click',e=>{
-  const a=e.target.closest('a[href]');
+  const a=e.target.closest('a[href]'), spot=a&&jumps[a.dataset.act]&&$(jumps[a.dataset.act]);
+  if(spot&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();spot.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(a&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&internal(a)){e.preventDefault();routeTo(a.pathname+a.search+a.hash);return;}
   const t=e.target.closest('[data-act]');
   if(!t){if(menu&&!e.target.closest('.nav')){menu=null;header();}return;}
@@ -925,7 +929,6 @@ document.addEventListener('click',e=>{
   }
   if(act==='menu'){menu=menu===v?null:v;header();focusNavMenu(v);return;}
   if(act==='arena'){switchGame(v);return;}
-  if(act==='safeGo'){e.preventDefault();$('#build-parlay')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(act.startsWith('safe')){homeParlayAction(act,v);return;}
   if(act==='explore'){if(menu){menu=null;header();}directory(v==='props'?'props':'',S.route.sport);return;}
   if(act==='theme'){const theme=document.documentElement.dataset.theme==='light'?'dark':'light';store('theme',theme);document.documentElement.dataset.theme=theme;header();if(S.route.sport==='nhl'||S.route.id==='home')render({keepPosition:true});window.dispatchEvent(new Event('going:palette'));return;}

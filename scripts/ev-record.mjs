@@ -25,8 +25,10 @@ export function tally(rows){
 export const mergeTop=(saved,files)=>joinTops({at:'1970-01-01T00:00:00.000Z',log:saved},...files)?.log??saved;
 // Only picks visitors could see count, each at the price it had when it came on the list. The result is the one of the Strong bet.
 export function topRecord(log,rows,since=topSince){
-  const by=new Map(rows.map(r=>[r.ref,r])), counted=since?log.filter(x=>x.at>=since&&by.has(x.ref)):[];
-  return {since,...tally(counted.map(x=>{const r=by.get(x.ref);return {...r,american:x.american,profit:r.result==='won'?1/needs(x.american)-1:r.result==='lost'?-1:0};}))};
+  const by=new Map(rows.map(r=>[r.ref,r])), counted=since?log.filter(x=>x.at>=since&&by.has(x.ref)):[], name=({sport,player,stat,side,line,milestone,game,tip,result})=>({sport,player,stat,side,line,milestone,game,tip,result:result??null});
+  return {since,...tally(counted.map(x=>{const r=by.get(x.ref);return {...r,american:x.american,profit:r.result==='won'?1/needs(x.american)-1:r.result==='lost'?-1:0};})),
+    // The picks themselves, newest first, so anyone can check the numbers.
+    picks:counted.map(({ref,at,book,american,limit})=>({ref,at,book,american,limit,...name(by.get(ref))})).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,100)};
 }
 // College football is not part of the frozen test (research/sharp-books/FORWARD.md), so it is counted apart from `all` and the books.
 export function evRecord(every,now=Date.now(),top=null){

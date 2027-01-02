@@ -861,3 +861,8 @@ Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Sugge
 - Nothing is shown yet, so there is no Site Updates item. `topSince` is null: the log is a trial until PR 3 sets it. Rule: `research/sharp-books/TOP-PICKS.md`.
 - The Strong rule, its tracking and the requests to the odds provider are unchanged. An error here only logs a warning. The Worker needs no deployment. The loop uses this code from its next run.
 - To watch: "Tonight's Picks were not chosen" or "were not saved" in the Book Lag and deploy logs.
+
+## 2027-01-02: Tonight's Picks, PR 3 of 5, for review (`docs/specs/tonights-picks.md`)
+- `site/tonight-picks-view.mjs` draws the picks on Tonight and the homepage. It only draws `top.now`. `bet()` gained `both` and `limit`; other pages draw as before. `ev-record.json` `top` now lists its picks.
+- Before merging: set `topSince` in `site/tonight-picks.mjs` to the deploy time. While it is null the page says the record has not started, and earlier picks are not listed. Check the date of the Site Updates item too.
+- After a usability check: links to a part of an open page (`jumps` in `site/app.mjs`) now scroll. The general link handler took those clicks first and redrew the page at the top, which also broke "Build a parlay" on the live homepage. `bet()` gained `pass`: every price is gray and opens nothing; so is a single price under `limit`. With no pick, the box says when to look again and links to Book Lag and the parlay builder.

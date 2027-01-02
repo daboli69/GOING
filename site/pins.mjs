@@ -27,7 +27,7 @@ export function personalize(main,route,changed){
     const section=document.createElement('section');
     section.className='personal';
     section.innerHTML=shelf();
-    main.querySelector('.going-intro')?.after(section);
+    (main.querySelector('#tonight-picks')??main.querySelector('.going-intro'))?.after(section);
   }else{
     const bar=main.querySelector('.masthead .edition-label,.forecast-heading,.going-ladder-hero,.matchhero');
     if(bar)bar.insertAdjacentHTML('beforeend',pin(route.path,route.title));

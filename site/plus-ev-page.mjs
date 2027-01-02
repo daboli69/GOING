@@ -8,8 +8,8 @@ import {badge,box,btn,cell,current as S,dataURL,empty,esc,gameName,get,grid,metr
 
 export const evURL='https://live.goingplaybook.com/ev/', oldAfter=15*60000;
 const SPORTS=['nba','nfl','fbs'];
-export async function loadPlusEv(){
-  const [record,...list]=await Promise.all([get(dataURL('ev-record.json'),null).catch(()=>null),...(SPORTS.map(async sport=>{
+export async function loadPlusEv(sports=SPORTS){
+  const [record,...list]=await Promise.all([get(dataURL('ev-record.json'),null).catch(()=>null),...(sports.map(async sport=>{
     const d=await fetch(evURL+sport,{cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():null).catch(()=>null);
     return Array.isArray(d?.rows)?{...d,sport,late:!d.updated||Date.now()-Date.parse(d.updated)>oldAfter}:null;
   }))]), feeds=list.filter(Boolean);
@@ -35,7 +35,7 @@ export function evRows(d,f={},now=Date.now()){
       (!f.evSupport||f.evSupport==='All'||(f.evSupport==='Strong'?r.agree:support(r)[2]<2)))
     .map(r=>({...r,back:support(r)})).sort((a,b)=>a.back[2]-b.back[2]||b.ev-a.ev);
 }
-const nameOf=r=>r.milestone!=null?r.player+' '+r.milestone+'+ '+r.stat:r.stat==='Anytime TD'?r.player+(r.side==='Over'?' anytime TD':' no TD'):
+export const nameOf=r=>r.milestone!=null?r.player+' '+r.milestone+'+ '+r.stat:r.stat==='Anytime TD'?r.player+(r.side==='Over'?' anytime TD':' no TD'):
   betName({player:r.player,market:r.stat,side:r.side,line:r.line,matchup:r.game});
 // Every Strong bet, from the first one on. The Worker has the newest bets at once; results come with the site's own files.
 export function trackedBets(d,now=Date.now()){
