@@ -1315,6 +1315,9 @@ main{overflow-x:clip} /* decorative marks beside titles reach a few pixels past 
 .pick-card h3{margin:8px 0 10px;font-size:19px;line-height:1.2}
 .pick-prices .bet-chips{gap:7px}.pick-prices .bet-chip{min-height:40px;padding:4px 11px 4px 7px;font-size:16px}.pick-prices .bet-chip.plain{padding-left:0}.pick-prices .bet-chip.off{font-size:13px}.pick-prices .bet-add{min-width:40px;min-height:40px}
 .bet-moved{flex-basis:100%;color:#ff8a8a;font-weight:650}:root[data-theme=light] .bet-moved{color:#b32626}
+/* A price that is not worth taking reads as a pass, and a green badge never stands beside it. */
+.pick-pass{color:var(--sub);font-size:13px}.pick-earlier li:has(.bet-moved) .badge.g{display:none}.tonight-picks .tools{margin:10px 0}.pick-none+.pick-none{margin-top:8px}
+#tonight-picks,#build-parlay,#open-book-lag{scroll-margin-top:12px}
 .pick-limit{margin:10px 0 0;font-size:15px}.pick-limit strong{color:var(--accent-text);font-size:17px;font-variant-numeric:tabular-nums}
 .pick-reason{margin:5px 0 10px;color:var(--sub);font-size:14.5px;line-height:1.45}
 .tonight-picks summary{min-height:36px;padding:8px 0;color:var(--accent-text);font-size:14px;font-weight:650}.pick-card summary{border-top:1px solid var(--edge)}

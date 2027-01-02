@@ -25,7 +25,7 @@ test('the page never adds a bet of its own',()=>{
 test('each empty state says what is true',()=>{
   const none=data([],{}), state=(d,o)=>clean(html(d,o));
   assert.match(state(none),/No pick right now\./);assert.match(state(none,{games:null}),/No pick right now\./);
-  assert.match(state(none,{games:[{sport:'nba',start:now-1}]}),/games have started/);assert.match(state(none,{games:[]}),/No NBA or NFL games today/);
+  assert.match(state(none,{games:[{sport:'nba',start:now-1}]}),/games have started/);assert.match(state(none,{games:[]}),/No NBA or NFL games left today/);
   const late=iso(-20), old=data([row(1)],{now:['r1']},{nba:{updated:late},nfl:{updated:late}});
   for(const d of [old,null,data([row(1)],{now:['r1'],at:late}),data([row(1)],null,{nba:{top:undefined}})]){const h=state(d);assert.match(h,/could not be checked/);assert.doesNotMatch(h,/Player 1|No pick right now/);}
   const half=data([row(1)],{},{nba:{updated:late},nfl:{top:{at:iso(-1),now:['r1'],log:[]}}}), h=state(half,{games:[...games,{sport:'nfl',start:now+1}]});
@@ -34,7 +34,7 @@ test('each empty state says what is true',()=>{
 test('earlier picks keep their first price, say how they stand, and leave out the trial',()=>{
   const log=[entry(1),entry(2),entry(3,{at:'2027-01-02T11:00:00.000Z'}),entry(4)], d=data([row(1,{american:-118}),row(2,{agree:false})],{log},{record:{recent:[{ref:'r4',result:'won'}]}});
   const s=picksState(d,{now,games,since});assert.deepEqual(s.earlier.map(x=>[x.ref,x.american,x.status]),[['r1',-110,'good'],['r2',-110,'off'],['r4',-110,'won']]);
-  const h=clean(html(d));assert.match(h,/Still Good/);assert.match(h,/No Longer Qualifies/);assert.match(h,/Hit/);assert.doesNotMatch(h,/withdrawn|gone/i);
+  const h=clean(html(d));assert.match(h,/Still Good/);assert.match(h,/Pass<\/span><small class="pick-pass">No longer qualifies/);assert.match(h,/Hit/);assert.doesNotMatch(h,/withdrawn|gone/i);
   assert.deepEqual(picksState(d,{now,games,since:null}).earlier,[]);
   assert.match(html(data([],{log},{nba:{updated:iso(-20)}})),/Not checked since 4:40 PM ET/);
 });
@@ -49,7 +49,7 @@ test('both books on a card, a price under the limit says so, and other pages dra
   const r={tip:iso(120),f:[-110,1,2,3],d:[-118,1,2,3]}, x={own:'f',book:'Fanatics',price:-110,q:{s:'nba'},leg:{label:'x'}}, text=h=>h.replace(/<img[^>]*>|<[^>]+>/g,' ').replace(/\s+/g,' ');
   assert.doesNotMatch(drawBet(x,r,now),/.118/);assert.match(text(drawBet({...x,both:true,limit:-122},r,now)),/.110 .118/);
   const low=text(drawBet({...x,both:true,limit:-112},r,now));assert.match(low,/.118 too low/);assert.doesNotMatch(low,/Price moved/);
-  assert.match(text(drawBet({...x,both:true,limit:-105},r,now)),/Price moved\. Not worth taking now\./);
+  assert.match(text(drawBet({...x,both:true,limit:-105},r,now)),/Pass: the price moved\./);
   assert.match(text(drawBet({...x,both:true,limit:-122},{...r,d:{line:21.5}},now)),/line is now 21\.5/);
   const b={sport:'nba',player:'A',market:'Points',side:'Over',line:1.5,tip:iso(120),game:'BOS@NYK',book:'Fanatics',price:-110};assert.doesNotMatch(bet(b),/both|limit/);assert.match(bet({...b,both:true,limit:-122}),/limit/);
 });
@@ -62,4 +62,16 @@ test('Tonight opens with the picks and still works without them',()=>{
   const d={picks:data([row(1)],{now:['r1']}),lag:{},games:{},hurt:{}}, h=tonightPage(d,now);
   assert.ok(h.indexOf('Tonight’s Picks')<h.indexOf('Your bets'));assert.match(h,/Player 1/);assert.match(h,/Book Lag picks still open/);
   assert.match(tonightPage({...d,picks:null},now),/could not be checked/);
+});
+test('a pass never has a price to tap',()=>{
+  const r={tip:iso(120),f:[-110,1,2,3],d:[+104,1,2,3]}, x={own:'f',book:'Fanatics',price:-110,both:true,limit:-122,q:{s:'nba'},leg:{label:'x'}}, links=h=>(h.match(/<a /g)??[]).length;
+  const h=drawBet({...x,pass:true},r,now);assert.match(h,/104/);assert.equal(links(h),0);assert.doesNotMatch(h,/slipAdd/);
+  assert.equal(links(drawBet(x,r,now)),2);assert.match(drawBet(x,r,now),/slipAdd/);
+  const one=drawBet({...x,limit:-105},r,now);assert.equal(links(one),1);assert.match(one,/slipAdd/);
+  const none=drawBet({...x,limit:120},r,now);assert.equal(links(none),0);assert.doesNotMatch(none,/slipAdd/);
+});
+test('no pick says when to look again and where to go; after the games it only offers later bets',()=>{
+  const d=data([],{}), h=html(d);assert.match(h,/between noon and 9 PM ET/);assert.match(h,/data-act="lagGo"/);assert.match(h,/#build-parlay" data-act="safeGo"/);
+  for(const g of [[],[{sport:'nba',start:now-1}]]){const l=html(d,{games:g});assert.match(l,/plus-ev\.html">See \+EV bets for coming games/);assert.doesNotMatch(l,/safeGo|lagGo/);}
+  assert.doesNotMatch(html(data([row(1)],{now:['r1']})),/lagGo/);assert.match(tonightPage({picks:d,lag:{},games:{},hurt:{}},now),/id="open-book-lag"/);
 });

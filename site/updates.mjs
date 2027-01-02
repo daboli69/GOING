@@ -7,6 +7,7 @@ import {esc,dialog,local,store} from './ui.mjs';
 export const UPDATES=[
   {version:'2027.01.02',date:'2027-01-02',title:'Tonight’s Picks',items:[
     ['New','Tonight and the homepage now open with up to three picks: the bet, the price at both books, the lowest price worth taking, and the reason. Open a card for the numbers behind it. The picks have a record of their own from day one. Promising, not proven.','tonight.html'],
+    ['Fix','“Build a parlay” on the homepage now goes to the parlay builder. It used to jump back to the top of the page.',''],
   ]},
   {version:'2027.01.01',date:'2027-01-01',title:'Fanatics NBA Jackpot: act on slow prices',items:[
     ['GOING UP','NBA Player Props: “Why this leg?” is now under the player’s name, so you no longer have to scroll the table sideways or open Details to find it.','up/all-props.html'],

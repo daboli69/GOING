@@ -62,12 +62,12 @@ function card(r){
     <p class="pick-limit">Worth taking down to <strong>${esc(odds(limit))}</strong></p>
     <p class="pick-reason">${esc(reason(r))}</p>${details(r,limit)}</li>`;
 }
-const words={won:['Hit','g'],lost:['Miss','r'],push:['Push',''],void:['No Action',''],started:['Started',''],good:['Still Good','g'],off:['No Longer Qualifies','']};
+const words={won:['Hit','g'],lost:['Miss','r'],push:['Push',''],void:['No Action',''],started:['Started',''],good:['Still Good','g'],off:['Pass','']};
 function earlierList(s){
   if(!s.earlier.length)return '';
   return `<div class="pick-earlier"><h3>Earlier today</h3><ul>${s.earlier.map(x=>`<li><span><strong>${esc(nameOf(x))}</strong><small>${esc(x.sport.toUpperCase()+' · '+gameName(x.game,x.sport))} · picked at ${esc(clock(x.at))} ET, ${esc(x.book+' '+odds(x.american))}</small></span>${
     x.status==='unread'?badge('Not checked since '+(s.lastRead(x.sport)?clock(s.lastRead(x.sport))+' ET':'the last update')):badge(...words[x.status])}${
-    ['good','off'].includes(x.status)?bet({sport:x.sport,player:x.player,market:x.stat,side:x.side,line:x.line,milestone:x.milestone,tip:x.tip,game:x.game,book:x.book,price:x.american,limit:x.limit,both:true}):''}</li>`).join('')}</ul></div>`;
+    ['good','off'].includes(x.status)?(x.status==='off'?'<small class="pick-pass">No longer qualifies</small>':'')+bet({pass:x.status==='off',sport:x.sport,player:x.player,market:x.stat,side:x.side,line:x.line,milestone:x.milestone,tip:x.tip,game:x.game,book:x.book,price:x.american,limit:x.limit,both:true}):''}</li>`).join('')}</ul></div>`;
 }
 const score=t=>{const n=t.won+t.lost;return n?`${t.won}-${t.lost}, ${signed(t.units)} units`:'no results yet';};
 export function recordHTML(record,{since=topSince}={}){
@@ -84,12 +84,16 @@ export function recordHTML(record,{since=topSince}={}){
 export function picksSection(d,o){
   try{return drawPicks(d,o);}catch(e){console.error(e);return drawPicks(null,o);}
 }
+// Where to look when there is no pick. Neither link leads to one of these picks, and the page says so.
+const next={
+  quiet:`<p class="pick-none"><strong>When to look again:</strong> most NBA bets that met this test since December 29 turned up between noon and 9 PM ET.</p><div class="tools"><a class="pill" href="${href('tonight.html')}#open-book-lag" data-act="lagGo">See open Book Lag bets</a><a class="pill" href="${href('')}#build-parlay" data-act="safeGo">Build a parlay</a></div><p class="tiny">Book Lag compares a price with Kalshi only, and the parlay builder looks for likely legs. Neither is one of these picks.</p>`,
+  later:`<div class="tools"><a class="pill" href="${href('plus-ev.html')}">See +EV bets for coming games</a></div>`};
 function drawPicks(d,{now=Date.now(),games=null,since=topSince}={}){
   const s=picksState(d,{now,games,since}), said=s.old.map(k=>`<p class="pick-note" role="status">No fresh ${k.toUpperCase()} prices${s.lastRead(k)?' since '+esc(clock(s.lastRead(k)))+' ET':' right now'}, so ${k.toUpperCase()} bets are not shown.</p>`).join('');
   const line={open:()=>`<ul class="pick-cards">${s.cards.map(card).join('')}</ul>`,
-    quiet:()=>`<p class="pick-none"><strong>No pick right now${s.old.length?' in the prices we could check':''}.</strong> A pick appears here when at least two sharp markets beat a book’s price by enough. We would rather show nothing than a weaker bet.</p>`,
-    started:()=>'<p class="pick-none"><strong>Tonight’s games have started.</strong> New picks come with the next day’s prices.</p>',
-    none:()=>'<p class="pick-none"><strong>No NBA or NFL games today.</strong></p>',
+    quiet:()=>`<p class="pick-none"><strong>No pick right now${s.old.length?' in the prices we could check':''}.</strong> A pick appears here when at least two sharp markets beat a book’s price by enough. We would rather show nothing than a weaker bet.</p>${next.quiet}`,
+    started:()=>'<p class="pick-none"><strong>Tonight’s games have started.</strong> New picks come with the next day’s prices.</p>'+next.later,
+    none:()=>'<p class="pick-none"><strong>No NBA or NFL games left today.</strong></p>'+next.later,
     unknown:()=>'<p class="pick-none" role="status"><strong>Prices could not be checked.</strong> Picks are hidden until the next good check, so you never see an old price as if it were new.</p>'}[s.state]();
   return `<section class="panel tonight-picks" id="tonight-picks" data-state="${s.state}"><div class="pick-head"><h2 class="heading">Tonight’s Picks</h2>${badge('Promising, Not Proven')}${s.checked?`<span class="pick-checked">Checked at ${esc(clock(s.checked))} ET</span>`:''}</div>${line}${s.state==='unknown'?'':said}${earlierList(s)}${recordHTML(d?.record,{since})}</section>`;
 }
@@ -99,7 +103,7 @@ let todayGames=()=>null, drawn=0;
 export function picksLine(){
   let s=null;if(kept||drawn)try{s=picksState(kept,{games:todayGames()});}catch{s=picksState(null);}
   const n=s?.cards.length;
-  const text=!s?'Checking the prices…':n?n+(n===1?' pick':' picks')+' open now':{quiet:'No pick right now',started:'Tonight’s games have started',none:'No NBA or NFL games today',unknown:'Prices could not be checked'}[s.state];
+  const text=!s?'Checking the prices…':n?n+(n===1?' pick':' picks')+' open now':{quiet:'No pick right now',started:'Tonight’s games have started',none:'No NBA or NFL games left today',unknown:'Prices could not be checked'}[s.state];
   return `<a class="picks-line${n?' on':''}" id="picks-line" href="#tonight-picks" data-act="picksGo"><strong>Tonight’s Picks</strong><span>${text}</span><b aria-hidden="true">↓</b></a>`;
 }
 const swap=()=>{const el=document.getElementById('tonight-picks');if(el?.closest('main')&&el.dataset.home)el.outerHTML=homeHTML();const line=document.getElementById('picks-line');if(line)line.outerHTML=picksLine();};

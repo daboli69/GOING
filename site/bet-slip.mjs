@@ -65,7 +65,7 @@ function legOf(b,q){
 }
 export function bet(b){
   const q=ask(b), own=bookLetter(b.at??b.book), start=b.book?bookPrice(b.book,b.price,b.bare):'';
-  return q?`<span class="bet-chips" data-bet="${pack({q,own,book:b.book??null,price:b.price??null,bare:b.bare,live:b.live||null,fair:b.fair??null,leg:b.live?null:legOf(b,q),both:b.both||undefined,limit:b.limit??undefined})}">${start}</span>`:start;
+  return q?`<span class="bet-chips" data-bet="${pack({q,own,book:b.book??null,price:b.price??null,bare:b.bare,live:b.live||null,fair:b.fair??null,leg:b.live?null:legOf(b,q),both:b.both||undefined,limit:b.limit??undefined,pass:b.pass||undefined})}">${start}</span>`:start;
 }
 export const ticket=(legs,opts)=>ticketOf(legs.map(l=>({q:ask(l),label:l.label||l.player})),opts);
 export function ticketOf(list,{books=['Fanatics','DraftKings'],note='',name='bet',min=null}={}){
@@ -92,17 +92,19 @@ const link=(c,row,text,label,cls='')=>{
   return `<a class="bet-chip ${cls}" href="${esc(href)}" target="_blank" rel="noopener" data-book="${BOOKS[c]}" data-price="${row[0]}" aria-label="${esc(label)}" title="${esc(label)}">${text}</a>`;
 };
 const gone=(c,x)=>`<span class="bet-chip plain off">${bookMark(BOOKS[c])}${x?.line!=null?(x.near?'closest line is ':'line is now ')+esc(x.line):'not up now'}</span>`;
-// `both`: always show the other book too. `limit`: the lowest price worth taking; a price under it says so.
+// `both`: always show the other book too. `limit`: the lowest price worth taking; a price under it is gray and opens nothing. `pass`: the bet
+// no longer qualifies at any price, so every price is.
 // `fair` is the page's fair chance: when the price has moved, the chip says what the bet returns now.
-export function drawBet({own,book,price,bare,live,leg,q,fair,both,limit},r,now=Date.now()){
+export function drawBet({own,book,price,bare,live,leg,q,fair,both,limit,pass},r,now=Date.now()){
   if(!r)return null;   // the game is not on the Worker: say nothing about it
   if(!live&&begun(r,now))return (book?bookPrice(book,price,bare):'')+started;
-  const other=own&&book&&bookLetter(book)!==own, cost=a=>a>0?100/(a+100):-a/(100-a), low=x=>limit!=null&&cost(x[0])>cost(limit)+1e-9, tooLow=x=>low(x)?' <small>too low</small>':'';
+  const other=own&&book&&bookLetter(book)!==own, cost=a=>a>0?100/(a+100):-a/(100-a), low=x=>pass||limit!=null&&cost(x[0])>cost(limit)+1e-9;
+  const open=(c,x,text,label,cls)=>low(x)?`<span class="bet-chip plain off">${text}${pass?'':' <small>too low</small>'}</span>`:link(c,x,text,label,cls);
   const chip=c=>{
     const x=r[c];
     if(!Array.isArray(x))return own===c?(other?bookPrice(book,price):'')+gone(c,x):'';
     const was=own===c&&!other&&price!=null&&Number(price)!==x[0]?` <small>was ${esc(american(price))}${fair?', '+returns(fair,x[0])+' now':''}</small>`:'';
-    return link(c,x,(bare?'':bookMark(BOOKS[c]))+esc(american(x[0]))+was+tooLow(x),'Open this bet at '+BOOKS[c]+', '+american(x[0]));
+    return open(c,x,(bare?'':bookMark(BOOKS[c]))+esc(american(x[0]))+was,'Open this bet at '+BOOKS[c]+', '+american(x[0]));
   };
   const add=Array.isArray(r.f)||Array.isArray(r.d)?plus(leg,q,r):'';
   if(own){
@@ -110,8 +112,7 @@ export function drawBet({own,book,price,bare,live,leg,q,fair,both,limit},r,now=D
     const c=own==='f'?'d':'f', mine=r[own], rival=r[c];
     if(both){
       const up=[mine,rival].filter(Array.isArray);
-      return chip(own)+(Array.isArray(rival)?link(c,rival,bookMark(BOOKS[c])+esc(american(rival[0]))+tooLow(rival),'Open this bet at '+BOOKS[c]+', '+american(rival[0])):gone(c,rival))+add+
-        (up.length&&up.every(low)?'<small class="bet-moved">Price moved. Not worth taking now.</small>':'');
+      return chip(own)+(Array.isArray(rival)?open(c,rival,bookMark(BOOKS[c])+esc(american(rival[0])),'Open this bet at '+BOOKS[c]+', '+american(rival[0])):gone(c,rival))+(up.length&&up.every(low)?pass?'':'<small class="bet-moved">Pass: the price moved.</small>':add);
     }
     const better=!other&&!live&&Array.isArray(rival)&&(!Array.isArray(mine)||cost(mine[0])-cost(rival[0])>=.01);
     return chip(own)+(better?link(c,rival,bookMark(BOOKS[c])+esc(american(rival[0]))+` <small>${Array.isArray(mine)?'pays more':'has it'}</small>`,BOOKS[c]+(Array.isArray(mine)?' pays more: ':' has it: ')+american(rival[0]),'better'):'')+add;
