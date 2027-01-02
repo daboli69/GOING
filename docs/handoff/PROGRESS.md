@@ -855,3 +855,9 @@ Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Sugge
 ## 2027-01-01 (night): Tonight's Picks, PR 1 of 5 (`docs/specs/tonights-picks.md`)
 - The homepage's NHL lineup count covers only teams on today's slate (`lineupsPosted` in `scripts/lineups.mjs`). The saved lineups file is unchanged.
 - NBA Player Props: "Why this leg?" moved from the Evidence column, far off screen, to the player's cell. The column is gone. Assists keeps its layout.
+
+## 2027-01-02: Tonight's Picks, PR 2 of 5 (`docs/specs/tonights-picks.md`)
+- `site/tonight-picks.mjs` picks up to three open Strong +EV bets. The Book Lag loop runs it after each NBA and NFL check and sends `top` (`at`, `now`, `log`) with both lists. `alert-record.mjs` saves the log as `tracker/top-picks.json`; `ev-record.json` gains `top`.
+- Nothing is shown yet, so there is no Site Updates item. `topSince` is null: the log is a trial until PR 3 sets it. Rule: `research/sharp-books/TOP-PICKS.md`.
+- The Strong rule, its tracking and the requests to the odds provider are unchanged. An error here only logs a warning. The Worker needs no deployment. The loop uses this code from its next run.
+- To watch: "Tonight's Picks were not chosen" or "were not saved" in the Book Lag and deploy logs.

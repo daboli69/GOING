@@ -80,14 +80,16 @@ test('closing prices are saved when the provider’s daily limit stops the bet r
     await mkdir(join(dir,'tracker'));
     const old={ref:'goingev-0',at:iso(now),tip:'2026-12-30T00:00:00Z',sport:'nba',status:'settled',result:'won',profit:1}, file=join(dir,'tracker','ev-record.json');
     await writeFile(file,JSON.stringify([old]));await writeFile(join(dir,'tracker','alert-record.json'),'[{"ref":"a"}]');
-    const stub=join(dir,'stub.mjs'), bet={ref:'goingev-1',at:iso((t-7200)*1000),tip,game:'NYK@SAS'};
+    const stub=join(dir,'stub.mjs'), bet={ref:'goingev-1',at:iso((t-7200)*1000),tip,game:'NYK@SAS'}, top={at:iso(now),now:['goingev-1'],log:[{ref:'goingev-1',at:iso(now),american:-110}]}, topFile=join(dir,'tracker','top-picks.json');
     await writeFile(stub,`globalThis.fetch=async u=>{u=String(u);if(u.includes('prop-line'))return new Response('',{status:403});
-      return new Response(u.endsWith('/nba/prices')?${JSON.stringify(JSON.stringify({at:t-640,lines:[],bets:{'goingev-1':{start:t-600,check:t-640,last:{draftkings:q}}}}))}:u.endsWith('/nba')?${JSON.stringify(JSON.stringify({tracked:[bet]}))}:'{}');};`);
+      return new Response(u.endsWith('/nba/prices')?${JSON.stringify(JSON.stringify({at:t-640,lines:[],bets:{'goingev-1':{start:t-600,check:t-640,last:{draftkings:q}}}}))}:u.endsWith('/nba')?${JSON.stringify(JSON.stringify({tracked:[bet],top}))}:'{}');};`);
     const run=()=>promisify(execFile)(process.execPath,['--import',stub,'scripts/alert-record.mjs'],{env:{...process.env,GOING_DATA:dir,PROPLINE_API_KEY:'x',CLOUDFLARE_API_TOKEN:'t',PROPLINE_SHARED:'',EV_URL:''}});
     await assert.rejects(run,/HTTP 403/);
     const saved=JSON.parse(await readFile(file,'utf8'));
     assert.equal(saved.find(r=>r.ref==='goingev-1').prices.closing.draftkings,'verified');assert.deepEqual(saved.find(r=>r.ref==='goingev-0'),old);
     assert.equal(await readFile(join(dir,'tracker','alert-record.json'),'utf8'),'[{"ref":"a"}]','the alerts wait for the provider');
+    assert.deepEqual(JSON.parse(await readFile(topFile,'utf8')),top.log);
+    await writeFile(topFile,'[{"ref":');await assert.rejects(run,/HTTP 403/);assert.equal(await readFile(topFile,'utf8'),'[{"ref":','a damaged log stays, and the rest goes on');
     // A damaged record is never replaced by a shorter one.
     await writeFile(file,'[{"ref":');await assert.rejects(run);assert.equal(await readFile(file,'utf8'),'[{"ref":');
   }finally{await rm(dir,{recursive:true,force:true});}

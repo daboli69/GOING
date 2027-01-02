@@ -2,6 +2,7 @@
 // on GOING's Worker. This copies both to the tracker, because the provider keeps results 90 days and the Worker ten. Used by
 // scripts/alert-record.mjs, which already reads the provider's list of bets, so it costs no request of its own.
 import {evPrefix} from './plus-ev.mjs';
+import {joinTops,topSince} from '../site/tonight-picks.mjs';
 export const evSince='2026-12-29';
 export function mergeEv(rows,tracked,bets){
   const by=new Map(rows.map(r=>[r.ref,r]));
@@ -20,10 +21,18 @@ export function tally(rows){
   return {tracked:rows.length,won:done.filter(r=>r.result==='won').length,lost:n-done.filter(r=>r.result==='won').length,off:rows.filter(r=>['push','void'].includes(r.result)).length,games:G,
     needed:+done.reduce((s,r)=>s+needs(r.american),0).toFixed(2),units:+done.reduce((s,r)=>s+(r.profit??0),0).toFixed(2),extra:mean==null?null:+mean.toFixed(4),t:v>0?+(mean/Math.sqrt(v)).toFixed(2):null};
 }
+// Tonight's Picks (site/tonight-picks.mjs): what the Worker's two copies of the log say, added to the saved log. An entry never changes.
+export const mergeTop=(saved,files)=>joinTops({at:'1970-01-01T00:00:00.000Z',log:saved},...files)?.log??saved;
+// Only picks visitors could see count, each at the price it had when it came on the list. The result is the one of the Strong bet.
+export function topRecord(log,rows,since=topSince){
+  const by=new Map(rows.map(r=>[r.ref,r])), counted=since?log.filter(x=>x.at>=since&&by.has(x.ref)):[];
+  return {since,...tally(counted.map(x=>{const r=by.get(x.ref);return {...r,american:x.american,profit:r.result==='won'?1/needs(x.american)-1:r.result==='lost'?-1:0};}))};
+}
 // College football is not part of the frozen test (research/sharp-books/FORWARD.md), so it is counted apart from `all` and the books.
-export function evRecord(every,now=Date.now()){
+export function evRecord(every,now=Date.now(),top=null){
   const rows=every.filter(r=>r.sport!=='fbs');
   return {updated:new Date(now).toISOString(),since:evSince,all:tally(rows),nba:tally(rows.filter(r=>r.sport==='nba')),nfl:tally(rows.filter(r=>r.sport==='nfl')),fbs:tally(every.filter(r=>r.sport==='fbs')),
+    ...(top?{top:topRecord(top,every)}:{}),
     fanatics:tally(rows.filter(r=>r.book==='Fanatics')),draftkings:tally(rows.filter(r=>r.book==='DraftKings')),
     // The Worker lists a bet for ten days after its game. The page needs to know which of the older ones have a result, or it shows them as waiting.
     graded:every.filter(r=>r.result).slice(60).filter(r=>now-Date.parse(r.tip)<12*864e5).map(r=>r.ref),
@@ -32,3 +41,6 @@ export function evRecord(every,now=Date.now()){
 // The bets the Worker holds, with their sport.
 export const readTracked=(url='https://live.goingplaybook.com/ev/',get=fetch)=>Promise.all(['nba','nfl','fbs'].map(sport=>get(url+sport,{signal:AbortSignal.timeout(15000)}).then(r=>r.ok?r.json():{}).then(d=>(d.tracked??[]).map(t=>({...t,sport})))
   .catch(e=>{console.log('::warning::Tracked +EV bets, '+sport+': '+e.message);return [];}))).then(l=>l.flat());
+// The Worker's two copies of Tonight's Picks. One that cannot be read is left out: the other has the same list.
+export const readTops=(url='https://live.goingplaybook.com/ev/',get=fetch)=>Promise.all(['nba','nfl'].map(sport=>get(url+sport,{signal:AbortSignal.timeout(15000)}).then(r=>r.ok?r.json():{}).then(d=>d.top??null)
+  .catch(e=>{console.log('::warning::Tonight’s Picks, '+sport+': '+e.message);return null;}))).then(l=>l.filter(Boolean));

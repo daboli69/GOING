@@ -7,6 +7,7 @@
 import {createHash} from 'node:crypto';
 import {dec,imp,injuryLevels,normName} from '../site/quote-core.mjs';
 import {more} from '../site/book-lag-names.mjs';
+import {joinTops,nextTop} from '../site/tonight-picks.mjs';
 import {gameLine,propOffers,teamOf} from './propline.mjs';
 import {providerBet,stats} from './propline-quotes.mjs';
 import {liveKey} from './live-key.mjs';
@@ -61,20 +62,41 @@ const shown=({source,more:_,...r})=>r;   // what the page gets
 const keepMs=10*864e5, sameOffer=r=>[ideaOf(r),r.line,r.book].join('|');
 // Strong bets that were also there in the last check, on the same line at the same book, and are not tracked yet.
 export const newStrong=(sport,rows,before,tracked)=>{const have=new Set(tracked.map(t=>t.ref));return rows.filter(r=>r.agree&&before?.has(sameOffer(r))&&!have.has(evRef(sport,r)));};
+// Tonight's Picks (site/tonight-picks.mjs), chosen here once for everybody, over both sports. The same answer goes out with the NBA and the
+// NFL list. Anything that fails here leaves the last answer in place and never holds back the +EV list, its tracking or the alerts.
+function topKeeper({url,post,log,next}){
+  const feeds={}, own={}; let last=null, loaded=null;
+  const load=()=>loaded??=Promise.all(['nba','nfl'].map(async sport=>{
+    const r=await post(url+sport,{signal:AbortSignal.timeout(5000)});
+    if(!r.ok)throw new Error('the live Worker answered HTTP '+r.status);
+    return [sport,await r.json()];
+  })).then(list=>{for(const [sport,f] of list)feeds[sport]??=f;last=joinTops(...list.map(x=>x[1].top));}).catch(e=>{loaded=null;throw e;});
+  return {
+    saved(sport,top){own[sport]=top??null;},
+    // The list to send: a new one, or after a failure the last one this sport's file had.
+    async choose(sport,feed,now){
+      try{await load();feeds[sport]=feed;last=next(last,feeds,now);return {top:last,chosen:true};}
+      catch(e){log('::warning::Tonight’s Picks were not chosen ('+sport+'): '+e.message);return {top:last??own[sport]??null};}
+    },
+    // A list that did not go out was seen by nobody, so what it added is taken back. If it still qualifies, the next check adds it again.
+    undo({top,chosen}={}){if(chosen&&last)last={...last,now:last.now.filter(ref=>last.log.some(x=>x.ref===ref&&x.at!==top.at)),log:last.log.filter(x=>x.at!==top.at)};},
+  };
+}
 // Returns send(sport, events, injuries). A failure is logged and never stops the alerts.
-export function evSender({read=null,token=process.env.CLOUDFLARE_API_TOKEN,url=process.env.EV_URL?.trim()||'https://live.goingplaybook.com/ev/',post=fetch,now=()=>Date.now(),log=console.log,prices=null}={}){
-  const key=liveKey(token), busy=new Set(), before=new Map(), kept=new Map();
+export function evSender({read=null,token=process.env.CLOUDFLARE_API_TOKEN,url=process.env.EV_URL?.trim()||'https://live.goingplaybook.com/ev/',post=fetch,now=()=>Date.now(),log=console.log,prices=null,next=nextTop}={}){
+  const key=liveKey(token), busy=new Set(), before=new Map(), kept=new Map(), tops=topKeeper({url,post,log,next});
   if(!key)return async()=>null;
   return async(sport,events,injuries)=>{
     if(busy.has(sport))return null;
     busy.add(sport);
+    let picks;
     try{
       const seen=now(), rows=plusEv(sport,events,{now:seen,injuries}), at=new Date(seen).toISOString();
       // A new run picks up the bets the last one tracked. If they cannot be read, nothing is sent, so they are never overwritten.
       if(!kept.has(sport)){
         const old=await post(url+sport,{signal:AbortSignal.timeout(15000)});
         if(!old.ok)throw new Error('the live Worker answered HTTP '+old.status);
-        kept.set(sport,(await old.json()).tracked??[]);
+        const file=await old.json();kept.set(sport,file.tracked??[]);tops.saved(sport,file.top);
       }
       const tracked=kept.get(sport).filter(t=>now()-Date.parse(t.tip)<keepMs), fresh=read?newStrong(sport,rows,before.get(sport),tracked):[];
       before.set(sport,new Set(rows.filter(r=>r.agree).map(sameOffer)));
@@ -85,11 +107,12 @@ export function evSender({read=null,token=process.env.CLOUDFLARE_API_TOKEN,url=p
       }catch(e){log('::warning::+EV bets were not tracked ('+sport+'): '+e.message);}
       kept.set(sport,tracked);
       if(sport!=='fbs')void prices?.(sport,events,tracked,fairOver,seen);   // for the record only (scripts/price-record.mjs); not waited for
+      if(sport!=='fbs')picks=await tops.choose(sport,{updated:at,rows:rows.map(shown),tracked},seen);
       const r=await post(url+sport,{method:'PUT',redirect:'error',signal:AbortSignal.timeout(15000),headers:{authorization:'Bearer '+key,'content-type':'application/json'},
-        body:JSON.stringify({updated:at,rows:rows.map(shown),tracked})});
+        body:JSON.stringify({updated:at,rows:rows.map(shown),tracked,...(picks?.top?{top:picks.top}:{})})});
       if(!r.ok)throw new Error('the live Worker answered HTTP '+r.status);
       return rows.length;
-    }catch(e){log('::warning::+EV Bets were not updated ('+sport+'): '+e.message);return null;}
+    }catch(e){tops.undo(picks);log('::warning::+EV Bets were not updated ('+sport+'): '+e.message);return null;}
     finally{busy.delete(sport);}
   };
 }
