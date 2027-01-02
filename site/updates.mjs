@@ -5,6 +5,9 @@ import {BASE} from './config.mjs';
 import {esc,dialog,local,store} from './ui.mjs';
 
 export const UPDATES=[
+  {version:'2027.01.02',date:'2027-01-02',title:'College football bets open at your book',items:[
+    ['Fix','+EV Bets: college football prices at DraftKings and Fanatics now open the bet at the book, like NBA and NFL prices do.','plus-ev.html'],
+  ]},
   {version:'2027.01.01',date:'2027-01-01',title:'Fanatics NBA Jackpot: act on slow prices',items:[
     ['GOING UP','NBA Player Props: “Why this leg?” is now under the player’s name, so you no longer have to scroll the table sideways or open Details to find it.','up/all-props.html'],
     ['Fix','The homepage counted projected NHL lineups of teams that do not play today, so it could say 13 of 10 teams. It now counts only teams with a game.','goal/'],

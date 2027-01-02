@@ -67,6 +67,11 @@ export function bet(b){
   const q=ask(b), own=bookLetter(b.at??b.book), start=b.book?bookPrice(b.book,b.price,b.bare):'';
   return q?`<span class="bet-chips" data-bet="${pack({q,own,book:b.book??null,price:b.price??null,bare:b.bare,live:b.live||null,fair:b.fair??null,leg:b.live?null:legOf(b,q)})}">${start}</span>`:start;
 }
+// A price that already has the book's own bet numbers ([outcome, market, event]), for a sport the Worker has no slip table for.
+export function slipPrice(book,price,ids){
+  const c=bookLetter(book);
+  return c&&Array.isArray(ids)&&slipLink(c,[ids])?`<span class="bet-chips">${link(c,[price,...ids],bookMark(BOOKS[c])+esc(american(price)),'Open this bet at '+BOOKS[c]+', '+american(price))}</span>`:bookPrice(book,price);
+}
 export const ticket=(legs,opts)=>ticketOf(legs.map(l=>({q:ask(l),label:l.label||l.player})),opts);
 export function ticketOf(list,{books=['Fanatics','DraftKings'],note='',name='bet',min=null}={}){
   if(!list.some(l=>l.q))return '';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {evSender,fairOver,plusEv} from '../scripts/plus-ev.mjs';
+import {evSender,fairOver,listed,plusEv} from '../scripts/plus-ev.mjs';
 import {collegeEv} from '../scripts/college-ev.mjs';
 import {schoolIn} from '../scripts/propline.mjs';
 import {evRecord,mergeEv} from '../scripts/ev-record.mjs';
@@ -87,6 +87,12 @@ test('college football: every spelling of a school, game lines only, and a recor
   const events=[{id:'7',home_team:'Iowa State',away_team:'LSU',commence_time:iso,live:false,bookmakers:[{key:'fanatics',markets:[spread('LSU Tigers','Iowa State Cyclones',110,-140)]},{key:'kalshi',markets:[spread('LSU','Iowa St.',-105,102)]},{key:'novig',markets:[spread('LSU Tigers','Iowa State Cyclones',-104,102)]}]}];
   const [r]=plusEv('fbs',events,{now});assert.deepEqual([r.game,r.player,r.stat,r.side,r.line,r.book,r.agree],['LSU@Iowa State','Iowa State','Spread','Under',3.5,'Fanatics',true]);
   assert.match(plusEvPage({feeds:[{sport:'fbs',updated:at,late:false,rows:[r]}]},now),/LSU \+3\.5/);
+  assert.equal(r.ids,undefined);assert.doesNotMatch(plusEvPage({feeds:[{sport:'fbs',updated:at,late:false,rows:[r]}]},now),/<a class="bet-chip/,'without bet numbers the price is plain');
+  const book=(key,ids)=>({...events[0].bookmakers[0],key,book_event_id:'77',markets:[{...events[0].bookmakers[0].markets[0],outcomes:events[0].bookmakers[0].markets[0].outcomes.map((o,i)=>({...o,...ids(i)}))}]});
+  for(const [key,ids,url] of [['draftkings',i=>({book_outcome_id:'0HC1#2_'+i}),/href="https:\/\/sportsbook\.draftkings\.com\/\?outcomes=0HC1%232_0"/],['fanatics',i=>({book_outcome_id:'o'+i,book_market_id:'m'+i}),/href="https:\/\/fanatics\.onelink\.me[^"]+o0/]]){
+    const [x]=plusEv('fbs',[{...events[0],bookmakers:[book(key,ids),...events[0].bookmakers.slice(1)]}],{now}), sent=JSON.parse(JSON.stringify(listed(x)));
+    assert.equal(sent.source,undefined);assert.match(plusEvPage({feeds:[{sport:'fbs',updated:at,late:false,rows:[sent]}]},now),url);
+  }
   const done=sport=>({ref:'goingev-'+sport,sport,player:'X',stat:'Spread',side:'Over',line:1,game:'A@B',tip:iso,book:'Fanatics',american:100,result:'won',profit:1});
   const rec=evRecord([done('nba'),done('fbs')],now);assert.deepEqual([rec.all.won,rec.fanatics.won,rec.fbs.won,rec.recent.length],[1,1,1,2]);
   assert.match(recordBox({feeds:[],record:rec},now),/College Football, Apart/);
