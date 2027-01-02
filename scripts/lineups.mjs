@@ -4,6 +4,8 @@ import {seasonFor} from '../site/season.mjs';
 export const lineupPage=year=>`https://www.nhl.com/news/nhl-lineup-projections-${year}-${String(year+1).slice(-2)}-season`;
 export const lineupUrl=lineupPage(seasonFor('nhl',dateKey()));
 const names={Ducks:'ANA',Bruins:'BOS',Sabres:'BUF',Hurricanes:'CAR','Blue Jackets':'CBJ',Flames:'CGY',Blackhawks:'CHI',Avalanche:'COL',Stars:'DAL','Red Wings':'DET',Oilers:'EDM',Panthers:'FLA',Kings:'LAK',Wild:'MIN',Canadiens:'MTL',Devils:'NJD',Predators:'NSH',Islanders:'NYI',Rangers:'NYR',Senators:'OTT',Flyers:'PHI',Penguins:'PIT',Kraken:'SEA',Sharks:'SJS',Blues:'STL',Lightning:'TBL','Maple Leafs':'TOR',Mammoth:'UTA',Canucks:'VAN','Golden Knights':'VGK',Jets:'WPG',Capitals:'WSH'};
+// How many of the teams in these games have a projected lineup. The article also lists teams that do not play today.
+export const lineupsPosted=(lineups,games)=>new Set((games||[]).flatMap(g=>[g.a,g.h]).filter(t=>lineups[t])).size;
 export function parseLineups(html,date){
   let article;
   for(const m of html.matchAll(/<script[^>]+application\/ld[^>]*>(.*?)<\/script>/gs)){

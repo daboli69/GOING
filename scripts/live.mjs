@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { ESPN,sportPath,scoreboard,nhlSlate,compactInjuries } from '../site/feeds.mjs';
-import { lineupUrl,parseLineups } from './lineups.mjs';
+import { lineupUrl,lineupsPosted,parseLineups } from './lineups.mjs';
 import { nbaRosters } from './nba-rosters.mjs';
 import { publicQuotes } from './market-data.mjs';
 import { readDraftKingsLines } from './nba-book-lines.mjs';
@@ -250,7 +250,7 @@ if(needsWeather.length){
 await save('weather-nfl.json',weather);
 await save('manifest.json',{updated:new Date().toISOString(),archive_updated:archiveStamp?.updated||null,
   nba:{date:nbaDay,games:slates.nba[nbaDay]?.length??null},
-  nhl:{date:nhlDay,games:slates.nhl[nhlDay]?.length??null,lineups:nhlDay===today?Object.keys(lineups).length:null,
+  nhl:{date:nhlDay,games:slates.nhl[nhlDay]?.length??null,lineups:nhlDay===today?lineupsPosted(lineups,slates.nhl[today]):null,
     firstStart:(slates.nhl[today]||[]).map(g=>g.iso).filter(Boolean).sort()[0]||null},
   nfl:{week:nextWeek?.week??null,games:nflWeek.length||null,left:nflWeek.filter(g=>g.sa==null).length},missing:note,feeds});
 
