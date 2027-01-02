@@ -15,7 +15,7 @@ export function collegeEv(read,ev,{now=()=>Date.now(),log=console.log}={}){
     if(u&&u.reset>t&&u.remaining<=needUntil(t,u.reset)+20)return null;
     busy=true;next=t+60/collegePerHour(hourET(t))*minute-5000;   // the clock ticks once a minute
     try{
-      const events=await readBoard(read,'fbs',['h2h','spreads','totals'],books);
+      const events=await readBoard(read,'fbs',['h2h','spreads','totals'],books,undefined,true);   // with the books' own bet numbers, for the slip links; still one request
       const soon=events.some(e=>{const d=Date.parse(e.commence_time)-t;return d>0&&d<RULES.days*864e5;});
       if(!soon)next=t+6*60*minute;
       return await ev('fbs',events);

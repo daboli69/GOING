@@ -1,6 +1,6 @@
 // +EV Bets, a section of its own with the NBA, the NFL and college football together: Fanatics and DraftKings prices that pay more than the fair chance at the sharp markets. The list is made by
 // the Book Lag loop (scripts/plus-ev.mjs) and read from GOING's live Worker, so it follows the prices by the minute.
-import {bet,bookPrice} from './bet-slip.mjs';
+import {bet,bookPrice,slipPrice} from './bet-slip.mjs';
 import {betName} from './book-lag-names.mjs';
 import {american,heat,implied} from './math.mjs';
 import {luckNote,per100} from './plain-chance.mjs';
@@ -69,7 +69,7 @@ export function plusEvPage(d,now=Date.now()){
   const list=rows.length?table(['Bet','EV','Price','Support','Fair Odds',...Object.values(sharp),'Start'],rows.slice(0,limit).map(r=>{const need=implied(r.american);return [
     esc(nameOf(r))+` <span class="tiny subtle">${esc(r.sport.toUpperCase()+' · '+gameName(r.game,r.sport))}</span>`+(r.questionable?' '+badge('Questionable'):''),
     cell('+'+pct(r.ev),heat(r.ev,0,.03)),
-    bet({sport:r.sport,player:r.player,market:r.stat,side:r.side,line:r.line,milestone:r.milestone,tip:r.tip,game:r.game,book:r.book,price:r.american,fair:r.fair}),
+    r.sport==='fbs'?slipPrice(r.book,r.american,r.ids):bet({sport:r.sport,player:r.player,market:r.stat,side:r.side,line:r.line,milestone:r.milestone,tip:r.tip,game:r.game,book:r.book,price:r.american,fair:r.fair}),
     badge(r.back[0],r.back[1]),esc(american(r.fair)),...Object.keys(sharp).map(b=>tile(r.by[b],need)),esc(when(r.tip))];}),{cls:'compact',cards:'TSPmmmmms'})+(rows.length>limit?tools(btn(`Show all ${rows.length}`,'set','evAll:yes')):''):
     empty(!fresh.length?'The list fills in by itself after the next check.':any?'No bet matches these filters right now.':'No Fanatics or DraftKings price beats the sharp markets by 1% right now. This page fills in by itself.');
   const guide=`<p><strong>College football (FBS)</strong> has moneylines, spreads and totals only, checked every five minutes. Our test of past prices had no college games, so its Strong bets are counted apart from the record above.</p><ul><li><strong>Strong</strong>: two or three sharp markets, and each one gives the bet at least 2 more wins per 100 than the price needs. This is the group that did best in our test.</li>

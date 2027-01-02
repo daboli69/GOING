@@ -50,7 +50,7 @@ export function plusEv(sport,events,{now=Date.now(),injuries,rules=RULES}={}){
       rows.push({player:o.player,...(o.team?{team:o.team}:{}),stat:names[o.market],side,line:o.line,...(o.milestone!=null?{milestone:o.milestone}:{}),game:o.game.a+'@'+o.game.h,tip:o.game.iso,
         book:mine[o.book],american:o.american,fair:+chance.toFixed(4),ev:+ev.toFixed(4),by:Object.fromEntries(by.map(([b,p])=>[b,+p.toFixed(4)])),
         agree:by.length>=2&&by.every(([,p])=>p-need>=rules.agreeGap),...(status==='questionable'?{questionable:true}:{}),checked:o.checked,
-        source:{event:o.game.id,market:o.market.split(':')[0],...o.bet},...(more[sport][o.market]?{more:true}:{})});
+        ...(sport==='fbs'&&o.ids?{ids:o.ids}:{}),source:{event:o.game.id,market:o.market.split(':')[0],...o.bet},...(more[sport][o.market]?{more:true}:{})});
     }
   }
   // A ladder of one stat is one idea, so only its best step is listed. Bets every sharp market backs come first.
@@ -58,7 +58,9 @@ export function plusEv(sport,events,{now=Date.now(),injuries,rules=RULES}={}){
   for(const r of rows.sort((a,b)=>b.agree-a.agree||b.ev-a.ev)){const k=ideaOf(r);if(!best.has(k))best.set(k,r);}
   return [...best.values()].slice(0,rules.rows);
 }
-const shown=({source,more:_,...r})=>r;   // what the page gets
+const shown=({source,more:_,ids:__,...r})=>r;   // what the page gets
+// The Worker's slip table has no college games, so a college row carries the book's own bet numbers for its link. Tracked bets never do.
+export const listed=r=>r.ids?{...shown(r),ids:r.ids}:shown(r);
 const keepMs=10*864e5, sameOffer=r=>[ideaOf(r),r.line,r.book].join('|');
 // Strong bets that were also there in the last check, on the same line at the same book, and are not tracked yet.
 export const newStrong=(sport,rows,before,tracked)=>{const have=new Set(tracked.map(t=>t.ref));return rows.filter(r=>r.agree&&before?.has(sameOffer(r))&&!have.has(evRef(sport,r)));};
@@ -109,7 +111,7 @@ export function evSender({read=null,token=process.env.CLOUDFLARE_API_TOKEN,url=p
       if(sport!=='fbs')void prices?.(sport,events,tracked,fairOver,seen);   // for the record only (scripts/price-record.mjs); not waited for
       if(sport!=='fbs')picks=await tops.choose(sport,{updated:at,rows:rows.map(shown),tracked},seen);
       const r=await post(url+sport,{method:'PUT',redirect:'error',signal:AbortSignal.timeout(15000),headers:{authorization:'Bearer '+key,'content-type':'application/json'},
-        body:JSON.stringify({updated:at,rows:rows.map(shown),tracked,...(picks?.top?{top:picks.top}:{})})});
+        body:JSON.stringify({updated:at,rows:rows.map(listed),tracked,...(picks?.top?{top:picks.top}:{})})});
       if(!r.ok)throw new Error('the live Worker answered HTTP '+r.status);
       return rows.length;
     }catch(e){tops.undo(picks);log('::warning::+EV Bets were not updated ('+sport+'): '+e.message);return null;}

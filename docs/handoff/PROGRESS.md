@@ -567,7 +567,7 @@ From a full audit of GOING UP and GOING LONG. This part is what mattered before 
 
 - Prices and parlays on GOING UP and GOING LONG open a filled-in slip at Fanatics or DraftKings, with the book's logo. Design and rules: `docs/bet-slips.md`. Discord cards have an "Open this bet" link.
 - No alert rule, label or record changed. Discord messages are now split by size as well as by count (6,000 characters is the limit).
-- College football and the other sports have no links.
+- College football and the other sports have no links. (+EV Bets has them for college since January 2, see the end of this file.)
 - NBA and NFL Trends show Fanatics' current line and price beside each trend (`linePick`). Display only: how trends are found and graded did not change.
 - Live halftime study finished (branch `claude/live-halftime-study`, `research/live-halftime/RESULTS.md`): none of the three final rules passed on the 81 locked games, so NBA Live stays tracking only and flags no bets.
 - Bet links stop when a game starts, except on NBA Live. Numbers now go stale per bet type, a game with every bet pulled is sent empty, and links go away five minutes after the Worker stops answering.
@@ -861,3 +861,7 @@ Same picks: old and new builds gave the same HTML on frozen data (Jackpot, Sugge
 - Nothing is shown yet, so there is no Site Updates item. `topSince` is null: the log is a trial until PR 3 sets it. Rule: `research/sharp-books/TOP-PICKS.md`.
 - The Strong rule, its tracking and the requests to the odds provider are unchanged. An error here only logs a warning. The Worker needs no deployment. The loop uses this code from its next run.
 - To watch: "Tonight's Picks were not chosen" or "were not saved" in the Book Lag and deploy logs.
+
+## 2027-01-02: college football links on +EV Bets
+- `/bets` covers the NBA and NFL only, so college prices on +EV Bets could not be tapped. The college request now also asks for the books' bet numbers (the same single request), and each college row carries them as `ids`. `slipPrice()` draws the link. Tracked bets and the NBA and NFL lists are unchanged.
+- It works from the Book Lag loop's first run after the merge. Until then, or when a book sends no number, the price stays plain.
