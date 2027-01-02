@@ -108,6 +108,7 @@ const early=r=>{
   return files.length?`<script type="application/json" id="early-files">${JSON.stringify(files)}</script>\n<script type="module" async src="early.mjs?v=${v}"></script>\n`:'';
 };
 const describe=r=>{
+  if(r.id==='home')return 'Compare odds, research player props and track results across pro and college sports with GOING.';
   if(r.id==='christmas-ladder')return 'Roll $40 toward your Christmas payout target with ranked singles, NBA alternate parlays, and a rollover log.';
   if(r.id==='nba-trends')return 'GOING UP: NBA situational trends from every game since 2022-23 with closing lines, graded every night, plus a Trend Builder.';
   if(r.id==='nba-prop-leans')return 'GOING UP Prop Leans: which NBA players should land above or below their usual numbers tonight, stat by stat, with the reason, alternate lines and bet slip buttons.';
@@ -141,13 +142,19 @@ const shell=(await readFile(join(site,'index.html'),'utf8')).replace('src="app.m
 // headers, so it is a meta tag. Data and images still come from the public feeds each page names.
 const inline=[...shell.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'");
 const policy=`<meta http-equiv="Content-Security-Policy" content="script-src 'self' ${inline.join(' ')}; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' mailto:">`;
+// Give new artwork a new URL so link previews can refresh while old image links keep working.
+const cardImage=origin&&origin+base+'brand/going-playbook-v2.jpg';
+const cardAlt='Going. Going. Gone. Compare odds. Track results. Basketball, football, baseball and hockey.';
 const page=r=>{
   const sec=sections[r.sport];
   const title=r.id==='home'?'GOING':(sec?sec.name:'GOING')+' · '+r.title;
   const url=origin?origin+base+r.path.split('#')[0]:'';
   const meta=[['og:type','website'],['og:site_name','GOING'],['og:title',title],['og:description',describe(r)],url&&['og:url',url],
-    origin&&['og:image',origin+base+'brand/going-og.png'],origin&&['og:image:width','1200'],origin&&['og:image:height','630']].filter(Boolean)
-    .map(([k,x])=>`<meta property="${k}" content="${esc(x)}">`).join('\n')+`\n<meta name="twitter:card" content="summary_large_image">`;
+    cardImage&&['og:image',cardImage],cardImage&&['og:image:width','1200'],cardImage&&['og:image:height','630'],
+    cardImage&&['og:image:type','image/jpeg'],cardImage&&['og:image:alt',cardAlt],
+    ['twitter:card','summary_large_image'],['twitter:title',title],['twitter:description',describe(r)],
+    cardImage&&['twitter:image',cardImage],cardImage&&['twitter:image:alt',cardAlt]].filter(Boolean)
+    .map(([k,x])=>`<meta ${k.startsWith('og:')?'property':'name'}="${k}" content="${esc(x)}">`).join('\n');
   return shell.replace('<meta charset="utf-8">','<meta charset="utf-8">\n'+policy).replace('<base href="/">',`<base href="${esc(base)}">`).replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${esc(describe(r))}">`)
     .replace('</head>',meta+'\n<script type="application/json" id="archive-versions">'+JSON.stringify(archives)+'</script>\n'+early(r)+preload(r)+'\n</head>').replace('data-sport="going"',`data-sport="${r.sport}"`).replace('<title>GOING</title>',`<title>${esc(title)}</title>`);
 };
