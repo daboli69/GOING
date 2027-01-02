@@ -11,6 +11,7 @@ export const UPDATES=[
     ['GOING UP','Fanatics NBA Jackpot on Discord: a last call with all your tickets and their links comes about half an hour before the first game, and again 20 minutes before the later games for the ticket that waited.','up/fanatics-nba-jackpot.html'],
     ['GOING UP','Fanatics NBA Jackpot: when Fanatics is far behind on one leg, the entries you have left are now all built around it, and the page and Discord tell you to bet them right away. On 27 past nights that lifted the chance of at least one winner from about 20% to 22%.','up/fanatics-nba-jackpot.html'],
     ['Fix','Fanatics NBA Jackpot messages on Discord: on nights with one early game, the fifth ticket was announced but never came. It now arrives about half an hour before the later games, and BET NOW tickets can come later in the evening too.','up/fanatics-nba-jackpot.html'],
+    ['GOING','Links shared on X and other apps now show the new GOING artwork for basketball, football, baseball and hockey.',null],
   ]},
   {version:'2026.12.31',date:'2026-12-31',title:'A parlay builder on the homepage and college football +EV bets',items:[
       ['Fix','The Fanatics TD Jackpot now builds its tickets from the prices Fanatics has at that moment, so a suggested ticket no longer falls under +1000 or has a leg missing when you open it. On a computer, tickets now say that Fanatics only fills in the slip in its phone app.','long/fanatics-td-jackpot.html'],
